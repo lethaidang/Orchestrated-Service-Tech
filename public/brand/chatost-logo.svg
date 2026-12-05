@@ -1,0 +1,42 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 132" role="img" aria-labelledby="title" aria-label="ChatOST">
+  <title id="title">ChatOST</title>
+  <defs>
+    <linearGradient id="markFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7DD3FC"/>
+      <stop offset=".48" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#14B8A6"/>
+    </linearGradient>
+    <linearGradient id="wordFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#BAF3F0"/>
+    </linearGradient>
+    <linearGradient id="roofFace" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D8F7FF"/>
+      <stop offset="1" stop-color="#67E8D5"/>
+    </linearGradient>
+    <filter id="softShadow" x="-25%" y="-25%" width="155%" height="175%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#061E27" flood-opacity=".45"/>
+    </filter>
+    <filter id="wordShadow" x="-10%" y="-25%" width="125%" height="155%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2" flood-color="#041B23" flood-opacity=".5"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow)" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Deep offset layers create a compact, readable extrusion. -->
+    <path d="M22 38Q22 26 34 26h62q12 0 12 12v39q0 12-12 12H66L45 108V89h-11q-12 0-12-12z" transform="translate(0 5)" fill="#08394B"/>
+    <path d="M22 38Q22 26 34 26h62q12 0 12 12v39q0 12-12 12H66L45 108V89h-11q-12 0-12-12z" transform="translate(0 3)" fill="#0A5068"/>
+    <path d="M22 38Q22 26 34 26h62q12 0 12 12v39q0 12-12 12H66L45 108V89h-11q-12 0-12-12z" transform="translate(0 1.5)" fill="#08779A"/>
+    <path d="M22 38Q22 26 34 26h62q12 0 12 12v39q0 12-12 12H66L45 108V89h-11q-12 0-12-12z" fill="url(#markFace)" stroke="#B7F4FF" stroke-width="1.5"/>
+    <!-- House roof and doorway are integrated into the chat bubble. -->
+    <path d="M39 55 61 38l22 17" fill="none" stroke="url(#roofFace)" stroke-width="7"/>
+    <path d="M48 56v20h11V64h7v12h10V56" fill="#07516D" opacity=".9"/>
+    <path d="M31 39q2-8 11-8h37" fill="none" stroke="#E9FCFF" stroke-width="2.3" opacity=".72"/>
+    <circle cx="89" cy="71" r="2" fill="#E6FFFF" opacity=".9"/>
+  </g>
+  <g filter="url(#wordShadow)" font-family="'Segoe UI', system-ui, sans-serif" font-weight="800" font-size="61" letter-spacing="-2">
+    <text x="127" y="83" fill="#07384A" transform="translate(0 4)">ChatOST</text>
+    <text x="127" y="83" fill="#0A5870" transform="translate(0 2)">ChatOST</text>
+    <text x="127" y="83" fill="url(#wordFace)" stroke="#D8FFFF" stroke-width=".5" paint-order="stroke">ChatOST</text>
+    <path d="M131 36h188" stroke="#FFFFFF" stroke-width="1.5" opacity=".28"/>
+  </g>
+</svg>
