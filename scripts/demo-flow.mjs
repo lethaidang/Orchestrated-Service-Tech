@@ -1,0 +1,12 @@
+const base=process.env.HOSTIA_URL||'http://localhost:3000';
+const html=await (await fetch(base)).text();
+const key=html.match(/data-key="([^"]+)"/)[1];
+const call=async(path,body)=>{const r=await fetch(base+'/api/v1'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json','X-HostIA-Key':key},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw Error(JSON.stringify(j));return j;};
+const config=await call('/widget/config');
+const chat=await call('/chat/message',{external_user_id:'curl-demo',message:'Tìm phòng 2 người từ 2026-12-10 đến 2026-12-12',check_in:'2026-12-10',check_out:'2026-12-12',adults:2});
+const room=chat.action.data[0];
+const hold=await call('/reservations/hold',{conversation_id:chat.conversation_id,room_type_id:room.room_type_id,check_in:room.check_in,check_out:room.check_out,adults:2,guest_name:'Demo Guest',guest_phone:'0999000001'});
+const payment=await call('/payments/payos/create-link',{reservation_id:hold.reservation_id});
+const simulated=await call('/payments/mock/simulate',{order_code:payment.order_code});
+const status=await call(`/reservations/${hold.reservation_id}/status`);
+console.log(JSON.stringify({config,chat,hold,payment:{payment_id:payment.payment_id,order_code:payment.order_code,amount:payment.amount,mode:payment.mode,description:payment.description},simulated,status},null,2));

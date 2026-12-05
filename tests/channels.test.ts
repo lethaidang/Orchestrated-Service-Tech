@@ -1,0 +1,101 @@
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import type {FastifyInstance} from 'fastify';
+import {buildApp} from '../src/server.js';
+import {closeDb,initDb,query} from '../src/db.js';
+import {metaSignature} from '../src/channels/meta.js';
+import {zaloSignature,verifyZaloSignature} from '../src/channels/zalo.js';
+import {providerAgent} from '../src/services/agent.js';
+
+let app:FastifyInstance;let property:any;const staff={'x-staff-token':'demo-staff'};
+async function account(channel:string,id:string,secret:string){return (await query<any>(`insert into public.channel_accounts(property_id,channel,external_account_id,display_name,app_secret,verify_token) values($1,$2,$3,$4,$5,$6) returning id`,[property.id,channel,id,id,secret,'verify-'+id])).rows[0].id;}
+async function simulate(channel:string,name:string,text:string,external?:string){return app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel,sender_name:name,text,external_user_id:external}});}
+beforeAll(async()=>{process.env.NODE_ENV='test';process.env.STAFF_TOKEN='demo-staff';delete process.env.ANTHROPIC_API_KEY;delete process.env.OPENAI_API_KEY;delete process.env.GEMINI_API_KEY;await initDb({memory:true});property=(await query<any>("select * from public.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
+afterAll(async()=>{await app.close();await closeDb();});
+
+describe('Meta webhooks',()=>{
+ it('answers GET verification only for a configured token',async()=>{await account('messenger','page-test','secret');const ok=await app.inject({url:'/api/v1/webhooks/meta?hub.mode=subscribe&hub.verify_token=verify-page-test&hub.challenge=hello'});expect(ok.statusCode).toBe(200);expect(ok.body).toBe('hello');const bad=await app.inject({url:'/api/v1/webhooks/meta?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=hello'});expect(bad.statusCode).toBe(403);});
+ it('rejects bad HMAC and accepts Messenger/Instagram events idempotently',async()=>{
+  const page=await account('messenger','page-m','secret-m');const ig=await account('instagram','ig-a','secret-i');
+  const messagePayload=(object:string,id:string,mid:string,text:string)=>({object,entry:[{id,messaging:[{sender:{id:`user-${id}`},timestamp:Date.now(),message:{mid,text}}]}]});
+  const send=async(payload:any,secret:string)=>{const raw=JSON.stringify(payload);return app.inject({method:'POST',url:'/api/v1/webhooks/meta',headers:{'content-type':'application/json','x-hub-signature-256':'sha256='+metaSignature(raw,secret)},payload:raw});};
+  const invalid=await app.inject({method:'POST',url:'/api/v1/webhooks/meta',headers:{'content-type':'application/json','x-hub-signature-256':'sha256='+('0'.repeat(64))},payload:JSON.stringify(messagePayload('page','page-m','bad','ignored'))});expect(invalid.statusCode).toBe(401);
+  const mp=messagePayload('page','page-m','mid-page','Tôi muốn đặt phòng');const first=await send(mp,'secret-m');expect(first.statusCode).toBe(200);const duplicate=await send(mp,'secret-m');expect(duplicate.json().processed).toBe(1);
+  const ip=messagePayload('instagram','ig-a','mid-ig','Phòng vườn còn không?');expect((await send(ip,'secret-i')).statusCode).toBe(200);
+  const count=await query<any>("select count(*)::int n from public.messages where external_message_id in ('mid-page','mid-ig')");expect(count.rows[0].n).toBe(2);expect(page).toBeTruthy();expect(ig).toBeTruthy();
+ });
+});
+
+describe('Zalo and inbox pipeline',()=>{
+ it('nút ⋯: lễ tân tự tạo, xem và xoá câu trả lời mẫu; AI không còn tạo nháp',async()=>{
+  const ext='quick-'+crypto.randomUUID();const id=(await simulate('web','Quick Demo','Xin chào',ext)).json().conversation_id;
+  const out=(await query<any>("select count(*)::int n from public.messages where conversation_id=$1 and direction='out'",[id])).rows[0].n;
+  expect((await app.inject({method:'POST',url:'/api/v1/inbox/quick-replies',headers:staff,payload:{title:'Wifi',text:'   '}})).statusCode).toBe(400);
+  const created=await app.inject({method:'POST',url:'/api/v1/inbox/quick-replies',headers:staff,payload:{title:'Wifi',text:'Dạ mật khẩu wifi dán ở quầy lễ tân ạ.'}});
+  expect(created.statusCode).toBe(201);expect(created.json()).toMatchObject({title:'Wifi',text:'Dạ mật khẩu wifi dán ở quầy lễ tân ạ.'});
+  expect((await app.inject({url:'/api/v1/inbox/quick-replies'})).statusCode).toBe(401);
+  expect((await app.inject({url:'/api/v1/inbox/quick-replies',headers:staff})).json().some((q:any)=>q.id===created.json().id)).toBe(true);
+  expect((await app.inject({method:'DELETE',url:`/api/v1/inbox/quick-replies/${created.json().id}`,headers:staff,payload:{}})).json().deleted).toBe(true);
+  expect((await app.inject({url:'/api/v1/inbox/quick-replies',headers:staff})).json().some((q:any)=>q.id===created.json().id)).toBe(false);
+  expect((await query<any>("select count(*)::int n from public.messages where conversation_id=$1 and direction='out'",[id])).rows[0].n).toBe(out);
+  expect((await query<any>("select count(*)::int n from public.messages where delivery_status='draft'")).rows[0].n).toBe(0);
+ });
+ it('lễ tân nhắn khi AI đang trả lời: gửi được, AI tạm dừng, lễ tân thôi nhắn thì AI tự trả lời lại',async()=>{
+  const ext='staff-ai-'+crypto.randomUUID();const id=(await simulate('web','Staff AI mode','Xin chào',ext)).json().conversation_id;
+  await query("update public.conversations set mode='human' where id=$1",[id]); // vd. AI đã chuyển lễ tân vì khách khiếu nại
+  const sent=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text:'Chào anh, em là lễ tân ạ.'}});
+  expect(sent.statusCode).toBe(201);expect(sent.json().delivery_status).toBe('sent');
+  expect((await query<any>('select mode from public.conversations where id=$1',[id])).rows[0].mode).toBe('ai');
+  expect((await simulate('web','Staff AI mode','Giá phòng bao nhiêu?',ext)).json().ai_reply).toBeNull(); // lễ tân vừa nhắn → AI im
+  await query("update public.messages set created_at=now()-interval '11 minutes' where conversation_id=$1 and role='staff'",[id]);
+  expect((await simulate('web','Staff AI mode','Giá phòng bao nhiêu?',ext)).json().ai_reply.content).toMatch(/giá phòng/i);
+ });
+ it('câu "kiểm tra lại với chủ nhà" tạo câu hỏi mở; chủ nhà trả lời xong thì AI dùng lại đúng chủ đề',async()=>{
+  const ext='owner-q-'+crypto.randomUUID();const id=(await simulate('web','Owner question','Có wifi không ạ?',ext)).json().conversation_id;
+  await simulate('web','Owner question','Wifi mạnh không em?',ext); // cùng chủ đề → không tạo câu trùng
+  const open=(await app.inject({url:'/api/v1/inbox/open-questions',headers:staff})).json().filter((x:any)=>x.conversation_id===id);
+  expect(open).toHaveLength(1);expect(open[0]).toMatchObject({topic:'amen:wifi',question:'Có wifi không ạ?'});
+  const saved=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${open[0].id}/answer`,headers:staff,payload:{answer:'Dạ có wifi miễn phí tốc độ cao ở tất cả các phòng ạ.'}});
+  expect(saved.json().status).toBe('answered');
+  expect((await query<any>("select embedding from public.kb_chunks where source='owner_answer:amen:wifi'")).rows[0].embedding).toBeNull();
+  const again=(await simulate('web','Another guest','Cho em hỏi có wifi không?','owner-q2-'+crypto.randomUUID())).json();
+  expect(again.ai_reply.content).toContain('wifi miễn phí tốc độ cao');
+  const pool=(await simulate('web','Another guest','Có hồ bơi không?','owner-q3-'+crypto.randomUUID())).json(); // chủ đề khác → không dùng câu wifi
+  expect(pool.ai_reply.content).not.toContain('wifi');expect(pool.ai_reply.content).toMatch(/kiểm tra lại với chủ nhà/);
+  const toGuest=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${open[0].id}/send`,headers:staff});
+  expect(toGuest.statusCode).toBe(201);expect(toGuest.json().content).toContain('wifi miễn phí');
+ });
+ it('agent LLM: handoff missing_info ghi câu hỏi mở và đưa câu chủ nhà vào prompt',async()=>{
+  const ext='llm-owner-'+crypto.randomUUID();const id=(await simulate('web','LLM owner','Does the property offer scuba?',ext)).json().conversation_id;
+  const oldKey=process.env.ANTHROPIC_API_KEY,oldFetch=globalThis.fetch;process.env.ANTHROPIC_API_KEY='test-key';let step=0;let lastBody:any;
+  globalThis.fetch=(async(_input:any,init:any)=>{lastBody=JSON.parse(init.body);const content=step++===0?[{type:'tool_use',id:'tool-1',name:'handoff_to_human',input:{reason:'missing_info',summary:'Guest asks about scuba.'}}]:[{type:'text',text:'I will check with the owner.'}];return new Response(JSON.stringify({id:'msg-'+step,type:'message',role:'assistant',model:'test',content,stop_reason:step===1?'tool_use':'end_turn'}),{status:200,headers:{'content-type':'application/json'}});}) as typeof fetch;
+  try {
+   await providerAgent('Does the property offer scuba?',{property,conversation_id:id});
+   expect((await query<any>('select mode from public.conversations where id=$1',[id])).rows[0].mode).toBe('ai');
+   expect((await query<any>("select question,topic from public.open_questions where conversation_id=$1 and status='open'",[id])).rows[0]).toMatchObject({question:'Does the property offer scuba?',topic:'khac'});
+   const saved=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${(await query<any>("select id from public.open_questions where conversation_id=$1 and status='open'",[id])).rows[0].id}/answer`,headers:staff,payload:{answer:'Chủ nhà xác nhận có tour lặn scuba.'}});
+   expect(saved.statusCode).toBe(200);
+   expect((await query<any>("select content from public.kb_chunks where property_id=$1 and source='owner_answer:khac'",[property.id])).rows[0].content).toContain('Chủ nhà xác nhận có tour lặn scuba.');
+   await providerAgent('Does the property offer scuba?',{property,conversation_id:id});
+   expect(lastBody.system).toContain('Chủ nhà xác nhận có tour lặn scuba.');
+  } finally {globalThis.fetch=oldFetch;if(oldKey===undefined)delete process.env.ANTHROPIC_API_KEY;else process.env.ANTHROPIC_API_KEY=oldKey;}
+ });
+ it('parses and verifies the explicitly assumed Zalo raw-body signature formula',async()=>{
+  await account('zalo','oa-1','z-secret');
+  const secret='z-secret',raw=JSON.stringify({oa_id:'oa-1',app_id:'123',timestamp:'123456',event_name:'user_send_text',sender:{id:'zu-1',name:'Zalo guest'},message:{msg_id:'z-mid',text:'Còn phòng không?'}});
+  const accountRow:any={id:'z-id',property_id:property.id,channel:'zalo',external_account_id:'oa-1',display_name:'Zalo',access_token:null,app_secret:secret,verify_token:null,status:'active'};
+  const signature=zaloSignature('123',raw,'123456',secret);expect(verifyZaloSignature({'x-zevent-signature':signature},{app_id:'123',timestamp:'123456'},raw,accountRow)).toBe(true);expect(verifyZaloSignature({'x-zevent-signature':'bad'},{app_id:'123',timestamp:'123456'},raw,accountRow)).toBe(false);
+  const res=await app.inject({method:'POST',url:'/api/v1/webhooks/zalo',headers:{'content-type':'application/json','x-zevent-signature':signature},payload:raw});expect(res.statusCode).toBe(200);expect(res.json().processed).toBe(1);expect((await query<any>("select count(*)::int n from public.messages where external_message_id='z-mid'")).rows[0].n).toBe(1);
+ });
+ it('simulates Messenger, Instagram and Zalo inbound, lists unread chats, replies, and takes over/releases',async()=>{
+  for(const [channel,name] of [['messenger','Mess Demo'],['instagram','Insta Demo'],['zalo','Zalo Demo']] as const){const res=await simulate(channel,name,`Xin chào từ ${channel}`);expect(res.statusCode).toBe(200);}
+  const list=await app.inject({url:'/api/v1/inbox/conversations?channel=messenger',headers:staff});expect(list.statusCode).toBe(200);const row=list.json().find((x:any)=>x.guest_display_name==='Mess Demo');expect(row.unread_count).toBeGreaterThan(0);
+  const sent=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/messages`,headers:staff,payload:{text:'Lễ tân xin chào'}});expect(sent.statusCode).toBe(201);expect(sent.json().delivery_status).toBe('sent');
+  expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/takeover`,headers:staff})).json().mode).toBe('human');expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/release`,headers:staff})).json().mode).toBe('ai');
+ });
+ it('requires staff auth, emits SSE message.created, auto-replies only in AI mode, and disables simulator in production',async()=>{
+  expect((await app.inject({url:'/api/v1/inbox/conversations'})).statusCode).toBe(401);
+  const streamPromise=app.inject({url:'/api/v1/inbox/stream?once=1',headers:staff});await new Promise(r=>setTimeout(r,20));const sim=await simulate('web','SSE Guest','Need a room','sse-user');expect(sim.statusCode).toBe(200);const stream=await streamPromise;expect(stream.body).toContain('event: message.created');expect(sim.json().ai_reply).toBeTruthy();
+  const row=(await app.inject({url:'/api/v1/inbox/conversations?channel=web&status=ai',headers:staff})).json().find((x:any)=>x.external_user_id==='sse-user');await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/takeover`,headers:staff});const human=await simulate('web','SSE Guest','Another question','sse-user');expect(human.json().ai_reply).toBeNull();
+  const old=process.env.NODE_ENV;process.env.NODE_ENV='production';const production=await buildApp({initialize:false,property});const denied=await production.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel:'web',text:'no'}});expect(denied.statusCode).toBe(404);await production.close();process.env.NODE_ENV=old;
+ });
+});

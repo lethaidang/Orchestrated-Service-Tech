@@ -1,0 +1,47 @@
+import {afterAll,beforeAll,describe,expect,it} from 'vitest';
+import type {FastifyInstance} from 'fastify';
+import {buildApp} from '../src/server.js';
+import {closeDb,initDb,query} from '../src/db.js';
+import {metaSignature} from '../src/channels/meta.js';
+import {zaloSignature,verifyZaloSignature} from '../src/channels/zalo.js';
+
+let app:FastifyInstance;let property:any;const staff={'x-staff-token':'demo-staff'};
+async function account(channel:string,id:string,secret:string){return (await query<any>(`insert into public.channel_accounts(property_id,channel,external_account_id,display_name,app_secret,verify_token) values($1,$2,$3,$4,$5,$6) returning id`,[property.id,channel,id,id,secret,'verify-'+id])).rows[0].id;}
+async function simulate(channel:string,name:string,text:string,external?:string){return app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel,sender_name:name,text,external_user_id:external}});}
+beforeAll(async()=>{process.env.NODE_ENV='test';process.env.STAFF_TOKEN='demo-staff';delete process.env.ANTHROPIC_API_KEY;delete process.env.OPENAI_API_KEY;delete process.env.GEMINI_API_KEY;await initDb({memory:true});property=(await query<any>("select * from public.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
+afterAll(async()=>{await app.close();await closeDb();});
+
+describe('Meta webhooks',()=>{
+ it('answers GET verification only for a configured token',async()=>{await account('messenger','page-test','secret');const ok=await app.inject({url:'/api/v1/webhooks/meta?hub.mode=subscribe&hub.verify_token=verify-page-test&hub.challenge=hello'});expect(ok.statusCode).toBe(200);expect(ok.body).toBe('hello');const bad=await app.inject({url:'/api/v1/webhooks/meta?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=hello'});expect(bad.statusCode).toBe(403);});
+ it('rejects bad HMAC and accepts Messenger/Instagram events idempotently',async()=>{
+  const page=await account('messenger','page-m','secret-m');const ig=await account('instagram','ig-a','secret-i');
+  const messagePayload=(object:string,id:string,mid:string,text:string)=>({object,entry:[{id,messaging:[{sender:{id:`user-${id}`},timestamp:Date.now(),message:{mid,text}}]}]});
+  const send=async(payload:any,secret:string)=>{const raw=JSON.stringify(payload);return app.inject({method:'POST',url:'/api/v1/webhooks/meta',headers:{'content-type':'application/json','x-hub-signature-256':'sha256='+metaSignature(raw,secret)},payload:raw});};
+  const invalid=await app.inject({method:'POST',url:'/api/v1/webhooks/meta',headers:{'content-type':'application/json','x-hub-signature-256':'sha256='+('0'.repeat(64))},payload:JSON.stringify(messagePayload('page','page-m','bad','ignored'))});expect(invalid.statusCode).toBe(401);
+  const mp=messagePayload('page','page-m','mid-page','Tôi muốn đặt phòng');const first=await send(mp,'secret-m');expect(first.statusCode).toBe(200);const duplicate=await send(mp,'secret-m');expect(duplicate.json().processed).toBe(1);
+  const ip=messagePayload('instagram','ig-a','mid-ig','Phòng vườn còn không?');expect((await send(ip,'secret-i')).statusCode).toBe(200);
+  const count=await query<any>("select count(*)::int n from public.messages where external_message_id in ('mid-page','mid-ig')");expect(count.rows[0].n).toBe(2);expect(page).toBeTruthy();expect(ig).toBeTruthy();
+ });
+});
+
+describe('Zalo and inbox pipeline',()=>{
+ it('parses and verifies the explicitly assumed Zalo raw-body signature formula',async()=>{
+  await account('zalo','oa-1','z-secret');
+  const secret='z-secret',raw=JSON.stringify({oa_id:'oa-1',app_id:'123',timestamp:'123456',event_name:'user_send_text',sender:{id:'zu-1',name:'Zalo guest'},message:{msg_id:'z-mid',text:'Còn phòng không?'}});
+  const accountRow:any={id:'z-id',property_id:property.id,channel:'zalo',external_account_id:'oa-1',display_name:'Zalo',access_token:null,app_secret:secret,verify_token:null,status:'active'};
+  const signature=zaloSignature('123',raw,'123456',secret);expect(verifyZaloSignature({'x-zevent-signature':signature},{app_id:'123',timestamp:'123456'},raw,accountRow)).toBe(true);expect(verifyZaloSignature({'x-zevent-signature':'bad'},{app_id:'123',timestamp:'123456'},raw,accountRow)).toBe(false);
+  const res=await app.inject({method:'POST',url:'/api/v1/webhooks/zalo',headers:{'content-type':'application/json','x-zevent-signature':signature},payload:raw});expect(res.statusCode).toBe(200);expect(res.json().processed).toBe(1);expect((await query<any>("select count(*)::int n from public.messages where external_message_id='z-mid'")).rows[0].n).toBe(1);
+ });
+ it('simulates Messenger, Instagram and Zalo inbound, lists unread chats, replies, and takes over/releases',async()=>{
+  for(const [channel,name] of [['messenger','Mess Demo'],['instagram','Insta Demo'],['zalo','Zalo Demo']] as const){const res=await simulate(channel,name,`Xin chào từ ${channel}`);expect(res.statusCode).toBe(200);}
+  const list=await app.inject({url:'/api/v1/inbox/conversations?channel=messenger',headers:staff});expect(list.statusCode).toBe(200);const row=list.json().find((x:any)=>x.guest_display_name==='Mess Demo');expect(row.unread_count).toBeGreaterThan(0);
+  const sent=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/messages`,headers:staff,payload:{text:'Lễ tân xin chào'}});expect(sent.statusCode).toBe(201);expect(sent.json().delivery_status).toBe('sent');
+  expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/takeover`,headers:staff})).json().mode).toBe('human');expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/release`,headers:staff})).json().mode).toBe('ai');
+ });
+ it('requires staff auth, emits SSE message.created, auto-replies only in AI mode, and disables simulator in production',async()=>{
+  expect((await app.inject({url:'/api/v1/inbox/conversations'})).statusCode).toBe(401);
+  const streamPromise=app.inject({url:'/api/v1/inbox/stream?once=1',headers:staff});await new Promise(r=>setTimeout(r,20));const sim=await simulate('web','SSE Guest','Need a room','sse-user');expect(sim.statusCode).toBe(200);const stream=await streamPromise;expect(stream.body).toContain('event: message.created');expect(sim.json().ai_reply).toBeTruthy();
+  const row=(await app.inject({url:'/api/v1/inbox/conversations?channel=web&status=ai',headers:staff})).json().find((x:any)=>x.external_user_id==='sse-user');await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/takeover`,headers:staff});const human=await simulate('web','SSE Guest','Another question','sse-user');expect(human.json().ai_reply).toBeNull();
+  const old=process.env.NODE_ENV;process.env.NODE_ENV='production';const production=await buildApp({initialize:false,property});const denied=await production.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel:'web',text:'no'}});expect(denied.statusCode).toBe(404);await production.close();process.env.NODE_ENV=old;
+ });
+});
