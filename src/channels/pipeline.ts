@@ -6,9 +6,6 @@ import {ZaloAdapter} from './zalo.js';
 import {WebAdapter} from './web.js';
 import {broadcast} from './events.js';
 import {extractProfile,mergeProfile,getProfile,missingProfile,storeImage,profilePayload,ensureProfile,guestLanguage} from '../services/profile.js';
-import {renderAgreement} from '../templates/agreement.js';
-import {agreementToken} from '../services/profile.js';
-import {legalAgreement} from '../templates/legal.js';
 import {guestQuestions} from '../services/agent.js';
 import {refreshSummary} from '../services/summary.js';
 import {findMedia} from '../services/media.js';
@@ -55,7 +52,8 @@ export async function processInbound(event:NormalizedInbound){
  try{
   property.services=(await query<any>('select name,price,unit from public.services where property_id=$1 and is_active',[property.id])).rows;
   const context:any={property,services:property.services,conversation_id:conversation.conversation.id,actionFromTools:null,createPaymentLink:async(id:string)=>{const {createPaymentLink}=await import('../services/payments.js');return createPaymentLink(property.id,id);}};
-  const result=await (process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||process.env.GEMINI_API_KEY?providerAgent:mockAgent)(event.text,context);
+  const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;
+ const result=await (process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||geminiKey?providerAgent:mockAgent)(event.text,context);
   const action=result.action||context.actionFromTools||{type:'NONE'};
   let replyText=result.content;const profile=await knownProfile(conversation.conversation.id);// Câu trả lời đã tự dẫn dắt bước tiếp theo (lễ tân dự phòng) thì không gắn thêm câu xin thông tin; với AI thật,
   // chỉ nhắc thông tin còn thiếu khi đã có đặt phòng — không xin họ tên lúc khách mới hỏi thông tin.
@@ -64,7 +62,7 @@ export async function processInbound(event:NormalizedInbound){
   if(!String(replyText||'').trim()){const fallback=await (await import('../services/reception.js')).receptionReply(event.text,{property,services:property.services,conversation_id:conversation.conversation.id});replyText=fallback.content||'Dạ em chưa nhận được câu hỏi rõ ràng. Anh/chị muốn kiểm tra phòng, xem giá hay đặt xe đón sân bay ạ?';}
   const outbound=await sendOutbound(conversation.conversation,replyText,'ai',null);
   return {...conversation,aiReply:outbound,action};
- }catch(error:any){console.error('Inbox AI reply failed',error);return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};}
+ }catch(error:any){console.error('Inbox AI reply failed',error);try{const property=(await query<any>('select * from public.properties where id=$1',[event.propertyId])).rows[0];property.services=(await query<any>('select name,price,unit from public.services where property_id=$1 and is_active',[event.propertyId])).rows;const fallback=await (await import('../services/reception.js')).receptionReply(event.text,{property,services:property.services,conversation_id:conversation.conversation.id});const content=fallback.content||'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';const outbound=await sendOutbound(conversation.conversation,content,'ai',null);return {...conversation,aiReply:outbound,action:fallback.action||{type:'NONE'},error:error.message};}catch{return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};}}
 }
 
 export async function deliverDeposit(conversation:any,deposit:any,role:'ai'|'staff'='staff'){
@@ -80,8 +78,8 @@ export async function advanceGuestJourney(conversation:any,property?:any){
  const profile=await getProfile(conversation.id);if(!profile||missingProfile(profile).length)return {ready:false};
  const reservation=(await query<any>('select * from public.reservations where conversation_id=$1 order by created_at desc limit 1',[conversation.id])).rows[0];if(!reservation)return {ready:false};
  property=property||(await query<any>('select * from public.properties where id=$1',[conversation.property_id])).rows[0];
- let agreement=(await query<any>('select * from public.agreements where conversation_id=$1 order by created_at desc limit 1',[conversation.id])).rows[0];
- if(!agreement){const room=(await query<any>('select rt.name from public.reservation_rooms rr join public.rooms rm on rm.id=rr.room_id join public.room_types rt on rt.id=rm.room_type_id where rr.reservation_id=$1 limit 1',[reservation.id])).rows[0];const pct=Number(property.deposit_pct||30),depositAmount=Math.ceil(Number(reservation.total)*pct/100/1000)*1000;const snapshot={...profile,property_name:property.name,property_address:property.address,booking_code:reservation.code,check_in:reservation.check_in,check_out:reservation.check_out,check_in_time:property.check_in_time,check_out_time:property.check_out_time,room_name:room?.name||'',nights:Math.round((Date.parse(reservation.check_out)-Date.parse(reservation.check_in))/86400000),adults:reservation.adults,children:reservation.children,total:reservation.total,deposit_pct:pct,deposit_amount:depositAmount,balance_amount:Number(reservation.total)-depositAmount,currency:property.currency};const token=agreementToken(),rendered=await legalAgreement(snapshot,token);if(rendered){agreement=(await query<any>("insert into public.agreements(property_id,conversation_id,reservation_id,token,status,snapshot,html,html_sha256) values($1,$2,$3,$4,'sent',$5,$6,$7) returning *",[property.id,conversation.id,reservation.id,token,JSON.stringify(snapshot),rendered.html,rendered.html_sha256])).rows[0];const link=`${process.env.PUBLIC_BASE_URL||'http://localhost:3000'}/a/${token}`;const lang=await guestLanguage(conversation.id);const msg=(((guestQuestions as any)[lang]||guestQuestions.en).agreement).replace('{{agreement_link}}',link);await sendOutbound(conversation,msg,'ai',null);broadcast('agreement.updated',{conversation_id:conversation.id,id:agreement.id,status:'sent',public_url:'/a/'+token,accepted_at:null});}}
+ const agreement=(await query<any>('select * from public.agreements where conversation_id=$1 order by created_at desc limit 1',[conversation.id])).rows[0];
+ // Agreement creation/sending is intentionally staff-controlled in /agreement and /agreement/send.
  return {ready:true,agreement_id:agreement?.id||null};
 }
 export async function sendStaffAttachment(conversation:any,media:any,caption:string){

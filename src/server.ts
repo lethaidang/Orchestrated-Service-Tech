@@ -25,7 +25,7 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
     (req as any).rawBody=body;
     try{done(null,JSON.parse(body as string));}catch(error){done(error as Error,undefined);}
   });
-  await app.register(cors,{origin:true});
+  await app.register(cors,{origin:(origin,cb)=>{if(process.env.NODE_ENV!=='production')return cb(null,true);const allowed=(process.env.ALLOWED_ORIGIN||'').split(',').map(v=>v.trim()).filter(Boolean);cb(null,!allowed.length||allowed.includes(String(origin||'')));}});
   const sourceRoot=path.dirname(fileURLToPath(import.meta.url));
   const publicRoot=path.resolve(sourceRoot,'../public');
   await app.register(stat,{root:publicRoot,prefix:'/public/',decorateReply:false});
