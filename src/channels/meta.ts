@@ -1,51 +1,77 @@
-import {createHmac,timingSafeEqual} from 'node:crypto';
-import {query} from '../db.js';
-import type {ChannelAccount,ChannelAdapter,NormalizedInbound} from './types.js';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import type { ChannelAccount, ChannelAdapter, NormalizedInbound, OutboundResult } from './types.js';
 
-function safeEqualHex(left:string,right:string){try{const a=Buffer.from(left,'hex'),b=Buffer.from(right,'hex');return a.length===b.length&&timingSafeEqual(a,b);}catch{return false;}}
-export function metaSignature(rawBody:string,appSecret:string){return createHmac('sha256',appSecret).update(rawBody,'utf8').digest('hex');}
+export function metaSignature(rawBody: string | Buffer, appSecret: string): string {
+  return createHmac('sha256', appSecret).update(rawBody).digest('hex');
+}
 
 export class MetaAdapter implements ChannelAdapter {
-  readonly channel:'messenger'|'instagram';
-  constructor(channel:'messenger'|'instagram'){this.channel=channel;}
-  async verify(req:any,account:ChannelAccount){
-    const signature=String(req.headers?.['x-hub-signature-256']||'');
-    const match=signature.match(/^sha256=([a-f0-9]{64})$/i);
-    const raw=String(req.rawBody??'');
-    if(!match||!account.app_secret||!raw)return false;
-    return safeEqualHex(metaSignature(raw,account.app_secret),match[1]);
+  constructor(public channel: 'messenger' | 'instagram') {}
+
+  verify(req: any, account: ChannelAccount): boolean {
+    if (!account.app_secret) return false;
+    const header = String(req.headers?.['x-hub-signature-256'] || '');
+    if (!header.startsWith('sha256=')) return false;
+    const raw = req.rawBody ?? (typeof req.body === 'string' ? req.body : JSON.stringify(req.body || {}));
+    const expected = Buffer.from('sha256=' + metaSignature(raw, account.app_secret));
+    const provided = Buffer.from(header);
+    return expected.length === provided.length && timingSafeEqual(expected, provided);
   }
-  parseWebhook(req:any,account:ChannelAccount):NormalizedInbound[]{
-    const body=req.body||{};const out:NormalizedInbound[]=[];
-    if(!['page','instagram'].includes(body.object))return out;
-    for(const entry of body.entry||[]){
-      if(String(entry.id)!==String(account.external_account_id))continue;
-      for(const event of entry.messaging||[]){
-        if(event.message?.is_echo||!event.message)continue;
-        const message=event.message;
-        out.push({propertyId:account.property_id,channel:this.channel,channelAccountId:account.id,externalUserId:String(event.sender?.id||''),externalMessageId:message.mid?String(message.mid):null,text:String(message.text||''),senderName:event.sender?.name||null,avatarUrl:event.sender?.profile_pic||null,attachments:(message.attachments||[]).map((a:any)=>({type:a.type,url:a.payload?.url,payload:a.payload})),replyToExternalId:message.reply_to?.mid||null,createdAt:event.timestamp?new Date(Number(event.timestamp)):undefined});
+
+  parseWebhook(req: any, account: ChannelAccount): NormalizedInbound[] {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
+    const expectedObject = this.channel === 'instagram' ? 'instagram' : 'page';
+    if (body.object && body.object !== expectedObject) return [];
+    const out: NormalizedInbound[] = [];
+    for (const entry of body.entry || []) {
+      if (String(entry.id || '') !== String(account.external_account_id)) continue;
+      for (const m of entry.messaging || []) {
+        const msg = m.message;
+        if (!msg || msg.is_echo) continue;
+        const senderId = String(m.sender?.id || '');
+        if (!senderId) continue;
+        out.push({
+          propertyId: account.property_id,
+          channel: this.channel,
+          channelAccountId: account.id,
+          externalUserId: senderId,
+          externalMessageId: msg.mid ? String(msg.mid) : null,
+          text: String(msg.text || ''),
+          senderName: null,
+          avatarUrl: null,
+          attachments: (msg.attachments || []).map((a: any) => ({ type: a.type, url: a.payload?.url })),
+          createdAt: m.timestamp ? new Date(Number(m.timestamp)) : new Date(),
+        });
       }
     }
-    return out.filter(e=>e.externalUserId);
+    return out;
   }
-  async send(conversation:any,text:string){
-    const account=conversation.channel_account as ChannelAccount|undefined;
-    if(!account?.access_token){console.info(`[MOCK ${this.channel}] -> ${conversation.external_user_id}: ${text}`);return {status:'sent' as const};}
-    const version=process.env.META_GRAPH_VERSION||'v27.0';
-    const host=this.channel==='instagram'&&process.env.INSTAGRAM_API_HOST==='graph.instagram.com'?'https://graph.instagram.com':'https://graph.facebook.com';
-    try{const response=await fetch(`${host}/${version}/${account.external_account_id}/messages?access_token=${encodeURIComponent(account.access_token)}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({recipient:{id:conversation.external_user_id},messaging_type:'RESPONSE',message:{text}})});const data:any=await response.json();if(!response.ok)throw new Error(data.error?.message||`Meta HTTP ${response.status}`);return {status:'sent' as const,externalMessageId:data.message_id};}
-    catch(error:any){return {status:'failed' as const,error:error.message};}
-  }
-  async sendImage(conversation:any,imageUrl:string){const account=conversation.channel_account as ChannelAccount|undefined;if(!account?.access_token){console.info(`[MOCK ${this.channel}] image -> ${conversation.external_user_id}: ${imageUrl}`);return {status:'sent' as const};}const version=process.env.META_GRAPH_VERSION||'v27.0',host=this.channel==='instagram'&&process.env.INSTAGRAM_API_HOST==='graph.instagram.com'?'https://graph.instagram.com':'https://graph.facebook.com';try{const response=await fetch(`${host}/${version}/${account.external_account_id}/messages?access_token=${encodeURIComponent(account.access_token)}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({recipient:{id:conversation.external_user_id},messaging_type:'RESPONSE',message:{attachment:{type:'image',payload:{url:imageUrl,is_reusable:true}}}})});const data:any=await response.json();if(!response.ok)throw new Error(data.error?.message||`Meta HTTP ${response.status}`);return {status:'sent' as const,externalMessageId:data.message_id};}catch(error:any){return {status:'failed' as const,error:error.message};}}
-  async sendAttachment(conversation:any,attachment:{url:string;name:string;mime:string;caption?:string}){const account=conversation.channel_account as ChannelAccount|undefined;if(!account?.access_token){console.info(`[MOCK ${this.channel}] attachment -> ${conversation.external_user_id}: ${attachment.url}`);return {status:'sent' as const};}const version=process.env.META_GRAPH_VERSION||'v27.0',host=this.channel==='instagram'&&process.env.INSTAGRAM_API_HOST==='graph.instagram.com'?'https://graph.instagram.com':'https://graph.facebook.com',type=attachment.mime.startsWith('image/')?'image':attachment.mime.startsWith('audio/')?'audio':'file';try{const response=await fetch(`${host}/${version}/${account.external_account_id}/messages?access_token=${encodeURIComponent(account.access_token)}`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({recipient:{id:conversation.external_user_id},messaging_type:'RESPONSE',message:{...(attachment.caption?{text:attachment.caption}:{}),attachment:{type,payload:{url:attachment.url,is_reusable:true}}}})});const data:any=await response.json();if(!response.ok)throw new Error(data.error?.message||`Meta HTTP ${response.status}`);return {status:'sent' as const,externalMessageId:data.message_id};}catch(error:any){return {status:'failed' as const,error:error.message};}}
-}
 
-export async function verifyMetaHandshake(queryParams:any){
-  if(queryParams['hub.mode']!=='subscribe'||!queryParams['hub.verify_token']||!queryParams['hub.challenge'])return null;
-  const matches=await query<any>(`select id from public.channel_accounts where channel in ('messenger','instagram') and status='active' and verify_token=$1 limit 1`,[String(queryParams['hub.verify_token'])]);
-  return matches.rows.length?String(queryParams['hub.challenge']):null;
-}
-export async function metaAccounts(body:any){
- const objectChannel=body?.object==='instagram'?'instagram':'messenger';const ids=[...new Set((body?.entry||[]).map((e:any)=>String(e.id)))];if(!ids.length)return [];
- return (await query<ChannelAccount>(`select id,property_id,channel,external_account_id,display_name,access_token,app_secret,verify_token,status from public.channel_accounts where channel=$1 and external_account_id=any($2::text[]) and status='active'`,[objectChannel,ids])).rows;
+  async send(conversation: any, text: string): Promise<OutboundResult> {
+    const account = conversation.channel_account as ChannelAccount | undefined;
+    if (!account?.access_token) {
+      return { status: 'sent', externalMessageId: `meta-demo-${randomUUID()}` };
+    }
+    try {
+      const version = process.env.META_GRAPH_VERSION || 'v21.0';
+      const host = this.channel === 'instagram' && process.env.INSTAGRAM_API_HOST
+        ? process.env.INSTAGRAM_API_HOST
+        : 'https://graph.facebook.com';
+      const url = `${host}/${version}/me/messages?access_token=${encodeURIComponent(account.access_token)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          recipient: { id: conversation.external_user_id },
+          message: { text },
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      const json: any = await res.json().catch(() => ({}));
+      if (!res.ok) return { status: 'failed', error: json.error?.message || res.statusText };
+      return { status: 'sent', externalMessageId: json.message_id || null };
+    } catch (e: any) {
+      return { status: 'failed', error: e.message };
+    }
+  }
 }

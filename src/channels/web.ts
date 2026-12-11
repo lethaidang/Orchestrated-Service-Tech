@@ -1,7 +1,18 @@
-import type {ChannelAdapter,ChannelName} from './types.js';
+import { randomUUID } from 'node:crypto';
+import type { ChannelAccount, ChannelAdapter, ChannelName, NormalizedInbound, OutboundResult } from './types.js';
+
 export class WebAdapter implements ChannelAdapter {
- constructor(readonly channel:ChannelName='web'){}
- parseWebhook(){return [];}
- verify(){return true;}
- async send(conversation:any,text:string){console.info(`[MOCK ${this.channel}] -> ${conversation.external_user_id}: ${text}`);return {status:'sent' as const};}
+  constructor(public channel: ChannelName = 'web') {}
+
+  verify(_req: any, _account: ChannelAccount): boolean {
+    return true;
+  }
+
+  parseWebhook(_req: any, _account: ChannelAccount): NormalizedInbound[] {
+    return [];
+  }
+
+  async send(_conversation: any, _text: string): Promise<OutboundResult> {
+    return { status: 'sent', externalMessageId: `${this.channel}-${randomUUID()}` };
+  }
 }

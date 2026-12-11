@@ -1,80 +1,199 @@
-// Đọc cả đoạn chat theo ngữ cảnh để lấy thông tin khách cho bảng "Tích hợp ChatOST":
-// họ tên, SĐT, quốc tịch, giấy tờ, ngày nhận/trả phòng, số người, loại phòng.
-// Câu trả lời ngắn được hiểu theo câu hỏi ngay trước nó (vd. hỏi họ tên → "Nguyễn Thị Lan").
-// Thông tin nói sau ghi đè thông tin nói trước (khách đổi ý / sửa lại).
-import {findPhone} from './profile.js';
+import { extractProfile, findPhone } from './profile.js';
 
-export const fold=(s:any)=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase();
+export type Turn = {
+  role: string;
+  content: string;
+  tool_name?: string;
+  tool_payload?: any;
+};
 
-// Dấu hiệu trong câu AI/lễ tân đã nói, dùng để biết cuộc trò chuyện đang ở bước nào.
-export const MARK={offer:/có muốn em đặt (xe đón|dịch vụ này)|would you like me to book (the pickup|this service)/i,pickupAsk:/giờ hạ cánh|landing time/i,pickupNoted:/lễ tân bên em sẽ xác nhận xe|will confirm the car/i,askName:/họ (và )?tên|full name|your name/i,askPhone:/số điện thoại|phone number/i,askCountry:/quốc tịch|người Việt Nam hay|nationality/i,bookingDone:/sẽ gửi mã QR đặt cọc|send you the deposit QR/i,askDates:/ngày (nào|ở|nhận)|mấy người|bao nhiêu (người|khách)|which dates|how many guests/i,roomList:/ưng phòng nào|chọn phòng|bên em còn|which room would you like/i};
+export type Room = {
+  room_type_id?: string;
+  id?: string;
+  name: string;
+  description?: string;
+  max_adults?: number;
+  base_price?: number;
+  tags?: string[];
+  pets_allowed?: boolean;
+  total_price?: number;
+};
 
-export type Turn={role:string;content:string;tool_name?:string|null;tool_payload?:any};
-export type Room={room_type_id:string;name:string;description?:string;max_adults:number;total_price?:number;nights?:number;tags?:string[];base_price?:number;pets_allowed?:boolean};
-export type Extracted={full_name?:string;phone?:string;country?:string;id_type?:'cccd'|'passport';check_in_date?:string;check_out_date?:string;adults?:number;room_type_id?:string};
+export const fold = (s: any) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase();
 
-// Phòng khách đang nhắc tới (theo tên hoặc đặc điểm như "đôi", "gia đình", "bungalow", "bồn tắm").
-// Khách gõ có dấu thì so khớp CÓ dấu, để "đổi ngày" / "view đồi" không bị hiểu nhầm thành "phòng đôi";
-// khách gõ không dấu thì mới so khớp bỏ dấu.
-export function matchRoom(rooms:Room[],text:string){
- const marked=/[à-ỹđ]/i.test(String(text||'')),norm=(s:any)=>marked?String(s||'').normalize('NFC').toLowerCase():fold(s);
- const q=norm(text),stop=new Set(['phong','phòng','co','có','va','và','cho','view']);let best:Room|undefined,score=0;
- const hasWord=(w:string)=>new RegExp(`(?<![\\p{L}0-9])${w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\p{L}0-9])`,'u').test(q);
- for(const r of rooms){const words=[...new Set([...(norm(r.name).match(/[\p{L}0-9]+/gu)||[]),...(r.tags||[]).flatMap(t=>norm(t).match(/[\p{L}0-9]+/gu)||[])])].filter(w=>!stop.has(w)&&w.length>=3||w==='doi'||w==='đôi');
-  const phrases=[norm(r.name),...(r.tags||[]).map(norm)];const s=phrases.filter(p=>p&&q.includes(p)).length*3+words.filter(hasWord).length;if(s>score){score=s;best=r;}}
- return score>0?best:undefined;
+export const MARK = {
+  offer: /có muốn em đặt trước|có muốn đặt kèm|would you like me to (?:pre-?order|add)/i,
+  pickupAsk: /mấy giờ|khung giờ nào|what time/i,
+  pickupNoted: /xác nhận món|confirm the pre-?order/i,
+  bookingDone: /gửi mã QR đặt cọc|send you the deposit QR|xác nhận giữ bàn/i,
+  askName: /họ (?:và )?tên|tên (?:người|anh\/chị|khách)|full name|under what name/i,
+  askPhone: /số điện thoại|phone number/i,
+  askCountry: /ghi chú|yêu cầu đặc biệt|dị ứng|special requests|dietary/i,
+  askDates: /ngày (?:nào|dùng bữa)|khung giờ|which date|what date/i,
+};
+
+export const COUNTRY_CODES = (
+  'VN US GB FR DE JP KR CN TW HK SG TH MY ID PH KH LA MM AU NZ CA IN RU IT ES NL BE CH AT SE NO DK FI IE PT PL CZ HU GR TR IL AE SA QA EG ZA NG KE MA BR AR CL CO PE MX UA RO BG HR RS SK SI LT LV EE IS LU MT CY BD PK LK NP MN KZ UZ BN TL MO'
+).split(' ');
+
+const NON_NAME_REPLY =
+  /\b(?:dat ban|ban|khu vuc|phong vip|san vuon|trong nha|quay bar|menu|thuc don|gia|khong|vang|ok|oke|okay|duoc|cam on|thank|xin chao|chao|hello|hi|hoi|cho minh|muon|bao nhieu|sinh nhat|ky niem|an chay|di ung|ghe tre em|ruou vang|steak|hai san|coc|dia chi|gio mo cua|gui xe|dau xe)\b/i;
+
+export function inferDiningTime(text: string): string | undefined {
+  const raw = String(text || '');
+  const f = fold(raw);
+
+  // Explicit HH:MM or HHhMM or HHgMM or HHh
+  const m1 = f.match(/(?<!\d)(\d{1,2})\s*(?::|h|g)\s*(\d{2})?\s*(am|pm|sang|trua|chieu|toi)?\b/);
+  if (m1) {
+    let h = Number(m1[1]);
+    const min = m1[2] ? Number(m1[2]) : 0;
+    const suffix = m1[3] || '';
+    if (min >= 0 && min <= 59 && h >= 1 && h <= 23) {
+      if ((suffix === 'pm' || suffix === 'chieu' || suffix === 'toi') && h < 12) h += 12;
+      if (!suffix && h >= 1 && h <= 9 && /toi|chieu|dinner|evening/.test(f)) h += 12;
+      if (h >= 9 && h <= 23) {
+        return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+      }
+    }
+  }
+
+  // Vietnamese "6 rưỡi tối", "7 rưỡi"
+  const m2 = f.match(/(?<!\d)(\d{1,2})\s*(?:gio\s*)?ruoi\s*(trua|chieu|toi)?/);
+  if (m2) {
+    let h = Number(m2[1]);
+    const suffix = m2[2] || '';
+    if (h >= 1 && h <= 22) {
+      if ((suffix === 'chieu' || suffix === 'toi' || (!suffix && h <= 9)) && h < 12) h += 12;
+      if (h >= 9 && h <= 22) return `${String(h).padStart(2, '0')}:30`;
+    }
+  }
+
+  return undefined;
 }
 
-// Quốc tịch → mã 2 chữ (danh sách giống ô "Quốc gia" trong bảng).
-export const COUNTRY_CODES='VN US GB FR DE JP KR CN TW HK SG TH MY ID PH KH LA MM AU NZ CA IN RU IT ES NL BE CH AT SE NO DK FI IE PT PL CZ HU GR TR IL AE SA QA EG ZA NG KE MA BR AR CL CO PE MX UA RO BG HR RS SK SI LT LV EE IS LU MT CY BD PK LK NP MN KZ UZ BN TL MO'.split(' ');
-const ALIASES:[string,string][]=[['viet nam','VN'],['vietnam','VN'],['viet','VN'],['vn','VN'],['vietnamese','VN'],['my','US'],['hoa ky','US'],['usa','US'],['american','US'],['anh quoc','GB'],['vuong quoc anh','GB'],['uk','GB'],['british','GB'],['english','GB'],['phap','FR'],['french','FR'],['duc','DE'],['german','DE'],['nhat','JP'],['nhat ban','JP'],['japanese','JP'],['han','KR'],['han quoc','KR'],['korean','KR'],['trung quoc','CN'],['trung','CN'],['chinese','CN'],['dai loan','TW'],['taiwanese','TW'],['hong kong','HK'],['singapore','SG'],['singaporean','SG'],['thai','TH'],['thai lan','TH'],['malaysia','MY'],['malaysian','MY'],['indonesia','ID'],['indonesian','ID'],['philippines','PH'],['filipino','PH'],['campuchia','KH'],['cambodian','KH'],['lao','LA'],['laos','LA'],['uc','AU'],['australia','AU'],['australian','AU'],['new zealand','NZ'],['canada','CA'],['canadian','CA'],['an do','IN'],['indian','IN'],['nga','RU'],['russian','RU'],['y','IT'],['italian','IT'],['tay ban nha','ES'],['spanish','ES'],['ha lan','NL'],['dutch','NL'],['thuy si','CH'],['thuy dien','SE'],['ba lan','PL'],['israel','IL'],['brazil','BR'],['mexico','MX']];
-const nameIndex=(()=>{const m=new Map<string,string>();for(const lang of ['vi','en'])try{const dn=new Intl.DisplayNames([lang],{type:'region'});for(const c of COUNTRY_CODES){const n=dn.of(c);if(n)m.set(fold(n),c);}}catch{}for(const [a,c] of ALIASES)m.set(a,c);return m;})();
-// alone=true: câu trả lời ngay sau câu hỏi quốc tịch, nên cả câu chính là quốc tịch.
-export function findCountry(text:string,alone=false){
- const f=fold(text).replace(/[^a-z\s]/g,' ').replace(/\s+/g,' ').trim();
- const keys=[...nameIndex.keys()].sort((a,b)=>b.length-a.length);
- const ctxRe=(k:string)=>new RegExp(`(?:\\bnguoi|\\bquoc tich|\\bden tu|\\btu|\\bfrom|\\bnationality(?: is)?|\\bi am|\\bim|\\bi m)\\s+${k}\\b|\\b${k}\\s+(?:citizen|passport|national)\\b`);
- for(const k of keys){if(k.length<2&&!alone)continue;if(alone?new RegExp(`(^|\\s)${k}(\\s|$)`).test(f):ctxRe(k).test(f)||(k.length>=6&&new RegExp(`\\b${k}\\b`).test(f)&&/(viet nam|vietnam|vietnamese|american|british|french|german|japanese|korean|chinese|australian|canadian|singaporean)/.test(k)))return nameIndex.get(k);}
- return undefined;
+export function extractSpecialRequests(text: string): string | undefined {
+  const f = fold(text);
+  const notes: string[] = [];
+  if (/sinh nhat|birthday/.test(f)) notes.push('Tiệc sinh nhật');
+  if (/ky niem|anniversary|cau hon|hen ho/.test(f)) notes.push('Kỷ niệm / Hẹn hò');
+  if (/trang tri|decor|hoa|nen/.test(f)) notes.push('Trang trí bàn');
+  if (/an chay|mon chay|vegetarian|vegan/.test(f)) notes.push('Có món chay');
+  if (/di ung|allergy|khong an duoc/.test(f)) notes.push('Lưu ý dị ứng thực phẩm');
+  if (/ghe tre em|tre em|em be|baby chair|high chair|kids/.test(f)) notes.push('Cần ghế trẻ em');
+  if (/cua so|window/.test(f)) notes.push('Ưu tiên gần cửa sổ');
+  if (/yen tinh|quiet/.test(f)) notes.push('Góc yên tĩnh');
+  if (/banh kem|cake/.test(f)) notes.push('Mang bánh kem');
+  if (/ruou vang|wine|corkage/.test(f)) notes.push('Dùng rượu vang');
+  if (!notes.length) return undefined;
+  return notes.join(', ');
 }
 
-// So khớp CÓ dấu, để không loại nhầm tên thật như "Phong", "Việt", "Tuấn Anh", "Nhật Minh".
-const w=(words:string)=>new RegExp(`(?<![\\p{L}])(?:${words})(?![\\p{L}])`,'iu');
-const NAME_STOP=w('người|khách|đang|muốn|cần|hỏi|đặt|phòng|giờ|ngày|đêm|ở|đi|từ|đến|homestay|cảm ơn|ok|oke|okay|vâng|được|không|có|gì|nào|mấy|bao|sao|đâu|thế|giá|thuê|xe|sân bay|chuyến|bay|booking|room|yes|no|thanks');
-function cleanName(raw:string){
- let s=raw.replace(/\+?\d[\d\s().-]{7,}\d/g,' ').replace(/[,.;:!?()"“”]/g,' ').replace(/\s+/g,' ').trim();
- s=s.replace(/^(?:dạ|vâng|à|ừ)\s+/iu,'').replace(/^(?:họ\s+(?:và\s+)?tên|tên)(?:\s+(?:mình|tôi|em|của mình|của tôi))?\s*(?:là\s+)?/iu,'').replace(/^(?:mình|tôi|em|anh|chị)\s+(?:tên\s+)?(?:là\s+)?(?=\p{L})/iu,'').replace(/\s+(?:ạ|nhé|nha|nhá|á)$/iu,'').replace(/\s+(?:sđt|sdt|số điện thoại|điện thoại|số)$/iu,'').trim();
- if(!/^[\p{L}\s'-]{2,50}$/u.test(s)||s.split(' ').length>6)return undefined;
- if(NAME_STOP.test(s))return undefined;
- return s.replace(/(^|[\s-])(\p{L})/gu,(_,a,c)=>a+c.toUpperCase());
+function extractBareName(text: string, rooms: Room[]): string | undefined {
+  let cleaned = String(text || '').replace(/\+?\d[\d\s().-]{6,}\d/g, ' ').trim();
+  cleaned = cleaned
+    .replace(/^(?:tên|họ tên|em|mình|tôi|name)\s*(?:là|:)?\s+/iu, '')
+    .replace(/^[\s,.!?;:\-]+|[\s,.!?;:\-]+$/g, '')
+    .trim();
+  if (!cleaned || cleaned.length < 4 || cleaned.length > 60) return undefined;
+  if (/[?\d@/\\]/.test(cleaned)) return undefined;
+  if (matchRoom(rooms, cleaned)) return undefined;
+  if (NON_NAME_REPLY.test(fold(cleaned))) return undefined;
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > 5) return undefined;
+  if (!words.every((w) => /^[\p{L}'.-]+$/u.test(w))) return undefined;
+  return cleaned;
 }
-function explicitName(text:string){
- const m=text.match(/(?:họ\s+(?:và\s+)?tên(?:\s+(?:mình|tôi|em|của mình|của tôi))?\s*(?:là|:)?|tên\s+(?:mình|tôi|em|anh|chị)\s+(?:là\s+)?|(?:mình|tôi|em|anh|chị)\s+tên\s+(?:là\s+)?|(?:mình|tôi|em)\s+là\s+|my name is|i['’]m|this is)\s*([\p{L}][\p{L}\s.'-]{1,60})/iu);
- if(!m)return undefined;
- const cut=m[1].split(/[,.!?\d]|\s(?:sđt|sdt|số|điện thoại|phone|và|nhé|nha|ạ|đến|người|ở|từ)(?![\p{L}])/iu)[0];
- return cleanName(cut);
-}
-const people=(s:string)=>{const m=s.match(/(\d+)\s*(?:người lớn|người|nguoi|khách|khach|ng\b|pax|adults?|guests?|people|persons?)/i);const n=m?Number(m[1]):NaN;return n>=1&&n<=20?n:undefined;};
 
-export function extractFromChat(history:Turn[],rooms:Room[],inferDates:(t:string)=>{check_in:string;check_out:string}|undefined):Extracted{
- const out:Extracted={};let lastAi='';
- for(const t of history){
-  if(t.role==='tool'&&t.tool_name==='check_available_rooms'&&t.tool_payload?.arguments){const a=t.tool_payload.arguments;if(/^\d{4}-\d{2}-\d{2}$/.test(a.check_in)&&/^\d{4}-\d{2}-\d{2}$/.test(a.check_out)){out.check_in_date=a.check_in;out.check_out_date=a.check_out;}continue;}
-  if(t.role==='ai'||t.role==='staff'){lastAi=t.content;continue;}
-  if(t.role!=='guest')continue;
-  const text=t.content,f=fold(text);
-  // Họ tên: câu nói rõ ("tên mình là…") hoặc câu trả lời ngay sau khi được hỏi họ tên.
-  const named=explicitName(text)||(MARK.askName.test(lastAi)&&!/[?]/.test(text)?cleanName(text):undefined);if(named)out.full_name=named;
-  const phone=findPhone(text);if(phone)out.phone=phone;
-  const country=findCountry(text,MARK.askCountry.test(lastAi)&&text.length<40);if(country)out.country=country;
-  if(/căn cước|cccd|cmnd|chứng minh/i.test(text))out.id_type='cccd';else if(/hộ chiếu|passport/i.test(text))out.id_type='passport';
-  // Ngày ở: bỏ qua ngày giờ chuyến bay khi đang hỏi giờ hạ cánh.
-  if(!(MARK.pickupAsk.test(lastAi)&&!MARK.pickupNoted.test(lastAi))){const d=inferDates(text);if(d){out.check_in_date=d.check_in;out.check_out_date=d.check_out;}}
-  const n=people(text);if(n)out.adults=n;
-  // Loại phòng: chỉ khi khách chọn/đặt, hoặc trả lời ngay sau danh sách phòng.
-  if(rooms.length&&(/\b(lay|chon|dat|chot|ung|book|giu|thich|lấy)\b/.test(f)||MARK.roomList.test(lastAi))){const r=matchRoom(rooms,text);if(r)out.room_type_id=r.room_type_id;}
- }
- if(out.country&&!out.id_type)out.id_type=out.country==='VN'?'cccd':'passport';
- if(out.check_in_date&&out.check_out_date&&out.check_out_date<=out.check_in_date)delete out.check_out_date;
- return out;
+export function matchRoom(rooms: Room[], text: string): Room | undefined {
+  const q = fold(text);
+  if (!q.trim() || !rooms?.length) return undefined;
+  for (const r of rooms) {
+    const rn = fold(r.name);
+    if (rn && q.includes(rn)) return r;
+  }
+  const tokens = new Set(q.match(/[a-z0-9]+/g) || []);
+  const stopWords = new Set(['ban', 'phong', 'khu', 'vuc', 'table', 'room', 'zone', 'chinh', 'nha']);
+  let best: { room: Room; score: number } | undefined;
+  for (const r of rooms) {
+    const words = (fold(r.name).match(/[a-z0-9]{2,}/g) || []).filter((w) => !stopWords.has(w));
+    const tags = (r.tags || []).flatMap((t) => fold(t).match(/[a-z0-9]{2,}/g) || []);
+    let score = 0;
+    for (const w of words) if (tokens.has(w)) score += 2;
+    for (const t of tags) if (tokens.has(t)) score += 1;
+    // Specific phrase boosts
+    if (/trong nha|sanh chinh|may lanh|indoor/.test(q) && /trong nha/.test(fold(r.name))) score += 4;
+    if (/san vuon|ngoai troi|garden|outdoor/.test(q) && /san vuon/.test(fold(r.name))) score += 4;
+    if (/quay bar|chef|steak|bar/.test(q) && /bar/.test(fold(r.name))) score += 4;
+    if (/\bvip\b|rieng tu|private|tiec/.test(q) && /\bvip\b/.test(fold(r.name))) score += 4;
+    if (score > (best?.score ?? 0)) best = { room: r, score };
+  }
+  return best && best.score >= 2 ? best.room : undefined;
+}
+
+export function extractFromChat(
+  history: Turn[],
+  rooms: Room[],
+  inferDatesFn?: (text: string) => { check_in: string; check_out: string } | undefined
+) {
+  const out: any = {};
+  const specialSet = new Set<string>();
+  let prevOut = '';
+  for (const turn of history || []) {
+    if (turn.tool_name === 'check_available_rooms' && turn.tool_payload?.arguments) {
+      const a = turn.tool_payload.arguments;
+      if (a.check_in) out.check_in_date = a.check_in;
+      if (a.check_out) out.check_out_date = a.check_out;
+      if (a.adults) out.adults = Number(a.adults);
+      if (a.dining_time) out.dining_time = a.dining_time;
+      continue;
+    }
+    if (turn.role === 'ai' || turn.role === 'staff') {
+      prevOut = String(turn.content || '');
+      continue;
+    }
+    if (turn.role !== 'guest') continue;
+    const text = String(turn.content || '');
+    const p = extractProfile(text);
+    if (p.full_name) out.full_name = p.full_name;
+    else if (MARK.askName.test(prevOut)) {
+      const bareName = extractBareName(text, rooms);
+      if (bareName) out.full_name = bareName;
+    }
+    if (p.phone) out.phone = p.phone;
+    else {
+      const ph = findPhone(text);
+      if (ph) out.phone = ph;
+    }
+
+    const peopleMatch = text.match(/(\d+)\s*(?:người lớn|người|nguoi|khách|khach|ng\b|pax|adults?|guests?|people|persons?)/i);
+    if (peopleMatch) {
+      const n = Number(peopleMatch[1]);
+      if (n >= 1 && n <= 30) out.adults = n;
+    }
+    if (inferDatesFn) {
+      const d = inferDatesFn(text);
+      if (d) {
+        out.check_in_date = d.check_in;
+        out.check_out_date = d.check_out;
+      }
+    }
+    const tm = inferDiningTime(text);
+    if (tm) out.dining_time = tm;
+
+    const req = extractSpecialRequests(text);
+    if (req) {
+      for (const item of req.split(', ')) specialSet.add(item);
+    }
+
+    const rm = matchRoom(rooms, text);
+    if (rm) out.room_type_id = rm.room_type_id || rm.id;
+  }
+  if (specialSet.size) out.special_requests = [...specialSet].join(', ');
+  return out;
 }

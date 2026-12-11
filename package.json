@@ -1,33 +1,27 @@
 {
-  "name": "hostia-phase1",
+  "name": "hostia-chatost",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build:widget": "vite build",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0",
-    "@electric-sql/pglite": "^0.3.14",
-    "@fastify/cors": "^10.0.2",
-    "@fastify/static": "^8.2.0",
-    "@google/genai": "^3.6.1",
-    "@payos/node": "^2.0.0",
-    "fastify": "^5.2.1",
-    "openai": "^7.65.0",
-    "pg": "^8.13.3",
-    "qrcode": "^1.5.4"
-  },
-  "devDependencies": {
-    "@types/node": "^22.13.4",
-    "@types/pg": "^8.11.11",
-    "@types/qrcode": "^1.5.5",
-    "tsx": "^4.19.3",
-    "typescript": "^5.7.3",
-    "vite": "^6.1.0",
-    "vitest": "^3.0.5"
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@electric-sql/pglite": "^0.6.1",
+    "@fastify/static": "^11.0.0",
+    "@google/genai": "^3.7.0",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "fastify": "^5.12.8",
+    "openai": "^7.71.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

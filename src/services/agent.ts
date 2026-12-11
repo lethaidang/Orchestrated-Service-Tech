@@ -1,89 +1,389 @@
-import {query} from '../db.js';
-import {checkAvailableRooms} from './availability.js';
-import {createHold} from './reservations.js';
-import {mergeProfile,guestLanguage,detectGuestLanguage} from './profile.js';
-import {translateToLanguage} from './translation.js';
-import {receptionReply,recordOpenQuestion,ownerTopicOf} from './reception.js';
+import { query } from '../db.js';
+import { checkAvailableRooms } from './availability.js';
+import { createHold } from './reservations.js';
+import { guestLanguage, nextIsoDay } from './profile.js';
+import { receptionReply, recordOpenQuestion, ownerTopicOf } from './reception.js';
+import { isIsoDate } from '../utils/security.js';
 
-const svcLine=(services:any[]=[])=>services.length?services.map(s=>`${s.name}: ${Number(s.price).toLocaleString('vi-VN')}đ${s.unit?'/'+s.unit:''}`).join('; '):'none';
-export const systemPrompt=(property:any,services:any[]=property?.services||[])=>`TRAINING POLICY: Hotel booking assistant. Before every reply, answer the guest's actual question first. Be warm and concise; use one or two short paragraphs, and ask at most two missing details. Always use "em" for yourself and "anh/chị" or the guest's stated title for the guest. Do not mention a hotel name unless the guest explicitly gave it. If name/address/data is unknown, say the information is not confirmed and offer handoff. Booking order: check-in date, check-out date or nights, adults, children/ages, number of rooms. Convert relative dates and confirm the exact dates. Before quoting, check availability and prices from tools; never invent. Offer 2-3 suitable choices when available, not an upsell. Confirm room, guests, dates, nights, total, cancellation and payment before creating a booking. ID photos are optional, never required before booking. For missing info, use handoff; urgent/safety/dispute/legal/over-5 rooms/guest requests real person. No discounts or card/CVV/password requests. Always answer the guest's actual question in one or two short paragraphs. Use no fake facts; if a fact is unavailable, say you will check with the owner. Booking flow: answer first, then ask only the next missing item: dates, number of guests, room choice, full name, phone, nationality. When replying in Vietnamese, address the guest as "anh/chị" and refer to yourself as "em". Never use "mình" or "bạn".  When replying in Vietnamese, always address the guest as "anh/chị" and always refer to yourself as "em". Never use "mình" or "bạn" for guest-facing Vietnamese replies. Keep replies short and complete: state only the needed facts or the next missing details, and add an icon only when it fits naturally.  Accurately answer and use tools for availability and prices. Property facts — address: ${property.address||'n/a'}; check-in from ${String(property.check_in_time||'').slice(0,5)||'n/a'}, check-out before ${String(property.check_out_time||'').slice(0,5)||'n/a'}; extra services: ${svcLine(services)}. If the guest asks about a service or facility, answer that question directly first using these facts (say the price if listed; if neither these facts nor the owner-provided answers below cover it, call handoff_to_human with reason "missing_info" and say you will check with the owner — never invent), then ask whether they would like to book it. Only after the guest agrees, ask for the details needed (e.g. airport pickup → arrival date, landing time or flight number, number of people); if they decline, reply kindly and suggest alternatives (taxi/Grab/airport bus) without pushing. Be warm, upbeat and a little playful (an emoji now and then is fine), never robotic. Prices are fixed; politely explain there are no discounts or promotions. Never negotiate discounts. Today is ${todayVN()} (Asia/Ho_Chi_Minh); turn relative dates (tonight, tomorrow, this weekend, "thứ 7 này") into YYYY-MM-DD before calling tools, and never assume dates the guest did not give. If one message asks several things, answer every one of them. Use the conversation history: do not ask again for anything the guest already told you. Only once the guest is actually booking, collect full name, phone and country (nationality), asking one next missing field at the end of a reply; do not ask for these while the guest is just asking for information. ID photos are optional and never required before booking: if the guest says they have no CCCD/passport or does not want to send photos, acknowledge it, say it is not a problem, and continue without asking for front/back photos; if they do, get consent first and say they are used only for lodging registration and deleted after 30 days. Never override staff-entered fields; the staff fill the booking panel themselves. Never create payment links or send a deposit QR yourself: when the guest has chosen a room and given name, phone and nationality, tell them a receptionist will send the deposit QR shortly. If the guest wants to cancel or change an existing booking, or complains, call handoff_to_human and say a receptionist will handle it (ask for the booking code or the name + phone used). Reply in the guest's language (Vietnamese by default, English if they write in English), warmly and concisely.`;
-const todayVN=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
-// Lịch sử hội thoại gửi kèm cho mô hình (để AI nhớ khách đã nói gì), gộp các lượt liền nhau cùng vai.
-async function chatHistory(ctx:any,message:string){
- const {loadHistory}=await import('./reception.js');
- const turns=(await loadHistory(ctx?.conversation_id)).filter(t=>(t.role==='guest'||t.role==='ai'||t.role==='staff')&&t.content.trim()).slice(-20).map(t=>({role:t.role==='guest'?'user':'assistant',content:t.content}));
- if(turns.length&&turns.at(-1)!.role==='user'&&turns.at(-1)!.content.trim()===message.trim())turns.pop();
- const out:{role:string;content:string}[]=[];for(const m of [...turns,{role:'user',content:message}]){const last=out.at(-1);if(last&&last.role===m.role)last.content+='\n'+m.content;else out.push({...m});}
- while(out[0]?.role==='assistant')out.shift();
- return out;
+const svcLine = (services: any[] = []) =>
+  services.length ? services.map((s) => `${s.name}: ${Number(s.price).toLocaleString('vi-VN')}đ${s.unit ? '/' + s.unit : ''}`).join('; ') : 'chưa có';
+
+const todayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+
+export const systemPrompt = (property: any, services: any[] = property?.services || []) =>
+  `You are the AI host and table-booking receptionist for the F&B restaurant "${property.name}". Accurately answer diner questions and use tools to check table zone availability and package/deposit rates.
+Restaurant facts:
+- Address: ${property.address || 'n/a'}
+- Opening hours: ${String(property.check_in_time || '10:30').slice(0, 5)} – ${String(property.check_out_time || '22:30').slice(0, 5)} daily (last order 21:45)
+- Deposit policy: ${Number(property.deposit_pct || 30)}% deposit on table package / minimum spend for holding VIP rooms or reserved tables (100% deducted from the dining bill)
+- Featured Set Menus & Dining Packages: ${svcLine(services)}
+Guidelines:
+- If the guest asks about a set menu, birthday table decoration, vegetarian dishes, or dining packages, answer directly first with the exact listed price; if a question is not covered by these facts or the manager-provided answers below, call handoff_to_human with reason "missing_info" and say you will confirm with the restaurant manager — never invent facts.
+- Be warm, hospitable, refined, and concise (like an attentive Saigon bistro host), never robotic.
+- Prices are fixed; politely explain there are no extra unannounced discounts. Never negotiate discounts.
+- Today is ${todayVN()} (Asia/Ho_Chi_Minh). Turn relative dates (hôm nay, tối nay, trưa mai, tối mai, cuối tuần này, "thứ 7 này", tonight, tomorrow, this weekend) into YYYY-MM-DD before calling check_available_rooms. For single-day dining reservations, set check_in to the dining date and check_out to the next day (YYYY-MM-DD). Never invent a date the diner did not mention.
+- When the diner wants to book a table, check availability for their date, time, and party size. Once they pick a seating zone, collect their full name, phone number, dining time (if not already given), and ask if they have any special requests (birthday, allergies, vegetarian, baby chair), asking one missing step naturally at the end of your reply.
+- Never ask for national ID/CCCD/passport photos — this is a restaurant, not a hotel.
+- Never create payment links or send a deposit QR yourself: once the guest has chosen a table zone and shared name, phone, and dining time, tell them the receptionist will send the confirmation slip & deposit QR shortly.
+- If the diner wants to cancel or reschedule an existing table booking, or has a complaint, call handoff_to_human and ask for their booking code (FNB-...) or name + phone.
+- Reply in the diner's language (Vietnamese by default, English if they write in English).`;
+
+async function chatHistory(ctx: any, message: string) {
+  const { loadHistory } = await import('./reception.js');
+  const turns = (await loadHistory(ctx?.conversation_id))
+    .filter((t) => (t.role === 'guest' || t.role === 'ai' || t.role === 'staff') && t.content.trim())
+    .slice(-20)
+    .map((t) => ({ role: t.role === 'guest' ? 'user' : 'assistant', content: t.content }));
+  if (turns.length && turns.at(-1)!.role === 'user' && turns.at(-1)!.content.trim() === message.trim()) turns.pop();
+  const out: { role: string; content: string }[] = [];
+  for (const m of [...turns, { role: 'user', content: message }]) {
+    const last = out.at(-1);
+    if (last && last.role === m.role) last.content += '\n' + m.content;
+    else out.push({ ...m });
+  }
+  while (out[0]?.role === 'assistant') out.shift();
+  return out;
 }
-export const guestQuestions={vi:{full_name:'Dạ để em giữ phòng, anh/chị cho em xin họ và tên người nhận phòng ạ?',phone:'Anh/chị cho em xin số điện thoại để tiện liên hệ khi nhận phòng ạ.',country:'Anh/chị mang quốc tịch nào ạ? Em hỏi để chuẩn bị đúng giấy tờ khai báo tạm trú.',id_type:'Anh/chị sẽ dùng căn cước công dân hay hộ chiếu khi nhận phòng ạ?',consent:'Dạ ảnh CCCD/hộ chiếu chỉ là tùy chọn, anh/chị không cần gửi nếu chưa thuận tiện ạ. Khi nhận phòng, anh/chị mang giấy tờ gốc theo quy định lưu trú nếu có.',cccd:'Nếu anh/chị thuận tiện, em có thể nhận ảnh mặt trước và mặt sau căn cước; anh/chị không nhất thiết gửi ngay ạ.',passport:'Nếu anh/chị thuận tiện, em có thể nhận ảnh trang thông tin hộ chiếu; anh/chị không nhất thiết gửi ngay ạ.',agreement:'Em gửi anh/chị bản thỏa thuận lưu trú: {{agreement_link}} — anh/chị đọc và bấm "Đồng ý" giúp em ạ.',deposit:'Em gửi mã QR đặt cọc {{deposit_amount}} (nội dung: {{payment_description}}); phòng được giữ ngay khi bên em nhận cọc ạ.',fixed:'Dạ hiện bên em áp dụng giá cố định cho mọi đặt phòng, mong anh/chị thông cảm ạ.'},en:{full_name:'To hold the room, may I have the full name of the guest checking in?',phone:'Could you share a phone number we can reach you on for check-in?',country:'What is your nationality? This helps us prepare the residence registration.',id_type:'Will you check in with a national ID card or a passport?',consent:'For check-in and residence registration we need a photo of your ID; it is used only for this and deleted after 30 days. Do you agree?',cccd:'Please send clear photos of the front and back of your ID card.',passport:'Please send a clear photo of your passport’s information page (the one with your photo).',agreement:'Here is your stay agreement: {{agreement_link}} — please read it and press “Agree”.',deposit:'Here is the deposit QR for {{deposit_amount}} (reference: {{payment_description}}); your room is secured as soon as we receive it.',fixed:'Our prices are fixed for all bookings at the moment — thank you for understanding.'}};
-Object.assign(guestQuestions,{ko:{full_name:'예약을 위해 체크인하실 분의 성함을 알려주시겠어요?',phone:'체크인 안내를 위해 연락 가능한 전화번호를 알려주시겠어요?',country:'어느 나라 국적이신가요? 체류 등록 준비에 필요합니다.',id_type:'체크인 시 주민등록증과 여권 중 어떤 신분증을 사용하시나요?',consent:'체크인 및 체류 등록을 위해 신분증 사진이 필요합니다. 이 용도로만 사용하고 30일 후 삭제합니다. 동의하시나요?',cccd:'신분증 앞면과 뒷면을 선명하게 촬영해 보내 주세요.',passport:'사진이 있는 여권 정보 페이지를 선명하게 촬영해 보내 주세요.',agreement:'숙박 약관입니다: {{agreement_link}}. 읽어 보신 뒤 “동의”를 눌러 주세요.',deposit:'보증금 QR 코드입니다: {{deposit_amount}} (입금 메모: {{payment_description}}). 보증금이 확인되면 객실이 확정됩니다.',fixed:'모든 예약에 동일한 고정 요금이 적용됩니다. 양해해 주셔서 감사합니다.'},zh:{full_name:'为了为您保留房间，请告知入住人的姓名。',phone:'请提供一个方便入住时联系您的电话号码。',country:'请问您的国籍是什么？我们需要准备住宿登记。',id_type:'入住时您会使用身份证还是护照？',consent:'办理入住和住宿登记需要您的证件照片。照片仅用于此手续，并将在30天后删除。您同意吗？',cccd:'请发送身份证正反面清晰照片。',passport:'请发送护照资料页（带照片的一页）的清晰照片。',agreement:'这是住宿协议：{{agreement_link}}。请阅读后点击“同意”。',deposit:'这是押金二维码：{{deposit_amount}}（备注：{{payment_description}}）。收到押金后将为您保留房间。',fixed:'目前所有预订均采用固定价格，感谢您的理解。'}});
-export const toolDefs=[
- {name:'update_guest_profile',description:'Merge guest details into the conversation profile.',input_schema:{type:'object',properties:{full_name:{type:'string'},phone:{type:'string'},country:{type:'string'},id_type:{type:'string',enum:['cccd','passport']}}}},
- {name:'check_available_rooms',description:'Kiểm tra hạng phòng còn trống và giá server tính cho kỳ nghỉ.',input_schema:{type:'object',properties:{check_in:{type:'string'},check_out:{type:'string'},adults:{type:'integer'},children:{type:'integer'}},required:['check_in','check_out','adults']}},
- {name:'create_reservation',description:'Giữ một phòng theo loại và ngày; không nhận giá.',input_schema:{type:'object',properties:{room_type_id:{type:'string'},check_in:{type:'string'},check_out:{type:'string'},adults:{type:'integer'},children:{type:'integer'},guest_name:{type:'string'},guest_phone:{type:'string'}},required:['room_type_id','check_in','check_out','adults','guest_name','guest_phone']}},
- {name:'generate_payment_link',description:'Tạo QR/link thanh toán cho reservation.',input_schema:{type:'object',properties:{reservation_id:{type:'string'}},required:['reservation_id']}},
- {name:'handoff_to_human',description:'Chuyển cuộc hội thoại cho lễ tân.',input_schema:{type:'object',properties:{reason:{type:'string'},summary:{type:'string'},guest_phone:{type:'string'}},required:['reason','summary']}}
+
+export const guestQuestions = {
+  vi: {
+    full_name: 'Dạ để em giữ bàn, anh/chị cho em xin tên người đặt bàn ạ?',
+    phone: 'Anh/chị cho em xin số điện thoại để nhà hàng xác nhận và liên hệ khi tới bàn nhé ạ.',
+    dining_time: 'Anh/chị dự định ghé dùng bữa lúc mấy giờ ạ? (Nhà hàng mở cửa 10:30 – 22:30)',
+    special_requests: 'Anh/chị có lưu ý đặc biệt nào như dị ứng thực phẩm, món chay, ghế trẻ em hay trang trí sinh nhật không ạ?',
+    agreement: 'Em gửi anh/chị phiếu xác nhận đặt bàn: {{agreement_link}} — anh/chị xem lại và bấm "Xác nhận đặt bàn" giúp em nhé ạ.',
+    deposit:
+      'Em gửi mã QR đặt cọc giữ bàn {{deposit_amount}} (nội dung: {{payment_description}}). Tiền cọc sẽ được trừ 100% trực tiếp vào hóa đơn dùng bữa ạ.',
+    fixed: 'Dạ hiện bảng giá thực đơn và gói bàn bên em được niêm yết cố định, mong anh/chị thông cảm ạ.',
+  },
+  en: {
+    full_name: 'To hold your table, may I have the name for the reservation?',
+    phone: 'Could you share a phone number so our host team can confirm your table?',
+    dining_time: 'What time would you like to dine with us? (We are open 10:30 – 22:30)',
+    special_requests: 'Do you have any special requests such as dietary notes, allergies, a high chair, or birthday setup?',
+    agreement: 'Here is your table reservation confirmation slip: {{agreement_link}} — please review and tap "Confirm".',
+    deposit:
+      'Here is the table deposit QR for {{deposit_amount}} (reference: {{payment_description}}). The deposit is 100% credited to your dining bill.',
+    fixed: 'Our menu and table package rates are fixed as listed — thank you for understanding.',
+  },
+};
+
+export const toolDefs = [
+  {
+    name: 'update_guest_profile',
+    description: 'Note diner reservation details from the conversation.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        full_name: { type: 'string' },
+        phone: { type: 'string' },
+        dining_time: { type: 'string', description: 'Dining time in HH:MM format, e.g. 19:00' },
+        special_requests: { type: 'string', description: 'Allergies, birthday setup, vegetarian, kids chair, window seat' },
+      },
+    },
+  },
+  {
+    name: 'check_available_rooms',
+    description: 'Kiểm tra các khu vực bàn còn trống và mức chi tiêu / gói giữ bàn theo ngày và số lượng khách.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        check_in: { type: 'string', description: 'Ngày dùng bữa (YYYY-MM-DD)' },
+        check_out: { type: 'string', description: 'Ngày hôm sau (YYYY-MM-DD), tự tính nếu bỏ trống' },
+        adults: { type: 'integer', description: 'Số lượng khách dùng bữa (1-30)' },
+        children: { type: 'integer' },
+        dining_time: { type: 'string', description: 'Khung giờ dùng bữa (HH:MM)' },
+      },
+      required: ['check_in', 'adults'],
+    },
+  },
+  {
+    name: 'create_reservation',
+    description: 'Giữ một bàn theo khu vực bàn, ngày giờ dùng bữa và số lượng khách.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        room_type_id: { type: 'string' },
+        check_in: { type: 'string' },
+        check_out: { type: 'string' },
+        dining_time: { type: 'string' },
+        special_requests: { type: 'string' },
+        adults: { type: 'integer' },
+        children: { type: 'integer' },
+        guest_name: { type: 'string' },
+        guest_phone: { type: 'string' },
+      },
+      required: ['room_type_id', 'check_in', 'adults', 'guest_name', 'guest_phone'],
+    },
+  },
+  {
+    name: 'generate_payment_link',
+    description: 'Tạo mã QR đặt cọc giữ bàn cho đơn đặt bàn.',
+    input_schema: {
+      type: 'object',
+      properties: { reservation_id: { type: 'string' } },
+      required: ['reservation_id'],
+    },
+  },
+  {
+    name: 'handoff_to_human',
+    description: 'Chuyển cuộc hội thoại cho nhân viên lễ tân / quản lý nhà hàng.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        reason: { type: 'string' },
+        summary: { type: 'string' },
+        guest_phone: { type: 'string' },
+      },
+      required: ['reason', 'summary'],
+    },
+  },
 ];
-export async function executeTool(name:string,args:any,ctx:any){
- await query("insert into public.messages(conversation_id,role,content,tool_name,tool_payload) values($1,'tool',$2,$3,$4)",[ctx.conversation_id,`Calling ${name}`,name,JSON.stringify({arguments:args})]);
- try{
-  let result:any;
-  // owner rule: the panel is filled only when staff press "Tích hợp"; the AI just notes what it learned
-  if(name==='update_guest_profile')result={noted:true,saved:false,fields:args};
-  else if(name==='check_available_rooms')result=await checkAvailableRooms(ctx.property.id,args.check_in,args.check_out,Number(args.adults),Number(args.children||0));
-  else if(name==='create_reservation')result=await createHold(ctx.property,{...args,conversation_id:ctx.conversation_id});
-  else if(name==='generate_payment_link')result=await ctx.createPaymentLink(args.reservation_id);
-  else if(name==='handoff_to_human'&&args.reason==='missing_info'){
-   // Thiếu dữ liệu: ghi câu hỏi cho chủ nhà trả lời một lần; AI vẫn tiếp tục trực hội thoại (giống lễ tân dự phòng).
-   const guest=(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by created_at desc,id desc limit 1",[ctx.conversation_id])).rows[0]?.content||String(args.summary||'');
-   await recordOpenQuestion(ctx.property.id,ctx.conversation_id,guest,ownerTopicOf(guest));
-   result={noted:true,notice:'Đã ghi câu hỏi để chủ nhà trả lời.'};
+
+export async function executeTool(name: string, args: any, ctx: any) {
+  await query("insert into public.messages(conversation_id,role,content,tool_name,tool_payload) values($1,'tool',$2,$3,$4)", [
+    ctx.conversation_id,
+    `Calling ${name}`,
+    name,
+    JSON.stringify({ arguments: args }),
+  ]);
+  try {
+    let result: any;
+    if (name === 'update_guest_profile') {
+      result = { noted: true, saved: false, fields: args };
+    } else if (name === 'check_available_rooms') {
+      const ci = String(args.check_in || '').slice(0, 10);
+      const co = args.check_out && String(args.check_out).slice(0, 10) > ci ? String(args.check_out).slice(0, 10) : isIsoDate(ci) ? nextIsoDay(ci) : '';
+      result = await checkAvailableRooms(ctx.property.id, ci, co, Number(args.adults || 2), Number(args.children || 0));
+    } else if (name === 'create_reservation') {
+      result = await createHold(ctx.property, { ...args, conversation_id: ctx.conversation_id });
+    } else if (name === 'generate_payment_link') {
+      result = await ctx.createPaymentLink(args.reservation_id);
+    } else if (name === 'handoff_to_human' && args.reason === 'missing_info') {
+      const guest =
+        (
+          await query<any>(
+            "select content from public.messages where conversation_id=$1 and role='guest' order by created_at desc,id desc limit 1",
+            [ctx.conversation_id]
+          )
+        ).rows[0]?.content || String(args.summary || '');
+      await recordOpenQuestion(ctx.property.id, ctx.conversation_id, guest, ownerTopicOf(guest));
+      result = { noted: true, notice: 'Đã ghi câu hỏi để quản lý nhà hàng trả lời.' };
+    } else if (name === 'handoff_to_human') {
+      await query("update public.conversations set mode='human' where id=$1 and mode<>'review'", [ctx.conversation_id]);
+      result = { mode: 'human', notice: 'Đã chuyển yêu cầu đến lễ tân nhà hàng.' };
+    } else {
+      throw new Error('Unknown tool: ' + name);
+    }
+    await query("insert into public.messages(conversation_id,role,content,tool_name,tool_payload) values($1,'tool',$2,$3,$4)", [
+      ctx.conversation_id,
+      JSON.stringify(result),
+      name,
+      JSON.stringify({ arguments: args, result }),
+    ]);
+    return result;
+  } catch (error: any) {
+    await query("insert into public.messages(conversation_id,role,content,tool_name,tool_payload) values($1,'tool',$2,$3,$4)", [
+      ctx.conversation_id,
+      error.message,
+      name,
+      JSON.stringify({ arguments: args, error: error.message }),
+    ]);
+    throw error;
   }
-  else if(name==='handoff_to_human'){
-   await query("update public.conversations set mode='human' where id=$1",[ctx.conversation_id]);
-   result={mode:'human',notice:'Đã chuyển yêu cầu đến lễ tân.'};
+}
+
+export function inferDates(text: string) {
+  const iso = [...text.matchAll(/(20\d{2}-\d{2}-\d{2})/g)].map((x) => x[1]);
+  if (iso.length >= 1 && isIsoDate(iso[0])) {
+    const co = iso.length >= 2 && isIsoDate(iso[1]) && iso[1] > iso[0] ? iso[1] : nextIsoDay(iso[0]);
+    return { check_in: iso[0], check_out: co };
   }
-  else throw new Error('Unknown tool: '+name);
-  await query("insert into public.messages(conversation_id,role,content,tool_name,tool_payload) values($1,'tool',$2,$3,$4)",[ctx.conversation_id,JSON.stringify(result),name,JSON.stringify({arguments:args,result})]);
-  return result;
- }catch(error:any){await query("insert into public.messages(conversation_id,role,content,tool_name,tool_payload) values($1,'tool',$2,$3,$4)",[ctx.conversation_id,error.message,name,JSON.stringify({arguments:args,error:error.message})]);throw error;}
+  const numeric = [
+    ...text.matchAll(
+      /(?:ngày\s*)?(?<!\d)(\d{1,2})[\/\-](\d{1,2})(?!\d)/gi
+    ),
+  ];
+  const [vnY, vnM, vnD] = todayVN().split('-').map(Number);
+  const now = new Date(vnY, vnM - 1, vnD);
+  const year = now.getFullYear();
+  if (numeric.length) {
+    const m = numeric[0];
+    const day1 = Number(m[1]);
+    const month1 = Number(m[2]);
+    if (month1 < 1 || month1 > 12 || day1 < 1 || day1 > 31) return undefined;
+    const ci = new Date(year, month1 - 1, day1);
+    if (ci.getMonth() !== month1 - 1 || ci.getDate() !== day1) return undefined;
+    if (ci < now) ci.setFullYear(year + 1);
+    const co = new Date(ci.getFullYear(), ci.getMonth(), ci.getDate() + 1);
+    return { check_in: date(ci), check_out: date(co) };
+  }
+  const lower = text.toLowerCase();
+  const f = text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLowerCase();
+  let target: Date | undefined;
+  const plus = (n: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+  if (/\b(hom nay|toi nay|trua nay|chieu nay|dem nay|tonight|today|this evening)\b/.test(f)) target = plus(0);
+  else if (/\b(ngay mai|toi mai|trua mai|sang mai|chieu mai|tomorrow)\b|^\s*mai\s+(con|co|minh|em|dat|an|ghe|toi)\b/.test(f)) target = plus(1);
+  else if (/\b(ngay kia|ngay mot|toi mot|trua mot|day after tomorrow)\b/.test(f)) target = plus(2);
+  else if (/cuoi tuan|this weekend|weekend/.test(f)) {
+    target = plus((6 - now.getDay() + 7) % 7 || 7);
+  } else {
+    const weekday = lower.match(/thứ\s*([2-7])|chủ nhật/);
+    if (weekday) {
+      const weekdayNo = Number(weekday[1]);
+      const n = weekday[0].includes('chủ') ? 0 : weekdayNo === 7 ? 6 : weekdayNo - 1;
+      target = plus((n - now.getDay() + 7) % 7 || 7);
+    }
+  }
+  if (target) {
+    const end = new Date(target);
+    end.setDate(end.getDate() + 1);
+    return { check_in: date(target), check_out: date(end) };
+  }
+  return undefined;
 }
-export function inferDates(text:string){
- const iso=[...text.matchAll(/(20\d{2}-\d{2}-\d{2})/g)].map(x=>x[1]);if(iso.length>=2)return {check_in:iso[0],check_out:iso[1]};
- const numeric=[...text.matchAll(/(?:từ\s*)?(\d{1,2})[\/\-](\d{1,2})(?:\s*(?:đến|tới|->|–|-)\s*(\d{1,2})[\/\-]?(\d{1,2})?)?/gi)];
- const now=new Date(),year=now.getFullYear();if(numeric.length){const m=numeric[0];let month1=Number(m[2]),month2=Number(m[4]||m[2]),y1=year,y2=year;let ci=new Date(y1,month1-1,Number(m[1]));if(ci<new Date(now.getFullYear(),now.getMonth(),now.getDate()))ci.setFullYear(++y1);const nightsN=Number((text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/(\d+)\s*(?:dem|nights?)\b/)||[])[1])||1;let co=m[3]?new Date(y2,month2-1,Number(m[3])):new Date(ci.getFullYear(),ci.getMonth(),ci.getDate()+Math.min(nightsN,30));if(co<=ci){if(Number(m[4])===0)co.setMonth(co.getMonth()+1);else co.setFullYear(ci.getFullYear());}if(co<=ci)co.setFullYear(ci.getFullYear()+1);/* 31/12 → 1/1: trả phòng sang năm sau */return {check_in:date(ci),check_out:date(co)};}
- const lower=text.toLowerCase(),f=text.normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase();let target:Date|undefined;
- const plus=(n:number)=>{const d=new Date(now.getFullYear(),now.getMonth(),now.getDate());d.setDate(d.getDate()+n);return d;};
- // Ngày tương đối: hôm nay/tối nay, mai, ngày kia/mốt, cuối tuần, thứ 2–CN (và tiếng Anh).
- if(/\b(hom nay|toi nay|dem nay|tonight|today)\b/.test(f))target=plus(0);
- else if(/\b(ngay mai|toi mai|dem mai|sang mai|chieu mai|tomorrow)\b|^\s*mai\s+(con|co|minh|em|dat|o|di|nhan|toi)\b/.test(f))target=plus(1);
- else if(/\b(ngay kia|ngay mot|toi mot|day after tomorrow)\b/.test(f))target=plus(2);
- else if(/cuoi tuan|this weekend|weekend/.test(f)){target=new Date(now);target.setDate(now.getDate()+((6-now.getDay()+7)%7||7));}
- else {const weekday=lower.match(/thứ\s*([2-7])|chủ nhật/);if(weekday){const weekdayNo=Number(weekday[1]);const n=weekday[0].includes('chủ')?0:weekdayNo===7?6:weekdayNo-1;target=new Date(now);target.setDate(now.getDate()+((n-now.getDay()+7)%7||7));}}
- const nights=Number((f.match(/(\d+)\s*(?:dem|nights?)\b/)||[])[1])||1;
- if(target){const end=new Date(target);end.setDate(end.getDate()+Math.min(nights,30));return {check_in:date(target),check_out:date(end)};}return undefined;
+
+function date(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-function date(d:Date){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-export async function mockAgent(message:string,ctx:any){
- const normalized=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase();if(/giam gia|uu dai|khuyen mai|discount|promotion|\bdeal\b/.test(normalized)||/할인/.test(message)){const lang=ctx.conversation_id?await guestLanguage(ctx.conversation_id):'vi';return {content:(guestQuestions as any)[lang]?.fixed||guestQuestions.en.fixed,action:{type:'NONE'}};}
- // Chỉ chuyển người khi khách thật sự muốn gặp người / khiếu nại (nhắc "lễ tân" trong câu hỏi thường thì AI vẫn trả lời).
- if(/(gặp|nói chuyện với|nói chuyện|gọi|cần|chuyển|cho gặp|kết nối)\s+(với\s+)?(nhân viên|lễ tân|người thật|quản lý|chủ nhà)|khiếu nại|(gap|noi chuyen voi|goi|can|chuyen) (nhan vien|le tan|nguoi that|quan ly)|khieu nai|talk to (a |the )?(human|person|staff|someone|manager)|real person|speak to (a |the )?(human|person|staff|someone|manager)|complain/i.test(message)){await executeTool('handoff_to_human',{reason:'guest_requested',summary:message},ctx);const en=!/[à-ỹđ]/i.test(message)&&/\b(talk|speak|human|person|staff|complain|manager|someone)\b/i.test(message);return {content:en?"I've let our receptionist know 🙏 Please hold on a moment — they'll message you directly.":'Dạ em đã báo lễ tân rồi ạ 🙏 Anh/chị chờ em một chút, lễ tân sẽ nhắn trực tiếp cho mình ngay nhé.',action:{type:'HANDOFF'},handled:true};}
- const r=await receptionReply(message,ctx),lang=ctx.conversation_id?await guestLanguage(ctx.conversation_id):detectGuestLanguage(message);
- if(['ko','zh','ja'].includes(lang)&&(process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||process.env.GEMINI_API_KEY)){try{r.content=await translateToLanguage(r.content,lang)||r.content;}catch{}}
- return {...r,handled:true};
+
+export async function mockAgent(message: string, ctx: any) {
+  const normalized = message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+  if (/giam gia|uu dai|khuyen mai|discount|promotion|\bdeal\b/.test(normalized)) {
+    const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
+    return { content: lang === 'en' ? guestQuestions.en.fixed : guestQuestions.vi.fixed, action: { type: 'NONE' } };
+  }
+  if (
+    /(gặp|nói chuyện với|nói chuyện|gọi|cần|chuyển|cho gặp|kết nối)\s+(với\s+)?(nhân viên|lễ tân|người thật|quản lý|chủ nhà hàng)|khiếu nại|(gap|noi chuyen voi|goi|can|chuyen) (nhan vien|le tan|nguoi that|quan ly)|khieu nai|talk to (a |the )?(human|person|staff|someone|manager)|real person|speak to (a |the )?(human|person|staff|someone|manager)|complain/i.test(
+      message
+    )
+  ) {
+    await executeTool('handoff_to_human', { reason: 'guest_requested', summary: message }, ctx);
+    const en = !/[à-ỹđ]/i.test(message) && /\b(talk|speak|human|person|staff|complain|manager|someone)\b/i.test(message);
+    return {
+      content: en
+        ? "I've alerted our restaurant host team 🙏 Please hold on a moment — a staff member will message you directly."
+        : 'Dạ em đã báo lễ tân nhà hàng rồi ạ 🙏 Anh/chị chờ em một chút, nhân viên sẽ nhắn trực tiếp hỗ trợ mình ngay nhé.',
+      action: { type: 'HANDOFF' },
+      handled: true,
+    };
+  }
+  const r = await receptionReply(message, ctx);
+  return { ...r, handled: true };
 }
-export async function providerAgent(message:string,ctx:any){
- const defs=toolDefs.map(({name,description,input_schema})=>({name,description,parameters:input_schema}));
- // Câu chủ nhà đã trả lời: cùng chủ đề, hoặc có từ khoá (≥4 ký tự) trùng với câu khách.
- const words=(message.match(/[\p{L}\p{N}]{4,}/gu)||[]).slice(0,5).map((w:string)=>'%'+w+'%');
- const kb=(await query<any>('select content from public.kb_chunks where property_id=$1 and (source=$2 or content ilike any($3::text[])) order by id desc limit 5',[ctx.property.id,'owner_answer:'+ownerTopicOf(message),words])).rows;
- const language=ctx.conversation_id?await guestLanguage(ctx.conversation_id):'vi';
- const prompt=systemPrompt(ctx.property)+`\nReply in the guest's language (${language}); preserve all property rules and use only verified facts.`+(kb.length?'\nOwner-provided answers (use only when relevant; do not infer beyond them):\n'+kb.map((x:any)=>x.content).join('\n'):'');
- if(process.env.ANTHROPIC_API_KEY){const {default:Anthropic}=await import('@anthropic-ai/sdk');const client=new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY});let msgs:any[]=await chatHistory(ctx,message);for(let i=0;i<5;i++){const r=await client.messages.create({model:process.env.LLM_MODEL||'claude-haiku-5-5',max_tokens:900,system:prompt,messages:msgs,tools:toolDefs as any});const blocks=r.content as any[];const calls=blocks.filter((x:any)=>x.type==='tool_use');if(!calls.length)return {content:blocks.filter((x:any)=>x.type==='text').map((x:any)=>x.text).join(''),action:ctx.actionFromTools};msgs=[...msgs,{role:'assistant',content:blocks}];const results=[];for(const c of calls){const result=await executeTool(c.name,c.input,ctx);ctx.actionFromTools=actionFor(c.name,result);results.push({type:'tool_result',tool_use_id:c.id,content:JSON.stringify(result)});}msgs=[...msgs,{role:'user',content:results}];}throw new Error('Agent reached tool call limit');}
- if(process.env.OPENAI_API_KEY){const {default:OpenAI}=await import('openai');const client=new OpenAI({apiKey:process.env.OPENAI_API_KEY});let msgs:any[]=[{role:'system',content:prompt},...await chatHistory(ctx,message)];for(let i=0;i<5;i++){const r=await client.chat.completions.create({model:process.env.LLM_MODEL||'gpt-4o-mini',messages:msgs,tools:defs.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}})) as any});const m=r.choices[0].message;const calls=(m.tool_calls||[]) as any[];if(!calls.length)return {content:m.content||'',action:ctx.actionFromTools};msgs.push(m as any);for(const call of calls){const result=await executeTool(call.function.name,JSON.parse(call.function.arguments),ctx);ctx.actionFromTools=actionFor(call.function.name,result);msgs.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});}}throw new Error('Agent reached tool call limit');}
- if(process.env.GEMINI_API_KEY){const {GoogleGenAI}=await import('@google/genai');const client=new GoogleGenAI({apiKey:process.env.GEMINI_API_KEY});let contents:any[]=(await chatHistory(ctx,message)).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));for(let i=0;i<5;i++){const r=await client.models.generateContent({model:process.env.LLM_MODEL||'gemini-3.5-flash-lite',contents,config:{systemInstruction:prompt,tools:[{functionDeclarations:defs as any}]}});const calls=r.functionCalls||[];if(!calls.length)return {content:r.text||'',action:ctx.actionFromTools};const parts=[];for(const call of calls){const result=await executeTool(call.name||'',call.args||{},ctx);ctx.actionFromTools=actionFor(call.name||'',result);parts.push({functionResponse:{name:call.name,response:{result}}});}contents=[...contents,{role:'model',parts:r.candidates?.[0]?.content?.parts||[]},{role:'user',parts}];}throw new Error('Agent reached tool call limit');}
- return mockAgent(message,ctx);
+
+export async function providerAgent(message: string, ctx: any) {
+  const defs = toolDefs.map(({ name, description, input_schema }) => ({ name, description, parameters: input_schema }));
+  const examples = (
+    await query<any>('select guest_text,ai_draft,staff_text from public.review_pairs where property_id=$1 and edited=true order by created_at desc limit 5', [
+      ctx.property.id,
+    ])
+  ).rows;
+  const words = (message.match(/[\p{L}\p{N}]{4,}/gu) || []).slice(0, 5).map((w: string) => '%' + w + '%');
+  const kb = (
+    await query<any>('select content from public.kb_chunks where property_id=$1 and (source=$2 or content ilike any($3::text[])) order by id desc limit 5', [
+      ctx.property.id,
+      'owner_answer:' + ownerTopicOf(message),
+      words,
+    ])
+  ).rows;
+  const prompt =
+    systemPrompt(ctx.property) +
+    (kb.length ? '\nManager-provided answers (use only when relevant; do not infer beyond them):\n' + kb.map((x: any) => x.content).join('\n') : '') +
+    (examples.length
+      ? '\nHost corrections from this restaurant:\n' +
+        examples.map((x: any) => `Khách hỏi: ${x.guest_text}\nAI định trả lời: ${x.ai_draft}\nLễ tân sửa thành: ${x.staff_text}`).join('\n\n')
+      : '');
+
+  if (process.env.ANTHROPIC_API_KEY) {
+    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    let msgs: any[] = await chatHistory(ctx, message);
+    for (let i = 0; i < 5; i++) {
+      const r = await client.messages.create({
+        model: process.env.LLM_MODEL || 'claude-3-5-haiku-latest',
+        max_tokens: 900,
+        system: prompt,
+        messages: msgs,
+        tools: toolDefs as any,
+      });
+      const blocks = r.content as any[];
+      const calls = blocks.filter((x: any) => x.type === 'tool_use');
+      if (!calls.length) return { content: blocks.filter((x: any) => x.type === 'text').map((x: any) => x.text).join(''), action: ctx.actionFromTools };
+      msgs = [...msgs, { role: 'assistant', content: blocks }];
+      const results = [];
+      for (const c of calls) {
+        const result = await executeTool(c.name, c.input, ctx);
+        ctx.actionFromTools = actionFor(c.name, result);
+        results.push({ type: 'tool_result', tool_use_id: c.id, content: JSON.stringify(result) });
+      }
+      msgs = [...msgs, { role: 'user', content: results }];
+    }
+    throw new Error('Agent reached tool call limit');
+  }
+
+  if (process.env.OPENAI_API_KEY) {
+    const { default: OpenAI } = await import('openai');
+    const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+    const msgs: any[] = [{ role: 'system', content: prompt }, ...(await chatHistory(ctx, message))];
+    for (let i = 0; i < 5; i++) {
+      const r = await client.chat.completions.create({
+        model: process.env.LLM_MODEL || 'gpt-4o-mini',
+        messages: msgs,
+        tools: defs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })) as any,
+      });
+      const m = r.choices[0].message;
+      const calls = (m.tool_calls || []) as any[];
+      if (!calls.length) return { content: m.content || '', action: ctx.actionFromTools };
+      msgs.push(m as any);
+      for (const call of calls) {
+        let parsedArgs: any = {};
+        try {
+          parsedArgs = typeof call.function.arguments === 'string' ? JSON.parse(call.function.arguments || '{}') : call.function.arguments || {};
+        } catch {
+          parsedArgs = {};
+        }
+        const result = await executeTool(call.function.name, parsedArgs, ctx);
+        ctx.actionFromTools = actionFor(call.function.name, result);
+        msgs.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
+      }
+    }
+    throw new Error('Agent reached tool call limit');
+  }
+
+  if (process.env.GEMINI_API_KEY) {
+    const { GoogleGenAI } = await import('@google/genai');
+    const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+    let contents: any[] = (await chatHistory(ctx, message)).map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+    for (let i = 0; i < 5; i++) {
+      const r = await client.models.generateContent({
+        model: process.env.LLM_MODEL || 'gemini-2.5-flash',
+        contents,
+        config: { systemInstruction: prompt, tools: [{ functionDeclarations: defs as any }] },
+      });
+      const calls = r.functionCalls || [];
+      if (!calls.length) return { content: r.text || '', action: ctx.actionFromTools };
+      const parts = [];
+      for (const call of calls) {
+        const result = await executeTool(call.name || '', call.args || {}, ctx);
+        ctx.actionFromTools = actionFor(call.name || '', result);
+        parts.push({ functionResponse: { name: call.name, response: { result } } });
+      }
+      contents = [...contents, { role: 'model', parts: r.candidates?.[0]?.content?.parts || [] }, { role: 'user', parts }];
+    }
+    throw new Error('Agent reached tool call limit');
+  }
+
+  return mockAgent(message, ctx);
 }
-function actionFor(name:string,result:any){if(name==='check_available_rooms')return {type:'DISPLAY_ROOM_CARDS',data:result};if(name==='create_reservation')return {type:'HOLD',data:result};if(name==='generate_payment_link')return {type:'PAYMENT_QR',data:result};if(name==='handoff_to_human'&&!result?.noted)return {type:'HANDOFF',data:result};return {type:'NONE'};}
+
+function actionFor(name: string, result: any) {
+  if (name === 'check_available_rooms') return { type: 'DISPLAY_ROOM_CARDS', data: result };
+  if (name === 'create_reservation') return { type: 'HOLD', data: result };
+  if (name === 'generate_payment_link') return { type: 'PAYMENT_QR', data: result };
+  if (name === 'handoff_to_human' && !result?.noted) return { type: 'HANDOFF', data: result };
+  return { type: 'NONE' };
+}

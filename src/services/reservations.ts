@@ -1,40 +1,170 @@
-import {randomBytes,randomUUID} from 'node:crypto';
-import {query,transaction} from '../db.js';
-import {priceStay} from '../pricing.js';
+import { randomBytes } from 'node:crypto';
+import { query, transaction } from '../db.js';
+import { broadcast } from '../channels/events.js';
+import { isoDate, nextIsoDay, normalizeDiningTime } from './profile.js';
+import { isIsoDate, isUuid } from '../utils/security.js';
 
-export class ReservationError extends Error { constructor(message:string,readonly statusCode=400){super(message);} }
-const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export function bookingCode(){const bytes=randomBytes(8);return 'HOSTIA-'+Array.from(bytes,b=>alphabet[b%alphabet.length]).join('');}
-function sqlCode(e:any){return e?.code??e?.cause?.code;}
-
-export async function createHold(property:any,b:any,options:{codeGenerator?:()=>string;allocateRoom?:(run:any,reservation:any,body:any)=>Promise<unknown>;holdMinutes?:number;source?:'ai_chat'|'staff'}={}){
-  const ci=String(b.check_in??''),co=String(b.check_out??'');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(ci)||!/^\d{4}-\d{2}-\d{2}$/.test(co)||!Number.isFinite(Date.parse(ci+'T00:00:00Z'))||!Number.isFinite(Date.parse(co+'T00:00:00Z'))||co<=ci)
-    throw new ReservationError('Ngày nhận phòng và trả phòng không hợp lệ.');
-  if(ci<new Date().toISOString().slice(0,10))throw new ReservationError('Ngày nhận phòng không thể ở trong quá khứ.');
-  const adults=Number(b.adults),children=Number(b.children??0);
-  if(!Number.isInteger(adults)||adults<1||!Number.isInteger(children)||children<0)throw new ReservationError('Số người lớn/trẻ em không hợp lệ.');
-  const rt=(await query<any>('select id,max_adults,max_children from public.room_types where id=$1 and property_id=$2 and is_active=true',[b.room_type_id,property.id])).rows[0];
-  if(!rt)throw new ReservationError('Hạng phòng không thuộc cơ sở lưu trú này.');
-  if(adults>rt.max_adults||children>rt.max_children)throw new ReservationError('Số khách vượt quá sức chứa của hạng phòng.');
-  let price;try{price=await priceStay(b.room_type_id,ci,co);}catch(e:any){throw new ReservationError(e.message==='MIN_STAY'?'Thời gian lưu trú ngắn hơn số đêm tối thiểu.':e.message==='DATES_CLOSED'?'Ngày đã chọn đang đóng bán.':'Ngày lưu trú không hợp lệ.');}
-  const discount=0;
-  for(let allocationAttempt=0;allocationAttempt<2;allocationAttempt++){
-    for(let codeAttempt=0;codeAttempt<4;codeAttempt++){
-      try{return await transaction(async run=>{
-        await run('select public.expire_holds()');
-        const guest=await run<any>(`insert into public.guests(property_id,full_name,phone,email,notes) values($1,$2,$3,$4,$5)
-          on conflict (property_id,phone) do update set full_name=excluded.full_name,email=excluded.email,notes=excluded.notes returning id`,[property.id,b.guest_name||null,b.guest_phone||null,b.guest_email||null,b.notes||null]);
-        const holdMinutes=Number(options.holdMinutes)||Number(property.hold_minutes)||15;
-        const reservation=await run<any>(`insert into public.reservations(property_id,code,guest_id,conversation_id,source,status,check_in,check_out,adults,children,subtotal,discount,total,hold_expires_at)
-          values($1,$2,$3,$4,$13,'pending_payment',$5,$6,$7,$8,$9,$10,$11,now()+($12::text||' minutes')::interval)
-          returning id,code,total,hold_expires_at`,[property.id,(options.codeGenerator||bookingCode)(),guest.rows[0].id,b.conversation_id??null,ci,co,adults,children,price.subtotal,discount,price.subtotal-discount,holdMinutes,options.source||'ai_chat']);
-        if(options.allocateRoom)await options.allocateRoom(run,reservation.rows[0],b);
-        else await run('select public.hold_room_for_type($1,$2,daterange($3::date,$4::date,\'[)\'),$5)',[reservation.rows[0].id,b.room_type_id,ci,co,reservation.rows[0].total]);
-        const secondsRemaining=Math.max(0,Math.ceil((Date.parse(reservation.rows[0].hold_expires_at)-Date.now())/1000));
-        return {reservation_id:reservation.rows[0].id,booking_code:reservation.rows[0].code,subtotal:price.subtotal,discount,total:reservation.rows[0].total,hold_expires_at:reservation.rows[0].hold_expires_at,seconds_remaining:secondsRemaining};
-      });}catch(e:any){if(sqlCode(e)==='23505'&&codeAttempt<3)continue;if((sqlCode(e)==='23P01'||String(e.message).includes('NO_ROOM_AVAILABLE'))&&allocationAttempt===0)break;if(String(e.message).includes('NO_ROOM_AVAILABLE'))throw new ReservationError('Phòng vừa được người khác giữ. Vui lòng chọn lại.',409);throw e;}
-    }
+export class ReservationError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 409) {
+    super(message);
+    this.name = 'ReservationError';
+    this.statusCode = statusCode;
   }
-  throw new ReservationError('Phòng vừa được người khác giữ. Vui lòng chọn lại.',409);
+}
+
+function generateBookingCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = randomBytes(5);
+  let out = 'FNB-';
+  for (let i = 0; i < 5; i++) out += chars[bytes[i] % chars.length];
+  return out;
+}
+
+export async function createHold(property: any, body: any) {
+  const roomTypeId = String(body?.room_type_id || '').trim();
+  const checkIn = String(body?.check_in || body?.dining_date || '').slice(0, 10);
+  let checkOut = String(body?.check_out || '').slice(0, 10);
+  const diningTime = normalizeDiningTime(body?.dining_time) || '19:00';
+  const specialRequests = String(body?.special_requests || '').trim().slice(0, 500) || null;
+  const adults = Number(body?.adults ?? 2);
+  const children = Number(body?.children ?? 0);
+  const guestName = String(body?.guest_name || '').trim();
+  const guestPhone = String(body?.guest_phone || '').trim();
+
+  if (!roomTypeId || !isUuid(roomTypeId)) throw new ReservationError('Vui lòng chọn khu vực bàn.', 400);
+  if (!isIsoDate(checkIn)) {
+    throw new ReservationError('Ngày dùng bữa không hợp lệ.', 400);
+  }
+  if (!isIsoDate(checkOut) || checkOut <= checkIn) {
+    checkOut = nextIsoDay(checkIn);
+  }
+  const sessions = Math.max(1, Math.min(60, Math.round((Date.parse(checkOut + 'T00:00:00Z') - Date.parse(checkIn + 'T00:00:00Z')) / 86400000)));
+  if (!Number.isInteger(adults) || adults < 1 || adults > 30) {
+    throw new ReservationError('Số lượng khách phải từ 1 đến 30 người.', 400);
+  }
+  if (!Number.isInteger(children) || children < 0 || children > 20) {
+    throw new ReservationError('Số trẻ em không hợp lệ.', 400);
+  }
+  if (!guestName || !guestPhone) {
+    throw new ReservationError('Cần họ tên và số điện thoại thực khách để giữ bàn.', 400);
+  }
+
+  const holdMinutes = Math.max(5, Number(property?.hold_minutes || 30));
+
+  const created = await transaction(async (run) => {
+    await run('select public.expire_holds()');
+
+    const rt = (
+      await run<any>(
+        'select id, name, max_adults, base_price from public.room_types where id=$1 and property_id=$2 and is_active=true',
+        [roomTypeId, property.id]
+      )
+    ).rows[0];
+    if (!rt) throw new ReservationError('Không tìm thấy khu vực bàn phù hợp.', 404);
+    if (adults > Number(rt.max_adults)) {
+      throw new ReservationError(`Khu vực "${rt.name}" chỉ phục vụ tối đa ${rt.max_adults} khách/bàn.`, 400);
+    }
+
+    const freeRoom = (
+      await run<any>(
+        `select rm.id, rm.code
+           from public.rooms rm
+          where rm.property_id = $1
+            and rm.room_type_id = $2
+            and rm.is_active = true
+            and rm.status = 'active'
+            and not exists (
+              select 1
+                from public.reservation_rooms rr
+                join public.reservations r on r.id = rr.reservation_id
+               where rr.room_id = rm.id
+                 and (
+                   r.status in ('confirmed', 'checked_in')
+                   or (r.status = 'pending_payment' and (r.hold_expires_at is null or r.hold_expires_at > now()))
+                 )
+                 and r.check_in < $4::date
+                 and r.check_out > $3::date
+            )
+          order by rm.code asc
+          limit 1
+          for update of rm`,
+        [property.id, roomTypeId, checkIn, checkOut]
+      )
+    ).rows[0];
+
+    if (!freeRoom) {
+      throw new ReservationError(`Khu vực "${rt.name}" đã kín bàn vào ngày đã chọn.`, 409);
+    }
+
+    const packageRate = Number(rt.base_price);
+    const total = packageRate * sessions;
+    const code = generateBookingCode();
+    const res = (
+      await run<any>(
+        `insert into public.reservations(property_id, conversation_id, code, source, status, check_in, check_out, dining_time, special_requests, adults, children, guest_name, guest_phone, total, hold_expires_at)
+         values($1, $2, $3, $4, 'pending_payment', $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13, now() + ($14 || ' minutes')::interval)
+         returning *`,
+        [
+          property.id,
+          body?.conversation_id || null,
+          code,
+          body?.source || 'ai_chat',
+          checkIn,
+          checkOut,
+          diningTime,
+          specialRequests,
+          adults,
+          children,
+          guestName,
+          guestPhone,
+          total,
+          String(holdMinutes),
+        ]
+      )
+    ).rows[0];
+
+    await run('insert into public.reservation_rooms(reservation_id, room_id, nightly_rate) values($1, $2, $3)', [
+      res.id,
+      freeRoom.id,
+      packageRate,
+    ]);
+
+    return {
+      reservation_id: res.id,
+      booking_code: res.code,
+      code: res.code,
+      status: res.status,
+      check_in: isoDate(res.check_in) || checkIn,
+      check_out: isoDate(res.check_out) || checkOut,
+      dining_date: isoDate(res.check_in) || checkIn,
+      dining_time: res.dining_time || diningTime,
+      special_requests: res.special_requests || specialRequests,
+      nights: sessions,
+      adults: res.adults,
+      children: res.children,
+      total: Number(res.total),
+      hold_expires_at: res.hold_expires_at,
+      room_id: freeRoom.id,
+      room_code: freeRoom.code,
+      table_code: freeRoom.code,
+      room_type_id: rt.id,
+      room_name: rt.name,
+      zone_name: rt.name,
+    };
+  });
+
+  if (body?.conversation_id) {
+    broadcast('conversation.updated', {
+      id: body.conversation_id,
+      reservation_id: created.reservation_id,
+      reservation_code: created.booking_code,
+      reservation_status: created.status,
+      reservation_total: created.total,
+      dining_date: created.dining_date,
+      dining_time: created.dining_time,
+    });
+  }
+
+  return created;
 }

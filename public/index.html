@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ChatOST — Đặt Bàn F&amp;B &amp; Hộp Thư Đa Kênh</title>
+  <meta name="description" content="Hệ thống đặt bàn nhà hàng F&amp;B và hộp thư đa kênh Messenger, Instagram, Zalo tích hợp SyntheticOST." />
+  <meta property="og:title" content="ChatOST — Đặt Bàn F&amp;B" />
+  <meta property="og:description" content="Quản lý hộp thư đa kênh, thông tin thực khách và đặt bàn nhà hàng F&amp;B nhanh chóng." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/chatost.css" />
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: #edf4f1;
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #0f3d3e;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      box-sizing: border-box;
+    }
+    #chatost {
+      width: 100%;
+      height: 100%;
+    }
+    @media (max-width: 760px) {
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="chatost" data-dev="__DEV_FLAG__" data-staff-token="__STAFF_TOKEN__"></div>
+  <script src="/chatost.js"></script>
+</body>
+</html>

@@ -1,214 +1,679 @@
-// Lễ tân "dự phòng" (chạy khi chưa có khoá API cho mô hình AI): đọc ngữ cảnh cả cuộc trò chuyện,
-// biết đang ở bước nào (hỏi thông tin → báo phòng → chọn phòng → xin thông tin → chờ cọc) và trả lời tự nhiên,
-// chỉ dùng dữ liệu thật của cơ sở lưu trú; điều gì không có dữ liệu thì hẹn kiểm tra với chủ nhà, không bịa.
-// Trả lời bằng tiếng Việt, hoặc tiếng Anh nếu khách nhắn tiếng Anh; một tin có nhiều câu hỏi thì trả lời đủ.
-import {query} from '../db.js';
-import {getProfile} from './profile.js';
-import {detectGuestLanguage} from './profile.js';
-import {fold,MARK,matchRoom,extractFromChat,type Turn,type Room} from './extract.js';
-export {fold,MARK,matchRoom};
-const vnd=(n:any)=>`${Number(n).toLocaleString('vi-VN')}đ`;
-const hhmm=(t:any)=>String(t||'').slice(0,5);
-const dm=(iso:string)=>`${iso.slice(8,10)}/${iso.slice(5,7)}`;
-const pick=(arr:string[],seed:number)=>arr[Math.abs(seed)%arr.length];
-const cap=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
-const low=(s:string)=>s.charAt(0).toLowerCase()+s.slice(1);
+// Fallback F&B restaurant host receptionist when no LLM API key is configured or provider fails.
+import { query } from '../db.js';
+import { getProfile } from './profile.js';
+import { fold, MARK, matchRoom, extractFromChat, inferDiningTime, type Turn, type Room } from './extract.js';
+export { fold, MARK, matchRoom };
 
-type Ctx={property:any;services?:any[];conversation_id?:string|null};
+const vnd = (n: any) => `${Number(n).toLocaleString('vi-VN')}đ`;
+const hhmm = (t: any) => String(t || '').slice(0, 5);
+const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const pick = (arr: string[], seed: number) => arr[Math.abs(seed) % arr.length];
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
-export async function loadHistory(id?:string|null):Promise<Turn[]>{
- if(!id)return [];
- // tin nhắn thoại đã chép lời (transcript) được đọc như lời khách / lễ tân đã nhắn
- const rows=(await query<any>("select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,tool_name,tool_payload from public.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and delivery_status is distinct from 'draft' order by created_at,id",[id])).rows;
- return rows.slice(-60).map((r:any)=>({...r,content:String(r.content||''),tool_payload:typeof r.tool_payload==='string'?safeJson(r.tool_payload):r.tool_payload}));
-}
-const safeJson=(s:string)=>{try{return JSON.parse(s);}catch{return null;}};
-async function roomTypes(propertyId:string):Promise<Room[]>{return (await query<any>('select id room_type_id,name,description,max_adults,base_price,tags,pets_allowed from public.room_types where property_id=$1 and is_active order by base_price',[propertyId])).rows;}
+type Ctx = { property: any; services?: any[]; conversation_id?: string | null };
 
-export {roomTypes};
-// Những gì khách đã cho biết (hồ sơ đã lưu được ưu tiên, phần còn thiếu lấy từ đoạn chat).
-async function knownFromChat(history:Turn[],saved:any,rooms:Room[]){
- const {inferDates}=await import('./agent.js');const ex=extractFromChat(history,rooms,inferDates);
- return {full_name:saved?.full_name||ex.full_name||null,phone:saved?.phone||ex.phone||null,country:saved?.country||ex.country||null};
-}
-// Gọi theo tên (chữ cuối); tên cuối trùng đại từ ("Tuấn Anh", "Bé Em") thì gọi 2 chữ cuối cho tự nhiên.
-const callName=(full?:string|null)=>{if(!full)return '';const p=String(full).trim().split(/\s+/);return ' '+(p.length>1&&/^(anh|em|chị|chi)$/i.test(p.at(-1)!)?p.slice(-2).join(' '):p.at(-1));};
-
-// ---------- Ngôn ngữ khách ----------
-const VI_WORDS=/\b(phong|gia|khong|cho|minh|ban|em|anh|chi|dat|ngay|nguoi|bao nhieu|duoc|nhe|nha|vay|oi|toi|muon|con|di|den|tu|co)\b/g;
-const EN_WORDS=/\b(hi|hello|hey|what|when|where|which|how|do|does|is|are|there|can|could|would|i|we|my|room|rooms|price|prices|check-?in|check-?out|airport|pickup|available|availability|book|booking|night|nights|people|guests|thanks|thank|please|wifi|breakfast|yes|sure|the|you|your|have)\b/g;
-export function langOf(text:string):'vi'|'en'|'ko'|'zh'|'ja'|null{
- const t=String(text||''),detected=detectGuestLanguage(t);if(detected!=='vi')return detected;if(/[à-ỹđ]/i.test(t))return 'vi';
- const en=(t.toLowerCase().match(EN_WORDS)||[]).length,vi=(fold(t).match(VI_WORDS)||[]).length;
- if(en>vi)return 'en';if(vi>en)return 'vi';return null;
-}
-// Tin ngắn không rõ tiếng (tên, SĐT, "ok") thì theo tiếng khách dùng gần nhất.
-function guestLang(message:string,history:Turn[]):'vi'|'en'|'ko'|'zh'|'ja'{const own=langOf(message);if(own)return own;for(const h of [...history].reverse())if(h.role==='guest'){const l=langOf(h.content);if(l)return l;}return 'vi';}
-
-const AMENITIES:[RegExp,string,string][]=[
- [/dau xe|do xe|gui xe|bai xe|de xe|parking|park/,'chỗ đậu xe','parking'],[/wifi|wi-fi|internet/,'wifi','Wi-Fi'],[/an sang|breakfast|bua sang/,'bữa sáng','breakfast'],
- [/\bbep\b|nau an|kitchen|cook/,'bếp nấu ăn','the kitchen'],[/ho boi|be boi|pool/,'hồ bơi','a pool'],[/giat|laundry/,'giặt ủi','laundry'],[/hut thuoc|smok/,'việc hút thuốc','smoking'],
- [/may suoi|suoi am|heater|heating/,'máy sưởi','heating'],[/dieu hoa|may lanh|air ?con/,'điều hoà','air conditioning'],[/nong lanh|nuoc nong|hot water/,'nước nóng','hot water'],
- [/may say|hair ?dryer/,'máy sấy tóc','a hair dryer'],[/tivi|\btv\b|netflix/,'TV','TV'],[/thang may|elevator|\blift\b/,'thang máy','an elevator'],[/sac xe|ev charg/,'sạc xe điện','EV charging'],
- [/thue xe|motorbike|scooter|bike rental/,'thuê xe máy','motorbike rental'],[/bbq|nuong/,'BBQ','BBQ']];
-const FEATURES=/view|ban cong|balcony|bon tam|bathtub|yen tinh|quiet|rieng tu|private|rong rai|spacious|gia dinh|family|bungalow/;
-const people=(s:string)=>{const m=s.match(/(\d+)\s*(?:người lớn|người|nguoi|khách|khach|ng\b|pax|adults?|guests?|people|persons?)/i);const n=m?Number(m[1]):NaN;return n>=1&&n<=20?n:undefined;};
-
-// ---------- Câu cần chủ nhà trả lời (open_questions → kb_chunks source 'owner_answer:<chủ đề>') ----------
-export async function ownerAnswer(propertyId:string,topic:string):Promise<string|null>{
- if(!propertyId)return null;const row=(await query<any>('select content from public.kb_chunks where property_id=$1 and source=$2 order by id desc limit 1',[propertyId,'owner_answer:'+topic])).rows[0];
- return row?String(row.content).split('\n').slice(1).join('\n').trim()||null:null;
-}
-// Mỗi hội thoại chỉ giữ một câu mở cho mỗi chủ đề.
-export async function recordOpenQuestion(propertyId:string,conversationId:string|null|undefined,question:string,topic:string){
- if(!propertyId||!conversationId)return;
- await query("insert into public.open_questions(property_id,conversation_id,question,topic) select $1,$2,$3,$4 where not exists(select 1 from public.open_questions where conversation_id=$2 and topic=$4 and status='open')",[propertyId,conversationId,question.trim(),topic]);
-}
-// Chủ đề của câu khách (cùng khoá với topicAnswer) — dùng khi agent LLM chuyển cho lễ tân vì thiếu thông tin.
-export function ownerTopicOf(raw:string){
- const q=fold(raw),amen=AMENITIES.find(([re])=>re.test(q));
- return /thanh toan|tra tien|tien mat|cash|card|visa|chuyen khoan|\bpay/.test(q)?'payment':/chinh sach|policy|hoan coc|hoan tien|refund/.test(q)?'policy':amen?'amen:'+amen[1]:/bao xa|how far|\bnear\b|nearby|close to|gan (cho|trung tam|ho|bien)/.test(q)?'near':'khac';
+export async function loadHistory(id?: string | null): Promise<Turn[]> {
+  if (!id) return [];
+  const rows = (
+    await query<any>(
+      "select role,content,tool_name,tool_payload from public.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and delivery_status is distinct from 'draft' order by created_at,id",
+      [id]
+    )
+  ).rows;
+  return rows.slice(-60).map((r: any) => ({
+    ...r,
+    content: String(r.content || ''),
+    tool_payload: typeof r.tool_payload === 'string' ? safeJson(r.tool_payload) : r.tool_payload,
+  }));
 }
 
-// Câu hỏi thông tin (một chủ đề). key dùng để gộp khi khách hỏi nhiều câu trong một tin.
-async function topicAnswer(raw:string,ctx:Ctx,rooms:Room[],en:boolean):Promise<{key:string;text:string}|null>{
- const L=(vi:string,e:string)=>en?e:vi,q=fold(raw),p=ctx.property||{},A=(key:string,text:string)=>({key,text});
- // Chưa có dữ liệu → dùng câu chủ nhà đã trả lời cho đúng chủ đề này; chưa có thì ghi câu hỏi cho chủ nhà và hẹn kiểm tra lại.
- const owner=async(key:string,fallback:string)=>{const a=await ownerAnswer(p.id,key);if(a)return A(key,a);await recordOpenQuestion(p.id,ctx.conversation_id,raw,key);return A(key,fallback);};
- const services:any[]=ctx.services||(p.id?(await query<any>('select name,price,unit from public.services where property_id=$1 and is_active',[p.id])).rows:[]);
- const words=new Set(q.match(/[a-z0-9]+/g)||[]),price=(s:any)=>`${vnd(s.price)}${s.unit?'/'+s.unit:''}`;
- const svc=services.find(s=>{const w=(fold(s.name).match(/[a-z0-9]+/g)||[]) as string[];if(!w.length)return false;if(q.includes(w.join(' ')))return true;const hit=w.filter(x=>words.has(x)).length;return hit>=Math.min(2,w.length)&&hit/w.length>=0.5;});
- const airport=/san bay|airport|dua don|pick ?up|shuttle|transfer/.test(q);
- if(/(ban|em|day) la (nguoi|bot|ai|robot|may)|la bot|chatbot|\bbot\b|are you (a )?(bot|human|real|robot|ai)/.test(q))return A('bot',L(`Dạ em là trợ lý AI của ${p.name||'homestay'} 🤖 Em trả lời nhanh về phòng, giá và dịch vụ cả ngày lẫn đêm; cần gặp lễ tân thật thì mình cứ nhắn "gặp lễ tân" là em gọi ngay nhé!`,`I'm the AI assistant of ${p.name||'the homestay'} 🤖 I can answer about rooms, prices and services any time — if you'd like a real person, just say "talk to staff" and I'll call our receptionist.`));
- const pickupSvc=svc||(airport?services.find(s=>/san bay|dua don|airport/.test(fold(s.name))):undefined);
- if(pickupSvc){const isPickup=airport||/san bay|dua don|airport/.test(fold(pickupSvc.name));const place=/lien khuong/.test(q)?' Liên Khương':'';
-  return A('svc:'+pickupSvc.name,isPickup?L(`Dạ có ạ 🚗 Bên em có xe đưa đón sân bay${place} tận nơi, giá ${price(pickupSvc)}, mình xuống máy bay là có xe đưa thẳng về homestay, khỏi lo bắt xe ạ. Anh/chị có muốn em đặt xe đón không ạ?`,`Yes! 🚗 We offer airport pickup${place} for ${price(pickupSvc)} — a car will be waiting when you land and take you straight to the homestay. Would you like me to book the pickup?`)
-   :L(`Dạ có ạ ✨ Bên em có dịch vụ ${pickupSvc.name.toLowerCase()}, giá ${price(pickupSvc)}. Anh/chị có muốn em đặt dịch vụ này cho mình không ạ?`,`Yes ✨ We offer ${pickupSvc.name} for ${price(pickupSvc)}. Would you like me to book this service for you?`));}
- if(airport)return A('airport',L(`Dạ hiện bên em chưa có dịch vụ đưa đón sân bay ạ. Mình đi taxi hoặc Grab về${p.address?` ${p.address}`:' homestay'} cũng tiện lắm, cần em chỉ đường thì cứ nhắn nhé 😊`,`We don't offer airport pickup at the moment. A taxi or Grab to ${p.address||'the homestay'} is easy — just message me if you need directions 😊`));
- const pct=Number(p.deposit_pct||30);
- if(/(khong|không|ko|chua|chưa|khong mang|không mang|khong co|không có).*(cccd|can cuoc|căn cước|hộ chiếu|ho chieu|giay to|giấy tờ)|(cccd|can cuoc|căn cước|hộ chiếu|ho chieu|giay to|giấy tờ).*(khong|không|ko|chua|chưa|khong mang|không mang|khong co|không có)/iu.test(raw))return A('id_optional',L('Dạ anh/chị không mang CCCD hoặc hộ chiếu cũng không sao ạ. Ảnh giấy tờ là tùy chọn; em vẫn tiếp tục giữ chỗ và hỗ trợ anh/chị theo thông tin đã cung cấp nhé. Nếu có trong ngày nhận phòng, anh/chị mang giấy tờ gốc theo quy định lưu trú là được ạ.','Having no ID photo is not a problem. ID photos are optional, and we can continue the booking with the details you provided. You may bring the original document at check-in if available.'));
- if(/dat coc|tien coc|\bcoc\b|deposit/.test(q))return A('deposit',L(`Dạ bên em nhận cọc ${pct}% tổng tiền phòng qua chuyển khoản mã QR ạ 💳 Khi mình chốt phòng, lễ tân sẽ gửi mã QR và phòng được giữ ngay khi bên em nhận cọc.`,`We take a ${pct}% deposit of the room total by bank transfer (QR code) 💳 Once you pick a room, our receptionist sends the QR and the room is held as soon as the deposit arrives.`));
- if(/thanh toan|tra tien|the tin dung|\bthe\b.*(visa|master|ngan hang)|visa|mastercard|card|tien mat|cash|chuyen khoan|momo|pay/.test(q))return owner('payment',L('Dạ tiền cọc bên em nhận qua chuyển khoản bằng mã QR ạ 💳 Còn thanh toán phần còn lại bằng thẻ hay tiền mặt thì em xin kiểm tra lại với chủ nhà rồi báo mình ngay nhé.','The deposit is paid by bank transfer via QR code 💳 For paying the rest by card or cash, let me double-check with the owner and get back to you.'));
- if(/chinh sach|policy|mat coc|hoan coc|hoan tien|refund|duoc hoan/.test(q))return owner('policy',L('Dạ chính sách huỷ và hoàn cọc em xin phép kiểm tra lại với chủ nhà để báo mình thật chính xác nhé ạ 🙏 Lễ tân sẽ nhắn lại mình ngay.','Let me confirm the cancellation and refund policy with the owner so I give you the exact terms 🙏 Our receptionist will reply shortly.'));
- if(/thu cung|cho meo|\bcho\b.*(mang|dem|nuoi)|\bmeo\b|\bpets?\b|\bdog\b|\bcat\b/.test(q)){const ok=rooms.filter(r=>r.pets_allowed);return A('pets',ok.length?L(`Dạ có ạ 🐶 Bé cưng được ở cùng mình tại ${ok.map(r=>r.name).join(', ')}${ok.length<rooms.length?'; các phòng còn lại thì bên em chưa nhận thú cưng':''} ạ. Mình đi mấy người và ở ngày nào để em kiểm tra phòng trống nhé?`,`Yes 🐶 Pets are welcome in ${ok.map(r=>r.name).join(', ')}${ok.length<rooms.length?' (our other rooms are pet-free)':''}. Which dates and how many guests, so I can check availability?`):L('Dạ tiếc quá, hiện bên em chưa nhận thú cưng ạ 🙏 Mong anh/chị thông cảm nhé.','Sorry, we are not able to host pets at the moment 🙏'));}
- if(/check[ -]?in|nhan phong/.test(q)&&p.check_in_time)return A('checkin',L(`Dạ bên em nhận phòng từ ${hhmm(p.check_in_time)}${p.check_out_time?` và trả phòng trước ${hhmm(p.check_out_time)}`:''} ạ. Mình dự định tới khoảng mấy giờ để em chuẩn bị phòng sẵn nhé?`,`Check-in is from ${hhmm(p.check_in_time)}${p.check_out_time?` and check-out is before ${hhmm(p.check_out_time)}`:''}. Roughly what time will you arrive, so we can have the room ready?`));
- if(/check[ -]?out|tra phong/.test(q)&&p.check_out_time)return A('checkout',L(`Dạ bên em trả phòng trước ${hhmm(p.check_out_time)} ạ. Mình cần ở muộn hơn thì báo em, em hỏi chủ nhà giúp nhé 😊`,`Check-out is before ${hhmm(p.check_out_time)}. If you need a late check-out, tell me and I'll ask the owner 😊`));
- const amen=AMENITIES.find(([re])=>re.test(q));
- if(amen)return owner('amen:'+amen[1],L(`Dạ về ${amen[1]} em xin phép kiểm tra lại với chủ nhà để trả lời mình cho thật chính xác nhé ạ 🙏 Lễ tân sẽ nhắn lại mình ngay.`,`Good question! Let me double-check ${amen[2]} with the owner so I give you an accurate answer 🙏 Our receptionist will get back to you shortly.`));
- if(/gan (cho|trung tam|ho|bien|nha tho|ga|san)|bao xa|cach .*(km|bao)|how far|\bnear\b|nearby|close to/.test(q)&&p.address)return owner('near',L(`Dạ homestay ở ${p.address} ạ 📍 Khoảng cách cụ thể tới chỗ mình hỏi em xin kiểm tra lại với chủ nhà để báo chính xác nhé.`,`We're at ${p.address} 📍 Let me check the exact distance with the owner so I don't guess.`));
- if(/ten (khach san|homestay)|khach san ten gi|homestay ten gi|what (is )?(the )?(hotel|homestay) name|which hotel/.test(q))return A('hotel_name',L('Dạ em chưa có tên khách sạn được xác nhận trong dữ liệu ạ. Em xin phép chuyển anh/chị đến nhân viên để xác nhận đúng cơ sở hoặc anh/chị cho em biết tên khách sạn đang muốn đặt nhé.','The hotel name is not confirmed in the available data. Please share the hotel name you intend to book, or I can hand this to our receptionist for confirmation.')); 
- if(/dia chi|\bo dau\b|\bcho nao\b|chi duong|duong (di|den|toi)|di (the|nhu the) nao|address|where|location|direction|ban do|\bmap\b/.test(q)&&p.address)return A('address',L(`Dạ homestay ở ${p.address} ạ 📍 Mình gõ địa chỉ này trên Google Maps là ra đường đi; cần em chỉ đường chi tiết thì cứ nhắn nhé!`,`We're at ${p.address} 📍 Just search this address on Google Maps for directions — happy to guide you if you need more help!`));
- const n=people(raw);
- if(n&&rooms.length&&/phong nao|phong gi|hop|vua|du cho|o duoc|room for|which room|fit|enough|co phong|room/.test(q)){const fits=rooms.filter(r=>Number(r.max_adults)>=n);
-  return A('fit',fits.length?L(`Dạ ${n} người thì mình ở vừa ạ:\n${fits.map(r=>`• ${r.name} (tối đa ${r.max_adults} người): từ ${vnd(r.base_price)}/đêm`).join('\n')}\nMình định ở từ ngày nào đến ngày nào để em kiểm tra phòng trống nhé? 😊`,`For ${n} guests these rooms fit:\n${fits.map(r=>`• ${r.name} (up to ${r.max_adults}): from ${vnd(r.base_price)}/night`).join('\n')}\nWhich dates would you like to stay, so I can check availability? 😊`)
-   :L(`Dạ ${n} người thì một phòng bên em chưa đủ chỗ ạ (phòng lớn nhất tối đa ${Math.max(...rooms.map(r=>Number(r.max_adults)))} người); mình có thể đặt 2 phòng. Mình định ở ngày nào để em kiểm tra nhé?`,`One room can't fit ${n} guests (our largest takes ${Math.max(...rooms.map(r=>Number(r.max_adults)))}), but you could book two rooms. Which dates would you like?`));}
- if(/gia|bao nhieu|price|cost|how much|rate/.test(q)&&rooms.length)return A('price',L(`Dạ giá phòng bên em hiện tại như sau ạ:\n${rooms.map(r=>`• ${r.name} (tối đa ${r.max_adults} người): từ ${vnd(r.base_price)}/đêm`).join('\n')}\nGiá có thể thay đổi theo ngày, mình cho em ngày ở và số người để em báo giá chính xác nhé 😊`,`Here are our current room rates:\n${rooms.map(r=>`• ${r.name} (up to ${r.max_adults} guests): from ${vnd(r.base_price)}/night`).join('\n')}\nPrices vary by date — tell me your dates and number of guests for an exact quote 😊`));
- const want=matchRoom(rooms,raw)||(FEATURES.test(q)?rooms.find(r=>{const all=fold([r.name,r.description,...(r.tags||[])].join(' '));return (q.match(FEATURES)||[]).some(k=>all.includes(k)||(k==='balcony'&&all.includes('ban cong'))||(k==='bathtub'&&all.includes('bon tam'))||(k==='family'&&all.includes('gia dinh'))||(k==='quiet'&&all.includes('yen tinh'))||(k==='private'&&all.includes('rieng tu')));}):undefined);
- if(want)return A('room',L(`Dạ có ạ ✨ ${want.name}${want.description?`: ${want.description.replace(/\.?$/,'.')}`:'.'} Giá từ ${vnd(want.base_price)}/đêm, tối đa ${want.max_adults} người. Anh/chị cho em ngày nhận và ngày trả phòng để em kiểm tra phòng trống chính xác nhé.`,`Yes ✨ ${want.name}${want.description?` — ${want.description.replace(/\.?$/,'.')}`:'.'} From ${vnd(want.base_price)}/night, up to ${want.max_adults} guests. Please share check-in and check-out dates so I can check availability accurately.`));
- if(/con phong|het phong|phong trong|available|availability|vacan|co phong|con cho|any rooms?/.test(q))return A('avail',L('Dạ để em kiểm tra phòng trống cho mình liền ạ 😊 Anh/chị định ở từ ngày nào đến ngày nào, đi mấy người ạ?','Let me check availability for you 😊 Which dates would you like to stay, and how many guests?'));
- if(/loai phong|nhung phong|phong nao|phong gi|cac phong|room types?|what rooms/.test(q)&&rooms.length)return A('rooms',L(`Dạ bên em có ${rooms.length} loại phòng ạ:\n${rooms.map(r=>`• ${r.name}: ${r.description||''} (tối đa ${r.max_adults} người)`).join('\n')}\nMình đi mấy người để em gợi ý phòng hợp nhất nhé 😊`,`We have ${rooms.length} room types:\n${rooms.map(r=>`• ${r.name}: ${r.description||''} (up to ${r.max_adults} guests)`).join('\n')}\nHow many of you are travelling? I'll suggest the best fit 😊`));
- return null;
-}
-// Một tin có thể hỏi nhiều thứ ("giá phòng bao nhiêu và có đưa đón không") → trả lời đủ từng ý, chỉ giữ câu hỏi lại ở ý cuối.
-async function infoAnswer(text:string,ctx:Ctx,rooms:Room[],en:boolean){
- const segs=text.split(/[?!\n]+|[.;]\s+|,\s*|\s+(?:và|với lại|and|also)\s+/iu).map(s=>s.trim()).filter(s=>fold(s).replace(/[^a-z0-9]/g,'').length>=3);
- const seen=new Map<string,string>();
- if(segs.length>1)for(const s of segs){const a=await topicAnswer(s,ctx,rooms,en);if(a&&!seen.has(a.key))seen.set(a.key,a.text);}
- if(seen.size<2){const a=await topicAnswer(text,ctx,rooms,en);return a?.text||[...seen.values()][0]||null;}
- const parts=[...seen.values()].slice(0,3);
- return parts.map((x,i)=>{let s=i<parts.length-1?x.replace(/\s*[^.!?\n]*\?\s*$/u,'').trim():x;if(i>0)s=cap(s.replace(/^Dạ\s+/,''));return s;}).join('\n\n');
+const safeJson = (s: string) => {
+  try {
+    return JSON.parse(s);
+  } catch {
+    return null;
+  }
+};
+
+export async function roomTypes(propertyId: string): Promise<Room[]> {
+  return (
+    await query<any>(
+      'select id room_type_id,name,description,max_adults,base_price,tags,pets_allowed from public.room_types where property_id=$1 and is_active order by base_price',
+      [propertyId]
+    )
+  ).rows;
 }
 
-export async function receptionReply(message:string,ctx:Ctx):Promise<{content:string;action:any}>{
- const q=fold(message),history=await loadHistory(ctx.conversation_id),aiTurns=history.filter(t=>t.role==='ai'||t.role==='staff');
- const lastAi=aiTurns.at(-1)?.content||'',seed=aiTurns.length;
- const rooms=ctx.property?.id?await roomTypes(ctx.property.id):[];
- const en=guestLang(message,history)!=='vi',L=(vi:string,e:string)=>en?e:vi;
- const reply=(content:string,action:any={type:'NONE'})=>({content:normalizeVietnameseAddress(content),action});
- function normalizeVietnameseAddress(content:string){return content.replace(/\bmình\b/giu,'anh/chị').replace(/\bbạn\b/giu,'anh/chị');}
+async function knownFromChat(history: Turn[], saved: any, rooms: Room[]) {
+  const { inferDates } = await import('./agent.js');
+  const ex = extractFromChat(history, rooms, inferDates);
+  return {
+    full_name: saved?.full_name || ex.full_name || null,
+    phone: saved?.phone || ex.phone || null,
+    dining_time: saved?.dining_time || ex.dining_time || null,
+    special_requests: saved?.special_requests || ex.special_requests || null,
+  };
+}
 
- // Lời chào đứng đầu câu: chào lại, rồi trả lời phần còn lại (nếu có).
- const gm=q.match(/^\s*(xin chao|chao|hello|hi|hey|alo|a lo|good (morning|afternoon|evening))\b(\s+(ban|shop|em|anh|chi|ad|admin|homestay|ca nha|moi nguoi|there))?[\s,.!]*/);
- let body=message;if(gm){const n=(gm[0].match(/\S+/g)||[]).length;body=message.trim().split(/\s+/).slice(n).join(' ').replace(/^[,.!\s]+/,'');}
- const greetLine=L('Dạ em chào anh/chị ạ 👋 Em là trợ lý đặt phòng.',"Hello! 👋 I'm the receptionist. I can help you find and book a room.");
- if(gm&&fold(body).replace(/[^a-z0-9]/g,'').length<2)return reply(`${greetLine} ${L('Anh/chị đang cần em hỗ trợ tìm phòng hay đặt lịch nhận/trả phòng ạ?',"Are you looking for a room or would you like to arrange check-in and check-out dates?")}`);
- const answer=await core(body,fold(body));
- if(!gm)return answer;const c=answer.content.replace(/^(Dạ\s+|Hello!?\s+)/,'');return {...answer,content:`${greetLine} ${cap(c)}`};
+const callName = (full?: string | null) => {
+  if (!full) return '';
+  const p = String(full).trim().split(/\s+/);
+  return ' ' + (p.length > 1 && /^(anh|em|chị|chi)$/i.test(p.at(-1)!) ? p.slice(-2).join(' ') : p.at(-1));
+};
 
- async function core(text:string,t:string):Promise<{content:string;action:any}>{
-  const no=/\b(khong can|khong a|khong nhe|thoi|de sau|chua can|tu di|tu bat|mac qua|dat qua|no thanks|not now|maybe later)\b|^(khong|no|nope)\b/.test(t),yes=/^(co|vang|ok|oke|okay|uh|u|dc|duoc|yes|yeah|yep|sure|please|dat|chot)\b|dong y|dat xe|dat giup|dat di|co a|co nhe|lay xe|book it|go ahead/.test(t);
-  const services:any[]=ctx.services||[];
+const VI_WORDS = /\b(ban|gia|khong|cho|minh|em|anh|chi|dat|ngay|nguoi|bao nhieu|duoc|nhe|nha|vay|oi|toi|muon|con|di|den|tu|co|mon|thuc don|nha hang|an)\b/g;
+const EN_WORDS =
+  /\b(hi|hello|hey|what|when|where|which|how|do|does|is|are|there|can|could|would|i|we|my|table|tables|menu|dinner|lunch|price|prices|open|hours|available|availability|book|booking|people|guests|thanks|thank|please|wine|vegetarian|vip|birthday|yes|sure|the|you|your|have)\b/g;
 
-  // Trạng thái đặt phòng: lần tìm phòng gần nhất, phòng khách đã chọn, đã chốt chưa.
-  const searchIdx=history.map(h=>h.tool_name==='check_available_rooms'&&h.tool_payload?.result?1:0).lastIndexOf(1);
-  const search=searchIdx>=0?history[searchIdx].tool_payload:null;const found:Room[]=search?.result||[];
-  const after=searchIdx>=0?history.slice(searchIdx+1):[];
-  const doneIdx=after.map(h=>(h.role==='ai'||h.role==='staff')&&MARK.bookingDone.test(h.content)?1:0).lastIndexOf(1);
-  let chosen:Room|undefined;for(const h of after)if(h.role==='guest'){const m=matchRoom(found,h.content);if(m)chosen=m;}
-  let adults=people(text);if(!adults)for(const h of [...history].reverse())if(h.role==='guest'){const a=people(h.content);if(a){adults=a;break;}}
-  const {inferDates}=await import('./agent.js');const dates=inferDates(text);
-  const pickupPending=MARK.pickupAsk.test(lastAi)&&!MARK.pickupNoted.test(lastAi);
+export function langOf(text: string): 'vi' | 'en' | null {
+  const t = String(text || '');
+  if (/[à-ỹđ]/i.test(t)) return 'vi';
+  const en = (t.toLowerCase().match(EN_WORDS) || []).length;
+  const vi = (fold(t).match(VI_WORDS) || []).length;
+  if (en > vi) return 'en';
+  if (vi > en) return 'vi';
+  return null;
+}
 
-  // 0. Khách muốn huỷ / đổi đặt phòng đã có → chuyển lễ tân xử lý (đổi sang ngày mới khi chưa chốt thì kiểm tra lại phòng ở bước 3).
-  const lowText=text.normalize('NFC').toLowerCase(),marked=/[à-ỹđ]/i.test(text);
-  const cancel=marked?/(?<![\p{L}])(huỷ|hủy)(?![\p{L}])/u.test(lowText):/\bhuy (dat|phong|booking|lich|don)\b|\bcancel\b/.test(t);
-  const change=marked?/(?<![\p{L}])(đổi|dời)\s+(ngày|lịch|phòng|đặt|sang|qua|booking)/u.test(lowText):/\b(doi|reschedule|change)\b.*\b(ngay|lich|dat phong|booking|reservation|dates?)\b/.test(t);
-  const policyQ=/chinh sach|policy|mat coc|hoan coc|hoan tien|refund|duoc hoan/.test(t);
-  if((cancel||change)&&!policyQ&&!(change&&dates&&doneIdx<0)&&!(change&&found.length&&doneIdx<0)){
-   if(ctx.conversation_id){const {executeTool}=await import('./agent.js');await executeTool('handoff_to_human',{reason:cancel?'cancel_booking':'change_booking',summary:text},ctx);}
-   return reply(L(`Dạ em hiểu ạ 🙏 Em đã chuyển yêu cầu ${cancel?'huỷ':'đổi'} đặt phòng cho lễ tân xử lý ngay. Mình gửi giúp em mã đặt phòng (hoặc họ tên + số điện thoại lúc đặt) để lễ tân tra nhanh nhé.`,`Understood 🙏 I've passed your ${cancel?'cancellation':'change'} request to our receptionist. Could you send your booking code (or the name and phone number used to book) so they can find it quickly?`),{type:'HANDOFF'});
+function guestLang(message: string, history: Turn[]): 'vi' | 'en' {
+  const own = langOf(message);
+  if (own) return own;
+  for (const h of [...history].reverse()) {
+    if (h.role === 'guest') {
+      const l = langOf(h.content);
+      if (l) return l;
+    }
+  }
+  return 'vi';
+}
+
+const AMENITIES: [RegExp, string, string][] = [
+  [/dau xe|do xe|gui xe|bai xe|de xe|parking|park|o to|xe hoi/, 'chỗ đậu xe ô tô/xe máy', 'parking'],
+  [/wifi|wi-fi|internet/, 'Wi-Fi tại nhà hàng', 'Wi-Fi'],
+  [/ghe tre em|em be|tre em|high chair|baby chair/, 'ghế trẻ em', 'high chairs for children'],
+  [/mang ruou|phu thu ruou|corkage|ruou ngoai|banh kem|mang banh/, 'phụ thu mang rượu/bánh kem bên ngoài', 'outside wine or cake corkage policy'],
+  [/hoa don do|vat|xuat hoa don|invoice/, 'xuất hóa đơn VAT', 'VAT invoicing'],
+  [/hut thuoc|smok/, 'khu vực hút thuốc', 'smoking area'],
+  [/halal|gluten|di ung|allergy/, 'lưu ý dị ứng/chế độ ăn riêng', 'allergies or special dietary requests'],
+];
+
+const FEATURES = /san vuon|ngoai troi|garden|outdoor|trong nha|may lanh|indoor|quay bar|chef|bar|vip|rieng tu|private|sinh nhat|tiec|hen ho|cua so|yen tinh|quiet/;
+
+const people = (s: string) => {
+  const m = s.match(/(\d+)\s*(?:người lớn|người|nguoi|khách|khach|ng\b|pax|adults?|guests?|people|persons?)/i);
+  const n = m ? Number(m[1]) : NaN;
+  return n >= 1 && n <= 30 ? n : undefined;
+};
+
+export async function ownerAnswer(propertyId: string, topic: string): Promise<string | null> {
+  if (!propertyId) return null;
+  const row = (
+    await query<any>('select content from public.kb_chunks where property_id=$1 and source=$2 order by id desc limit 1', [
+      propertyId,
+      'owner_answer:' + topic,
+    ])
+  ).rows[0];
+  return row ? String(row.content).split('\n').slice(1).join('\n').trim() || null : null;
+}
+
+export async function recordOpenQuestion(propertyId: string, conversationId: string | null | undefined, question: string, topic: string) {
+  if (!propertyId || !conversationId) return;
+  await query(
+    "insert into public.open_questions(property_id,conversation_id,question,topic) select $1,$2,$3,$4 where not exists(select 1 from public.open_questions where conversation_id=$2 and topic=$4 and status='open')",
+    [propertyId, conversationId, question.trim(), topic]
+  );
+}
+
+export function ownerTopicOf(raw: string) {
+  const q = fold(raw);
+  const amen = AMENITIES.find(([re]) => re.test(q));
+  return /thanh toan|tra tien|tien mat|cash|card|visa|chuyen khoan|\bpay/.test(q)
+    ? 'payment'
+    : /chinh sach|policy|hoan coc|hoan tien|refund/.test(q)
+      ? 'policy'
+      : amen
+        ? 'amen:' + amen[1]
+        : 'khac';
+}
+
+async function topicAnswer(raw: string, ctx: Ctx, rooms: Room[], en: boolean): Promise<{ key: string; text: string } | null> {
+  const L = (vi: string, e: string) => (en ? e : vi);
+  const q = fold(raw);
+  const p = ctx.property || {};
+  const A = (key: string, text: string) => ({ key, text });
+
+  const owner = async (key: string, fallback: string) => {
+    const a = await ownerAnswer(p.id, key);
+    if (a) return A(key, a);
+    await recordOpenQuestion(p.id, ctx.conversation_id, raw, key);
+    return A(key, fallback);
+  };
+
+  const services: any[] =
+    ctx.services || (p.id ? (await query<any>('select name,price,unit from public.services where property_id=$1 and is_active', [p.id])).rows : []);
+  const words = new Set(q.match(/[a-z0-9]+/g) || []);
+  const price = (s: any) => `${vnd(s.price)}${s.unit ? '/' + s.unit : ''}`;
+
+  if (/(ban|em|day) la (nguoi|bot|ai|robot|may)|la bot|chatbot|\bbot\b|are you (a )?(bot|human|real|robot|ai)/.test(q)) {
+    return A(
+      'bot',
+      L(
+        `Dạ em là trợ lý đặt bàn AI của ${p.name || 'nhà hàng'} 🤖 Em hỗ trợ kiểm tra bàn trống, giới thiệu thực đơn và ghi nhận đặt bàn 24/7; cần gặp nhân viên trực tiếp thì anh/chị nhắn "gặp lễ tân" nhé!`,
+        `I'm the AI host assistant for ${p.name || 'the restaurant'} 🤖 I help check table availability, menus, and bookings 24/7 — just say "talk to staff" anytime you prefer a human host.`
+      )
+    );
   }
 
-  // 1. Vừa mời dịch vụ → chờ khách đồng ý hay từ chối; hỏi lại giá thì nhắc đúng giá dịch vụ đó.
-  if(MARK.offer.test(lastAi)){const pickup=/xe đón|pickup/i.test(lastAi);
-   if(no)return reply(pickup?L('Dạ không sao ạ 😊 Từ sân bay mình có thể đi taxi, Grab hoặc xe buýt sân bay về homestay cũng tiện lắm. Khi nào cần xe, anh/chị cứ nhắn em một câu là em sắp xếp ngay nhé!','No problem at all 😊 From the airport you can take a taxi, Grab or the airport bus — easy. If you need a car later, just message me!'):L('Dạ không sao ạ 😊 Khi nào cần anh/chị cứ nhắn em nhé!','No problem 😊 Just message me whenever you need it!'));
-   if(yes&&!dates)return reply(pickup?L('Tuyệt quá ạ 🙌 Để em sắp xếp xe đón đúng giờ, anh/chị gửi giúp em: ngày đến, giờ hạ cánh (hoặc số hiệu chuyến bay) và số người đi cùng nhé ạ.','Awesome 🙌 To arrange the pickup on time, please send me your arrival date, landing time (or flight number) and number of people.'):L('Dạ em ghi nhận rồi ạ 🙌 Anh/chị cần dùng vào thời gian nào để em chuẩn bị chu đáo ạ?','Noted 🙌 When would you like to use it, so we can prepare?'));
-   if(/bao nhieu|\bgia\b|tien|price|how much|cost/.test(t)){const s=services.find(x=>pickup?/san bay|dua don|airport/.test(fold(x.name)):true);if(s){const pr=`${vnd(s.price)}${s.unit?'/'+s.unit:''}`;return reply(pickup?L(`Dạ xe đón sân bay bên em giá ${pr} ạ, đón tận nơi và đưa thẳng về homestay luôn 🚗 Anh/chị có muốn em đặt xe đón không ạ?`,`Airport pickup is ${pr}, door to door straight to the homestay 🚗 Would you like me to book the pickup?`):L(`Dạ dịch vụ này giá ${pr} ạ. Anh/chị có muốn em đặt dịch vụ này cho mình không ạ?`,`It's ${pr}. Would you like me to book this service for you?`));}}
-  }
-  // 2. Đang chờ giờ bay để đón.
-  if(pickupPending&&!no&&/\d/.test(t))return reply(L('Dạ em ghi nhận rồi ạ ✈️ Lễ tân bên em sẽ xác nhận xe và nhắn lại mình sớm nhé. Chúc anh/chị chuyến bay thật suôn sẻ! Mình đã có phòng bên em chưa ạ, để em kiểm tra luôn cho tiện?','Got it ✈️ Our receptionist will confirm the car and message you soon. Have a smooth flight! Do you already have a room with us? I can check for you.'));
+  // Menu / Set Menu / Birthday decor / Vegetarian queries
+  const matchedSvcs = services.filter((s) => {
+    const sf = fold(s.name);
+    if (/wagyu|bo|steak|ruou vang|wine/.test(q) && /wagyu|ruou vang/.test(sf)) return true;
+    if (/hai san|seafood/.test(q) && /hai san/.test(sf)) return true;
+    if (/chay|vegetarian|vegan/.test(q) && /chay/.test(sf)) return true;
+    if (/sinh nhat|ky niem|trang tri|decor|birthday|anniversary/.test(q) && /sinh nhat|trang tri/.test(sf)) return true;
+    if (/tiec nhom|combo|doan/.test(q) && /tiec nhom|combo/.test(sf)) return true;
+    const w = (sf.match(/[a-z0-9]{3,}/g) || []) as string[];
+    const hit = w.filter((x) => words.has(x)).length;
+    return hit >= 2;
+  });
 
-  // 3. Có ngày ở → kiểm tra phòng trống và báo luôn bằng chữ.
-  if(dates&&ctx.property?.id&&!pickupPending){
-   const {executeTool}=await import('./agent.js');const n=adults||2;
-   const list=await executeTool('check_available_rooms',{...dates,adults:n},ctx) as any[];
-   const span=`${dm(dates.check_in)} → ${dm(dates.check_out)}`;
-   if(!list.length)return reply(L(`Dạ tiếc quá, ${span} cho ${n} người bên em kín phòng mất rồi 😢 Mình có linh hoạt ngày khác không ạ? Em kiểm tra lại ngay cho mình nhé.`,`So sorry, we're fully booked for ${span} for ${n} guests 😢 Are your dates flexible? I can check other days right away.`),{type:'DISPLAY_ROOM_CARDS',data:list});
-   const nights=list[0].nights||1;
-   return reply(L(`Dạ ${span} (${nights} đêm) cho ${n} người${adults?'':' (em tạm tính 2 người, mình đi mấy người thì báo em nhé)'}, bên em còn ạ:\n${list.map((r:any)=>`• ${r.name}: ${vnd(r.total_price)}`).join('\n')}\nAnh/chị ưng phòng nào em giữ luôn cho mình nhé 😊`,`Great news — for ${span} (${nights} night${nights>1?'s':''}) for ${n} guest${n>1?'s':''}${adults?'':' (I assumed 2, tell me if it differs)'} we still have:\n${list.map((r:any)=>`• ${r.name}: ${vnd(r.total_price)}`).join('\n')}\nWhich room would you like? I'll hold it for you 😊`),{type:'DISPLAY_ROOM_CARDS',data:list});
-  }
-
-  // 4. Khách chọn phòng trong danh sách vừa báo → xác nhận và xin thông tin giữ phòng.
-  const saved=ctx.conversation_id?await getProfile(ctx.conversation_id):null;
-  const known=await knownFromChat(history,saved,rooms);
-  const cur=[...history].map(h=>h.role).lastIndexOf('guest'),before=await knownFromChat(cur>=0?history.slice(0,cur):history,saved,rooms);
-  const gaveInfo=(['full_name','phone','country'] as const).some(k=>known[k]&&!before[k]);
-  const pickedNow=found.length&&doneIdx<0?matchRoom(found,text):undefined;
-  const first=callName(known.full_name);
-  const nextAsk=()=>!known.full_name&&!known.phone?L('Để em giữ phòng, mình cho em xin họ tên và số điện thoại người nhận phòng nhé ạ.','To hold the room, could I have the full name and phone number of the guest checking in?'):!known.full_name?L('Mình cho em xin họ tên người nhận phòng nhé ạ.','Could I have the full name of the guest checking in?'):!known.phone?L(`Cho em xin số điện thoại của anh/chị${first} để tiện liên lạc khi nhận phòng nhé ạ.`,`Could I have your phone number${first?','+first:''}, so we can reach you at check-in?`):!known.country?L('Anh/chị là người Việt Nam hay quốc tịch khác ạ? Em hỏi để làm khai báo lưu trú thôi ạ.','What is your nationality? It is only for the residence registration.'):'';
-  const finish=()=>L(`Dạ em ghi nhận đủ thông tin rồi ạ 🎉 Lễ tân bên em sẽ gửi mã QR đặt cọc để giữ phòng cho anh/chị${first} ngay. Mình cần gì thêm cứ nhắn em nhé!`,`All set, thank you${first?','+first:''}! 🎉 Our receptionist will send you the deposit QR to secure your room shortly. Anything else, just message me!`);
-  if(pickedNow&&search){const ask=nextAsk();const span=`${dm(search.arguments.check_in)} → ${dm(search.arguments.check_out)}`,total=vnd((pickedNow as any).total_price);
-   return reply(en?`Lovely choice 🌿 ${pickedNow.name}, ${span}, total ${total}. ${ask||finish()}`:`${pick(['Dạ chốt','Dạ lựa chọn xinh lắm ạ 🌿 Em giữ','Dạ tuyệt ạ, em lên đơn'],seed)} ${pickedNow.name} ${span}, tổng ${total} nha. ${ask||finish()}`);}
-
-  // 5. Đang xin thông tin giữ phòng → ghi nhận và hỏi tiếp đúng thứ còn thiếu; hỏi xen ngang thì trả lời rồi quay lại.
-  if(chosen&&doneIdx<0&&(MARK.askName.test(lastAi)||MARK.askPhone.test(lastAi)||MARK.askCountry.test(lastAi))){
-   if(gaveInfo){const ask=nextAsk();return reply(ask?`${en?pick(['Thank you!','Great, thanks.','Noted, thank you.'],seed):pick(['Dạ em cảm ơn ạ.','Dạ vâng ạ.','Dạ em ghi lại rồi ạ.'],seed)} ${ask}`:finish());}
-   let info=await infoAnswer(text,ctx,rooms,en);if(info){const ask=nextAsk();const trimmed=info.replace(/\s*[^.!?\n]*\?\s*$/u,'').trim();if(ask&&trimmed.length>10)info=trimmed;return reply(ask?`${info}\n\n${L('À, ','By the way, ')}${low(ask)}`:info);}
+  if (matchedSvcs.length && !/con ban|trong ban|dat ban/.test(q)) {
+    return A(
+      'svc:' + matchedSvcs.map((s) => s.name).join(','),
+      L(
+        `Dạ có ạ 🍽️ Hiện ${p.name || 'nhà hàng'} đang phục vụ:\n${matchedSvcs.map((s) => `• ${s.name}: ${price(s)}`).join('\n')}\nAnh/chị có muốn em đặt trước kèm với bàn luôn không ạ?`,
+        `Yes 🍽️ At ${p.name || 'our restaurant'} we currently offer:\n${matchedSvcs.map((s) => `• ${s.name}: ${price(s)}`).join('\n')}\nWould you like me to pre-order this with your table?`
+      )
+    );
   }
 
-  // 6. Câu hỏi thông tin (có thể nhiều ý trong một tin).
-  const info=await infoAnswer(text,ctx,rooms,en);if(info)return reply(info);
+  if (/thuc don|menu|mon an|set menu|goi mon|do an|food|dishes/.test(q) && services.length) {
+    return A(
+      'menu',
+      L(
+        `Dạ đây là các set menu & gói tiệc nổi bật tại ${p.name || 'nhà hàng'} ạ 🍽️\n${services.map((s) => `• ${s.name}: ${price(s)}`).join('\n')}\nNgoài ra nhà hàng còn có thực đơn gọi món (à la carte) phong phú tại bàn. Anh/chị muốn đặt bàn ngày giờ nào và mấy khách ạ?`,
+        `Here are our featured set menus & dining packages at ${p.name || 'our restaurant'} 🍽️\n${services.map((s) => `• ${s.name}: ${price(s)}`).join('\n')}\nWe also offer a full à la carte menu at the table. What date, time, and party size would you like to book?`
+      )
+    );
+  }
 
-  // 7. Nói chuyện thường ngày.
-  if(/cam on|thank|tks|thanks|thx/.test(t))return reply(doneIdx>=0||chosen?L('Dạ em cảm ơn anh/chị đã chọn bên em ạ 💛 Có gì cần cứ nhắn em, hẹn gặp mình ở homestay nhé!','Thank you for choosing us 💛 See you at the homestay!'):L('Dạ không có gì ạ 😊 Mình cần em hỗ trợ thêm gì cứ nhắn em nhé!',"You're welcome 😊 Let me know if you need anything else!"));
-  if(/tam biet|\bbye\b|hen gap|see you/.test(t))return reply(L('Dạ em chào anh/chị ạ, chúc mình một ngày thật vui 🌸','Bye! Have a wonderful day 🌸'));
-  if(/^(ok|oke|okay|vang|da|uh|u|duoc|dc|sure|alright|got it)( a| nhe| nha| roi)?[\s.!]*$/.test(t))return reply(chosen&&doneIdx<0&&nextAsk()?`${L('Dạ vâng ạ.','Sure.')} ${nextAsk()}`:L('Dạ vâng ạ 😊 Mình cần gì thêm cứ nhắn em nhé!','Sure 😊 Anything else, just let me know!'));
-  if(adults&&people(text))return reply(L(`Dạ em ghi nhận ${adults} người ạ 😊 Anh/chị cho em xin ngày nhận phòng và ngày trả phòng (hoặc số đêm) để em kiểm tra phòng trống nhé.`,`${adults} guests, noted 😊 Please share your check-in and check-out dates (or number of nights) so I can check availability.`));
-  if(/dat phong|book|reserve|muon o|thue phong|o may dem|\bstay\b/.test(t))return reply(L('Dạ vâng ạ, em hỗ trợ anh/chị đặt phòng ngay 😊 Anh/chị cho em ngày nhận phòng, ngày trả phòng và số khách nhé.',"Of course, I'd love to help you book 😊 Please share your check-in date, check-out date and number of guests."));
+  const pct = Number(p.deposit_pct || 30);
+  if (/dat coc|tien coc|\bcoc\b|deposit/.test(q)) {
+    return A(
+      'deposit',
+      L(
+        `Dạ nhà hàng nhận cọc giữ bàn ${pct}% theo mức gói khu vực (chủ yếu áp dụng cho Phòng VIP, bàn đẹp hoặc đoàn đông) qua mã VietQR 💳 Tiền cọc sẽ được khấu trừ 100% trực tiếp vào hóa đơn dùng bữa ạ.`,
+        `We take a ${pct}% deposit via VietQR for VIP rooms, prime zones, or group bookings 💳 The deposit is 100% credited toward your final dining bill.`
+      )
+    );
+  }
 
-  // 8. Chưa hiểu: hỏi lại nhẹ nhàng thay vì ép khách cho ngày ở.
-  if(MARK.askDates.test(lastAi))return reply(L('Dạ anh/chị cho em xin ngày nhận phòng và ngày trả phòng (ví dụ 20/12 đến 22/12) để em kiểm tra phòng trống nhé ạ 😊','Could you share your check-in and check-out dates (e.g. 20/12 to 22/12) so I can check availability? 😊'));
-  if(t.replace(/[^a-z]/g,'').length<=4)return reply(L('Dạ em đây ạ 😊 Mình cần em hỗ trợ gì cứ nhắn nhé — đặt phòng, xem giá hay đặt xe đón sân bay đều được ạ.',"I'm here 😊 How can I help — booking a room, prices or an airport pickup?"));
-  return reply(en?"Sorry, I didn't quite catch that 😅 Are you looking to book a room, check prices or ask about our services? I can also ask our receptionist to reply to you directly.":pick(['Dạ em chưa hiểu rõ ý mình lắm 😅 Anh/chị cần em hỗ trợ đặt phòng, xem giá hay hỏi về dịch vụ của homestay ạ? Hoặc em nhờ lễ tân trả lời trực tiếp cho mình cũng được nhé.','Dạ câu này em chưa nắm rõ lắm 😅 Mình nói thêm giúp em một chút nhé — anh/chị đang muốn đặt phòng, hỏi giá hay cần dịch vụ gì ạ? Em cũng có thể nhờ lễ tân trả lời trực tiếp.'],seed));
- }
+  if (/thanh toan|tra tien|the tin dung|\bthe\b.*(visa|master|ngan hang)|visa|mastercard|card|tien mat|cash|chuyen khoan|momo|pay/.test(q)) {
+    return A(
+      'payment',
+      L(
+        'Dạ nhà hàng hỗ trợ thanh toán tiền mặt, chuyển khoản VietQR và quẹt thẻ Visa/Mastercard tại bàn ạ 💳 Phần đặt cọc giữ bàn sẽ thanh toán qua mã QR ngân hàng.',
+        'We accept cash, VietQR bank transfer, and Visa/Mastercard at the table 💳 Table deposits are settled via bank QR.'
+      )
+    );
+  }
+
+  if (/chinh sach|policy|mat coc|hoan coc|hoan tien|refund|duoc hoan|giu ban/.test(q)) {
+    return A(
+      'policy',
+      L(
+        'Dạ nhà hàng giữ bàn tối đa 15 phút từ khung giờ đã đặt ạ. Nếu cần dời giờ hoặc đổi số lượng khách, anh/chị báo trước ít nhất 2 tiếng để lễ tân sắp xếp chu đáo và bảo lưu tiền cọc nhé 🙏',
+        'We hold reserved tables for up to 15 minutes past your booking time. If you need to reschedule or adjust party size, please let us know at least 2 hours in advance so we can keep your deposit valid 🙏'
+      )
+    );
+  }
+
+  if (/thu cung|cho meo|\bcho\b.*(mang|dem|nuoi)|\bmeo\b|\bpets?\b|\bdog\b|\bcat\b/.test(q)) {
+    const ok = rooms.filter((r) => r.pets_allowed);
+    return A(
+      'pets',
+      ok.length
+        ? L(
+            `Dạ có ạ 🐶 Bé cưng được đi cùng anh/chị tại khu vực ${ok.map((r) => r.name).join(', ')} ạ. Mình đi mấy người và dùng bữa ngày giờ nào để em giữ bàn đẹp nhé?`,
+            `Yes 🐶 Pets are welcome in our ${ok.map((r) => r.name).join(', ')} area. What date, time, and party size would you like to book?`
+          )
+        : L('Dạ tiếc quá, hiện khu vực dùng bữa bên em chưa nhận thú cưng ạ 🙏', 'Sorry, our dining areas are currently pet-free 🙏')
+    );
+  }
+
+  if (/gio mo cua|may gio mo|may gio dong|opening|hours|open|close|phuc vu/.test(q)) {
+    const open = hhmm(p.check_in_time || '10:30');
+    const close = hhmm(p.check_out_time || '22:30');
+    return A(
+      'hours',
+      L(
+        `Dạ ${p.name || 'nhà hàng'} mở cửa phục vụ từ ${open} đến ${close} hằng ngày (nhận gọi món cuối lúc 21:45) ạ 🕰️ Anh/chị định ghé dùng bữa trưa hay tối để em giữ bàn nhé?`,
+        `${p.name || 'Our restaurant'} is open daily from ${open} to ${close} (last order at 21:45) 🕰️ Would you like to reserve a table for lunch or dinner?`
+      )
+    );
+  }
+
+  const amen = AMENITIES.find(([re]) => re.test(q));
+  if (amen) {
+    if (/ghe tre em|em be|high chair|baby chair/.test(q)) {
+      return A(
+        'amen:kids',
+        L(
+          'Dạ nhà hàng có sẵn ghế trẻ em miễn phí ạ 👶 Khi đặt bàn anh/chị nhắn số lượng ghế cần chuẩn bị để em set up sẵn trước khi gia đình mình tới nhé.',
+          'Yes, complimentary high chairs are available 👶 Just let us know how many you need when booking so we can set them up in advance.'
+        )
+      );
+    }
+    if (/dau xe|do xe|gui xe|bai xe|parking|o to/.test(q)) {
+      return A(
+        'amen:parking',
+        L(
+          `Dạ nhà hàng có bãi giữ xe máy miễn phí ngay trước cửa và chỗ đậu ô tô thuận tiện gần ${p.address || 'nhà hàng'} (nhân viên bảo vệ hỗ trợ hướng dẫn) ạ 🚗`,
+          `We offer complimentary motorbike parking right in front and convenient car parking near ${p.address || 'the restaurant'} with attendant assistance 🚗`
+        )
+      );
+    }
+    return owner(
+      'amen:' + amen[1],
+      L(
+        `Dạ về ${amen[1]} em xin phép xác nhận lại với quản lý nhà hàng để báo anh/chị chính xác nhất nhé ạ 🙏 Lễ tân sẽ nhắn lại mình ngay.`,
+        `Good question! Let me confirm ${amen[2]} with our restaurant manager so I give you the exact details 🙏 Our host will reply shortly.`
+      )
+    );
+  }
+
+  if (/dia chi|\bo dau\b|\bcho nao\b|chi duong|duong (di|den|toi)|address|where|location|direction|ban do|\bmap\b/.test(q) && p.address) {
+    const open = hhmm(p.check_in_time || '10:30');
+    const close = hhmm(p.check_out_time || '22:30');
+    return A(
+      'address',
+      L(
+        `Dạ ${p.name || 'nhà hàng'} ở tại ${p.address} ạ 📍 Giờ mở cửa ${open} – ${close} hằng ngày. Anh/chị tìm tên quán trên Google Maps là tới ngay, cần giữ bàn trước thì nhắn em ngày giờ nhé!`,
+        `We're located at ${p.address} 📍 Open daily ${open} – ${close}. Just search us on Google Maps, and let me know if you'd like to reserve a table!`
+      )
+    );
+  }
+
+  const n = people(raw);
+  if (n && rooms.length && /ban nao|khu vuc|phong vip|hop|vua|du cho|table for|which zone|which area|fit|enough|co ban/.test(q)) {
+    const fits = rooms.filter((r) => Number(r.max_adults) >= n);
+    return A(
+      'fit',
+      fits.length
+        ? L(
+            `Dạ nhóm ${n} khách thì các khu vực sau rất phù hợp ạ:\n${fits.map((r) => `• ${r.name} (tối đa ${r.max_adults} khách): gói giữ bàn ${vnd(r.base_price)}`).join('\n')}\nAnh/chị định dùng bữa vào ngày và khung giờ nào để em kiểm tra bàn trống nhé? 😊`,
+            `For a party of ${n}, these seating zones are a great fit:\n${fits.map((r) => `• ${r.name} (up to ${r.max_adults} guests): ${vnd(r.base_price)} package`).join('\n')}\nWhat date and time would you like to dine so I can check availability? 😊`
+          )
+        : L(
+            `Dạ đoàn ${n} khách bên em có thể ghép bàn dài tại Phòng VIP hoặc khu Sân Vườn (mỗi khu phục vụ tới ${Math.max(...rooms.map((r) => Number(r.max_adults)))} khách/bàn). Anh/chị cho em ngày giờ dùng bữa để lễ tân sắp xếp nhé!`,
+            `For ${n} guests we can arrange combined tables or our VIP area. Please share your preferred date and time so our host team can arrange it!`
+          )
+    );
+  }
+
+  if (/gia|bao nhieu|price|cost|how much|minimum spend/.test(q) && rooms.length) {
+    return A(
+      'price',
+      L(
+        `Dạ mức gói giữ bàn / chi tiêu tối thiểu theo khu vực tại ${p.name || 'nhà hàng'} như sau ạ (khấu trừ 100% vào hóa đơn):\n${rooms.map((r) => `• ${r.name} (tối đa ${r.max_adults} khách): ${vnd(r.base_price)}`).join('\n')}\nAnh/chị dự định ghé ngày giờ nào và mấy người để em kiểm tra bàn trống nhé 😊`,
+        `Here are our seating zones and package / minimum spend rates (100% credited to your bill):\n${rooms.map((r) => `• ${r.name} (up to ${r.max_adults} guests): ${vnd(r.base_price)}`).join('\n')}\nShare your date, time, and party size and I'll check availability right away 😊`
+      )
+    );
+  }
+
+  const want =
+    matchRoom(rooms, raw) ||
+    (FEATURES.test(q)
+      ? rooms.find((r) => {
+          const all = fold([r.name, r.description, ...(r.tags || [])].join(' '));
+          return (q.match(FEATURES) || []).some(
+            (k) =>
+              all.includes(k) ||
+              (k === 'garden' && all.includes('san vuon')) ||
+              (k === 'outdoor' && all.includes('ngoai troi')) ||
+              (k === 'indoor' && all.includes('trong nha')) ||
+              (k === 'private' && all.includes('rieng tu')) ||
+              (k === 'quiet' && all.includes('yen tinh'))
+          );
+        })
+      : undefined);
+  if (want) {
+    return A(
+      'room',
+      L(
+        `Dạ có ạ ✨ ${want.name}${want.description ? `: ${want.description.replace(/\.?$/, '.')}` : '.'} Sức chứa tối đa ${want.max_adults} khách, mức gói giữ bàn ${vnd(want.base_price)} (trừ 100% vào hóa đơn). Anh/chị định dùng bữa vào ngày giờ nào để em kiểm tra bàn trống nhé?`,
+        `Yes ✨ ${want.name}${want.description ? ` — ${want.description.replace(/\.?$/, '.')}` : '.'} Seats up to ${want.max_adults} guests, ${vnd(want.base_price)} package (100% credited to your bill). What date and time would you like?`
+      )
+    );
+  }
+
+  if (/con ban|het ban|ban trong|available|availability|co ban|con cho|any tables?/.test(q)) {
+    return A(
+      'avail',
+      L(
+        'Dạ để em kiểm tra bàn trống ngay cho mình ạ 😊 Anh/chị dự định dùng bữa ngày nào, lúc mấy giờ và đi mấy khách ạ?',
+        'Let me check table availability for you right away 😊 What date, time, and how many guests?'
+      )
+    );
+  }
+
+  if (/khu vuc|loai ban|cho ngoi|seating|zones?|areas?/.test(q) && rooms.length) {
+    return A(
+      'rooms',
+      L(
+        `Dạ ${p.name || 'nhà hàng'} có ${rooms.length} khu vực bàn ạ:\n${rooms.map((r) => `• ${r.name}: ${r.description || ''} (tối đa ${r.max_adults} khách)`).join('\n')}\nMình đi mấy khách và thích không gian nào để em gợi ý bàn đẹp nhất nhé 😊`,
+        `We offer ${rooms.length} seating areas:\n${rooms.map((r) => `• ${r.name}: ${r.description || ''} (up to ${r.max_adults} guests)`).join('\n')}\nHow many guests are in your party? I'd love to suggest the best table 😊`
+      )
+    );
+  }
+
+  return null;
+}
+
+async function infoAnswer(text: string, ctx: Ctx, rooms: Room[], en: boolean) {
+  const segs = text
+    .split(/[?!\n]+|[.;]\s+|,\s*|\s+(?:và|với lại|and|also)\s+/iu)
+    .map((s) => s.trim())
+    .filter((s) => fold(s).replace(/[^a-z0-9]/g, '').length >= 3);
+  const seen = new Map<string, string>();
+  if (segs.length > 1) {
+    for (const s of segs) {
+      const a = await topicAnswer(s, ctx, rooms, en);
+      if (a && !seen.has(a.key)) seen.set(a.key, a.text);
+    }
+  }
+  if (seen.size < 2) {
+    const a = await topicAnswer(text, ctx, rooms, en);
+    return a?.text || [...seen.values()][0] || null;
+  }
+  const parts = [...seen.values()].slice(0, 3);
+  return parts
+    .map((x, i) => {
+      let s = i < parts.length - 1 ? x.replace(/\s*[^.!?\n]*\?\s*$/u, '').trim() : x;
+      if (i > 0) s = cap(s.replace(/^Dạ\s+/, ''));
+      return s;
+    })
+    .join('\n\n');
+}
+
+export async function receptionReply(message: string, ctx: Ctx): Promise<{ content: string; action: any }> {
+  const q = fold(message);
+  const history = await loadHistory(ctx.conversation_id);
+  const aiTurns = history.filter((t) => t.role === 'ai' || t.role === 'staff');
+  const lastAi = aiTurns.at(-1)?.content || '';
+  const seed = aiTurns.length;
+  const rooms = ctx.property?.id ? await roomTypes(ctx.property.id) : [];
+  const en = guestLang(message, history) === 'en';
+  const L = (vi: string, e: string) => (en ? e : vi);
+  const reply = (content: string, action: any = { type: 'NONE' }) => ({ content, action });
+
+  const gm = q.match(
+    /^\s*(xin chao|chao|hello|hi|hey|alo|a lo|good (morning|afternoon|evening))\b(\s+(ban|shop|em|anh|chi|ad|admin|nha hang|quan|ca nha|moi nguoi|there))?[\s,.!]*/
+  );
+  let body = message;
+  if (gm) {
+    const n = (gm[0].match(/\S+/g) || []).length;
+    body = message.trim().split(/\s+/).slice(n).join(' ').replace(/^[,.!\s]+/, '');
+  }
+  const greetLine = L(
+    `Dạ em chào anh/chị ạ 👋 Em là lễ tân ${ctx.property?.name || 'ChatOST'}.`,
+    `Hello! 👋 Welcome to ${ctx.property?.name || 'ChatOST'}.`
+  );
+  if (gm && fold(body).replace(/[^a-z0-9]/g, '').length < 2) {
+    return reply(
+      `${greetLine} ${L(
+        'Anh/chị đang muốn đặt bàn, xem thực đơn hay cần tư vấn khu vực ngồi cứ nhắn em nhé 🍽️',
+        'Would you like to reserve a table, browse our set menus, or ask about seating zones? 🍽️'
+      )}`
+    );
+  }
+  const answer = await core(body, fold(body));
+  if (!gm) return answer;
+  const c = answer.content.replace(/^(Dạ\s+|Hello!?\s+)/, '');
+  return { ...answer, content: `${greetLine} ${cap(c)}` };
+
+  async function core(text: string, t: string): Promise<{ content: string; action: any }> {
+    const no = /\b(khong can|khong a|khong nhe|thoi|de sau|chua can|goi tai ban|no thanks|not now|maybe later)\b|^(khong|no|nope)\b/.test(t);
+    const yes = /^(co|vang|ok|oke|okay|uh|u|dc|duoc|yes|yeah|yep|sure|please|dat|chot)\b|dong y|dat truoc|dat giup|dat di|co a|co nhe|book it|go ahead/.test(t);
+
+    const searchIdx = history.map((h) => (h.tool_name === 'check_available_rooms' && h.tool_payload?.result ? 1 : 0)).lastIndexOf(1);
+    const search = searchIdx >= 0 ? history[searchIdx].tool_payload : null;
+    const found: Room[] = search?.result || [];
+    const after = searchIdx >= 0 ? history.slice(searchIdx + 1) : [];
+    const doneIdx = after.map((h) => ((h.role === 'ai' || h.role === 'staff') && MARK.bookingDone.test(h.content) ? 1 : 0)).lastIndexOf(1);
+    let chosen: Room | undefined;
+    for (const h of after) {
+      if (h.role === 'guest') {
+        const m = matchRoom(found, h.content);
+        if (m) chosen = m;
+      }
+    }
+    let adults = people(text);
+    if (!adults) {
+      for (const h of [...history].reverse()) {
+        if (h.role === 'guest') {
+          const a = people(h.content);
+          if (a) {
+            adults = a;
+            break;
+          }
+        }
+      }
+    }
+    const { inferDates } = await import('./agent.js');
+    const dates = inferDates(text);
+    let diningTime = inferDiningTime(text);
+    if (!diningTime) {
+      for (const h of [...history].reverse()) {
+        if (h.role === 'guest') {
+          const tm = inferDiningTime(h.content);
+          if (tm) {
+            diningTime = tm;
+            break;
+          }
+        }
+      }
+    }
+
+    const lowText = text.normalize('NFC').toLowerCase();
+    const marked = /[à-ỹđ]/i.test(text);
+    const cancel = marked ? /(?<![\p{L}])(huỷ|hủy)(?![\p{L}])/u.test(lowText) : /\bhuy (dat|ban|booking|lich|don)\b|\bcancel\b/.test(t);
+    const change = marked
+      ? /(?<![\p{L}])(đổi|dời)\s+(ngày|giờ|lịch|bàn|đặt|sang|qua|booking)/u.test(lowText)
+      : /\b(doi|reschedule|change)\b.*\b(ngay|gio|lich|dat ban|booking|reservation|time|date)\b/.test(t);
+    const policyQ = /chinh sach|policy|mat coc|hoan coc|hoan tien|refund|duoc hoan/.test(t);
+    if ((cancel || change) && !policyQ && !(change && dates && doneIdx < 0) && !(change && found.length && doneIdx < 0)) {
+      if (ctx.conversation_id) {
+        const { executeTool } = await import('./agent.js');
+        await executeTool('handoff_to_human', { reason: cancel ? 'cancel_booking' : 'change_booking', summary: text }, ctx);
+      }
+      return reply(
+        L(
+          `Dạ em hiểu ạ 🙏 Em đã chuyển yêu cầu ${cancel ? 'huỷ' : 'đổi'} đặt bàn cho lễ tân xử lý ngay. Anh/chị gửi giúp em mã đặt bàn (FNB-...) hoặc tên + số điện thoại lúc đặt để lễ tân tra nhanh nhé.`,
+          `Understood 🙏 I've passed your ${cancel ? 'cancellation' : 'change'} request to our host team. Please share your booking code (FNB-...) or the name and phone number used to book.`
+        ),
+        { type: 'HANDOFF' }
+      );
+    }
+
+    if (MARK.offer.test(lastAi)) {
+      if (no) {
+        return reply(
+          L(
+            'Dạ không sao ạ 😊 Mình cứ tới bàn rồi xem thực đơn và gọi món trực tiếp cũng rất thoải mái. Anh/chị cần đặt bàn ngày giờ nào ạ?',
+            'No problem at all 😊 You are welcome to order à la carte at the table. What date and time would you like to book?'
+          )
+        );
+      }
+      if (yes && !dates) {
+        return reply(
+          L(
+            'Dạ tuyệt quá ạ 🍽️ Em đã ghi nhận món đặt trước. Anh/chị cho em xin ngày dùng bữa, khung giờ và số lượng khách để em kiểm tra bàn đẹp luôn nhé!',
+            'Wonderful 🍽️ I noted your pre-order interest. What date, dining time, and number of guests should I check tables for?'
+          )
+        );
+      }
+    }
+
+    if (dates && ctx.property?.id) {
+      const { executeTool } = await import('./agent.js');
+      const n = adults || 2;
+      const list = (await executeTool('check_available_rooms', { ...dates, adults: n, dining_time: diningTime }, ctx)) as any[];
+      const dayLabel = dm(dates.check_in);
+      const timeLabel = diningTime ? ` lúc ${diningTime}` : '';
+      const timeLabelEn = diningTime ? ` at ${diningTime}` : '';
+      if (!list.length) {
+        return reply(
+          L(
+            `Dạ tiếc quá, ngày ${dayLabel}${timeLabel} cho ${n} khách bên em tạm kín bàn mất rồi 😢 Anh/chị có thể chọn khung giờ hoặc ngày khác không ạ? Em kiểm tra lại ngay cho mình nhé.`,
+            `So sorry, we're fully booked on ${dayLabel}${timeLabelEn} for ${n} guests 😢 Would another date or time work? I can check right away.`
+          ),
+          { type: 'DISPLAY_ROOM_CARDS', data: list }
+        );
+      }
+      return reply(
+        L(
+          `Dạ ngày ${dayLabel}${timeLabel} cho ${n} khách${adults ? '' : ' (em tạm tính 2 khách, mình đi mấy người thì báo em nhé)'}, nhà hàng còn các khu vực bàn sau ạ:\n${list.map((r: any) => `• ${r.name} (còn ${r.available_rooms} bàn): gói giữ bàn ${vnd(r.total_price)}`).join('\n')}\nAnh/chị muốn chọn khu vực nào để em giữ bàn đẹp cho mình nhé 🍽️`,
+          `Great news — on ${dayLabel}${timeLabelEn} for ${n} guest${n > 1 ? 's' : ''}, these dining zones are available:\n${list.map((r: any) => `• ${r.name} (${r.available_rooms} tables left): ${vnd(r.total_price)} package`).join('\n')}\nWhich zone would you like me to hold for you? 🍽️`
+        ),
+        { type: 'DISPLAY_ROOM_CARDS', data: list }
+      );
+    }
+
+    const saved = ctx.conversation_id ? await getProfile(ctx.conversation_id) : null;
+    const known = await knownFromChat(history, saved, rooms);
+    const cur = [...history].map((h) => h.role).lastIndexOf('guest');
+    const before = await knownFromChat(cur >= 0 ? history.slice(0, cur) : history, saved, rooms);
+    const gaveInfo = (['full_name', 'phone', 'dining_time'] as const).some((k) => known[k] && !before[k]);
+    const pickedNow = found.length && doneIdx < 0 ? matchRoom(found, text) : undefined;
+    const first = callName(known.full_name);
+
+    const nextAsk = () =>
+      !known.full_name && !known.phone
+        ? L(
+            'Để em giữ bàn, anh/chị cho em xin tên và số điện thoại người đặt bàn nhé ạ.',
+            'To hold your table, could I have your name and phone number?'
+          )
+        : !known.full_name
+          ? L('Anh/chị cho em xin tên người đặt bàn nhé ạ.', 'May I have the name for the table reservation?')
+          : !known.phone
+            ? L(
+                `Cho em xin số điện thoại của anh/chị${first} để lễ tân xác nhận giữ bàn nhé ạ.`,
+                `Could I have your phone number${first ? ',' + first : ''} so our host can confirm your table?`
+              )
+            : !known.dining_time
+              ? L(
+                  'Anh/chị dự định ghé dùng bữa lúc mấy giờ ạ? (Nhà hàng mở cửa 10:30 – 22:30)',
+                  'What time would you like to dine with us? (Open 10:30 – 22:30)'
+                )
+              : '';
+    const finish = () =>
+      L(
+        `Dạ em đã ghi nhận đủ thông tin đặt bàn rồi ạ 🎉 Lễ tân sẽ gửi phiếu xác nhận và mã QR đặt cọc giữ bàn cho anh/chị${first} ngay. Nếu có lưu ý món chay, dị ứng hay trang trí sinh nhật thì cứ nhắn thêm em nhé!`,
+        `All set, thank you${first ? ',' + first : ''}! 🎉 Our host will send your table confirmation slip and deposit QR shortly. Feel free to share any dietary notes or celebration requests!`
+      );
+
+    if (pickedNow && search) {
+      const ask = nextAsk();
+      const dayLabel = dm(search.arguments.check_in);
+      const tm = known.dining_time || search.arguments.dining_time;
+      const total = vnd((pickedNow as any).total_price);
+      return reply(
+        en
+          ? `Wonderful choice ✨ ${pickedNow.name} on ${dayLabel}${tm ? ' at ' + tm : ''} (package ${total}, 100% credited to your bill). ${ask || finish()}`
+          : `${pick(['Dạ chốt đẹp luôn ạ ✨ Em giữ', 'Dạ lựa chọn tuyệt vời ạ 🍽️ Em giữ', 'Dạ em lên đơn giữ'], seed)} ${pickedNow.name} ngày ${dayLabel}${tm ? ' lúc ' + tm : ''} (gói giữ bàn ${total}, trừ 100% vào hóa đơn). ${ask || finish()}`
+      );
+    }
+
+    if (chosen && doneIdx < 0 && (MARK.askName.test(lastAi) || MARK.askPhone.test(lastAi) || MARK.askCountry.test(lastAi) || MARK.pickupAsk.test(lastAi))) {
+      if (gaveInfo) {
+        const ask = nextAsk();
+        return reply(
+          ask
+            ? `${en ? pick(['Thank you!', 'Great, thanks.', 'Noted, thank you.'], seed) : pick(['Dạ em cảm ơn ạ.', 'Dạ vâng ạ.', 'Dạ em ghi nhận rồi ạ.'], seed)} ${ask}`
+            : finish()
+        );
+      }
+      let info = await infoAnswer(text, ctx, rooms, en);
+      if (info) {
+        const ask = nextAsk();
+        const trimmed = info.replace(/\s*[^.!?\n]*\?\s*$/u, '').trim();
+        if (ask && trimmed.length > 10) info = trimmed;
+        return reply(ask ? `${info}\n\n${L('À, ', 'By the way, ')}${low(ask)}` : info);
+      }
+    }
+
+    const info = await infoAnswer(text, ctx, rooms, en);
+    if (info) return reply(info);
+
+    if (/cam on|thank|tks|thanks|thx/.test(t)) {
+      return reply(
+        doneIdx >= 0 || chosen
+          ? L(
+              `Dạ em cảm ơn anh/chị đã chọn ${ctx.property?.name || 'nhà hàng'} ạ 💛 Hẹn sớm được đón tiếp anh/chị dùng bữa thật ngon miệng!`,
+              `Thank you for dining with ${ctx.property?.name || 'us'} 💛 We look forward to welcoming you!`
+            )
+          : L('Dạ không có gì ạ 😊 Anh/chị cần hỗ trợ đặt bàn hay xem thực đơn cứ nhắn em nhé!', "You're welcome 😊 Let me know if you need help booking a table!")
+      );
+    }
+    if (/tam biet|\bbye\b|hen gap|see you/.test(t)) {
+      return reply(L('Dạ em chào anh/chị ạ, hẹn sớm gặp mình tại nhà hàng 🍽️', 'Goodbye! Hope to welcome you at our table soon 🍽️'));
+    }
+    if (/^(ok|oke|okay|vang|da|uh|u|duoc|dc|sure|alright|got it)( a| nhe| nha| roi)?[\s.!]*$/.test(t)) {
+      return reply(
+        chosen && doneIdx < 0 && nextAsk()
+          ? `${L('Dạ vâng ạ.', 'Sure.')} ${nextAsk()}`
+          : L('Dạ vâng ạ 😊 Anh/chị cần em hỗ trợ thêm gì cứ nhắn nhé!', 'Sure 😊 Anything else I can help with?')
+      );
+    }
+    if (adults && people(text)) {
+      const ask = chosen && doneIdx < 0 ? nextAsk() : '';
+      if (ask) {
+        return reply(`${L(`Dạ ${adults} khách ạ, em ghi nhận rồi 😊`, `${adults} guests, noted 😊`)} ${ask}`);
+      }
+      return reply(
+        L(
+          `Dạ nhóm ${adults} khách ạ, em ghi nhận rồi 😊 Anh/chị định ghé dùng bữa vào ngày và khung giờ nào để em kiểm tra bàn trống nhé?`,
+          `Party of ${adults}, noted 😊 What date and time would you like to dine so I can check availability?`
+        )
+      );
+    }
+    if (/dat ban|book|reserve|muon an|giu ban|table|dinner|lunch|an toi|an trua/.test(t)) {
+      return reply(
+        L(
+          'Dạ vâng ạ, em hỗ trợ mình đặt bàn ngay 🍽️ Anh/chị dự định ghé ngày nào, lúc mấy giờ và đi mấy khách ạ?',
+          "Of course, I'd be happy to reserve a table 🍽️ What date, time, and how many guests?"
+        )
+      );
+    }
+
+    if (MARK.askDates.test(lastAi)) {
+      return reply(
+        L(
+          'Dạ anh/chị cho em xin ngày dùng bữa (ví dụ tối nay, tối thứ 7 hoặc 20/12), khung giờ và số khách để em kiểm tra bàn trống ngay nhé 😊',
+          'Please share your dining date (e.g. tonight, Saturday, or 20/12), time, and number of guests so I can check table availability 😊'
+        )
+      );
+    }
+    if (t.replace(/[^a-z]/g, '').length <= 4) {
+      return reply(
+        L(
+          'Dạ em đây ạ 😊 Anh/chị cần đặt bàn, xem thực đơn set menu hay hỏi về phòng VIP cứ nhắn em nhé.',
+          "I'm here 😊 Would you like to book a table, check our set menus, or inquire about a VIP room?"
+        )
+      );
+    }
+    return reply(
+      en
+        ? "Sorry, I didn't quite catch that 😅 Would you like to reserve a table, view our set menus, or ask about our seating zones? I can also connect you with our host team."
+        : pick(
+            [
+              'Dạ em chưa hiểu rõ ý anh/chị lắm 😅 Mình đang muốn đặt bàn, xem thực đơn set menu hay hỏi về khu vực ngồi tại nhà hàng ạ? Em cũng có thể báo lễ tân trả lời trực tiếp cho mình nhé.',
+              'Dạ câu này em chưa nắm rõ lắm 😅 Anh/chị nhắn thêm giúp em ngày giờ muốn đặt bàn hoặc món mình quan tâm nhé, hoặc em nhờ nhân viên nhà hàng hỗ trợ trực tiếp ạ.',
+            ],
+            seed
+          )
+    );
+  }
 }
