@@ -16,7 +16,7 @@ export async function transcribeAudio(data:Buffer,mime:string,name:string):Promi
  const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;
  if(geminiKey){
   const model=process.env.TRANSCRIBE_MODEL||'gemini-3.5-flash-lite';
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,{method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.timeout(60_000),body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:mime,data:data.toString('base64')}},{text:'Chép lại nguyên văn lời nói trong đoạn âm thanh, giữ đúng ngôn ngữ người nói. Chỉ trả về lời nói; nếu không nghe được lời nào thì trả về chuỗi rỗng.'}]}]})});
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':geminiKey},signal:AbortSignal.timeout(60_000),body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:mime,data:data.toString('base64')}},{text:'Chép lại nguyên văn lời nói trong đoạn âm thanh, giữ đúng ngôn ngữ người nói. Chỉ trả về lời nói; nếu không nghe được lời nào thì trả về chuỗi rỗng.'}]}]})});
   if(!r.ok)throw new Error(`Transcription provider HTTP ${r.status}`);const d:any=await r.json();return String(d.candidates?.[0]?.content?.parts?.[0]?.text||'').trim();
  }
  return null;

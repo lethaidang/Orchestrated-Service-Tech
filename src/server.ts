@@ -7,14 +7,13 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {initDb, query} from './db.js';
 import {registerApiRoutes} from './routes/api.js';
 import {registerInboxRoutes} from './routes/inbox.js';
-import {registerCompanionRoutes} from './routes/companions.js';
 import {registerChannelRoutes} from './routes/channels.js';
 import {registerIntegrationRoutes} from './routes/integration.js';
 import {registerFnbRoutes} from './routes/fnb.js';
 import fs from 'node:fs/promises';
 import {findMedia} from './services/media.js';
 
-export async function buildApp(options:{property?:any;initialize?:boolean;logger?:boolean;verifyWebhook?:(body:any)=>Promise<unknown>}={}):Promise<FastifyInstance>{
+export async function buildApp(options:{property?:any;initialize?:boolean;logger?:boolean}={}):Promise<FastifyInstance>{
   if(options.initialize!==false)await initDb();
   if(process.env.NODE_ENV==='production'&&!process.env.STAFF_TOKEN)throw new Error('STAFF_TOKEN is required in production');
   const app=Fastify({logger:options.logger??false});
@@ -41,9 +40,8 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
   if(process.env.NODE_ENV!=='production')await seedInbox(property.id);
   app.get('/',async(_request,reply)=>reply.type('text/html').send(await indexPage(property.public_api_key)));
   app.get('/inbox',async(_request,reply)=>reply.redirect('/'));
-  await registerApiRoutes(app,property,{verifyWebhook:options.verifyWebhook});
+  await registerApiRoutes(app,property);
   await registerInboxRoutes(app,property);
-  await registerCompanionRoutes(app,property);
   await registerChannelRoutes(app);
   await registerIntegrationRoutes(app,property);
   await registerFnbRoutes(app,property);

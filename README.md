@@ -1,1 +1,72 @@
-# Orchestrated-Service-Tech
+# ChatOST (HostIA)
+
+Hộp thư hợp nhất cho quán F&B: khách nhắn qua Messenger / Instagram / Zalo / widget web, AI trả lời, nhân viên tiếp quản khi cần.
+
+## Chạy
+
+```bash
+npm install
+npm run dev            # http://localhost:3000, mở /inbox
+npx tsc --noEmit -p .  # kiểm tra kiểu
+npx vitest run         # test (máy chậm: thêm --no-file-parallelism)
+```
+
+Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thật vào `.env.example`.
+
+## Thư mục
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `src/server.ts` | Khởi tạo Fastify, phục vụ file tĩnh |
+| `src/routes/` | HTTP API (`inbox`, `fnb`, `integration`, `channels` = webhook, `api` = widget) |
+| `src/channels/` | Adapter từng kênh + `pipeline.ts` (nhận tin → AI → gửi trả) |
+| `src/services/` | Logic: AI agent, đơn hàng/đặt bàn, hồ sơ khách, dịch, tóm tắt… |
+| `supabase/migrations/` | Schema DB (PGlite khi dev, Postgres khi `DATABASE_URL`) |
+| `public/` | Giao diện inbox (`chatost.js/.css`), widget, cờ, logo |
+| `tests/` | Vitest |
+| `.data/` | Dữ liệu local (DB, ảnh) — không commit |
+
+## API chuyển hội thoại (AI ↔ nhân viên)
+
+Mọi API inbox cần header `x-staff-token: <STAFF_TOKEN>` (dev: `demo-staff`).
+
+Mỗi hội thoại có một người xử lý:
+- `ai` — AI tự trả lời khách.
+- `staff` — AI im lặng, nhân viên trả lời qua `POST /api/v1/inbox/conversations/:id/messages`.
+
+### Xem ai đang xử lý
+
+```
+GET /api/v1/inbox/conversations/:id/handoff
+```
+
+### Chuyển
+
+```
+POST /api/v1/inbox/conversations/:id/handoff
+Content-Type: application/json
+
+{ "to": "staff", "reason": "Khách muốn đổi đơn" }   // reason tuỳ chọn
+{ "to": "ai" }
+```
+
+- `to: "staff"` → AI ngừng trả lời. Nếu có `reason`, hội thoại được gắn cờ 🔔 "Cần nhân viên" kèm lý do (tối đa 200 ký tự).
+- `to: "ai"` → AI trả lời lại; cờ "Cần nhân viên" được tắt.
+
+Kết quả (cả GET và POST):
+
+```json
+{
+  "id": "…", "mode": "human", "handled_by": "staff",
+  "needs_staff_at": "2026-12-15T12:00:00Z", "needs_staff_reason": "Khách muốn đổi đơn",
+  "unread_count": 0, "last_message_preview": "…", "last_message_at": "…"
+}
+```
+
+Lỗi: `400` khi `to` sai, `401` thiếu/sai token, `404` không có hội thoại.
+
+Mỗi lần chuyển phát sự kiện `conversation.updated` trên `GET /api/v1/inbox/stream` (SSE) để mọi màn hình inbox cập nhật ngay.
+
+Lối tắt cũ vẫn chạy: `POST …/:id/takeover` (= `to: "staff"`), `POST …/:id/release` (= `to: "ai"`).
+
+Ngoài ra AI tự gắn cờ "Cần nhân viên" khi gặp câu nó không trả lời được (không đổi người xử lý); cờ tự tắt khi nhân viên nhắn khách.

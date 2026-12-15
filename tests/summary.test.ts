@@ -2,7 +2,7 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {FastifyInstance} from 'fastify';
 import {buildApp} from '../src/server.js';
 import {closeDb,initDb,query} from '../src/db.js';
-import {guestLanguage,isClearlyEnglish,detectGuestLanguage} from '../src/services/profile.js';
+import {isClearlyEnglish,detectGuestLanguage} from '../src/services/profile.js';
 import {translateMessageInBackground} from '../src/services/translation.js';
 import {mockAgent,guestQuestions} from '../src/services/agent.js';
 import {getSummary,refreshSummary} from '../src/services/summary.js';
@@ -36,9 +36,9 @@ describe('conversation summary and language detection',()=>{
  it('refreshes and serves a persisted summary with profile through analyze',async()=>{
   const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'messenger',$2) returning id",[property.id,'summary-'+crypto.randomUUID()])).rows[0];
   await query("insert into public.messages(conversation_id,role,content,direction) values($1,'guest','I am looking for a room for two people?','in')",[c.id]);
-  const eventPromise=new Promise<any>(resolve=>inboxEvents.once('event',resolve));const summary=await refreshSummary(c.id);expect(summary).toMatchObject({conversation_id:c.id,intent:'Hỏi thông tin',source:'rules'});expect(summary.questions).toContain('I am looking for a room for two people?');expect(summary.details).toEqual([]);expect(summary.headline).toContain('Khách đang hỏi thông tin');
+  const eventPromise=new Promise<any>(resolve=>inboxEvents.once('event',resolve));const summary=await refreshSummary(c.id);expect(summary).toMatchObject({conversation_id:c.id,intent:'Hỏi thông tin',source:'rules'});expect(summary.questions).toContain('I am looking for a room for two people?');expect(summary.details).toEqual([]);expect(summary.headline).toContain('Khách đang hỏi');
   const event=await eventPromise;expect(event.name).toBe('summary.updated');expect(event.data.conversation_id).toBe(c.id);
-  expect(await getSummary(c.id)).toMatchObject({headline:'Khách đang hỏi thông tin: I am looking for a room for two people.'});
+  expect(await getSummary(c.id)).toMatchObject({headline:'Khách đang hỏi: I am looking for a room for two people.'});
   const analyze=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${c.id}/analyze`,headers:{'x-staff-token':'demo-staff'}});expect(analyze.statusCode).toBe(200);expect(analyze.json()).toHaveProperty('summary');expect(analyze.json()).toHaveProperty('profile');
   const get=await app.inject({method:'GET',url:`/api/v1/inbox/conversations/${c.id}/summary`,headers:{'x-staff-token':'demo-staff'}});expect(get.json().conversation_id).toBe(c.id);
   const suggest=await app.inject({method:'GET',url:`/api/v1/inbox/conversations/${c.id}/suggest`,headers:{'x-staff-token':'demo-staff'}});expect(suggest.json().suggestions).toEqual([]);expect(suggest.json().summary.conversation_id).toBe(c.id);
@@ -47,13 +47,11 @@ describe('conversation summary and language detection',()=>{
   const prev=process.env.OPENAI_API_KEY;delete process.env.OPENAI_API_KEY;
   const ask=async(text:string)=>{const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'messenger',$2) returning id",[property.id,'hint-'+crypto.randomUUID()])).rows[0];await query("insert into public.messages(conversation_id,role,content,direction) values($1,'guest',$2,'in')",[c.id,text]);return (await refreshSummary(c.id)).next_action;};
   try{
-   const d=new Date();d.setDate(d.getDate()+20);const dmy=`${d.getDate()}/${d.getMonth()+1}`;
-   const avail=await ask(`Ngày ${dmy} còn phòng đôi không ạ?`);expect(avail).toMatch(/^Trả lời: Phòng Đôi Tiêu Chuẩn còn trống/);expect(avail).toContain('đ');
-   expect(await ask('Còn phòng không ạ?')).toContain('ngày nhận/trả phòng');
-   expect(await ask('Cuối tuần còn phòng không?')).toMatch(/^Trả lời: \d\d\/\d\d→/);
-   expect(await ask('Có chỗ đậu xe ô tô không?')).toContain('chỗ đậu xe');
-   expect(await ask('Có giảm giá nếu ở 3 đêm không ạ?')).toContain('không áp dụng giảm giá');
-   expect(await ask('Mấy giờ nhận phòng vậy?')).toMatch(/^Trả lời: nhận phòng từ \d\d:\d\d/);
+   expect(await ask('Phở bò tái bao nhiêu tiền vậy?')).toBe('Trả lời: Phở bò tái giá 65.000đ.');
+   expect(await ask('Quán mở cửa mấy giờ?')).toMatch(/^Trả lời: quán mở cửa 07:00–22:00/);
+   expect(await ask('Phí ship bao nhiêu ạ?')).toContain('15.000đ');
+   expect(await ask('Có giảm giá không ạ?')).toContain('chưa có chương trình giảm giá');
+   expect(await ask('Có chỗ đậu xe ô tô không?')).toContain('kiểm tra với chủ quán');
    for(const t of ['Có wifi không?','Bên mình có karaoke không?'])expect(await ask(t)).not.toContain(t);
   }finally{if(prev!==undefined)process.env.OPENAI_API_KEY=prev;}
  });

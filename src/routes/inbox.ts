@@ -3,7 +3,7 @@ import type {FastifyInstance} from 'fastify';
 import {query} from '../db.js';
 import {inboxEvents,broadcast} from '../channels/events.js';
 import {mockInbound,sendOutbound,sendStaffAttachment} from '../channels/pipeline.js';
-import {getSummary,refreshSummary} from '../services/summary.js';
+import {getSummary} from '../services/summary.js';
 import {getProfile,profilePayload,detectGuestLanguage,markIntegrated} from '../services/profile.js';
 import {MEDIA_TYPES,storeMedia} from '../services/media.js';
 import {translateToLanguage} from '../services/translation.js';
@@ -68,8 +68,11 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
  app.post('/api/v1/inbox/open-questions/:id/send',async(req:any,reply)=>{if(!guard(req,reply))return;
   const q=(await query<any>("select * from public.open_questions where id=$1 and property_id=$2 and status='answered'",[req.params.id,property.id])).rows[0];if(!q)return reply.code(404).send({error:'Answered question not found'});
   const c=(await query<any>('select * from public.conversations where id=$1',[q.conversation_id])).rows[0];const sent=await sendOutbound(c,q.answer,'staff',null);return reply.code(sent.delivery_status==='failed'?502:201).send(sent);});
- app.post('/api/v1/inbox/conversations/:id/takeover',async(req:any,reply)=>changeMode(req,reply,property,'human',guard));
- app.post('/api/v1/inbox/conversations/:id/release',async(req:any,reply)=>changeMode(req,reply,property,'ai',guard));
+ // Chuyển hội thoại AI ↔ nhân viên (xem README "API chuyển hội thoại"). takeover/release là lối tắt cũ, giữ để không vỡ client.
+ app.get('/api/v1/inbox/conversations/:id/handoff',async(req:any,reply)=>{if(!guard(req,reply))return;const r=(await query<any>(`select ${HANDOFF_FIELDS} from public.conversations where id=$1 and property_id=$2`,[req.params.id,property.id])).rows[0];if(!r)return reply.code(404).send({error:'Conversation not found'});return handoffPayload(r);});
+ app.post('/api/v1/inbox/conversations/:id/handoff',async(req:any,reply)=>{const to=req.body?.to;if(to!=='staff'&&to!=='ai'){if(!guard(req,reply))return;return reply.code(400).send({error:"to must be 'staff' or 'ai'"});}return handoff(req,reply,property,to,guard,String(req.body?.reason||'').trim());});
+ app.post('/api/v1/inbox/conversations/:id/takeover',async(req:any,reply)=>handoff(req,reply,property,'staff',guard,''));
+ app.post('/api/v1/inbox/conversations/:id/release',async(req:any,reply)=>handoff(req,reply,property,'ai',guard,''));
  app.post('/api/v1/inbox/conversations/:id/read',async(req:any,reply)=>{
   if(!guard(req,reply))return;const r=await query<any>('update public.conversations set unread_count=0,last_read_at=now() where id=$1 and property_id=$2 returning id,unread_count,last_read_at',[req.params.id,property.id]);if(!r.rows[0])return reply.code(404).send({error:'Conversation not found'});broadcast('conversation.updated',r.rows[0]);return r.rows[0];
  });
@@ -94,4 +97,11 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
   const external=String(req.body?.external_user_id||('demo-'+channel+'-'+sender.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now()));const result=await mockInbound(property.id,{channel,externalUserId:external,text,senderName:sender,attachments:req.body?.attachments||[]});return {conversation_id:result.conversation.id,message:result.message,ai_reply:result.aiReply,action:result.action};
  });
 }
-async function changeMode(req:any,reply:any,property:any,mode:'ai'|'human',guard:any){if(!guard(req,reply))return;const r=await query<any>('update public.conversations set mode=$1 where id=$2 and property_id=$3 returning id,mode,unread_count,last_message_preview,last_message_at',[mode,req.params.id,property.id]);if(!r.rows[0])return reply.code(404).send({error:'Conversation not found'});broadcast('conversation.updated',r.rows[0]);return r.rows[0];}
+const HANDOFF_FIELDS='id,mode,unread_count,last_message_preview,last_message_at,needs_staff_at,needs_staff_reason';
+const handoffPayload=(r:any)=>({...r,handled_by:r.mode==='human'?'staff':'ai'});
+// to='staff': AI ngừng trả lời; có reason thì bật cờ "Cần nhân viên" kèm lý do. to='ai': AI trả lời lại, tắt cờ.
+async function handoff(req:any,reply:any,property:any,to:'staff'|'ai',guard:any,reason:string){if(!guard(req,reply))return;
+ const sql=to==='ai'?"update public.conversations set mode='ai',needs_staff_at=null,needs_staff_reason=null where id=$1 and property_id=$2":
+  reason?"update public.conversations set mode='human',needs_staff_at=now(),needs_staff_reason=left($3,200) where id=$1 and property_id=$2":"update public.conversations set mode='human' where id=$1 and property_id=$2";
+ const r=(await query<any>(sql+' returning '+HANDOFF_FIELDS,to==='staff'&&reason?[req.params.id,property.id,reason]:[req.params.id,property.id])).rows[0];if(!r)return reply.code(404).send({error:'Conversation not found'});
+ const out=handoffPayload(r);broadcast('conversation.updated',out);return out;}

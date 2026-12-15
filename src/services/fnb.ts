@@ -52,7 +52,21 @@ export async function bookTable(propertyId:string,b:any){
  const table=free.tables[0];if(!table)throw new FnbError('Khung giờ này đã hết bàn phù hợp, anh/chị chọn giờ khác giúp em ạ.',409);
  const r=(await query<any>(`insert into public.table_bookings(property_id,conversation_id,code,guest_name,guest_phone,party_size,booked_at,table_id,area,notes,source)
    values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,[propertyId,b.conversation_id||null,makeCode('BAN'),String(b.guest_name).trim(),String(b.guest_phone).trim(),free.party_size,vnTime(b.date,b.time).toISOString(),table.id,table.area,b.notes||null,b.source||'ai_chat'])).rows[0];
+ await pinConversation(r.conversation_id,true); // có đặt bàn → ghim hội thoại lên đầu cho tới khi khách đến / huỷ
  const out=bookingPayload({...r,table_code:table.code});broadcast('booking.updated',out);return out;
+}
+
+async function pinConversation(conversationId:string|null,pinned:boolean){
+ if(!conversationId)return;
+ const c=(await query<any>('update public.conversations set is_pinned=$2 where id=$1 returning id,is_pinned,last_message_at',[conversationId,pinned])).rows[0];
+ if(c)broadcast('conversation.updated',c);
+}
+
+// Ghi chú nội bộ: chỉ hiện trong inbox của nhân viên. Không gửi qua kênh nào, widget của khách không thấy, AI không đọc.
+async function staffNote(conversationId:string|null,content:string){
+ if(!conversationId)return;
+ const m=(await query<any>("insert into public.messages(conversation_id,role,content,direction) values($1,'note',$2,'in') returning id,conversation_id,role,content,direction,delivery_status,attachments,sender_name,created_at",[conversationId,content])).rows[0];
+ broadcast('message.created',m);
 }
 
 // Món: ưu tiên menu_item_id, nếu không có thì khớp tên (không dấu); giá lấy từ thực đơn
@@ -105,8 +119,12 @@ export async function updateOrder(propertyId:string,id:string,b:any){
 
 export async function updateBooking(propertyId:string,id:string,b:any){
  if(b.status!==undefined&&!BOOKING_STATUSES.includes(b.status))throw new FnbError('Trạng thái đặt bàn không hợp lệ.');
+ const before=(await query<any>('select status from public.table_bookings where id=$1 and property_id=$2',[id,propertyId])).rows[0];
  const r=(await query<any>(`update public.table_bookings set status=coalesce($3,status),notes=case when $4::boolean then $5 else notes end where id=$1 and property_id=$2 returning *`,[id,propertyId,b.status||null,b.notes!==undefined,b.notes??null])).rows[0];
  if(!r)throw new FnbError('Không tìm thấy đặt bàn.',404);
+ // Khách đã đến / huỷ → bỏ ghim; khách đến thì ghi chú nội bộ (khách không thấy).
+ if(before.status!==r.status&&(r.status==='seated'||r.status==='cancelled'))await pinConversation(r.conversation_id,false);
+ if(before.status!==r.status&&r.status==='seated')await staffNote(r.conversation_id,`✅ Khách đã đến — đặt bàn ${r.code}, ${r.party_size} người.`);
  const t=r.table_id?(await query<any>('select code from public.dining_tables where id=$1',[r.table_id])).rows[0]:null;
  const out=bookingPayload({...r,table_code:t?.code});broadcast('booking.updated',out);return out;
 }

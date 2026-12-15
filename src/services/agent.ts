@@ -2,7 +2,7 @@ import {query} from '../db.js';
 import {guestLanguage,detectGuestLanguage} from './profile.js';
 import {translateToLanguage} from './translation.js';
 import {recordOpenQuestion,ownerTopicOf,ownerAnswer} from './reception.js';
-import {getMenu,checkTables,bookTable,createOrder} from './fnb.js';
+import {getMenu,checkTables,bookTable,createOrder,orderPayload,bookingPayload} from './fnb.js';
 import {broadcast} from '../channels/events.js';
 
 // Báo nhân viên: gắn cờ "Cần nhân viên" cho cuộc chat (hiện ở danh sách + đầu khung chat). Tự tắt khi nhân viên nhắn khách.
@@ -22,8 +22,9 @@ RULES:
 - If you cannot answer from the tools, the menu or the shop data (opening hours, address, fee), do NOT guess: call handoff_to_human with reason "missing_info" and tell the guest briefly that staff will answer shortly. In Vietnamese call yourself "em" and the guest "anh/chị".
 - Menu items and prices ONLY from get_menu. Never invent dishes, prices, promotions or facts. No discounts. If something is unknown, say you will check with the shop.
 - Do NOT ask for name/phone/address while the guest is only asking questions. Only after the guest clearly decides to order or book, ask for the next missing item one at a time.
-- ORDER flow: dishes + quantities → takeaway or delivery → (delivery: address) → desired time if any → full name → phone → read back items, quantities, delivery fee, total and ask for confirmation → only then call create_order.
-- TABLE flow: date + time + number of people (+ area if asked) → check_tables → offer the result → full name → phone → confirm → book_table.
+- ORDER flow: dishes + quantities → takeaway or delivery → (delivery: address) → desired time if any → full name → phone → read back items, quantities, delivery fee and total, then ask "Anh/chị xác nhận đặt đơn này nhé?" → call create_order ONLY after the guest clearly confirms (ok, chốt, đúng rồi…). Giving the address or phone is NOT a confirmation.
+- TABLE flow: date + time + number of people (+ area if asked) → check_tables → offer the result → full name → phone → read back and ask for confirmation → book_table only after the guest confirms.
+- Call create_order / book_table at most ONCE per order or booking. If it was already created in this conversation, do not create it again — just confirm it. To change an existing order or booking, hand it to staff (handoff_to_human).
 - Payment: after an order is created, tell the guest staff will send a VietQR payment code shortly (staff sends it, not you). Never ask for card numbers or passwords.
 - Use handoff_to_human for complaints, allergies/safety concerns, very large groups/catering, or when the guest asks for a real person. Use reason "missing_info" when only a fact is unknown.`;
 const todayVN=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
@@ -46,6 +47,20 @@ export const toolDefs=[
  {name:'create_order',description:'Lên đơn món sau khi khách xác nhận. Giá do server tính từ thực đơn; giao hàng tự cộng phí ship.',input_schema:{type:'object',properties:{fulfillment:{type:'string',enum:['takeaway','delivery','dine_in']},items:{type:'array',items:{type:'object',properties:{name:{type:'string'},qty:{type:'integer'},note:{type:'string'}},required:['name','qty']}},guest_name:{type:'string'},guest_phone:{type:'string'},address:{type:'string'},date:{type:'string',description:'YYYY-MM-DD (nếu khách hẹn giờ)'},time:{type:'string',description:'HH:MM'},notes:{type:'string'}},required:['fulfillment','items','guest_name','guest_phone']}},
  {name:'handoff_to_human',description:'Chuyển cuộc hội thoại cho nhân viên quán.',input_schema:{type:'object',properties:{reason:{type:'string'},summary:{type:'string'},guest_phone:{type:'string'}},required:['reason','summary']}}
 ];
+// Chống AI tạo trùng: cùng cuộc chat, trong 60 phút, cùng món + số lượng + hình thức → trả lại đơn cũ (nhân viên lên đơn tay thì không chặn).
+const plainName=(s:any)=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase().trim();
+async function sameOrder(conversationId:string,args:any){
+ const key=(items:any[])=>items.map((x:any)=>plainName(x?.name)+'x'+Number(x?.qty??x?.quantity??1)).sort().join('|');
+ const want=key(Array.isArray(args?.items)?args.items:[]);
+ const rows=(await query<any>("select * from public.orders where conversation_id=$1 and status<>'cancelled' and created_at>now()-interval '60 minutes' order by created_at desc",[conversationId])).rows;
+ const hit=rows.find((o:any)=>o.fulfillment===(args?.fulfillment||'takeaway')&&key(o.items||[])===want);
+ return hit?{...orderPayload(hit),already_created:true,notice:'Đơn này đã được tạo trước đó, không tạo lại.'}:null;
+}
+async function sameBooking(conversationId:string,args:any){
+ const at=`${args?.date}T${String(args?.time||'').slice(0,5)}:00+07:00`;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at))return null;
+ const r=(await query<any>("select b.*,t.code table_code from public.table_bookings b left join public.dining_tables t on t.id=b.table_id where b.conversation_id=$1 and b.status='booked' and b.booked_at=$2::timestamptz limit 1",[conversationId,at])).rows[0];
+ return r?{...bookingPayload(r),already_created:true,notice:'Bàn này đã được giữ trước đó, không giữ lại.'}:null;
+}
 export async function executeTool(name:string,args:any,ctx:any){
  await query("insert into public.messages(conversation_id,role,content,tool_name,tool_payload) values($1,'tool',$2,$3,$4)",[ctx.conversation_id,`Calling ${name}`,name,JSON.stringify({arguments:args})]);
  try{
@@ -54,8 +69,8 @@ export async function executeTool(name:string,args:any,ctx:any){
   if(name==='update_guest_profile')result={noted:true,saved:false,fields:args};
   else if(name==='get_menu')result=await getMenu(ctx.property.id);
   else if(name==='check_tables')result=await checkTables(ctx.property.id,args.date,args.time,Number(args.party_size),args.area||undefined);
-  else if(name==='book_table')result=await bookTable(ctx.property.id,{...args,conversation_id:ctx.conversation_id});
-  else if(name==='create_order')result=await createOrder(ctx.property.id,{...args,conversation_id:ctx.conversation_id});
+  else if(name==='book_table')result=await sameBooking(ctx.conversation_id,args)||await bookTable(ctx.property.id,{...args,conversation_id:ctx.conversation_id});
+  else if(name==='create_order')result=await sameOrder(ctx.conversation_id,args)||await createOrder(ctx.property.id,{...args,conversation_id:ctx.conversation_id});
   else if(name==='handoff_to_human'&&args.reason==='missing_info'){
    // Thiếu dữ liệu: ghi câu hỏi cho chủ nhà trả lời một lần; AI vẫn tiếp tục trực hội thoại (giống nhân viên dự phòng).
    const guest=(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by created_at desc,id desc limit 1",[ctx.conversation_id])).rows[0]?.content||String(args.summary||'');

@@ -92,6 +92,19 @@ describe('Zalo and inbox pipeline',()=>{
   const sent=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/messages`,headers:staff,payload:{text:'Lễ tân xin chào'}});expect(sent.statusCode).toBe(201);expect(sent.json().delivery_status).toBe('sent');
   expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/takeover`,headers:staff})).json().mode).toBe('human');expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/release`,headers:staff})).json().mode).toBe('ai');
  });
+ it('handoff API: chuyển hội thoại AI ↔ nhân viên, AI im khi nhân viên giữ, trả lời lại khi chuyển về AI',async()=>{
+  const first=await simulate('web','Handoff Guest','Cho mình hỏi menu','handoff-user');const id=first.json().conversation_id;const url=`/api/v1/inbox/conversations/${id}/handoff`;
+  expect((await app.inject({url})).statusCode).toBe(401);
+  expect((await app.inject({method:'POST',url,headers:staff,payload:{to:'boss'}})).statusCode).toBe(400);
+  expect((await app.inject({method:'POST',url:'/api/v1/inbox/conversations/00000000-0000-4000-8000-000000000000/handoff',headers:staff,payload:{to:'ai'}})).statusCode).toBe(404);
+  const toStaff=(await app.inject({method:'POST',url,headers:staff,payload:{to:'staff',reason:'Khách muốn đổi đơn'}})).json();
+  expect(toStaff).toMatchObject({id,mode:'human',handled_by:'staff',needs_staff_reason:'Khách muốn đổi đơn'});expect(toStaff.needs_staff_at).toBeTruthy();
+  expect((await app.inject({url,headers:staff})).json().handled_by).toBe('staff');
+  expect((await simulate('web','Handoff Guest','Còn bàn không?','handoff-user')).json().ai_reply).toBeNull();
+  const toAi=(await app.inject({method:'POST',url,headers:staff,payload:{to:'ai'}})).json();
+  expect(toAi).toMatchObject({mode:'ai',handled_by:'ai',needs_staff_at:null,needs_staff_reason:null});
+  expect((await simulate('web','Handoff Guest','Còn bàn không?','handoff-user')).json().ai_reply).toBeTruthy();
+ });
  it('requires staff auth, emits SSE message.created, auto-replies only in AI mode, and disables simulator in production',async()=>{
   expect((await app.inject({url:'/api/v1/inbox/conversations'})).statusCode).toBe(401);
   const streamPromise=app.inject({url:'/api/v1/inbox/stream?once=1',headers:staff});await new Promise(r=>setTimeout(r,20));const sim=await simulate('web','SSE Guest','Need a room','sse-user');expect(sim.statusCode).toBe(200);const stream=await streamPromise;expect(stream.body).toContain('event: message.created');expect(sim.json().ai_reply).toBeTruthy();

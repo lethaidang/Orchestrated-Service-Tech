@@ -425,6 +425,7 @@
       const d = new Date(m.created_at);
       if (m.delivery_status === 'draft') continue; // nháp cũ (chế độ Duyệt đã bỏ) không hiện
       if (!lastDay || !sameDay(lastDay, d)) { msgs.append(el('div', 'co-day', fmtDay(d))); lastDay = d; }
+      if (m.role === 'note') { const n = el('div', 'co-note', m.content || ''); n.append(el('small', null, '🔒 Chỉ nhân viên thấy · ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))); msgs.append(n); continue; }
       msgs.append(bubble(m, lastGuestText));
       if (m.role === 'guest') lastGuestText = m.content || '';
     }
@@ -555,7 +556,7 @@
       const i = arr.findIndex((x) => x.id === m.id);
       if (i >= 0) arr[i] = m; else arr.push(m);
     }
-    state.lastRole.set(m.conversation_id, m.role);
+    if (m.role !== 'note') state.lastRole.set(m.conversation_id, m.role);
     if (m.conversation_id === state.selected) {
       const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
       if (!atBottom && m.role === 'guest') state.unseenBelow += 1;
@@ -983,12 +984,10 @@
       gChip.hidden = !isConv(currentId); // khung chat thử "Trợ lý AI": không đánh giá thiếu/đủ
       gChip.title = miss.length ? 'Thiếu: ' + miss.join(', ') + ' — bấm “✦ Tích hợp” để AI điền từ đoạn chat, hoặc nhập tay' : '';
     }
-    const orderSec = section('order', '🧾', 'Đơn món', orderChip, orderBox);
-    const shipChip = el('span', 'co-chip-status'), shipBox = el('div', 'co-fnb');
-    const shipSec = section('ship', '🛵', 'Đặt shipper giao hàng', shipChip, shipBox);
+    const orderSec = section('order', '🧾', 'Đơn hàng', orderChip, orderBox);
     const bookSec = section('book', '🍽️', 'Đặt bàn', bookChip, bookBox);
-    // Thứ tự: khách (kèm ghi chú dưới Quốc gia) → đơn món → đặt shipper → đặt bàn
-    form.append(guestSec, orderSec, shipSec, bookSec);
+    // Thứ tự: khách (kèm ghi chú dưới Quốc gia) → đơn hàng (lên món → thanh toán → giao hàng) → đặt bàn
+    form.append(guestSec, orderSec, bookSec);
     panel.append(head, quick, note, form, msg); // thông báo nằm dưới vùng cuộn → luôn thấy
 
     const handle = el('button', 'co-info-handle'); handle.type = 'button';
@@ -1079,9 +1078,9 @@
       note.textContent = conv
         ? 'Bấm “✦ Tích hợp” để AI đọc chat và điền thông tin khách. Nhân viên sửa tay được.'
         : 'Chọn một cuộc chat để AI điền thông tin khách.';
-      orderSec.hidden = shipSec.hidden = bookSec.hidden = !conv;
+      orderSec.hidden = bookSec.hidden = !conv;
       if (!conv) return;
-      drawOrder(d); drawShip(d); drawBooking(d);
+      drawOrder(d); drawBooking(d);
     }
     // nút gọi API: khoá khi đang chạy, báo lỗi tiếng Việt từ máy chủ
     async function act(button, fn, okText) {
@@ -1094,39 +1093,54 @@
     const smallField = (label, control) => { const w = el('label', 'co-field'); w.append(el('span', 'co-label', label), control); return w; };
     const input = (attrs) => { const i = el('input', 'co-input'); Object.assign(i, attrs); return i; };
 
+    // Đơn hàng: 1 khung theo thứ tự 1. Lên món → 2. Thanh toán (QR / đã nhận tiền) → 3. Giao hàng (shipper)
+    function step(n, title, state, sub) {
+      const s = el('div', 'co-step ' + state), h = el('div', 'co-step-head');
+      h.append(el('span', 'co-step-dot', state === 'done' ? '✓' : String(n)), el('strong', null, n + '. ' + title));
+      if (sub) h.append(el('small', null, sub));
+      const body = el('div', 'co-step-body'); s.append(h, body); orderBox.append(s); return body;
+    }
+    const patchOrder = (id, o, body) => api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify(body) }).then((r) => { data(id).order = r; });
     function drawOrder(d) {
       const o = d.order; orderBox.replaceChildren();
       orderChip.textContent = o ? ORDER_ST[o.status] || o.status : 'Chưa có đơn';
       orderChip.className = 'co-chip-status ' + (!o ? 'none' : o.status === 'cancelled' ? 'void' : o.status === 'completed' ? 'accepted' : 'sent');
-      if (!o) { drawCart(d); return; }
-      orderBox.append(line('Mã đơn', o.code + ' · ' + (FULFILL[o.fulfillment] || o.fulfillment)));
+      if (!o) { drawCart(d, step(1, 'Lên món', 'now')); step(2, 'Thanh toán', 'todo'); step(3, 'Giao hàng', 'todo'); return; }
+      const open = !['completed', 'cancelled'].includes(o.status), paid = o.payment_status === 'paid', done = o.status === 'completed';
+      // 1. món đã lên
+      const b1 = step(1, 'Lên món', 'done', o.code + ' · ' + (FULFILL[o.fulfillment] || o.fulfillment));
       const items = el('ul', 'co-fnb-items');
       for (const it of o.items) { const li = el('li'); li.append(el('span', null, it.qty + ' × ' + it.name + (it.note ? ' (' + it.note + ')' : '')), el('b', null, money(it.price * it.qty))); items.append(li); }
-      orderBox.append(items);
-      if (o.delivery_fee) orderBox.append(line('Phí giao hàng', money(o.delivery_fee)));
-      orderBox.append(line('Tổng cộng', money(o.total), 'total'));
-      if (o.wanted_at) orderBox.append(line('Khách hẹn', new Date(o.wanted_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })));
-      // trạng thái đơn
-      const st = el('select', 'co-input'); options(st, ORDER_ST, o.status);
-      st.addEventListener('change', () => act(st, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ status: st.value }) }); }, 'Đã cập nhật trạng thái đơn.'));
-      orderBox.append(smallField('Trạng thái', st));
-      // thanh toán: nhân viên tự bấm gửi QR (quy tắc chủ quán)
-      const pay = el('div', 'co-fnb-pay');
-      pay.append(el('span', 'co-chip-status ' + (o.payment_status === 'paid' ? 'accepted' : o.payment_status === 'qr_sent' ? 'sent' : 'none'), PAY_ST[o.payment_status] || o.payment_status));
-      const acts = el('div', 'co-box-actions');
-      if (o.payment_status !== 'paid' && o.status !== 'cancelled') {
-        const send = btn(o.payment_status === 'qr_sent' ? 'Gửi lại QR' : '📤 Gửi QR thanh toán', o.payment_status === 'qr_sent' ? '' : 'primary');
+      b1.append(items);
+      if (o.delivery_fee) b1.append(line('Phí giao hàng', money(o.delivery_fee)));
+      b1.append(line('Tổng cộng', money(o.total), 'total'));
+      if (o.wanted_at) b1.append(line('Khách hẹn', new Date(o.wanted_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })));
+      // 2. thanh toán: nhân viên tự bấm gửi QR (quy tắc chủ quán)
+      const b2 = step(2, 'Thanh toán', paid ? 'done' : open ? 'now' : 'todo', PAY_ST[o.payment_status] || o.payment_status);
+      if (!paid && open) {
+        const acts = el('div', 'co-box-actions');
+        const send = btn(o.payment_status === 'qr_sent' ? 'Gửi lại QR' : '📤 Tạo & gửi QR', o.payment_status === 'qr_sent' ? '' : 'primary');
         send.addEventListener('click', () => act(send, async (id) => { const r = await api('/api/v1/inbox/orders/' + o.id + '/send-qr', { method: 'POST', body: '{}' }); data(id).order = r.order; }, '✅ Đã gửi QR thanh toán vào đoạn chat.'));
-        const paid = btn('✓ Đã nhận tiền');
-        paid.addEventListener('click', () => act(paid, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id + '/paid', { method: 'POST', body: '{}' }); }, 'Đã đánh dấu đơn đã thanh toán.'));
-        acts.append(send, paid);
+        const got = btn('✓ Đã nhận tiền', o.payment_status === 'qr_sent' ? 'primary' : '');
+        got.addEventListener('click', () => act(got, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id + '/paid', { method: 'POST', body: '{}' }); }, 'Đã đánh dấu đơn đã thanh toán.'));
+        acts.append(send, got); b2.append(acts);
+      }
+      // 3. giao hàng
+      const b3 = step(3, 'Giao hàng', done ? 'done' : !open ? 'todo' : paid || o.fulfillment === 'delivery' ? 'now' : 'todo', o.fulfillment === 'delivery' ? (o.shipper_name ? 'Shipper ' + o.shipper_name : 'Chưa đặt shipper') : FULFILL[o.fulfillment]);
+      if (open) drawDelivery(o, b3);
+      // cuối khung
+      const acts = el('div', 'co-box-actions co-order-foot');
+      if (open) {
+        const cancel = btn('✖ Huỷ đơn');
+        cancel.addEventListener('click', () => { if (confirm('Huỷ đơn ' + o.code + '?')) act(cancel, (id) => patchOrder(id, o, { status: 'cancelled' }), 'Đã huỷ đơn.'); });
+        acts.append(cancel);
       }
       const fresh = btn('＋ Đơn mới'); fresh.title = 'Lên thêm một đơn khác cho khách này';
       fresh.addEventListener('click', () => { d.order = null; d.cart = []; render(); });
-      acts.append(fresh); pay.append(acts); orderBox.append(pay);
+      acts.append(fresh); orderBox.append(acts);
     }
     // Chưa có đơn: nhân viên chọn món từ thực đơn → lên đơn (dùng tên, SĐT, địa chỉ ở trên)
-    function drawCart(d) {
+    function drawCart(d, box) {
       const pick = el('select', 'co-input'); pick.append(el('option', null, menu.length ? '— Chọn món —' : 'Đang tải thực đơn…')); pick.firstChild.value = '';
       for (const m of menu) { const o = el('option', null, m.name + ' · ' + money(m.price)); o.value = m.id; pick.append(o); }
       const qty = input({ type: 'number', min: 1, max: 99, value: 1, className: 'co-input co-qty' }); qty.setAttribute('aria-label', 'Số lượng');
@@ -1145,80 +1159,59 @@
       }
       const how = el('select', 'co-input'); options(how, FULFILL, d.fulfillment);
       how.addEventListener('change', () => { d.fulfillment = how.value; render(); });
-      orderBox.append(row);
-      if (d.cart.length) orderBox.append(items, line('Tạm tính', money(d.cart.reduce((s, x) => s + x.price * x.qty, 0)), 'total'));
-      orderBox.append(smallField('Hình thức', how));
-      const make = btn('Lên đơn', 'primary'); make.disabled = !d.cart.length;
+      box.append(row);
+      if (d.cart.length) box.append(items, line('Tạm tính', money(d.cart.reduce((s, x) => s + x.price * x.qty, 0)), 'total'));
+      const make = btn('Lên đơn', 'primary'); make.disabled = !d.cart.length; make.title = 'AI tự lên đơn khi khách xác nhận trong chat; nút này để nhân viên lên đơn tay.';
       make.addEventListener('click', () => act(make, async (id) => {
         clearTimeout(saveTimer); await saveNow(id); // tên/SĐT/địa chỉ đang gõ dở cũng được dùng
         const dd = data(id);
         dd.order = await api(base(id) + '/orders', { method: 'POST', body: JSON.stringify({ fulfillment: dd.fulfillment, items: dd.cart.map(({ menu_item_id, qty }) => ({ menu_item_id, qty })), guest_name: dd.name, guest_phone: dd.phone, address: dd.address }) });
         dd.cart = [];
       }, '✅ Đã lên đơn.'));
-      const hint = el('p', 'co-fnb-hint', 'AI tự lên đơn khi khách xác nhận trong chat; ở đây nhân viên lên đơn tay.');
-      const acts = el('div', 'co-box-actions'); acts.append(make);
-      orderBox.append(acts, hint);
+      how.setAttribute('aria-label', 'Hình thức');
+      const acts = el('div', 'co-fnb-add'); acts.append(how, make);
+      box.append(acts);
     }
 
-    // Đặt shipper: quán tự giao — lấy hàng tại quán → giao tới địa chỉ khách; ghi tiền món, tiền ship, tổng đơn
-    function drawShip(d) {
-      const o = d.order; shipBox.replaceChildren();
-      const done = o && o.status === 'completed', going = o && o.status === 'delivering';
-      shipChip.textContent = !o || o.fulfillment !== 'delivery' ? 'Không có đơn giao' : done ? 'Đã giao' : going ? 'Đang giao' : o.shipper_name ? 'Đã có shipper' : 'Chưa đặt shipper';
-      shipChip.className = 'co-chip-status ' + (!o || o.fulfillment !== 'delivery' ? 'none' : done ? 'accepted' : 'sent');
-      if (!o) { shipBox.append(el('p', 'co-fnb-hint', 'Chưa có đơn. Lên đơn ở phần “Đơn món” trước, chọn hình thức Giao tận nơi.')); return; }
+    // Bước 3: mang về / ăn tại quán → khách nhận là xong; giao tận nơi → quán tự đặt shipper (lấy tại quán → giao tới khách)
+    function drawDelivery(o, box) {
+      const going = o.status === 'delivering';
+      const finish = (text, ok) => { const b = btn(text, going ? 'primary' : ''); b.addEventListener('click', () => act(b, (id) => patchOrder(id, o, { status: 'completed' }), ok)); return b; };
       if (o.fulfillment !== 'delivery') {
-        shipBox.append(el('p', 'co-fnb-hint', 'Đơn ' + o.code + ' là “' + (FULFILL[o.fulfillment] || o.fulfillment) + '”. Chuyển sang giao tận nơi để đặt shipper (dùng địa chỉ trong Thông tin khách).'));
-        const sw = btn('🛵 Chuyển sang giao tận nơi', 'primary');
-        sw.addEventListener('click', () => act(sw, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ fulfillment: 'delivery', address: o.address || data(id).address }) }); }, 'Đã chuyển đơn sang giao tận nơi.'));
-        const acts = el('div', 'co-box-actions'); acts.append(sw); shipBox.append(acts); return;
+        const sw = btn('🛵 Chuyển sang giao');
+        sw.addEventListener('click', () => act(sw, (id) => patchOrder(id, o, { fulfillment: 'delivery', address: o.address || data(id).address }), 'Đã chuyển đơn sang giao tận nơi.'));
+        const acts = el('div', 'co-box-actions'); acts.append(finish('✓ Khách đã nhận món', 'Đơn đã hoàn tất.'), sw); box.append(acts); return;
       }
-      // tuyến giao: quán → khách
-      const route = el('div', 'co-route');
-      const stop = (cls, label, title, sub) => { const s = el('div', 'co-route-stop ' + cls); const t = el('div', 'co-route-text'); t.append(el('span', 'co-label', label), el('strong', null, title || '—')); if (sub) t.append(el('small', null, sub)); s.append(el('i', 'co-route-dot'), t); return s; };
-      route.append(stop('from', 'Lấy hàng tại', shopInfo.name || 'Quán', shopInfo.address), stop('to', 'Giao tới', o.address, [o.guest_name, o.guest_phone].filter(Boolean).join(' · ')));
-      shipBox.append(route);
-      // tiền: món + ship = tổng; tiền ship sửa được khi chưa thanh toán
-      const bill = el('div', 'co-bill');
-      bill.append(line('Mã đơn', o.code), line('Tiền món (' + o.items.reduce((n, x) => n + Number(x.qty), 0) + ' phần)', money(o.subtotal)));
+      box.append(line('Giao tới', o.address || '—'));
       const feeRow = el('div', 'co-fnb-row co-fee'); const fee = input({ type: 'number', min: 0, max: 1000000, step: 1000, value: o.delivery_fee, className: 'co-input co-fee-input' }); fee.setAttribute('aria-label', 'Tiền ship');
-      fee.disabled = o.payment_status === 'paid' || done;
-      const saveFee = () => { const v = Math.max(0, Math.round(Number(fee.value) || 0)); if (v === Number(o.delivery_fee)) return; act(fee, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ delivery_fee: v }) }); }, 'Đã cập nhật tiền ship.'); };
+      fee.disabled = o.payment_status === 'paid';
+      const saveFee = () => { const v = Math.max(0, Math.round(Number(fee.value) || 0)); if (v === Number(o.delivery_fee)) return; act(fee, (id) => patchOrder(id, o, { delivery_fee: v }), 'Đã cập nhật tiền ship.'); };
       fee.addEventListener('change', saveFee); fee.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fee.blur(); } });
       const feeWrap = el('span', 'co-fee-wrap'); feeWrap.append(fee, el('em', null, '₫'));
-      feeRow.append(el('span', null, 'Tiền ship'), feeWrap); bill.append(feeRow, line('Tổng đơn', money(o.total), 'total'));
-      bill.append(line('Shipper thu của khách', o.payment_status === 'paid' ? '0 ₫ (đã chuyển khoản)' : money(o.total), 'cod'));
-      shipBox.append(bill);
-      // shipper
+      feeRow.append(el('span', null, 'Tiền ship'), feeWrap);
+      box.append(feeRow, line('Shipper thu của khách', o.payment_status === 'paid' ? '0 ₫ (đã chuyển khoản)' : money(o.total), 'cod'));
       const sName = input({ type: 'text', value: o.shipper_name || '', placeholder: 'Tên shipper' });
       const sPhone = input({ type: 'tel', value: o.shipper_phone || '', placeholder: 'SĐT shipper' });
-      const pair = el('div', 'co-fnb-pair'); pair.append(sName, sPhone);
-      shipBox.append(smallField('Shipper', pair));
+      const pair = el('div', 'co-fnb-pair'); pair.append(sName, sPhone); box.append(pair);
       const acts = el('div', 'co-box-actions');
-      if (!done && o.status !== 'cancelled') {
-        const book = btn(going ? 'Cập nhật shipper' : '🛵 Đặt shipper giao hàng', 'primary');
-        book.addEventListener('click', () => act(book, async (id) => {
-          if (!sName.value.trim()) { sName.focus(); throw new Error('Nhập tên shipper trước.'); }
-          const body = { shipper_name: sName.value, shipper_phone: sPhone.value };
-          if (!going) body.status = 'delivering';
-          data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify(body) });
-        }, going ? 'Đã cập nhật shipper.' : '✅ Đã giao đơn cho shipper ' + (sName.value.trim() || '') + '.'));
-        acts.append(book);
-        if (going) {
-          const fin = btn('✓ Đã giao xong');
-          fin.addEventListener('click', () => act(fin, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }); }, 'Đơn đã giao xong.'));
-          acts.append(fin);
-        }
-      }
+      const book = btn(going ? 'Cập nhật shipper' : '🛵 Đặt shipper', going ? '' : 'primary');
+      book.addEventListener('click', () => act(book, async (id) => {
+        if (!sName.value.trim()) { sName.focus(); throw new Error('Nhập tên shipper trước.'); }
+        const body = { shipper_name: sName.value, shipper_phone: sPhone.value };
+        if (!going) body.status = 'delivering';
+        await patchOrder(id, o, body);
+      }, going ? 'Đã cập nhật shipper.' : '✅ Đã giao đơn cho shipper ' + (sName.value.trim() || '') + '.'));
+      acts.append(book);
+      if (going) acts.append(finish('✓ Đã giao xong', 'Đơn đã giao xong.'));
       if (o.address) {
-        const copyBtn = btn('⧉ Chép thông tin giao');
+        const copyBtn = btn('⧉ Chép cho shipper');
         copyBtn.addEventListener('click', async () => {
           const text = [`Đơn ${o.code}`, `Lấy tại: ${shopInfo.name || ''} - ${shopInfo.address || ''}`, `Giao tới: ${o.address}`, `Khách: ${[o.guest_name, o.guest_phone].filter(Boolean).join(' - ')}`, ...o.items.map((x) => `${x.qty} x ${x.name}`), `Tiền món: ${money(o.subtotal)}`, `Tiền ship: ${money(o.delivery_fee)}`, `Tổng đơn: ${money(o.total)}`, `Thu của khách: ${o.payment_status === 'paid' ? '0 ₫ (đã chuyển khoản)' : money(o.total)}`].join('\n');
           try { await navigator.clipboard.writeText(text); say('Đã chép thông tin giao hàng — dán gửi cho shipper.'); } catch { say('Không chép được, hãy chép tay.', true); }
         });
         acts.append(copyBtn);
       }
-      shipBox.append(acts);
+      box.append(acts);
     }
 
     function drawBooking(d) {
@@ -1228,11 +1221,16 @@
       if (b) {
         const when = new Date(b.booked_at);
         bookBox.append(line('Mã', b.code), line('Thời gian', when.toLocaleString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), line('Số người', String(b.party_size)), line('Bàn', (b.table_code || '—') + (b.area ? ' · ' + b.area : '')));
-        const st = el('select', 'co-input'); options(st, BOOK_ST, b.status);
-        st.addEventListener('change', () => act(st, async (id) => { data(id).booking = await api('/api/v1/inbox/bookings/' + b.id, { method: 'PATCH', body: JSON.stringify({ status: st.value }) }); }, 'Đã cập nhật đặt bàn.'));
+        const setStatus = (b2, status, msg) => b2.addEventListener('click', () => act(b2, async (id) => { data(id).booking = await api('/api/v1/inbox/bookings/' + b.id, { method: 'PATCH', body: JSON.stringify({ status }) }); }, msg));
         const fresh = btn('＋ Đặt bàn khác'); fresh.addEventListener('click', () => { d.booking = null; render(); });
-        const acts = el('div', 'co-box-actions'); acts.append(fresh);
-        bookBox.append(smallField('Trạng thái', st), acts);
+        const acts = el('div', 'co-box-actions');
+        if (b.status === 'booked') {
+          const arrived = btn('✅ Khách đã đến', 'primary'); setStatus(arrived, 'seated', 'Đã ghi nhận khách đến.');
+          const cancel = btn('✖ Khách huỷ đặt bàn'); setStatus(cancel, 'cancelled', 'Đã huỷ đặt bàn.');
+          acts.append(arrived, cancel);
+        }
+        acts.append(fresh);
+        bookBox.append(acts);
         return;
       }
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
