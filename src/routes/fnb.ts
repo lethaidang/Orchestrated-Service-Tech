@@ -1,5 +1,6 @@
 // API F&B cho panel bên phải (nhân viên): thực đơn, đơn món, đặt bàn, shipper, QR thanh toán.
 // Muốn thêm tính năng (vd. nối Grab/Ahamove) thì thêm route ở đây và logic ở src/services/fnb.ts.
+import {safeEqual} from '../utils/security.js';
 import type {FastifyInstance} from 'fastify';
 import {query} from '../db.js';
 import {broadcast} from '../channels/events.js';
@@ -7,7 +8,7 @@ import {sendOutbound} from '../channels/pipeline.js';
 import {FnbError,getMenu,checkTables,bookTable,createOrder,updateOrder,updateBooking,orderQr,markOrder,latestForConversation} from '../services/fnb.js';
 
 export async function registerFnbRoutes(app:FastifyInstance,property:any){
- const staff=(r:any,p:any)=>{const token=process.env.STAFF_TOKEN||(process.env.NODE_ENV==='production'?'':'demo-staff');if(!token||r.headers['x-staff-token']!==token){p.code(401).send({error:'Unauthorized'});return false;}return true;};
+ const staff=(r:any,p:any)=>{const token=process.env.STAFF_TOKEN||(process.env.NODE_ENV==='production'?'':'demo-staff');if(!token||!safeEqual(r.headers['x-staff-token'],token)){p.code(401).send({error:'Unauthorized'});return false;}return true;};
  const conv=async(id:string)=>(await query<any>('select * from public.conversations where id=$1 and property_id=$2',[id,property.id])).rows[0];
  // lỗi nghiệp vụ (FnbError) → 4xx kèm thông báo tiếng Việt cho panel
  const run=async(p:any,fn:()=>Promise<any>)=>{try{return await fn();}catch(e:any){if(e instanceof FnbError)return p.code(e.statusCode).send({error:e.message});throw e;}};

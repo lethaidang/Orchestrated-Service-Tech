@@ -2,6 +2,7 @@
 // Giá luôn lấy từ thực đơn ở server — AI và khách không tự đặt giá (quy tắc chủ nhà: không giảm giá, không bịa).
 import {randomBytes} from 'node:crypto';
 import {query} from '../db.js';
+import {isIsoDate} from '../utils/security.js';
 import {broadcast} from '../channels/events.js';
 import {vietQrDataUrl} from './vietqr.js';
 
@@ -25,7 +26,7 @@ export async function getMenu(propertyId:string){
 
 // "2026-12-20" + "19:00" → thời điểm theo giờ Việt Nam
 export function vnTime(date:string,time:string){
- if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date))||!/^\d{1,2}:\d{2}$/.test(String(time)))throw new FnbError('Ngày hoặc giờ không hợp lệ (cần YYYY-MM-DD và HH:MM).');
+ if(!isIsoDate(date)||!/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(time)))throw new FnbError('Ngày hoặc giờ không hợp lệ (cần YYYY-MM-DD và HH:MM).');
  const t=String(time).padStart(5,'0');const d=new Date(`${date}T${t}:00${TZ}`);if(!Number.isFinite(d.getTime()))throw new FnbError('Ngày hoặc giờ không hợp lệ.');return d;
 }
 const hhmm=(d:Date)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',hour12:false}).format(d);

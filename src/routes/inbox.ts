@@ -1,3 +1,4 @@
+import {safeEqual} from '../utils/security.js';
 import {integrateConversation} from '../channels/pipeline.js';
 import type {FastifyInstance} from 'fastify';
 import {query} from '../db.js';
@@ -9,7 +10,7 @@ import {MEDIA_TYPES,storeMedia} from '../services/media.js';
 import {translateToLanguage} from '../services/translation.js';
 import {takeSendSlot} from '../services/send-cooldown.js';export async function registerInboxRoutes(app:FastifyInstance,property:any){
  const staffToken=process.env.STAFF_TOKEN||(process.env.NODE_ENV==='production'?'':'demo-staff');
- const guard=(req:any,reply:any)=>{if(!staffToken||req.headers['x-staff-token']!==staffToken){reply.code(401).send({error:'Unauthorized'});return false;}return true;};
+ const guard=(req:any,reply:any)=>{if(!staffToken||!safeEqual(req.headers['x-staff-token'],staffToken)){reply.code(401).send({error:'Unauthorized'});return false;}return true;};
  app.get('/api/v1/inbox/conversations',async(req:any,reply)=>{
   if(!guard(req,reply))return;const {channel,status,q,cursor}=req.query||{};const values:any[]=[property.id];let clause='c.property_id=$1';
   if(channel&&channel!=='all'){values.push(channel);clause+=' and c.channel=$'+values.length;}

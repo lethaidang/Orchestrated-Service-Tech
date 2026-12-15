@@ -1,10 +1,11 @@
+import {safeEqual} from '../utils/security.js';
 import type {FastifyInstance} from 'fastify';
 import {query} from '../db.js';
 import {processInbound} from '../channels/pipeline.js';
 import {takeSendSlot} from '../services/send-cooldown.js';
 
 export async function registerApiRoutes(app:FastifyInstance,property:any){
- const auth=(req:any)=>req.headers['x-hostia-key']===property.public_api_key;
+ const auth=(req:any)=>safeEqual(req.headers['x-hostia-key'],property.public_api_key);
  const guard=(req:any,reply:any)=>{if(!auth(req)){reply.code(401).send({error:'Unauthorized'});return false;}return true;};
  app.get('/api/v1/widget/config',async(req,reply)=>{if(!guard(req,reply))return;return {property:{id:property.id,name:property.name,slug:property.slug,address:property.address,check_in_time:property.check_in_time,check_out_time:property.check_out_time,currency:property.currency,palette:{primary:'#123D45',accent:'#C76A42',background:'#F4F2EC'}}};});
  app.post('/api/v1/chat/message',async(req:any,reply)=>{

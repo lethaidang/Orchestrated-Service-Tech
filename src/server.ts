@@ -17,6 +17,8 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
   if(options.initialize!==false)await initDb();
   if(process.env.NODE_ENV==='production'&&!process.env.STAFF_TOKEN)throw new Error('STAFF_TOKEN is required in production');
   const app=Fastify({logger:options.logger??false});
+  // Mã/ID sai định dạng (vd. "abc" thay vì UUID) → Postgres báo 22P02 → trả 400 thay vì lỗi máy chủ 500.
+  app.setErrorHandler((error:any,_req,reply)=>{if(error?.code==='22P02')return reply.code(400).send({error:'Mã không hợp lệ.'});throw error;});
   app.addContentTypeParser(['image/jpeg','image/png','image/webp','image/gif','application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','audio/webm','audio/ogg','audio/mp4','audio/mpeg'],{parseAs:'buffer',bodyLimit:20*1024*1024},(_req,body,done)=>done(null,body));
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_req,body,done)=>done(null,body));
   app.removeContentTypeParser('application/json');
