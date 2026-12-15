@@ -36,19 +36,19 @@ beforeAll(async()=>{saved=keys.map(k=>process.env[k]);keys.forEach(k=>delete pro
 afterAll(async()=>{keys.forEach((k,i)=>{if(saved[i]!==undefined)process.env[k]=saved[i];});await app.close();await closeDb();});
 const future=(days:number)=>{const d=new Date();d.setDate(d.getDate()+days);return {dm:`${d.getDate()}/${d.getMonth()+1}`,iso:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};};
 
-describe('Tích hợp fills the whole panel from a real chat',()=>{
- it('fills name, phone, nationality, ID type, dates, people and room — never overwriting staff edits',async()=>{
-  const uid='sim-int-'+crypto.randomUUID(),a=future(15),b=future(17);
-  const say=async(text:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:{'x-staff-token':'demo-staff'},payload:{channel:'messenger',sender_name:'Khách',text,external_user_id:uid}})).json();
-  const first=await say(`Cho mình đặt ${a.dm} đến ${b.dm} cho 2 người`);const id=first.conversation_id;
-  await say('Mình lấy bungalow');await say('Lê Hoàng Việt');await say('0901234567');await say('Người Việt ạ');
-  const r=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:{'x-staff-token':'demo-staff'},payload:{}});
-  expect(r.statusCode).toBe(200);const p=r.json().profile;
-  const bungalow=(await query<any>("select id from public.room_types where name='Bungalow có bồn tắm'")).rows[0].id;
-  expect(p).toMatchObject({full_name:'Lê Hoàng Việt',phone:'+84901234567',country:'VN',id_type:'cccd',check_in_date:a.iso,check_out_date:b.iso,adults:2,room_type_id:bungalow});
-  // Lễ tân sửa tay tên → bấm Tích hợp lại không bị ghi đè.
-  await app.inject({method:'PUT',url:`/api/v1/inbox/conversations/${id}/profile`,headers:{'x-staff-token':'demo-staff'},payload:{full_name:'Lê Hoàng Việt (VIP)'}});
-  const again=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:{'x-staff-token':'demo-staff'},payload:{}})).json().profile;
+describe('Tích hợp fills the F&B panel from a real chat',()=>{
+ it('fills name, phone, nationality and delivery address — never overwriting staff edits',async()=>{
+  const uid='sim-int-'+crypto.randomUUID(),H={'x-staff-token':'demo-staff'};
+  const say=async(text:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'messenger',sender_name:'Khách',text,external_user_id:uid}})).json();
+  const id=(await say('Cho mình 2 phở bò tái giao tận nơi nhé')).conversation_id;
+  await say('Mình tên Lê Hoàng Việt, sđt 0901234567');await say('Người Việt ạ');await say('Giao tới 25 Phan Đình Phùng, Phường 1, Đà Lạt nhé');
+  const r=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:H,payload:{}});
+  expect(r.statusCode).toBe(200);
+  expect(r.json().profile).toMatchObject({full_name:'Lê Hoàng Việt',phone:'+84901234567',country:'VN'});
+  expect(r.json().profile.address).toMatch(/^25 Phan Đình Phùng, Phường 1, Đà Lạt/);
+  // Nhân viên sửa tay tên → bấm Tích hợp lại không bị ghi đè.
+  await app.inject({method:'PUT',url:`/api/v1/inbox/conversations/${id}/profile`,headers:H,payload:{full_name:'Lê Hoàng Việt (VIP)'}});
+  const again=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:H,payload:{}})).json().profile;
   expect(again.full_name).toBe('Lê Hoàng Việt (VIP)');
  });
 });

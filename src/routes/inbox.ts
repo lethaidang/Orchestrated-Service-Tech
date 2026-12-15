@@ -17,7 +17,7 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
   if(q){values.push('%'+String(q).replace(/[%_]/g,'\\$&')+'%');clause+=' and (coalesce(c.guest_display_name,\'\') ilike $'+values.length+' or c.external_user_id ilike $'+values.length+' or coalesce(c.last_message_preview,\'\') ilike $'+values.length+' or coalesce(gp.full_name,\'\') ilike $'+values.length+' or coalesce(gp.phone,\'\') ilike $'+values.length+')';}
   if(cursor){values.push(cursor);clause+=' and c.last_message_at < $'+values.length+'::timestamptz';}
   values.push(50);
-  const sql='select c.id,c.channel,c.channel_account_id,c.external_user_id,c.guest_display_name,c.guest_avatar_url,c.mode,c.is_pinned,c.last_message_preview as preview,c.unread_count,c.last_read_at,c.last_message_at,c.created_at,(select string_agg(g.content,\' \') from (select content from public.messages where conversation_id=c.id and role=\'guest\' order by created_at desc,id desc limit 8) g) guest_language_text,r.id as reservation_id,r.code as reservation_code,r.status as reservation_status,r.total as reservation_total,gp.full_name as guest_full_name,gp.phone as guest_phone,gp.country as guest_country,(coalesce(gp.notes,\'\')<>\'\') as has_notes from public.conversations c left join public.guest_profiles gp on gp.conversation_id=c.id left join lateral (select id,code,status,total from public.reservations where conversation_id=c.id order by created_at desc limit 1) r on true where '+clause+' order by c.is_pinned desc,c.last_message_at desc nulls last,c.id limit $'+values.length;
+  const sql='select c.id,c.channel,c.channel_account_id,c.external_user_id,c.guest_display_name,c.guest_avatar_url,c.mode,c.is_pinned,c.last_message_preview as preview,c.unread_count,c.last_read_at,c.last_message_at,c.created_at,c.needs_staff_at,c.needs_staff_reason,(select string_agg(g.content,\' \') from (select content from public.messages where conversation_id=c.id and role=\'guest\' order by created_at desc,id desc limit 8) g) guest_language_text,o.code as order_code,o.status as order_status,o.total as order_total,o.fulfillment as order_fulfillment,o.payment_status as order_payment,bk.code as booking_code,bk.status as booking_status,bk.booked_at as booking_at,bk.party_size as booking_party,gp.full_name as guest_full_name,gp.phone as guest_phone,gp.country as guest_country,(coalesce(gp.notes,\'\')<>\'\') as has_notes from public.conversations c left join public.guest_profiles gp on gp.conversation_id=c.id left join lateral (select code,status,total,fulfillment,payment_status from public.orders where conversation_id=c.id order by created_at desc limit 1) o on true left join lateral (select code,status,booked_at,party_size from public.table_bookings where conversation_id=c.id order by created_at desc limit 1) bk on true where '+clause+' order by c.is_pinned desc,c.last_message_at desc nulls last,c.id limit $'+values.length;
   return (await query<any>(sql,values)).rows.map((c:any)=>({...c,guest_language:detectGuestLanguage(c.guest_language_text||'')}));
  });
  app.get('/api/v1/inbox/conversations/:id/messages',async(req:any,reply)=>{
@@ -34,7 +34,7 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
  app.get('/api/v1/inbox/conversations/:id/suggest',async(req:any,reply)=>{
   if(!guard(req,reply))return;const c=(await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});return {suggestions:[],summary:await getSummary(c.id)};
  });
- // Câu trả lời mẫu lễ tân tự tạo (nút "⋯"): chỉ chèn vào ô nhắn, không tự gửi cho khách.
+ // Câu trả lời mẫu nhân viên tự tạo (nút "⋯"): chỉ chèn vào ô nhắn, không tự gửi cho khách.
  app.get('/api/v1/inbox/quick-replies',async(req:any,reply)=>{if(!guard(req,reply))return;return (await query<any>('select id,title,text,created_at from public.quick_replies where property_id=$1 order by created_at,id',[property.id])).rows;});
  app.post('/api/v1/inbox/quick-replies',async(req:any,reply)=>{if(!guard(req,reply))return;const text=String(req.body?.text||'').trim().slice(0,2000),title=(String(req.body?.title||'').trim()||text.slice(0,40)).slice(0,80);if(!text)return reply.code(400).send({error:'text is required'});
   return reply.code(201).send((await query<any>('insert into public.quick_replies(property_id,title,text) values($1,$2,$3) returning id,title,text,created_at',[property.id,title,text])).rows[0]);});
@@ -52,7 +52,7 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
   const remaining=takeSendSlot(`staff:${property.id}:${conversation.id}`);
   if(remaining>0){reply.header('retry-after',Math.ceil(remaining/1000)).code(429);return {error:'Vui lòng chờ 4 giây trước khi gửi tin tiếp theo.',retry_after_ms:remaining};}
   let replyTo:number|null=null;if(req.body?.reply_to){const linked=(await query<any>('select id from public.messages where id=$1 and conversation_id=$2',[Number(req.body.reply_to),conversation.id])).rows[0];if(!linked)return reply.code(400).send({error:'reply_to message not found'});replyTo=linked.id;}
-  // Lễ tân nhắn lúc nào cũng được. AI chỉ tạm dừng (xem STAFF_PAUSE_MINUTES); hội thoại đã chuyển lễ tân thì trả lại cho AI tự tiếp tục.
+  // Nhân viên nhắn lúc nào cũng được. AI chỉ tạm dừng (xem STAFF_PAUSE_MINUTES); hội thoại đã chuyển nhân viên thì trả lại cho AI tự tiếp tục.
   await query("update public.conversations set mode='ai' where id=$1 and mode='human'",[conversation.id]);conversation.mode=conversation.mode==='human'?'ai':conversation.mode;
   const sent=await sendOutbound(conversation,text,'staff',replyTo);return reply.code(sent.delivery_status==='failed'?502:201).send(sent);
  });
@@ -64,7 +64,7 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
   const answered=(await query<any>("update public.open_questions set status='answered',answer=$1,answered_at=now() where property_id=$2 and status='open' and (id=$3 or (topic=$4 and topic<>'khac')) returning *",[answer,property.id,q.id,q.topic])).rows;
   await query('insert into public.kb_chunks(property_id,source,content) values($1,$2,$3)',[property.id,'owner_answer:'+q.topic,`[${q.topic}] ${q.question}\n${answer}`]);
   return {...answered.find((x:any)=>x.id===q.id),closed:answered};});
- // Chỉ gửi khi lễ tân bấm "Gửi cho khách".
+ // Chỉ gửi khi nhân viên bấm "Gửi cho khách".
  app.post('/api/v1/inbox/open-questions/:id/send',async(req:any,reply)=>{if(!guard(req,reply))return;
   const q=(await query<any>("select * from public.open_questions where id=$1 and property_id=$2 and status='answered'",[req.params.id,property.id])).rows[0];if(!q)return reply.code(404).send({error:'Answered question not found'});
   const c=(await query<any>('select * from public.conversations where id=$1',[q.conversation_id])).rows[0];const sent=await sendOutbound(c,q.answer,'staff',null);return reply.code(sent.delivery_status==='failed'?502:201).send(sent);});

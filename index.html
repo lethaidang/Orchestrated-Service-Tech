@@ -18,10 +18,11 @@
   <style>
     /* cùng bảng màu với public/chatost.css và src/widget.ts */
     :root {
-      --primary: #123d45;
-      --primary-2: #1f6b62;
-      --background: #eef2f1;
-      --text: #0f2a30;
+      --primary: #0b2b2a;
+      --primary-2: #0e7c74;
+      --accent: #2cc4b8;
+      --background: #f2f8f6;
+      --text: #0b2b2a;
       --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
@@ -58,7 +59,7 @@
     }
     .site-title { display: grid; line-height: 1.2; }
     .site-title strong { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-    .site-title span { color: #a9c9c3; font-size: 12.5px; }
+    .site-title span { color: #cfe7e4; font-size: 12.5px; }
     .site-badge {
       display: inline-flex; align-items: center; gap: 7px;
       margin-left: auto; padding: 6px 12px;
@@ -104,13 +105,13 @@
   <header class="site-header">
     <img src="/brand/chatost-logo.png" alt="ChatOST" width="277" height="240">
     <div class="site-title"><strong>ChatOST</strong><span>Messenger · Instagram · Zalo · Web</span></div>
-    <span class="site-badge"><i aria-hidden="true"></i>Lễ tân AI · Trực tuyến</span>
+    <span class="site-badge"><i aria-hidden="true"></i>Trợ lý AI · Trực tuyến</span>
   </header>
 
   <main>
     <!-- ChatOST: danh sách Messenger · Instagram · Zalo · Web (cột trái) + khung chat (cột phải) -->
     <div id="chatost"__CHATOST_ATTRS__></div>
-    <!-- Lễ tân AI đặt phòng; chatost.js chuyển khối này vào cột phải -->
+    <!-- Trợ lý AI đặt phòng; chatost.js chuyển khối này vào cột phải -->
     <div id="hostia-chat"></div>
   </main>
 

@@ -47,7 +47,7 @@ describe('Zalo and inbox pipeline',()=>{
   expect((await query<any>('select mode from public.conversations where id=$1',[id])).rows[0].mode).toBe('ai');
   expect((await simulate('web','Staff AI mode','Giá phòng bao nhiêu?',ext)).json().ai_reply).toBeNull(); // lễ tân vừa nhắn → AI im
   await query("update public.messages set created_at=now()-interval '11 minutes' where conversation_id=$1 and role='staff'",[id]);
-  expect((await simulate('web','Staff AI mode','Giá phòng bao nhiêu?',ext)).json().ai_reply.content).toMatch(/giá phòng/i);
+  expect((await simulate('web','Staff AI mode','Giá món bao nhiêu?',ext)).json().ai_reply.content).toMatch(/thực đơn/i);
  });
  it('câu "kiểm tra lại với chủ nhà" tạo câu hỏi mở; chủ nhà trả lời xong thì AI dùng lại đúng chủ đề',async()=>{
   const ext='owner-q-'+crypto.randomUUID();const id=(await simulate('web','Owner question','Có wifi không ạ?',ext)).json().conversation_id;
@@ -60,7 +60,7 @@ describe('Zalo and inbox pipeline',()=>{
   const again=(await simulate('web','Another guest','Cho em hỏi có wifi không?','owner-q2-'+crypto.randomUUID())).json();
   expect(again.ai_reply.content).toContain('wifi miễn phí tốc độ cao');
   const pool=(await simulate('web','Another guest','Có hồ bơi không?','owner-q3-'+crypto.randomUUID())).json(); // chủ đề khác → không dùng câu wifi
-  expect(pool.ai_reply.content).not.toContain('wifi');expect(pool.ai_reply.content).toMatch(/kiểm tra lại với chủ nhà/);
+  expect(pool.ai_reply.content).not.toContain("wifi");expect(pool.ai_reply.content).toMatch(/chuyển cho nhân viên/);
   const toGuest=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${open[0].id}/send`,headers:staff});
   expect(toGuest.statusCode).toBe(201);expect(toGuest.json().content).toContain('wifi miễn phí');
  });

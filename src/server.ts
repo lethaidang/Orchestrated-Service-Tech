@@ -10,6 +10,7 @@ import {registerInboxRoutes} from './routes/inbox.js';
 import {registerCompanionRoutes} from './routes/companions.js';
 import {registerChannelRoutes} from './routes/channels.js';
 import {registerIntegrationRoutes} from './routes/integration.js';
+import {registerFnbRoutes} from './routes/fnb.js';
 import fs from 'node:fs/promises';
 import {findMedia} from './services/media.js';
 
@@ -45,6 +46,7 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
   await registerCompanionRoutes(app,property);
   await registerChannelRoutes(app);
   await registerIntegrationRoutes(app,property);
+  await registerFnbRoutes(app,property);
   return app;
 }
 

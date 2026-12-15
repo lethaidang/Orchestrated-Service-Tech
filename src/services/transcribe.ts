@@ -30,7 +30,7 @@ async function audioBytes(a:any):Promise<{data:Buffer;mime:string;name:string}|n
  return null;
 }
 
-// Chép lời mọi tin thoại chưa có lời trong hội thoại (gọi khi lễ tân bấm "✦ Tích hợp"). Lỗi thì để trống, lần sau thử lại.
+// Chép lời mọi tin thoại chưa có lời trong hội thoại (gọi khi nhân viên bấm "✦ Tích hợp"). Lỗi thì để trống, lần sau thử lại.
 export async function transcribePending(conversationId:string,transcribe=transcribeAudio){
  const rows=(await query<any>("select id,attachments from public.messages where conversation_id=$1 and transcript is null and attachments::text ilike '%audio%' order by created_at,id",[conversationId])).rows;
  const pending=rows.filter(r=>(Array.isArray(r.attachments)?r.attachments:[]).some(isAudio));

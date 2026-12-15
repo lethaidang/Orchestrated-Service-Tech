@@ -37,7 +37,7 @@
   function initials(name) { return String(name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?'; }
   function colorFor(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVATAR_COLORS[h % AVATAR_COLORS.length]; }
   // Tên hiển thị ở danh sách + tiêu đề chat = tên khách trên kênh (Messenger / Instagram / Zalo / Web).
-  // Họ tên lễ tân điền trong panel Tích hợp chỉ nằm trong panel, không đổi tên này.
+  // Họ tên nhân viên điền trong panel Tích hợp chỉ nằm trong panel, không đổi tên này.
   function displayName(c) { return c.guest_display_name || c.external_user_id || 'Khách'; }
   // panel Tích hợp lưu thông tin khách (sự kiện profile.updated) → cập nhật ngay dữ liệu dòng (tìm theo họ tên/SĐT, nhãn 📝 có ghi chú)
   function syncProfileToRow(p) {
@@ -126,7 +126,7 @@
   // Footer: the signed-in staff account
   const foot = el('div', 'co-foot');
   const me = el('div', 'co-me', 'LT');
-  const meInfo = el('div', 'co-me-info'); meInfo.append(el('strong', null, 'Lễ tân'), el('small', null, 'Tài khoản nhân viên'));
+  const meInfo = el('div', 'co-me-info'); meInfo.append(el('strong', null, 'Nhân viên'), el('small', null, 'Tài khoản nhân viên'));
   const live = el('span', 'co-live'); live.title = 'Trạng thái kết nối trực tiếp';
   foot.append(me, meInfo, live);
   side.append(top, list, foot);
@@ -270,10 +270,10 @@
     const sel = state.selected === BOOKING_ID;
     const li = el('li', 'co-row pinned'); li.setAttribute('role', 'option'); li.dataset.id = BOOKING_ID;
     li.setAttribute('aria-selected', String(sel));
-    const a = rowAvatar({ id: 'booking', guest_display_name: 'Lễ tân AI' }, sel, 'AI'); a.classList.add('ai');
+    const a = rowAvatar({ id: 'booking', guest_display_name: 'Trợ lý AI' }, sel, 'AI'); a.classList.add('ai');
     const body = el('div', 'co-body');
-    const l1 = el('div', 'co-line'); l1.append(el('span', 'co-name', 'Lễ tân AI'), channelTag('web'), el('span', 'co-time', '📌'));
-    const l2 = el('div', 'co-line'); l2.append(el('span', 'co-preview', 'Kiểm tra phòng trống, giữ phòng và thanh toán'));
+    const l1 = el('div', 'co-line'); l1.append(el('span', 'co-name', 'Trợ lý AI'), channelTag('web'), el('span', 'co-time', '📌'));
+    const l2 = el('div', 'co-line'); l2.append(el('span', 'co-preview', 'Thực đơn, đặt món, đặt bàn và giao hàng'));
     body.append(l1, l2); li.append(a, body);
     return li;
   }
@@ -294,8 +294,12 @@
     pv.append(document.createTextNode(c.preview || ''));
     l2.append(pv);
     if (c.mode === 'human') l2.append(el('span', 'co-tag', 'Cần người'));
-    // trạng thái đặt phòng / đặt cọc (cùng dữ liệu với panel Tích hợp)
-    if (c.reservation_status && !['cancelled', 'expired'].includes(c.reservation_status)) l2.append(el('span', 'co-bk ' + c.reservation_status, reservationLabel(c.reservation_status)));
+    // trạng thái đơn món / đặt bàn (cùng dữ liệu với panel Tích hợp)
+    // AI không trả lời được / khách cần người → nhân viên vào xử lý
+    if (c.needs_staff_at) l2.append(el('span', 'co-bk needs-staff', '🔔 Cần nhân viên'));
+    // nhãn trạng thái đơn món / đặt bàn mới nhất của khách
+    if (c.order_status && !['completed', 'cancelled'].includes(c.order_status)) l2.append(el('span', 'co-bk ' + c.order_status, (c.order_fulfillment === 'delivery' ? '🛵 ' : '🥡 ') + orderLabel(c.order_status)));
+    if (c.booking_status === 'booked') l2.append(el('span', 'co-bk booked', '🍽️ ' + bookingTime(c.booking_at)));
     if (Number(c.unread_count) > 0) l2.append(el('span', 'co-pill', String(c.unread_count)));
     body.append(l1, l2); li.append(rowAvatar(c, sel), body);
     return li;
@@ -361,11 +365,12 @@
     headName.textContent = displayName(c);
     const languageLabel = ({vi:'Tiếng Việt',en:'English',ko:'한국어',zh:'中文',ja:'日本語'})[c.guest_language] || 'Tiếng Việt';
     translateBtn.hidden = c.guest_language === 'vi'; translateBtn.textContent = 'Dịch sang ' + languageLabel;
-    if (c.reservation_code) {
-      res.hidden = false; res.textContent = '';
-      res.append(document.createTextNode('📌 Đặt phòng '), el('b', null, c.reservation_code), document.createTextNode(' · ' + reservationLabel(c.reservation_status)));
-      if (c.reservation_total) res.append(document.createTextNode(' · ' + Number(c.reservation_total).toLocaleString('vi-VN') + ' ₫'));
-    } else res.hidden = true;
+    // dòng tóm tắt dưới tên khách: đơn món + đặt bàn mới nhất
+    const parts = [];
+    if (c.order_code) parts.push((c.order_fulfillment === 'delivery' ? '🛵 ' : '🥡 ') + c.order_code + ' · ' + orderLabel(c.order_status) + ' · ' + Number(c.order_total || 0).toLocaleString('vi-VN') + ' ₫');
+    if (c.booking_code) parts.push('🍽️ ' + c.booking_code + ' · ' + bookingTime(c.booking_at) + ' · ' + c.booking_party + ' người');
+    if (c.needs_staff_at) parts.unshift('🔔 ' + (c.needs_staff_reason || 'Cần nhân viên xử lý'));
+    res.hidden = !parts.length; res.textContent = parts.join('   '); res.classList.toggle('needs-staff', !!c.needs_staff_at);
   }
   function topicLabel(topic) {
     if (topic === 'payment') return 'Thanh toán';
@@ -403,9 +408,10 @@
   ownerQuestionsBtn.addEventListener('click', showOwnerQuestions);
   questionsClose.addEventListener('click', () => { questionsOverlay.hidden = true; });
   questionsOverlay.addEventListener('click', (e) => { if (e.target === questionsOverlay) questionsOverlay.hidden = true; });
-  function reservationLabel(s) {
-    return ({ pending_payment: 'Chờ thanh toán', confirmed: 'Đã xác nhận', checked_in: 'Đã nhận phòng', checked_out: 'Đã trả phòng', cancelled: 'Đã huỷ', expired: 'Hết hạn giữ', payment_after_expiry: 'Trả tiền sau hạn — cần xử lý' })[s] || s || '';
+  function orderLabel(s) {
+    return ({ confirmed: 'Đã xác nhận', preparing: 'Đang làm', ready: 'Xong món', delivering: 'Đang giao', completed: 'Hoàn tất', cancelled: 'Đã huỷ' })[s] || s || '';
   }
+  function bookingTime(t) { return t ? new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''; }
   function renderMessages(stick) {
     const items = state.messages.get(state.selected) || [];
     const nearBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
@@ -429,7 +435,7 @@
     const role = m.role === 'staff' || m.role === 'ai' ? m.role : 'guest';
     const b = el('div', 'co-msg ' + role + (m.delivery_status === 'failed' ? ' failed' : ''));
     if (role === 'ai') b.append(el('span', 'co-who', 'AI'));
-    else if (role === 'staff') b.append(el('span', 'co-who', m.sender_name || 'Lễ tân'));
+    else if (role === 'staff') b.append(el('span', 'co-who', m.sender_name || 'Nhân viên'));
     // Show exactly what was sent. (Earlier code appended invented itinerary / voice-note / "Flash Deal −8%"
     // cards to real messages based on keywords; removed — no fabricated content and no discounts.)
     renderRichContent(b, m.content || '');
@@ -466,7 +472,7 @@
       const card = el('article', 'co-rich-card voice-note'); const play = el('button', 'co-voice-play', '▶ Nghe thử'); play.type = 'button';
       const wave = el('span', 'co-wave', '▂▅▃▇▅▂▆▃▅▇▂▅▃▆▂▇'); const duration = el('small', null, '0:08');
       play.addEventListener('click', () => { play.textContent = play.textContent.includes('Nghe') ? '❚❚ Đang phát' : '▶ Nghe thử'; setTimeout(() => { play.textContent = '▶ Nghe thử'; }, 8000); });
-      card.append(play, wave, duration, el('p', null, 'AI transcription: “Mình muốn phòng yên tĩnh, có ban công ngắm cảnh.”')); target.append(card);
+      card.append(play, wave, duration, el('p', null, 'AI transcription: “Cho mình một phở bò tái, ít hành nhé.”')); target.append(card);
     }
   }
   // Images / files / payment cards attached to a message. Only same-origin /media/ URLs or data:image are rendered.
@@ -605,8 +611,13 @@
       state.rows.sort(compareRows);
       if (row.id === state.selected && Number(row.unread_count) > 0 && document.visibilityState === 'visible') { markRead(row.id); return; }
       renderList();
-    } else if (name === 'profile.updated' || name === 'companions.updated' || name === 'summary.updated' || name === 'agreement.updated' || name.startsWith('deposit.')) {
+    } else if (name === 'profile.updated' || name === 'summary.updated' || name === 'order.updated' || name === 'booking.updated') {
       if (name === 'profile.updated') syncProfileToRow(data);
+      // đơn / đặt bàn đổi → cập nhật nhãn trong danh sách và dòng tóm tắt đầu khung chat
+      const row = (name === 'order.updated' || name === 'booking.updated') && state.rows.find((r) => r.id === data.conversation_id);
+      if (row && name === 'order.updated') Object.assign(row, { order_code: data.code, order_status: data.status, order_total: data.total, order_fulfillment: data.fulfillment, order_payment: data.payment_status });
+      if (row && name === 'booking.updated') Object.assign(row, { booking_code: data.code, booking_status: data.status, booking_at: data.booked_at, booking_party: data.party_size });
+      if (row) { renderList(); if (row.id === state.selected) renderHead(); }
       info.onEvent(name, data);
     } else if (name === 'conversation.deleted') {
       state.rows = state.rows.filter((r) => r.id !== data.id);
@@ -617,12 +628,12 @@
 
   // ---------- dev simulator ----------
   const SIM = [
-    ['messenger', 'Hoàng Yến', 'Cho mình hỏi tối thứ 7 này còn phòng đôi không ạ?'],
-    ['instagram', 'Bảo Ngọc', 'Phòng bungalow có bồn tắm view đồi đúng không bạn?'],
-    ['zalo', 'Đức Anh', 'Nhà mình 4 người, đặt phòng gia đình 2 đêm từ 12/12 được không?'],
-    ['messenger', 'Thu Trang', 'Homestay có đưa đón sân bay Liên Khương không ạ?'],
-    ['zalo', 'Minh Khôi', 'Mình muốn đổi ngày nhận phòng sang chủ nhật.'],
-    ['instagram', 'Gia Hân', 'Có giảm giá nếu ở 3 đêm không ạ? 🥰'],
+    ['messenger', 'Hoàng Yến', 'Quán còn bàn cho 4 người tối nay lúc 7h không ạ?'],
+    ['instagram', 'Bảo Ngọc', 'Cho mình xem thực đơn với ạ'],
+    ['zalo', 'Đức Anh', 'Cho mình 2 phở bò tái với 1 trà đào giao tận nơi nhé'],
+    ['messenger', 'Thu Trang', 'Quán mở cửa mấy giờ vậy?'],
+    ['zalo', 'Minh Khôi', 'Đơn của mình giao tới đâu rồi ạ?'],
+    ['instagram', 'Gia Hân', 'Có giảm giá cho đơn lớn không ạ? 🥰'],
   ];
   async function simulate() {
     const [channel, name, text] = SIM[Math.floor(Math.random() * SIM.length)];
@@ -635,13 +646,13 @@
   function showLogin() {
     if (streamAbort) streamAbort.abort();
     list.textContent = '';
-    list.append(el('li', 'co-empty', 'Đăng nhập lễ tân để xem hộp thư ChatOST.'));
+    list.append(el('li', 'co-empty', 'Đăng nhập nhân viên để xem hộp thư ChatOST.'));
     conv.hidden = true; booking.hidden = false;
     if (root.querySelector('.co-login')) return;
     const f = el('form', 'co-login');
     const t = el('input'); t.type = 'password'; t.placeholder = 'Mã nhân viên'; t.setAttribute('aria-label', 'Mã nhân viên'); t.autocomplete = 'current-password';
-    const b = el('button', null, 'Đăng nhập lễ tân'); b.type = 'submit';
-    f.append(el('strong', null, 'ChatOST · Lễ tân'), t, b);
+    const b = el('button', null, 'Đăng nhập nhân viên'); b.type = 'submit';
+    f.append(el('strong', null, 'ChatOST · Nhân viên'), t, b);
     f.addEventListener('submit', (e) => { e.preventDefault(); state.token = t.value.trim(); writeSession('chatost.token', state.token); f.remove(); start(); });
     side.append(f);
   }
@@ -777,7 +788,7 @@
   }
 
   // ---------- right panel: "Tích Hợp ChatOST" ----------
-  // Guest details the AI collects in chat (auto-filled live via SSE), ID photos, stay agreement and deposit QR.
+  // Panel phải: thông tin khách (AI điền khi bấm “✦ Tích hợp”), đơn món + shipper + QR thanh toán, đặt bàn, ghi chú.
   // ID photos are uploaded to the staff-only API and shown through authenticated fetches (blob URLs), never public URLs.
   function buildInfoPanel() {
     const COUNTRY_CODES = 'VN US GB FR DE JP KR CN TW HK SG TH MY ID PH KH LA MM AU NZ CA IN RU IT ES NL BE CH AT SE NO DK FI IE PT PL CZ HU GR TR IL AE SA QA EG ZA NG KE MA BR AR CL CO PE MX UA RO BG HR RS SK SI LT LV EE IS LU MT CY BD PK LK NP MN KZ UZ BN TL MO'.split(' ');
@@ -799,14 +810,14 @@
       const cc = hits.find((c) => c === prefer && DIAL[c].length === DIAL[hits[0]].length) || hits[0];
       return { cc, local: n.slice(DIAL[cc].length) };
     }
-    // Ghép mã + số lễ tân gõ (bỏ số 0 đầu: 0912… → +84912…). Gõ cả "+…" thì giữ nguyên số quốc tế đó.
+    // Ghép mã + số nhân viên gõ (bỏ số 0 đầu: 0912… → +84912…). Gõ cả "+…" thì giữ nguyên số quốc tế đó.
     function joinPhone(cc, local) {
       const t = String(local || '').trim(); if (!t) return '';
       if (t.startsWith('+')) return '+' + t.replace(/\D/g, '');
       return '+' + DIAL[cc] + t.replace(/\D/g, '').replace(/^0+/, '');
     }
 
-    // conversationId -> { name, phone, country, doc, filledBy:{}, images:{front:{url,fileId}}, agreement, deposit, remote }
+    // conversationId -> { name, phone, country, address, notes, filledBy:{}, order, booking, cart, remote }
     const forms = new Map();
     let currentId = null;
     const isConv = (id) => id && id !== BOOKING_ID;
@@ -819,7 +830,7 @@
     const aiBtn = el('button', 'co-ai'); aiBtn.type = 'button';
     aiBtn.append(el('span', 'co-ai-icon', '✦'), el('span', null, 'Tích hợp'));
     aiBtn.title = 'AI đọc lại đoạn chat, tóm tắt và tự điền thông tin'; aiBtn.setAttribute('aria-label', 'Tích hợp: AI phân tích đoạn chat');
-    // "⋯": câu trả lời mẫu lễ tân tự tạo. Bấm một câu → chèn vào ô nhắn (lễ tân tự bấm gửi); có thể thêm / xoá câu.
+    // "⋯": câu trả lời mẫu nhân viên tự tạo. Bấm một câu → chèn vào ô nhắn (nhân viên tự bấm gửi); có thể thêm / xoá câu.
     const moreBtn = el('button', 'co-more', '⋯'); moreBtn.type = 'button';
     moreBtn.title = 'Câu trả lời mẫu của bạn'; moreBtn.setAttribute('aria-label', 'Câu trả lời mẫu của bạn'); moreBtn.setAttribute('aria-expanded', 'false');
     head.append(el('h3', null, 'Tích Hợp ChatOST'), aiBtn, moreBtn, closeBtn);
@@ -928,95 +939,61 @@
     }
     const countryField = field('country', 'Quốc gia', 'select', {});
     for (const c of countries) { const o = el('option', null, c.name); o.value = c.code; countryField.control.append(o); }
-    // Stay dates (under Quốc gia): prefilled from the reservation, staff can edit
-    const checkInField = field('check_in', 'Ngày nhận phòng', 'input', { type: 'date' });
-    const checkOutField = field('check_out', 'Ngày trả phòng', 'input', { type: 'date' });
-    const stayRow = el('div', 'co-stay'); stayRow.append(checkInField.wrap, checkOutField.wrap);
-    const stayNote = el('p', 'co-stay-note');
-    // Room + guests: only needed when the guest has no booking yet (creating the QR then makes a staff hold)
-    const roomField = field('room', 'Loại phòng', 'select', {});
-    const adultsField = field('adults', 'Số người ở', 'input', { type: 'number', min: 1, max: 20, step: 1 });
-    const roomRow = el('div', 'co-stay co-room'); roomRow.append(roomField.wrap, adultsField.wrap);
-    let roomTypes = [];
-    api('/api/v1/inbox/room-types').then((rows) => { roomTypes = Array.isArray(rows) ? rows : []; roomField.control.replaceChildren(el('option', null, '— Chọn loại phòng —')); roomField.control.firstChild.value = ''; for (const rt of roomTypes) { const o = el('option', null, rt.name + ' · ' + Number(rt.base_price).toLocaleString('vi-VN') + ' ₫/đêm · tối đa ' + rt.max_adults + ' người'); o.value = rt.id; roomField.control.append(o); } defaultRoom(); render(); }).catch(() => {});
-    // Cheapest room that fits the guests; re-chosen when the guest count changes unless staff picked a room.
-    function defaultRoom() {
-      const d = data(); if (hasBooking() || !roomTypes.length) return;
-      if (d.roomTypeId && !d.roomAuto) return;
-      const n = Number(d.adults) || 1;
-      const fit = roomTypes.find((rt) => Number(rt.max_adults) >= n) || roomTypes.reduce((a, b) => (Number(b.max_adults) > Number(a.max_adults) ? b : a));
-      d.roomTypeId = fit.id; d.roomAuto = true;
-    }
+    const addressField = field('address', 'Địa chỉ', 'textarea', { rows: 2, maxLength: 300, autocomplete: 'street-address', placeholder: 'Số nhà, đường, phường/xã, quận/huyện…' });
 
-    // Two-option slider: Căn cước công dân / Hộ chiếu
-    const docWrap = el('div', 'co-field');
-    const docLabel = el('span', 'co-label', 'Khách 1 (người đặt)');
-    docWrap.append(docLabel);
-    const seg = el('div', 'co-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Loại giấy tờ');
-    const thumb = el('span', 'co-seg-thumb'); thumb.setAttribute('aria-hidden', 'true');
-    const segBtns = [['cccd', 'Căn cước công dân'], ['passport', 'Hộ chiếu (Passport)']].map(([value, label]) => {
-      const b = el('button', 'co-seg-btn', label); b.type = 'button'; b.dataset.value = value; b.setAttribute('role', 'radio');
-      return b;
-    });
-    seg.append(thumb, ...segBtns);
-    const slots = el('div', 'co-slots');
-    docWrap.append(seg, slots);
-    // Guests #2..#N: one ID block each (shown when Số người ở > 1)
-    const compWrap = el('div', 'co-companions');
+    // ---- F&B: đơn món (mang về / giao hàng + shipper + QR) và đặt bàn ----
+    const money = (n) => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+    const FULFILL = { takeaway: 'Mang về', delivery: 'Giao tận nơi', dine_in: 'Ăn tại quán' };
+    const ORDER_ST = { confirmed: 'Đã xác nhận', preparing: 'Đang làm', ready: 'Xong món', delivering: 'Đang giao', completed: 'Hoàn tất', cancelled: 'Đã huỷ' };
+    const PAY_ST = { unpaid: 'Chưa thanh toán', qr_sent: 'Đã gửi QR', paid: 'Đã thanh toán' };
+    const BOOK_ST = { booked: 'Đã giữ bàn', seated: 'Khách đã đến', completed: 'Hoàn tất', cancelled: 'Đã huỷ', no_show: 'Khách không đến' };
+    const options = (sel, map, value) => { sel.replaceChildren(...Object.entries(map).map(([v, t]) => { const o = el('option', null, t); o.value = v; return o; })); sel.value = value; };
+    let menu = [];
+    api('/api/v1/inbox/menu').then((rows) => { menu = Array.isArray(rows) ? rows : []; render(); }).catch(() => {});
+    let shopInfo = {}; // tên + địa chỉ quán: điểm lấy hàng của shipper
+    api('/api/v1/inbox/shop').then((s) => { shopInfo = s || {}; render(); }).catch(() => {});
 
-    // Agreement + deposit
-    const agreeBox = el('section', 'co-box');
-    const agreeHead = el('div', 'co-box-head'); const agreeChip = el('span', 'co-chip-status');
-    agreeHead.append(el('strong', null, '📝 Bản thỏa thuận lưu trú'), agreeChip);
-    const agreeActions = el('div', 'co-box-actions');
-    const agreeCreate = btn('Tạo bản thỏa thuận', 'primary');
-    const agreeView = el('a', 'co-btn', 'Xem'); agreeView.target = '_blank'; agreeView.rel = 'noopener';
-    const agreeSend = btn('Gửi cho khách');
-    agreeActions.append(agreeCreate, agreeView, agreeSend);
-    agreeBox.append(agreeHead, agreeActions);
-
-    const depBox = el('section', 'co-box');
-    const depHead = el('div', 'co-box-head'); const depChip = el('span', 'co-chip-status');
-    depHead.append(el('strong', null, '🏦 Đặt cọc qua QR ngân hàng'), depChip);
-    const depBody = el('div', 'co-dep');
-    const depNeed = el('p', 'co-dep-need');
-    const depCreate = btn('Tạo mã QR đặt cọc', 'primary');
-    const depView = btn('Xem thẻ QR'); depView.hidden = true;
-    const depActions = el('div', 'co-box-actions'); depActions.append(depCreate, depView);
-    depBox.append(depHead, depNeed, depBody, depActions);
-
-    // Full-panel QR board shown right after the QR is created; staff review it, then press "Gửi".
-    const board = el('div', 'co-qrboard'); board.hidden = true; board.setAttribute('role', 'dialog'); board.setAttribute('aria-label', 'Mã QR đặt cọc');
-    const boardTitle = el('h4', null, 'Mã QR đặt cọc');
-    const boardQr = el('img'); boardQr.alt = 'Mã QR chuyển khoản đặt cọc'; // used by the card + PNG renderer
-    const boardInfo = el('div', 'co-paycard'); // payment card (same layout as the PNG sent to the guest)
-    const boardSend = btn('📤 Gửi QR cho khách', 'primary');
-    const boardSave = btn('⬇ Tải ảnh');
-    const boardClose = btn('Đóng');
-    const boardActions = el('div', 'co-box-actions'); boardActions.append(boardSend, boardSave, boardClose);
-    board.append(boardTitle, boardInfo, boardActions);
-
+    const orderBox = el('div', 'co-fnb');
+    const bookBox = el('div', 'co-fnb');
     const msg = el('p', 'co-info-msg'); msg.setAttribute('role', 'status');
-    // Grouped cards: guest → stay → ID papers → agreement → deposit
     const section = (cls, icon, title, tag, ...kids) => {
       const s = el('section', 'co-sec ' + cls); const h = el('div', 'co-sec-head');
-      h.append(el('span', 'co-sec-icon', icon), el('span', 'co-sec-title', title)); if (tag) h.append(el('span', 'co-sec-tag', tag));
+      h.append(el('span', 'co-sec-icon', icon), el('span', 'co-sec-title', title)); if (tag) h.append(tag);
       s.append(h, ...kids); return s;
     };
-    const guestSec = section('guest', '👤', 'Thông tin khách', '', nameField.wrap, phoneField.wrap, countryField.wrap);
-    // 📌 Ghi chú & lưu ý của lễ tân về khách (lưu theo từng khách; AI không tự viết vào đây)
+    const orderChip = el('span', 'co-chip-status'), bookChip = el('span', 'co-chip-status');
+    // Thẻ khách: đầu thẻ tóm tắt (avatar chữ cái · tên · kênh · đủ/thiếu), rồi Họ tên → Địa chỉ → SĐT → Quốc gia
+    // 📌 Ghi chú của nhân viên về khách (lưu theo từng khách; AI không tự viết vào đây)
     const notesInput = el('textarea', 'co-input co-notes'); notesInput.rows = 3; notesInput.maxLength = 2000;
-    notesInput.placeholder = 'Vd. Khách đến muộn sau 22h · ăn chay · cần nôi em bé · đã hẹn xe đón 14h30…'; notesInput.setAttribute('aria-label', 'Ghi chú và lưu ý về khách');
-    const notesSec = section('notes', '📌', 'Ghi chú & lưu ý', 'Chỉ lễ tân thấy', notesInput);
-    const staySec = section('stay', '🛏️', 'Lưu trú', '', stayRow, stayNote, roomRow);
-    const docSec = section('doc', '🪪', 'Giấy tờ tùy thân', 'Không bắt buộc', docWrap, compWrap);
-    agreeBox.classList.add('agree'); depBox.classList.add('dep');
-    // Thẻ "AI tóm tắt khách" đã bỏ theo yêu cầu chủ nhà (insights vẫn được tạo nhưng không gắn vào panel).
-    // Thứ tự: khách → lưu trú → ghi chú → giấy tờ → thỏa thuận → đặt cọc
-    form.append(guestSec, staySec, notesSec, docSec, agreeBox, depBox);
-    panel.append(head, quick, note, form, msg, board); // thông báo nằm dưới vùng cuộn → luôn thấy
+    notesInput.placeholder = 'Vd. Ít cay · không hành · dị ứng đậu phộng · khách quen…'; notesInput.setAttribute('aria-label', 'Ghi chú và lưu ý về khách');
+    const notesField = el('label', 'co-field co-notes-field'); const notesLabel = el('span', 'co-label', '📌 Ghi chú & lưu ý'); notesLabel.append(el('span', 'co-sec-tag', 'Chỉ nhân viên thấy')); notesField.append(notesLabel, notesInput);
+    const guestSec = section('guest', '', '', null, nameField.wrap, addressField.wrap, phoneField.wrap, countryField.wrap, notesField);
+    const gAvatar = el('span', 'co-g-avatar'), gName = el('strong', 'co-g-name'), gSub = el('small', 'co-g-sub'), gChip = el('span', 'co-chip-status');
+    const gText = el('div', 'co-g-text'); gText.append(gName, gSub);
+    guestSec.querySelector('.co-sec-head').replaceChildren(gAvatar, gText, gChip);
+    function drawGuestHead(d) {
+      const c = state.rows.find((r) => r.id === currentId);
+      const name = String(d.name || '').trim();
+      gName.textContent = name || 'Khách chưa có tên';
+      gAvatar.textContent = name ? name.split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]).join('').toUpperCase() : '?';
+      gSub.textContent = [c ? (CHANNELS[c.channel]?.label || c.channel) + ' · ' + displayName(c) : '', d.phone || ''].filter(Boolean).join(' · ');
+      const miss = [['họ tên', name], ['địa chỉ', d.address], ['SĐT', d.phone]].filter(([, v]) => !String(v || '').trim()).map(([k]) => k);
+      gChip.textContent = !miss.length ? '✓ Đủ thông tin' : miss.length === 1 ? 'Thiếu ' + miss[0] : 'Thiếu ' + miss.length + ' mục';
+      gChip.className = 'co-chip-status ' + (miss.length ? 'sent' : 'accepted');
+      gChip.hidden = !isConv(currentId); // khung chat thử "Trợ lý AI": không đánh giá thiếu/đủ
+      gChip.title = miss.length ? 'Thiếu: ' + miss.join(', ') + ' — bấm “✦ Tích hợp” để AI điền từ đoạn chat, hoặc nhập tay' : '';
+    }
+    const orderSec = section('order', '🧾', 'Đơn món', orderChip, orderBox);
+    const shipChip = el('span', 'co-chip-status'), shipBox = el('div', 'co-fnb');
+    const shipSec = section('ship', '🛵', 'Đặt shipper giao hàng', shipChip, shipBox);
+    const bookSec = section('book', '🍽️', 'Đặt bàn', bookChip, bookBox);
+    // Thứ tự: khách (kèm ghi chú dưới Quốc gia) → đơn món → đặt shipper → đặt bàn
+    form.append(guestSec, orderSec, shipSec, bookSec);
+    panel.append(head, quick, note, form, msg); // thông báo nằm dưới vùng cuộn → luôn thấy
 
-    const handle = el('button', 'co-info-handle', 'Tích Hợp ChatOST'); handle.type = 'button';
+    const handle = el('button', 'co-info-handle'); handle.type = 'button';
+    handle.insertAdjacentHTML('beforeend', '<span class="co-info-handle-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="bubble" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v10a2.5 2.5 0 0 1-2.5 2.5H10l-5.5 3v-3A2.5 2.5 0 0 1 2 16V6a2.5 2.5 0 0 1 2.5-2.5Z"/><path class="spark" d="m12 6 1.4 4.6L18 12l-4.6 1.4L12 18l-1.4-4.6L6 12l4.6-1.4Z"/></svg></span>');
+    handle.append(el('span', 'co-info-handle-label', 'ChatOST'));
     handle.setAttribute('aria-label', 'Mở bảng Tích Hợp ChatOST');
 
     function btn(text, kind) { const b = el('button', 'co-btn' + (kind ? ' ' + kind : ''), text); b.type = 'button'; return b; }
@@ -1029,10 +1006,7 @@
     }
     function say(text, bad) { msg.textContent = text || ''; msg.classList.toggle('bad', !!bad); }
     function data(id = currentId) {
-      if (!forms.has(id)) {
-        const c = state.rows.find((r) => r.id === id);
-        void c; forms.set(id, { name: '', phone: '', phoneCc: '', notes: '', country: 'VN', checkIn: '', checkOut: '', roomTypeId: '', adults: 1, companions: {}, doc: 'cccd', filledBy: {}, images: {}, agreement: null, deposit: null, remote: false });
-      }
+      if (!forms.has(id)) forms.set(id, { name: '', phone: '', phoneCc: '', notes: '', country: 'VN', address: '', filledBy: {}, order: null, booking: null, cart: [], fulfillment: 'takeaway', remote: false });
       return forms.get(id);
     }
 
@@ -1045,46 +1019,19 @@
       if (p.full_name != null && focused !== nameField.control) d.name = p.full_name;
       if (p.phone != null && focused !== phoneField.control) d.phone = p.phone;
       if (p.notes != null && focused !== notesInput) d.notes = p.notes;
+      if (p.address != null && focused !== addressField.control) d.address = p.address;
       if (p.country) d.country = String(p.country).toUpperCase();
-      if (p.check_in_date && focused !== checkInField.control) d.checkIn = String(p.check_in_date).slice(0, 10);
-      if (p.check_out_date && focused !== checkOutField.control) d.checkOut = String(p.check_out_date).slice(0, 10);
-      if (p.id_type) d.doc = p.id_type;
-      if (p.room_type_id) d.roomTypeId = p.room_type_id;
-      if (p.adults && focused !== adultsField.control) d.adults = Number(p.adults);
-      if (Array.isArray(p.companions)) for (const c of p.companions) {
-        const g = companion(d, c.idx); g.doc = c.id_type === 'passport' ? 'passport' : 'cccd';
-        for (const side of ['front', 'back']) {
-          const ref = c['id_' + side], have = g.images[side];
-          if (!ref) { if (have && have.fileId) { URL.revokeObjectURL(have.url); delete g.images[side]; } continue; }
-          if (!(have && have.fileId === ref.file_id)) loadImage(p.conversation_id, side, ref.file_id, c.idx);
-        }
-      }
       d.filledBy = p.filled_by || {};
       d.remote = true;
-      for (const side of ['front', 'back']) {
-        const ref = p['id_' + side];
-        const have = d.images[side];
-        if (!ref) { if (have && have.fileId) { URL.revokeObjectURL(have.url); delete d.images[side]; } continue; }
-        if (have && have.fileId === ref.file_id) continue;
-        loadImage(p.conversation_id, side, ref.file_id);
-      }
       if (p.conversation_id === currentId) render();
-    }
-    function companion(d, idx) { d.companions = d.companions || {}; return d.companions[idx] || (d.companions[idx] = { doc: 'cccd', images: {} }); }
-    async function loadImage(id, side, fileId, idx) {
-      try {
-        const res = await fetch('/api/v1/inbox/files/' + encodeURIComponent(fileId), { headers: { 'x-staff-token': state.token } });
-        if (!res.ok) throw new Error(res.status);
-        const url = URL.createObjectURL(await res.blob());
-        const d = data(id); const holder = idx ? companion(d, idx).images : d.images;
-        if (holder[side]) URL.revokeObjectURL(holder[side].url);
-        holder[side] = { url, fileId };
-        if (id === currentId) render();
-      } catch { /* image no longer available */ }
     }
     // Owner rule: the form is filled only when staff press "✦ Tích hợp" (or after they already did in this view).
     async function loadProfile(id) {
       try { applyProfile({ conversation_id: id, ...(await api(base(id) + '/profile')) }, true); } catch { /* backend not ready */ }
+    }
+    async function loadFnb(id) {
+      try { const r = await api(base(id) + '/fnb'); data(id).order = r.order || null; data(id).booking = r.booking || null; } catch { /* none yet */ }
+      if (id === currentId) render();
     }
     async function loadRemote(id) {
       // đã từng bấm "✦ Tích hợp" (mốc lưu trên máy chủ) → luôn hiện lại dữ liệu đã điền, kể cả sau khi tải lại trang
@@ -1092,17 +1039,13 @@
         const p = await api(base(id) + '/profile');
         if (p.integrated_at || data(id).integrated) applyProfile({ conversation_id: id, ...p }, true);
       } catch { /* backend not ready */ }
-      try { data(id).agreement = await api(base(id) + '/agreement'); } catch { /* none yet */ }
-      // latest deposit so the "Tạo / Gửi / Xem" button survives a page reload
-      try { const dep = await api(base(id) + '/deposit'); if (dep && dep.amount != null) data(id).deposit = dep; } catch { /* none yet */ }
-      if (id === currentId) render();
+      await loadFnb(id);
     }
     let saveTimer = null;
-    const uploads = new Set(); // ID-photo uploads still in flight
     async function saveNow(id, keepalive) {
       const d = data(id);
-      const p = await api(base(id) + '/profile', { method: 'PUT', keepalive: !!keepalive, body: JSON.stringify({ full_name: d.name, phone: d.phone, country: d.country, notes: d.notes, id_type: d.doc, check_in_date: d.checkIn || undefined, check_out_date: d.checkOut || undefined, room_type_id: d.roomTypeId || undefined, adults: Number(d.adults) || undefined }) });
-      if (p && p.filled_by) { d.filledBy = p.filled_by; if (id === currentId) renderTags(); }
+      const p = await api(base(id) + '/profile', { method: 'PUT', keepalive: !!keepalive, body: JSON.stringify({ full_name: d.name, phone: d.phone, country: d.country, address: d.address, notes: d.notes }) });
+      if (p && p.filled_by) d.filledBy = p.filled_by;
       return p;
     }
     function queueSave() {
@@ -1119,19 +1062,9 @@
     }
     window.addEventListener('pagehide', () => flushPending(true));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushPending(true); });
-    // Before creating the QR: push what staff typed right now and wait for photo uploads, so the server
-    // sees exactly what the panel shows — no waiting for the guest or for the auto-save delay.
-    async function flushProfile(id) {
-      clearTimeout(saveTimer);
-      if (uploads.size) await Promise.allSettled([...uploads]);
-      return saveNow(id);
-    }
 
     // ---- render ----
-    // "✦ AI đã điền" labels were removed at the owner's request (filled_by is still tracked by the API).
-    function renderTags() {}
     function render() {
-      if (isConv(currentId)) defaultRoom();
       const d = data();
       if (document.activeElement !== nameField.control) nameField.control.value = d.name;
       // số đã lưu (+84…) → mã quốc gia + phần số; chưa có số thì mã theo Quốc gia của khách
@@ -1139,145 +1072,200 @@
       showCc(d.phone ? sp.cc : (d.phoneCc || (DIAL[d.country] ? d.country : 'VN')));
       if (document.activeElement !== phoneField.control) phoneField.control.value = d.phone ? sp.local : '';
       if (document.activeElement !== notesInput) notesInput.value = d.notes || '';
+      if (document.activeElement !== addressField.control) addressField.control.value = d.address || '';
       countryField.control.value = d.country;
-      if (document.activeElement !== checkInField.control) checkInField.control.value = d.checkIn || '';
-      if (document.activeElement !== checkOutField.control) checkOutField.control.value = d.checkOut || '';
-      checkOutField.control.min = d.checkIn || '';
-      const booked = hasBooking();
-      roomRow.hidden = !isConv(currentId);
-      roomField.control.disabled = booked; adultsField.control.disabled = booked; // locked to the existing booking
-      roomRow.title = booked ? 'Theo đơn đặt phòng hiện có' : '';
-      roomField.control.value = d.roomTypeId || '';
-      if (document.activeElement !== adultsField.control) adultsField.control.value = d.adults || '';
-      const nights = d.checkIn && d.checkOut ? Math.round((Date.parse(d.checkOut) - Date.parse(d.checkIn)) / 86400000) : 0;
-      stayNote.textContent = d.checkIn && d.checkOut ? (nights > 0 ? nights + ' đêm' : 'Ngày trả phòng phải sau ngày nhận phòng') : '';
-      stayNote.classList.toggle('bad', !!(d.checkIn && d.checkOut && nights <= 0));
-      seg.dataset.value = d.doc;
-      for (const b of segBtns) {
-        const on = b.dataset.value === d.doc;
-        b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
-      }
-      renderTags();
-      slots.replaceChildren();
-      const wanted = d.doc === 'cccd' ? [['front', 'Mặt trước'], ['back', 'Mặt sau']] : [['front', 'Mặt trước (trang thông tin)']];
-      slots.classList.toggle('single', wanted.length === 1);
-      for (const [key, label] of wanted) slots.append(slot(d, key, label));
-      drawCompanions(d);
-
+      drawGuestHead(d);
       const conv = isConv(currentId);
       note.textContent = conv
-        ? 'Bấm “✦ Tích hợp” để AI đọc chat và điền thông tin khách. Lễ tân sửa tay được.'
+        ? 'Bấm “✦ Tích hợp” để AI đọc chat và điền thông tin khách. Nhân viên sửa tay được.'
         : 'Chọn một cuộc chat để AI điền thông tin khách.';
-      for (const b of [agreeCreate, agreeSend, depCreate]) b.disabled = !conv;
-      const a = d.agreement;
-      agreeChip.textContent = a ? ({ draft: 'Bản nháp', sent: 'Đã gửi khách', accepted: 'Khách đã đồng ý', void: 'Đã huỷ' })[a.status] || a.status : (d.agreementBlocked ? 'Chờ mẫu pháp lý' : 'Chưa tạo');
-      agreeChip.className = 'co-chip-status ' + (a ? a.status : (d.agreementBlocked ? 'sent' : 'none'));
-      if (!a && d.agreementBlocked) agreeChip.title = d.agreementBlocked;
-      agreeCreate.textContent = a ? 'Tạo lại' : 'Tạo bản thỏa thuận';
-      agreeView.hidden = !(a && a.public_url); if (a && a.public_url) agreeView.href = a.public_url;
-      agreeSend.hidden = !a || a.status === 'accepted';
-      if (a && a.status === 'accepted' && a.accepted_at) agreeChip.title = 'Đồng ý lúc ' + new Date(a.accepted_at).toLocaleString('vi-VN');
-
-      depBody.replaceChildren();
-      const dep = d.deposit;
-      const missing = missingFields(d);
-      depChip.textContent = !dep ? 'Chưa tạo' : dep.paid ? 'Đã nhận cọc' : dep.sent_at ? 'Đã gửi khách' : 'Đã tạo, chưa gửi';
-      depChip.className = 'co-chip-status ' + (!dep ? 'none' : dep.paid ? 'accepted' : dep.sent_at ? 'sent' : 'draft');
-      depNeed.textContent = conv && !dep && missing.length ? 'Cần điền đủ: ' + missing.join(', ') + '.' : '';
-      // Button flow: "Tạo mã QR" -> (board shown) -> "Gửi QR cho khách" -> sent
-      if (!dep) { depCreate.textContent = 'Tạo mã QR đặt cọc'; depCreate.dataset.step = 'create'; depCreate.disabled = !conv || missing.length > 0; }
-      else { depCreate.textContent = '📤 Gửi QR cho khách'; depCreate.dataset.step = 'send'; depCreate.disabled = !conv; }
-      depView.hidden = !dep;
-      if (dep) {
-        if (dep.qr_data_url && /^data:image\//.test(dep.qr_data_url)) { const q = el('img', 'co-qr'); q.src = dep.qr_data_url; q.alt = 'Mã QR chuyển khoản đặt cọc'; depBody.append(q); }
-        const lines = el('div', 'co-dep-lines'); fillDepositLines(lines, dep, d); depBody.append(lines);
-      }
-      if (!board.hidden) drawBoard();
+      orderSec.hidden = shipSec.hidden = bookSec.hidden = !conv;
+      if (!conv) return;
+      drawOrder(d); drawShip(d); drawBooking(d);
     }
-    // One ID block per accompanying guest (#2..#N) — same CCCD/Hộ chiếu choice and photo slots as guest #1
-    function drawCompanions(d) {
-      compWrap.replaceChildren();
-      const n = Math.max(1, Math.min(20, Number(d.adults) || 1));
-      for (let i = 2; i <= n; i++) {
-        const g = companion(d, i);
-        const box = el('div', 'co-field co-companion');
-        box.append(el('span', 'co-label', 'Khách ' + i));
-        const s = el('div', 'co-seg'); s.setAttribute('role', 'radiogroup'); s.setAttribute('aria-label', 'Loại giấy tờ khách ' + i);
-        s.dataset.value = g.doc; s.append(el('span', 'co-seg-thumb'));
-        for (const [value, label] of [['cccd', 'Căn cước công dân'], ['passport', 'Hộ chiếu (Passport)']]) {
-          const b = el('button', 'co-seg-btn', label); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(g.doc === value));
-          b.addEventListener('click', () => {
-            if (g.doc === value) return;
-            g.doc = value; render();
-            if (isConv(currentId)) api(base(currentId) + '/companions/' + i, { method: 'PUT', body: JSON.stringify({ id_type: value }) }).catch((e) => say('Chưa lưu được loại giấy tờ khách ' + i + ': ' + e.message, true));
-          });
-          s.append(b);
+    // nút gọi API: khoá khi đang chạy, báo lỗi tiếng Việt từ máy chủ
+    async function act(button, fn, okText) {
+      const id = currentId; if (button) button.disabled = true;
+      try { await fn(id); if (okText) say(okText); }
+      catch (e) { say(e.message, true); }
+      finally { if (button) button.disabled = false; if (id === currentId) render(); }
+    }
+    const line = (k, v, cls) => { const r = el('div', 'co-fnb-row' + (cls ? ' ' + cls : '')); r.append(el('span', null, k), el('strong', null, v)); return r; };
+    const smallField = (label, control) => { const w = el('label', 'co-field'); w.append(el('span', 'co-label', label), control); return w; };
+    const input = (attrs) => { const i = el('input', 'co-input'); Object.assign(i, attrs); return i; };
+
+    function drawOrder(d) {
+      const o = d.order; orderBox.replaceChildren();
+      orderChip.textContent = o ? ORDER_ST[o.status] || o.status : 'Chưa có đơn';
+      orderChip.className = 'co-chip-status ' + (!o ? 'none' : o.status === 'cancelled' ? 'void' : o.status === 'completed' ? 'accepted' : 'sent');
+      if (!o) { drawCart(d); return; }
+      orderBox.append(line('Mã đơn', o.code + ' · ' + (FULFILL[o.fulfillment] || o.fulfillment)));
+      const items = el('ul', 'co-fnb-items');
+      for (const it of o.items) { const li = el('li'); li.append(el('span', null, it.qty + ' × ' + it.name + (it.note ? ' (' + it.note + ')' : '')), el('b', null, money(it.price * it.qty))); items.append(li); }
+      orderBox.append(items);
+      if (o.delivery_fee) orderBox.append(line('Phí giao hàng', money(o.delivery_fee)));
+      orderBox.append(line('Tổng cộng', money(o.total), 'total'));
+      if (o.wanted_at) orderBox.append(line('Khách hẹn', new Date(o.wanted_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })));
+      // trạng thái đơn
+      const st = el('select', 'co-input'); options(st, ORDER_ST, o.status);
+      st.addEventListener('change', () => act(st, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ status: st.value }) }); }, 'Đã cập nhật trạng thái đơn.'));
+      orderBox.append(smallField('Trạng thái', st));
+      // thanh toán: nhân viên tự bấm gửi QR (quy tắc chủ quán)
+      const pay = el('div', 'co-fnb-pay');
+      pay.append(el('span', 'co-chip-status ' + (o.payment_status === 'paid' ? 'accepted' : o.payment_status === 'qr_sent' ? 'sent' : 'none'), PAY_ST[o.payment_status] || o.payment_status));
+      const acts = el('div', 'co-box-actions');
+      if (o.payment_status !== 'paid' && o.status !== 'cancelled') {
+        const send = btn(o.payment_status === 'qr_sent' ? 'Gửi lại QR' : '📤 Gửi QR thanh toán', o.payment_status === 'qr_sent' ? '' : 'primary');
+        send.addEventListener('click', () => act(send, async (id) => { const r = await api('/api/v1/inbox/orders/' + o.id + '/send-qr', { method: 'POST', body: '{}' }); data(id).order = r.order; }, '✅ Đã gửi QR thanh toán vào đoạn chat.'));
+        const paid = btn('✓ Đã nhận tiền');
+        paid.addEventListener('click', () => act(paid, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id + '/paid', { method: 'POST', body: '{}' }); }, 'Đã đánh dấu đơn đã thanh toán.'));
+        acts.append(send, paid);
+      }
+      const fresh = btn('＋ Đơn mới'); fresh.title = 'Lên thêm một đơn khác cho khách này';
+      fresh.addEventListener('click', () => { d.order = null; d.cart = []; render(); });
+      acts.append(fresh); pay.append(acts); orderBox.append(pay);
+    }
+    // Chưa có đơn: nhân viên chọn món từ thực đơn → lên đơn (dùng tên, SĐT, địa chỉ ở trên)
+    function drawCart(d) {
+      const pick = el('select', 'co-input'); pick.append(el('option', null, menu.length ? '— Chọn món —' : 'Đang tải thực đơn…')); pick.firstChild.value = '';
+      for (const m of menu) { const o = el('option', null, m.name + ' · ' + money(m.price)); o.value = m.id; pick.append(o); }
+      const qty = input({ type: 'number', min: 1, max: 99, value: 1, className: 'co-input co-qty' }); qty.setAttribute('aria-label', 'Số lượng');
+      const add = btn('＋'); add.setAttribute('aria-label', 'Thêm món');
+      const row = el('div', 'co-fnb-add'); row.append(pick, qty, add);
+      add.addEventListener('click', () => {
+        const m = menu.find((x) => x.id === pick.value); const n = Math.max(1, Math.min(99, parseInt(qty.value, 10) || 1)); if (!m) { pick.focus(); return; }
+        const have = d.cart.find((x) => x.menu_item_id === m.id); if (have) have.qty = Math.min(99, have.qty + n); else d.cart.push({ menu_item_id: m.id, name: m.name, price: Number(m.price), qty: n });
+        render();
+      });
+      const items = el('ul', 'co-fnb-items');
+      for (const it of d.cart) {
+        const li = el('li'); const rm = el('button', 'co-fnb-rm', '✕'); rm.type = 'button'; rm.setAttribute('aria-label', 'Bỏ ' + it.name);
+        rm.addEventListener('click', () => { d.cart = d.cart.filter((x) => x !== it); render(); });
+        li.append(el('span', null, it.qty + ' × ' + it.name), el('b', null, money(it.price * it.qty)), rm); items.append(li);
+      }
+      const how = el('select', 'co-input'); options(how, FULFILL, d.fulfillment);
+      how.addEventListener('change', () => { d.fulfillment = how.value; render(); });
+      orderBox.append(row);
+      if (d.cart.length) orderBox.append(items, line('Tạm tính', money(d.cart.reduce((s, x) => s + x.price * x.qty, 0)), 'total'));
+      orderBox.append(smallField('Hình thức', how));
+      const make = btn('Lên đơn', 'primary'); make.disabled = !d.cart.length;
+      make.addEventListener('click', () => act(make, async (id) => {
+        clearTimeout(saveTimer); await saveNow(id); // tên/SĐT/địa chỉ đang gõ dở cũng được dùng
+        const dd = data(id);
+        dd.order = await api(base(id) + '/orders', { method: 'POST', body: JSON.stringify({ fulfillment: dd.fulfillment, items: dd.cart.map(({ menu_item_id, qty }) => ({ menu_item_id, qty })), guest_name: dd.name, guest_phone: dd.phone, address: dd.address }) });
+        dd.cart = [];
+      }, '✅ Đã lên đơn.'));
+      const hint = el('p', 'co-fnb-hint', 'AI tự lên đơn khi khách xác nhận trong chat; ở đây nhân viên lên đơn tay.');
+      const acts = el('div', 'co-box-actions'); acts.append(make);
+      orderBox.append(acts, hint);
+    }
+
+    // Đặt shipper: quán tự giao — lấy hàng tại quán → giao tới địa chỉ khách; ghi tiền món, tiền ship, tổng đơn
+    function drawShip(d) {
+      const o = d.order; shipBox.replaceChildren();
+      const done = o && o.status === 'completed', going = o && o.status === 'delivering';
+      shipChip.textContent = !o || o.fulfillment !== 'delivery' ? 'Không có đơn giao' : done ? 'Đã giao' : going ? 'Đang giao' : o.shipper_name ? 'Đã có shipper' : 'Chưa đặt shipper';
+      shipChip.className = 'co-chip-status ' + (!o || o.fulfillment !== 'delivery' ? 'none' : done ? 'accepted' : 'sent');
+      if (!o) { shipBox.append(el('p', 'co-fnb-hint', 'Chưa có đơn. Lên đơn ở phần “Đơn món” trước, chọn hình thức Giao tận nơi.')); return; }
+      if (o.fulfillment !== 'delivery') {
+        shipBox.append(el('p', 'co-fnb-hint', 'Đơn ' + o.code + ' là “' + (FULFILL[o.fulfillment] || o.fulfillment) + '”. Chuyển sang giao tận nơi để đặt shipper (dùng địa chỉ trong Thông tin khách).'));
+        const sw = btn('🛵 Chuyển sang giao tận nơi', 'primary');
+        sw.addEventListener('click', () => act(sw, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ fulfillment: 'delivery', address: o.address || data(id).address }) }); }, 'Đã chuyển đơn sang giao tận nơi.'));
+        const acts = el('div', 'co-box-actions'); acts.append(sw); shipBox.append(acts); return;
+      }
+      // tuyến giao: quán → khách
+      const route = el('div', 'co-route');
+      const stop = (cls, label, title, sub) => { const s = el('div', 'co-route-stop ' + cls); const t = el('div', 'co-route-text'); t.append(el('span', 'co-label', label), el('strong', null, title || '—')); if (sub) t.append(el('small', null, sub)); s.append(el('i', 'co-route-dot'), t); return s; };
+      route.append(stop('from', 'Lấy hàng tại', shopInfo.name || 'Quán', shopInfo.address), stop('to', 'Giao tới', o.address, [o.guest_name, o.guest_phone].filter(Boolean).join(' · ')));
+      shipBox.append(route);
+      // tiền: món + ship = tổng; tiền ship sửa được khi chưa thanh toán
+      const bill = el('div', 'co-bill');
+      bill.append(line('Mã đơn', o.code), line('Tiền món (' + o.items.reduce((n, x) => n + Number(x.qty), 0) + ' phần)', money(o.subtotal)));
+      const feeRow = el('div', 'co-fnb-row co-fee'); const fee = input({ type: 'number', min: 0, max: 1000000, step: 1000, value: o.delivery_fee, className: 'co-input co-fee-input' }); fee.setAttribute('aria-label', 'Tiền ship');
+      fee.disabled = o.payment_status === 'paid' || done;
+      const saveFee = () => { const v = Math.max(0, Math.round(Number(fee.value) || 0)); if (v === Number(o.delivery_fee)) return; act(fee, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ delivery_fee: v }) }); }, 'Đã cập nhật tiền ship.'); };
+      fee.addEventListener('change', saveFee); fee.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fee.blur(); } });
+      const feeWrap = el('span', 'co-fee-wrap'); feeWrap.append(fee, el('em', null, '₫'));
+      feeRow.append(el('span', null, 'Tiền ship'), feeWrap); bill.append(feeRow, line('Tổng đơn', money(o.total), 'total'));
+      bill.append(line('Shipper thu của khách', o.payment_status === 'paid' ? '0 ₫ (đã chuyển khoản)' : money(o.total), 'cod'));
+      shipBox.append(bill);
+      // shipper
+      const sName = input({ type: 'text', value: o.shipper_name || '', placeholder: 'Tên shipper' });
+      const sPhone = input({ type: 'tel', value: o.shipper_phone || '', placeholder: 'SĐT shipper' });
+      const pair = el('div', 'co-fnb-pair'); pair.append(sName, sPhone);
+      shipBox.append(smallField('Shipper', pair));
+      const acts = el('div', 'co-box-actions');
+      if (!done && o.status !== 'cancelled') {
+        const book = btn(going ? 'Cập nhật shipper' : '🛵 Đặt shipper giao hàng', 'primary');
+        book.addEventListener('click', () => act(book, async (id) => {
+          if (!sName.value.trim()) { sName.focus(); throw new Error('Nhập tên shipper trước.'); }
+          const body = { shipper_name: sName.value, shipper_phone: sPhone.value };
+          if (!going) body.status = 'delivering';
+          data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify(body) });
+        }, going ? 'Đã cập nhật shipper.' : '✅ Đã giao đơn cho shipper ' + (sName.value.trim() || '') + '.'));
+        acts.append(book);
+        if (going) {
+          const fin = btn('✓ Đã giao xong');
+          fin.addEventListener('click', () => act(fin, async (id) => { data(id).order = await api('/api/v1/inbox/orders/' + o.id, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }); }, 'Đơn đã giao xong.'));
+          acts.append(fin);
         }
-        const sl = el('div', 'co-slots');
-        const wanted = g.doc === 'cccd' ? [['front', 'Mặt trước'], ['back', 'Mặt sau']] : [['front', 'Mặt trước (trang thông tin)']];
-        sl.classList.toggle('single', wanted.length === 1);
-        for (const [key, label] of wanted) sl.append(slot(d, key, label + ' · khách ' + i, i));
-        box.append(s, sl);
-        compWrap.append(box);
       }
+      if (o.address) {
+        const copyBtn = btn('⧉ Chép thông tin giao');
+        copyBtn.addEventListener('click', async () => {
+          const text = [`Đơn ${o.code}`, `Lấy tại: ${shopInfo.name || ''} - ${shopInfo.address || ''}`, `Giao tới: ${o.address}`, `Khách: ${[o.guest_name, o.guest_phone].filter(Boolean).join(' - ')}`, ...o.items.map((x) => `${x.qty} x ${x.name}`), `Tiền món: ${money(o.subtotal)}`, `Tiền ship: ${money(o.delivery_fee)}`, `Tổng đơn: ${money(o.total)}`, `Thu của khách: ${o.payment_status === 'paid' ? '0 ₫ (đã chuyển khoản)' : money(o.total)}`].join('\n');
+          try { await navigator.clipboard.writeText(text); say('Đã chép thông tin giao hàng — dán gửi cho shipper.'); } catch { say('Không chép được, hãy chép tay.', true); }
+        });
+        acts.append(copyBtn);
+      }
+      shipBox.append(acts);
     }
 
-    // ID photo slot for guest #1 (idx undefined) or an accompanying guest #idx
-    function slot(d, key, label, idx) {
-      const holder = idx ? companion(d, idx).images : d.images;
-      const imgUrl = (id) => base(id) + (idx ? '/companions/' + idx + '/id-image?side=' : '/profile/id-image?side=') + key;
-      const box = el('div', 'co-slot'); box.tabIndex = 0; box.setAttribute('role', 'button');
-      const input = el('input'); input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp'; input.hidden = true;
-      const img = holder[key];
-      if (img) {
-        const pic = el('img'); pic.src = img.url; pic.alt = label;
-        const rm = el('button', 'co-slot-remove', '✕'); rm.type = 'button'; rm.setAttribute('aria-label', 'Xóa ảnh ' + label);
-        rm.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          if (img.fileId && isConv(currentId)) {
-            try { await api(imgUrl(currentId), { method: 'DELETE' }); } catch (err) { say('Không xoá được ảnh: ' + err.message, true); return; }
-          }
-          URL.revokeObjectURL(img.url); delete holder[key]; render();
-        });
-        box.append(pic, el('span', 'co-slot-tag', label), rm);
-        box.setAttribute('aria-label', label + ' — bấm để đổi ảnh');
-      } else {
-        box.append(el('span', 'co-slot-icon', '📷'), el('strong', null, label), el('small', null, 'Bấm hoặc kéo ảnh vào đây'));
-        box.setAttribute('aria-label', 'Thêm ảnh ' + label);
+    function drawBooking(d) {
+      const b = d.booking; bookBox.replaceChildren();
+      bookChip.textContent = b ? BOOK_ST[b.status] || b.status : 'Chưa đặt';
+      bookChip.className = 'co-chip-status ' + (!b ? 'none' : ['cancelled', 'no_show'].includes(b.status) ? 'void' : b.status === 'booked' ? 'sent' : 'accepted');
+      if (b) {
+        const when = new Date(b.booked_at);
+        bookBox.append(line('Mã', b.code), line('Thời gian', when.toLocaleString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), line('Số người', String(b.party_size)), line('Bàn', (b.table_code || '—') + (b.area ? ' · ' + b.area : '')));
+        const st = el('select', 'co-input'); options(st, BOOK_ST, b.status);
+        st.addEventListener('change', () => act(st, async (id) => { data(id).booking = await api('/api/v1/inbox/bookings/' + b.id, { method: 'PATCH', body: JSON.stringify({ status: st.value }) }); }, 'Đã cập nhật đặt bàn.'));
+        const fresh = btn('＋ Đặt bàn khác'); fresh.addEventListener('click', () => { d.booking = null; render(); });
+        const acts = el('div', 'co-box-actions'); acts.append(fresh);
+        bookBox.append(smallField('Trạng thái', st), acts);
+        return;
       }
-      const take = async (file) => {
-        if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) { say('Chỉ nhận ảnh JPG, PNG hoặc WEBP.', true); return; }
-        if (file.size > 8 * 1024 * 1024) { say('Ảnh quá lớn (tối đa 8 MB).', true); return; }
-        const id = currentId;
-        const local = { url: URL.createObjectURL(file), fileId: null };
-        if (holder[key]) URL.revokeObjectURL(holder[key].url);
-        holder[key] = local; render(); say('');
-        if (!isConv(id)) return; // booking row: local preview only
-        const job = (async () => {
-          const res = await fetch(imgUrl(id), { method: 'PUT', headers: { 'content-type': file.type, 'x-staff-token': state.token }, body: file });
-          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
-          const p = await res.json();
-          const ref = idx ? { file_id: p.file_id } : p['id_' + key]; if (ref && ref.file_id) local.fileId = ref.file_id;
-        })();
-        uploads.add(job);
-        try { await job; say('Đã lưu ảnh ' + label.toLowerCase() + '.'); }
-        catch (e) { say('Ảnh chỉ đang xem trước, chưa lưu được: ' + e.message, true); }
-        finally { uploads.delete(job); }
-      };
-      box.addEventListener('click', () => input.click());
-      box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
-      input.addEventListener('change', () => take(input.files && input.files[0]));
-      box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('drag'); });
-      box.addEventListener('dragleave', () => box.classList.remove('drag'));
-      box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('drag'); take(e.dataTransfer.files[0]); });
-      box.append(input);
-      return box;
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+      const date = input({ type: 'date', min: today, value: d.bDate || today }), time = input({ type: 'time', value: d.bTime || '19:00', step: 900 }), size = input({ type: 'number', min: 1, max: 50, value: d.bSize || 2 });
+      const keep = () => { d.bDate = date.value; d.bTime = time.value; d.bSize = size.value; d.bFree = null; };
+      for (const x of [date, time, size]) x.addEventListener('change', () => { keep(); render(); });
+      const row = el('div', 'co-fnb-three'); row.append(smallField('Ngày', date), smallField('Giờ', time), smallField('Số người', size));
+      const check = btn('Kiểm tra bàn trống');
+      check.addEventListener('click', () => act(check, async (id) => {
+        keep(); const q = new URLSearchParams({ date: date.value, time: time.value, party_size: size.value });
+        data(id).bFree = await api('/api/v1/inbox/tables?' + q);
+      }));
+      const acts = el('div', 'co-box-actions'); acts.append(check);
+      bookBox.append(row);
+      if (d.bFree) {
+        const t = d.bFree.tables && d.bFree.tables[0];
+        bookBox.append(el('p', 'co-fnb-hint' + (t ? '' : ' bad'), t ? 'Còn ' + d.bFree.tables.length + ' bàn · gợi ý ' + t.code + ' (' + t.area + ', ' + t.seats + ' chỗ)' : 'Khung giờ này đã hết bàn phù hợp.'));
+        if (t) {
+          const hold = btn('Giữ bàn', 'primary');
+          hold.addEventListener('click', () => act(hold, async (id) => {
+            clearTimeout(saveTimer); await saveNow(id); const dd = data(id);
+            dd.booking = await api(base(id) + '/bookings', { method: 'POST', body: JSON.stringify({ date: date.value, time: time.value, party_size: Number(size.value), guest_name: dd.name, guest_phone: dd.phone }) });
+            dd.bFree = null;
+          }, '✅ Đã giữ bàn.'));
+          acts.append(hold);
+        }
+      }
+      bookBox.append(acts);
     }
 
     // ---- events ----
-    function setDoc(value) { const d = data(); d.doc = value; d.filledBy = { ...d.filledBy, id_type: 'staff' }; render(); queueSave(); }
-    nameField.control.addEventListener('input', () => { const d = data(); d.name = nameField.control.value; d.filledBy = { ...d.filledBy, full_name: 'staff' }; renderTags(); queueSave(); });
-    phoneField.control.addEventListener('input', () => { const d = data(); d.phone = joinPhone(ccSelect.value, phoneField.control.value); d.filledBy = { ...d.filledBy, phone: 'staff' }; renderTags(); queueSave(); });
+    nameField.control.addEventListener('input', () => { const d = data(); d.name = nameField.control.value; d.filledBy = { ...d.filledBy, full_name: 'staff' }; drawGuestHead(d); queueSave(); });
+    phoneField.control.addEventListener('input', () => { const d = data(); d.phone = joinPhone(ccSelect.value, phoneField.control.value); d.filledBy = { ...d.filledBy, phone: 'staff' }; drawGuestHead(d); queueSave(); });
     // gõ cả số quốc tế "+82 10…" vào ô số → khi rời ô, tự tách lại thành mã + số
     phoneField.control.addEventListener('blur', () => { if (phoneField.control.value.trim().startsWith('+')) render(); });
     function pickCc(cc) {
@@ -1285,217 +1273,8 @@
       if (phoneField.control.value.trim()) { d.phone = joinPhone(cc, phoneField.control.value); d.filledBy = { ...d.filledBy, phone: 'staff' }; queueSave(); }
     }
     notesInput.addEventListener('input', () => { data().notes = notesInput.value; queueSave(); });
-    const onStay = () => {
-      const d = data(); d.checkIn = checkInField.control.value; d.checkOut = checkOutField.control.value;
-      if (d.checkIn && (!d.checkOut || d.checkOut <= d.checkIn)) { const n = new Date(d.checkIn + 'T00:00:00Z'); n.setUTCDate(n.getUTCDate() + 1); d.checkOut = n.toISOString().slice(0, 10); }
-      d.filledBy = { ...d.filledBy, check_in_date: 'staff', check_out_date: 'staff' };
-      render();
-      if (!(d.checkIn && d.checkOut) || d.checkOut > d.checkIn) queueSave(); // don't save an impossible range
-    };
-    roomField.control.addEventListener('change', () => { const d = data(); d.roomTypeId = roomField.control.value; d.roomAuto = !d.roomTypeId; render(); queueSave(); });
-    adultsField.control.addEventListener('input', () => {
-      const v = parseInt(adultsField.control.value, 10);
-      data().adults = Number.isInteger(v) ? Math.max(1, Math.min(20, v)) : 0; render();
-      if (data().adults) queueSave();
-    });
-    checkInField.control.addEventListener('change', onStay);
-    checkOutField.control.addEventListener('change', onStay);
-    countryField.control.addEventListener('change', () => {
-      const d = data(); d.country = countryField.control.value; d.filledBy = { ...d.filledBy, country: 'staff' };
-      // CCCD is for Vietnamese citizens; foreigners usually show a passport.
-      setDoc(d.country === 'VN' ? 'cccd' : 'passport');
-    });
-    seg.addEventListener('click', (e) => { const b = e.target.closest('[data-value]'); if (b) setDoc(b.dataset.value); });
-    seg.addEventListener('keydown', (e) => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-      e.preventDefault(); setDoc(data().doc === 'cccd' ? 'passport' : 'cccd');
-      seg.querySelector('[aria-checked="true"]')?.focus();
-    });
-    agreeCreate.addEventListener('click', async () => {
-      const id = currentId; agreeCreate.disabled = true;
-      try { data(id).agreement = await api(base(id) + '/agreement', { method: 'POST', body: '{}' }); data(id).agreementBlocked = null; say('Đã tạo bản thỏa thuận.'); }
-      catch (e) {
-        // 409 until the owner uploads the legally reviewed template (templates/agreement-legal.html)
-        if (/mẫu thỏa thuận/i.test(e.message)) { data(id).agreementBlocked = e.message; say(e.message, true); }
-        else say('Không tạo được bản thỏa thuận: ' + e.message, true);
-      }
-      finally { if (id === currentId) render(); }
-    });
-    agreeSend.addEventListener('click', async () => {
-      const id = currentId; agreeSend.disabled = true;
-      try { data(id).agreement = await api(base(id) + '/agreement/send', { method: 'POST', body: '{}' }); say('Đã gửi link bản thỏa thuận cho khách.'); }
-      catch (e) { say('Không gửi được: ' + e.message, true); }
-      finally { if (id === currentId) render(); }
-    });
-    function hasBooking() {
-      const c = state.rows.find((r) => r.id === currentId);
-      return !!(c && c.reservation_code && !['cancelled', 'expired'].includes(c.reservation_status));
-    }
-    function missingFields(d) {
-      const m = [];
-      if (!String(d.name || '').trim()) m.push('họ tên');
-      if (!String(d.phone || '').trim()) m.push('số điện thoại');
-      if (!d.country) m.push('quốc gia');
-      // Owner rule: QR needs only name, phone, country and check-in date. ID photos are optional.
-      // Without a booking the amount still needs a room and nights; those are pre-filled (cheapest room,
-      // 1 guest, check-out = check-in + 1 night) and staff may change them.
-      if (!hasBooking()) {
-        if (!d.checkIn) m.push('ngày nhận phòng');
-        else if (d.checkOut && d.checkOut <= d.checkIn) m.push('ngày trả phòng phải sau ngày nhận');
-        const rt = roomTypes.find((x) => x.id === d.roomTypeId);
-        if (rt && (Number(d.adults) || 1) > Number(rt.max_adults)) m.push('phòng "' + rt.name + '" chỉ cho tối đa ' + rt.max_adults + ' người, hãy chọn phòng khác');
-      }
-      return m;
-    }
-    function fillDepositLines(box, dep, d) {
-      box.append(
-        el('div', 'co-dep-amount', Number(dep.amount || 0).toLocaleString('vi-VN') + ' ₫'),
-        el('div', null, 'Khách: ' + (dep.guest_name || d.name || '—')),
-        el('div', null, 'Cọc ' + (dep.deposit_pct ?? '') + '% · ' + (dep.mode === 'payos' ? 'PayOS (tự xác nhận)' : 'VietQR')),
-      );
-      if (dep.bank) box.append(el('div', null, [dep.bank.name, dep.bank.account, dep.bank.holder].filter(Boolean).join(' · ')));
-      if (dep.description) box.append(el('div', null, 'Nội dung chuyển khoản: ' + dep.description));
-    }
-    // ---- payment card (on screen) + the same card rendered to PNG for the guest ----
-    const money = (n) => Number(n || 0).toLocaleString('vi-VN') + ' đ';
-    function payInfo(dep, d) {
-      const bank = dep.bank || {};
-      return {
-        tag: 'Cọc ' + (dep.deposit_pct ?? 30) + '% · ' + (dep.mode === 'payos' ? 'PayOS' : 'VietQR'),
-        holder: String(bank.holder || '').toUpperCase(),
-        amount: money(dep.amount),
-        rows: [
-          ['Khách hàng', dep.guest_name || d.name || '—'],
-          ['Hình thức', 'Cọc ' + (dep.deposit_pct ?? 30) + '% · ' + (dep.mode === 'payos' ? 'PayOS' : 'VietQR'), 'accent'],
-          ['Ngân hàng', bank.name || '—'],
-          ['Số tài khoản', bank.account || '—', 'mono copy'],
-          ['Chủ tài khoản', String(bank.holder || '—').toUpperCase()],
-        ],
-        content: dep.description || '',
-      };
-    }
-    async function copy(text, button) {
-      try { await navigator.clipboard.writeText(text); const old = button.textContent; button.textContent = '✓ Đã chép'; setTimeout(() => { button.textContent = old; }, 1200); }
-      catch { say('Không sao chép được, hãy chọn và chép tay.', true); }
-    }
-    function payCard(dep, d, hasQr) {
-      const p = payInfo(dep, d);
-      const card = el('div', 'co-pc');
-      const top = el('div', 'co-pc-top');
-      const qrWrap = el('div', 'co-pc-qr');
-      if (hasQr) { const q = el('img'); q.src = dep.qr_data_url; q.alt = 'Mã QR chuyển khoản'; qrWrap.append(q); }
-      qrWrap.append(el('span', 'co-pc-scan', '⌗ Quét mã VietQR'));
-      const head = el('div', 'co-pc-head');
-      head.append(el('span', 'co-pc-tag', '● ' + p.tag), el('strong', 'co-pc-holder', p.holder || '—'), el('span', 'co-pc-label', 'SỐ TIỀN THANH TOÁN'), el('span', 'co-pc-amount', p.amount));
-      top.append(qrWrap, head);
-      const rows = el('div', 'co-pc-rows');
-      for (const [k, v, cls] of p.rows) {
-        const row = el('div', 'co-pc-row'); const val = el('span', 'co-pc-val ' + (cls || ''), v);
-        row.append(el('span', 'co-pc-key', k), val);
-        if (cls && cls.includes('copy') && v !== '—') { const c = el('button', 'co-pc-copy', '⧉'); c.type = 'button'; c.setAttribute('aria-label', 'Sao chép số tài khoản'); c.addEventListener('click', () => copy(v, c)); row.append(c); }
-        rows.append(row);
-      }
-      const content = el('div', 'co-pc-content');
-      const ch = el('div', 'co-pc-content-head'); const cc = el('button', 'co-pc-copytext', '⧉ Sao chép'); cc.type = 'button';
-      cc.addEventListener('click', () => copy(p.content, cc));
-      ch.append(el('span', null, 'NỘI DUNG CHUYỂN KHOẢN'), cc);
-      content.append(ch, el('strong', null, p.content || '—'));
-      const total = el('div', 'co-pc-total'); total.append(el('span', null, 'Tổng thanh toán'), el('strong', null, p.amount));
-      card.append(top, rows, content, total);
-      return card;
-    }
-    // Draw the card on a canvas (2x for sharpness) and return a PNG data URL.
-    async function depositPng(dep, d) {
-      const p = payInfo(dep, d); const S = 2, W = 560, H = 640;
-      const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
-      const g = cv.getContext('2d'); g.scale(S, S);
-      const font = (w, s) => `${w} ${s}px "Segoe UI", system-ui, sans-serif`;
-      const rr = (x, y, w, h, r, fill, stroke) => { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1; g.stroke(); } };
-      const fit = (t, max) => { t = String(t); while (g.measureText(t).width > max && t.length > 1) t = t.slice(0, -2) + '…'; return t; };
-      const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#f2fbff'); bg.addColorStop(1, '#eefaf6');
-      rr(0, 0, W, H, 22, bg, '#d6e9f2');
-      // QR
-      rr(24, 24, 128, 128, 16, '#ffffff', '#e1eef5');
-      if (dep.qr_data_url) { const img = new Image(); img.src = dep.qr_data_url; await img.decode().catch(() => {}); g.imageSmoothingEnabled = false; g.drawImage(img, 34, 34, 108, 108); g.imageSmoothingEnabled = true; }
-      g.fillStyle = '#026aa7'; g.font = font(700, 12); g.textAlign = 'center'; g.fillText('⌗ Quét mã VietQR', 104, 204); g.textAlign = 'left';
-      // head
-      g.font = font(700, 13); const tw = g.measureText('● ' + p.tag).width + 24; rr(204, 28, tw, 28, 14, '#e3f2fd'); g.fillStyle = '#026aa7'; g.fillText('● ' + p.tag, 216, 47);
-      g.fillStyle = '#0e2a38'; g.font = font(800, 17); g.fillText(fit(p.holder || '—', 330), 204, 86);
-      g.strokeStyle = '#d6e9f2'; g.beginPath(); g.moveTo(204, 102); g.lineTo(W - 24, 102); g.stroke();
-      g.fillStyle = '#5b7380'; g.font = font(700, 12); g.fillText('SỐ TIỀN THANH TOÁN', 204, 126);
-      g.fillStyle = '#0e2a38'; g.font = font(800, 34); g.fillText(fit(p.amount, 330), 204, 166);
-      g.setLineDash([4, 4]); g.beginPath(); g.moveTo(24, 230); g.lineTo(W - 24, 230); g.stroke(); g.setLineDash([]);
-      // rows
-      let y = 246;
-      for (const [k, v, cls] of p.rows) {
-        rr(24, y, W - 48, 40, 12, '#ffffff', '#e1eef5');
-        g.fillStyle = '#5b7380'; g.font = font(500, 14); g.fillText(k, 40, y + 25);
-        g.textAlign = 'right'; g.font = cls && cls.includes('mono') ? '600 14px Consolas, "Courier New", monospace' : font(700, 14);
-        g.fillStyle = cls && cls.includes('accent') ? '#026aa7' : '#0e2a38'; g.fillText(fit(v, 300), W - 40, y + 25); g.textAlign = 'left';
-        y += 48;
-      }
-      // content
-      rr(24, y + 2, W - 48, 70, 14, '#e8f6fd', '#b9e0f3');
-      g.fillStyle = '#026aa7'; g.font = font(800, 12); g.fillText('NỘI DUNG CHUYỂN KHOẢN', 40, y + 26);
-      g.fillStyle = '#0e2a38'; g.font = font(800, 16); g.fillText(fit(p.content || '—', W - 80), 40, y + 54);
-      y += 90;
-      g.strokeStyle = '#d6e9f2'; g.beginPath(); g.moveTo(24, y); g.lineTo(W - 24, y); g.stroke();
-      g.fillStyle = '#334a55'; g.font = font(700, 15); g.fillText('Tổng thanh toán', 40, y + 32);
-      g.textAlign = 'right'; g.fillStyle = '#026aa7'; g.font = font(800, 20); g.fillText(p.amount, W - 40, y + 33); g.textAlign = 'left';
-      return cv.toDataURL('image/png');
-    }
-    boardSave.addEventListener('click', async () => {
-      const d = data(); if (!d.deposit) return;
-      try { const url = await depositPng(d.deposit, d); const a = document.createElement('a'); a.href = url; a.download = 'qr-dat-coc-' + String(d.deposit.description || 'chatost').replace(/[^A-Za-z0-9]+/g, '-') + '.png'; a.click(); }
-      catch (e) { say('Không tạo được ảnh: ' + e.message, true); }
-    });
-
-    function drawBoard() {
-      const d = data(); const dep = d.deposit; if (!dep) { board.hidden = true; return; }
-      const ok = dep.qr_data_url && /^data:image\//.test(dep.qr_data_url);
-      if (ok) boardQr.src = dep.qr_data_url;
-      boardInfo.replaceChildren(payCard(dep, d, ok));
-      boardSend.hidden = false; // always available — sending again re-posts the card to the chat
-      boardTitle.textContent = dep.sent_at ? 'Mã QR đặt cọc · đã gửi khách' : 'Mã QR đặt cọc · đã tạo xong';
-    }
-    function openBoard() { board.hidden = false; drawBoard(); boardClose.focus({ preventScroll: true }); }
-    function closeBoard() { board.hidden = true; depCreate.focus({ preventScroll: true }); }
-    async function createDeposit(id) {
-      depCreate.disabled = true;
-      try {
-        const dd = data(id);
-        say('Đang lưu thông tin và tạo mã QR…');
-        await flushProfile(id);
-        const created = await api(base(id) + '/deposit', { method: 'POST', body: JSON.stringify({ send: false, room_type_id: dd.roomTypeId || (roomTypes[0] && roomTypes[0].id) || undefined, adults: Number(dd.adults) || 1 }) });
-        if (!hasBooking()) loadList(); // a staff hold was just created for this guest -> refresh booking badge
-        // the server reuses the booking's deposit; if it was already sent, keep that state (button becomes "Xem")
-        data(id).deposit = { ...created, sent_at: created.sent_at || (created.status === 'sent' ? new Date().toISOString() : null), paid: created.status === 'paid' || created.paid };
-        if (id === currentId) { render(); openBoard(); }
-        say('✅ Đã tạo xong mã QR đặt cọc. Kiểm tra rồi bấm “Gửi QR cho khách”.');
-      } catch (e) { say(e.message === 'Not Found' ? 'Chức năng đặt cọc chưa sẵn sàng trên máy chủ.' : e.message, true); if (id === currentId) render(); }
-    }
-    async function sendDeposit(id) {
-      depCreate.disabled = true; boardSend.disabled = true;
-      try {
-        // send the rendered payment-card image with the QR so the guest gets the same card as staff see
-        let image = null; try { image = await depositPng(data(id).deposit, data(id)); } catch { /* server falls back to the plain QR */ }
-        const r = await api(base(id) + '/deposit/send', { method: 'POST', body: JSON.stringify({ image_data_url: image }) });
-        data(id).deposit = { ...data(id).deposit, sent_at: (r && r.sent_at) || new Date().toISOString() };
-        say('✅ Đã gửi mã QR đặt cọc vào đoạn chat của khách.');
-        if (id === currentId) closeBoard();
-      } catch (e) { say(e.message === 'Not Found' ? 'Chức năng gửi QR chưa sẵn sàng trên máy chủ.' : 'Gửi QR chưa thành công: ' + e.message, true); }
-      finally { boardSend.disabled = false; if (id === currentId) render(); }
-    }
-    depCreate.addEventListener('click', () => {
-      const step = depCreate.dataset.step;
-      if (step === 'send') sendDeposit(currentId);
-      else if (step === 'view') openBoard();
-      else createDeposit(currentId);
-    });
-    boardSend.addEventListener('click', () => sendDeposit(currentId));
-    depView.addEventListener('click', openBoard);
-    boardClose.addEventListener('click', closeBoard);
-    board.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); closeBoard(); } });
+    addressField.control.addEventListener('input', () => { const d = data(); d.address = addressField.control.value; d.filledBy = { ...d.filledBy, address: 'staff' }; drawGuestHead(d); queueSave(); });
+    countryField.control.addEventListener('change', () => { const d = data(); d.country = countryField.control.value; d.filledBy = { ...d.filledBy, country: 'staff' }; render(); queueSave(); });
     readBtn.addEventListener('click', () => analyze(currentId));
     aiBtn.addEventListener('click', () => analyze(currentId));
     handle.addEventListener('click', () => { root.classList.add('info-open'); nameField.control.focus({ preventScroll: true }); });
@@ -1505,10 +1284,10 @@
       flushPending(); // lưu nốt phần vừa gõ ở chat trước
       if (isConv(id)) forget(id); // dựng lại form từ dữ liệu đã lưu trên máy chủ (loadRemote)
       currentId = id; say(''); render(); drawSummary(); closeQuick();
-      aiBtn.disabled = !isConv(id); moreBtn.disabled = !isConv(id); readBtn.disabled = !isConv(id); board.hidden = true;
-      if (isConv(id)) loadRemote(id); // booking / deposit status only
+      aiBtn.disabled = !isConv(id); moreBtn.disabled = !isConv(id); readBtn.disabled = !isConv(id);
+      if (isConv(id)) loadRemote(id);
     }
-    function forget(id) { const d = forms.get(id); if (d) for (const k in d.images) URL.revokeObjectURL(d.images[k].url); forms.delete(id); }
+    function forget(id) { forms.delete(id); }
 
     // ---- AI summary + "Tích hợp" ----
     async function loadSummary(id) {
@@ -1543,14 +1322,14 @@
       if (s.updated_at) insightTime.textContent = 'Cập nhật ' + fmtTime(s.updated_at);
       if (s.headline) insightBody.append(el('p', 'co-sum-headline', s.headline));
       const chips = el('div', 'co-sum-chips');
-      const INTENT_VI = { booking: 'Đặt phòng', price: 'Hỏi giá', pricing: 'Hỏi giá', info: 'Hỏi thông tin', question: 'Hỏi thông tin', change: 'Đổi/huỷ đặt phòng', cancel: 'Đổi/huỷ đặt phòng', complaint: 'Khiếu nại', other: 'Khác' };
+      const INTENT_VI = { booking: 'Đặt bàn', order: 'Đặt món', price: 'Hỏi giá', pricing: 'Hỏi giá', info: 'Hỏi thông tin', question: 'Hỏi thông tin', change: 'Đổi/huỷ đơn', cancel: 'Đổi/huỷ đơn', complaint: 'Khiếu nại', other: 'Khác' };
       if (s.intent) chips.append(el('span', 'co-sum-chip intent', INTENT_VI[String(s.intent).toLowerCase()] || s.intent));
       const MOOD_VI = { positive: 'Hào hứng', excited: 'Hào hứng', neutral: 'Bình thường', hesitant: 'Phân vân', uncertain: 'Phân vân', negative: 'Không hài lòng', unhappy: 'Không hài lòng' };
       const mood = MOOD_VI[String(s.sentiment || '').toLowerCase()] || s.sentiment;
       if (mood) chips.append(el('span', 'co-sum-chip ' + (mood === 'Không hài lòng' ? 'bad' : 'mood'), mood));
       if (chips.children.length) insightBody.append(chips);
       // The staff suggestion comes first — it's what the receptionist acts on.
-      if (s.next_action) { const n = el('div', 'co-sum-next'); n.append(el('span', 'co-sum-label', '💡 Gợi ý cho lễ tân'), el('p', null, s.next_action)); insightBody.append(n); }
+      if (s.next_action) { const n = el('div', 'co-sum-next'); n.append(el('span', 'co-sum-label', '💡 Gợi ý cho nhân viên'), el('p', null, s.next_action)); insightBody.append(n); }
       const listBlock = (title, items, cls) => {
         if (!Array.isArray(items) || !items.length) return;
         const box = el('div', 'co-sum-list ' + cls); box.append(el('span', 'co-sum-label', title));
@@ -1575,7 +1354,6 @@
 
     function onEvent(name, payload) {
       const id = payload && payload.conversation_id; if (!id) return;
-      if (name === 'companions.updated') { if (id === currentId) loadRemote(id); return; }
       if (name === 'summary.updated') {
         if (!data(id).integrated) return;
         data(id).summary = payload;
@@ -1586,8 +1364,8 @@
         }
       }
       else if (name === 'profile.updated') applyProfile(payload);
-      else if (name === 'agreement.updated') { data(id).agreement = payload; if (id === currentId) render(); }
-      else if (name === 'deposit.created' || name === 'deposit.paid') { data(id).deposit = { ...(data(id).deposit || {}), ...payload, paid: name === 'deposit.paid' || payload.paid }; if (id === currentId) render(); }
+      else if (name === 'order.updated') { const d = data(id); if (!d.order || d.order.id === payload.id || new Date(payload.created_at) >= new Date(d.order.created_at)) { d.order = payload; if (id === currentId) render(); } }
+      else if (name === 'booking.updated') { const d = data(id); if (!d.booking || d.booking.id === payload.id || new Date(payload.created_at) >= new Date(d.booking.created_at)) { d.booking = payload; if (id === currentId) render(); } }
     }
     show(BOOKING_ID);
     // The old /suggest "insights" were the same hard-coded values for every guest, so they are no longer shown;
