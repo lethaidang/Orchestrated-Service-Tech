@@ -16,7 +16,7 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 | Menu ⋯ của tin nhắn: thu hồi, sửa, xoá phía bạn | ✅ Commit `ccff35e` |
 | Khách gửi tin liên tục, bỏ giới hạn 4 giây | ✅ Commit `ccff35e` |
 
-Tất cả nằm trên nhánh `chatos-cap-nhat-12-2026` ở máy này, **chưa đẩy lên GitHub**.
+Tất cả nằm trên nhánh `chatos-cap-nhat-12-2026`, đã đẩy lên GitHub; chưa gộp vào `main`.
 
 Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Việc còn mở: `docs/VIEC-CAN-LAM.md`.
 

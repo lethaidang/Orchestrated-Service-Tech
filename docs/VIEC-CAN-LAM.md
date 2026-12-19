@@ -13,7 +13,7 @@
 | L7 | Bảng phí ship (16.000đ 2 km đầu + 5.000đ/km) lấy từ trang tổng hợp | Có thể lệch giá Grab thật. | Kiểm lại trên app Grab, sửa `SHIP_PRICE` trong `src/services/maps.ts`. |
 | L8 | QR đặt cọc chưa quét thử bằng app ngân hàng | Chưa chắc ra đúng MB 525662611 / số tiền / nội dung. | Tự quét 1 lần. |
 | L10 | ~~`.env` chưa có khoá AI~~ | ✅ **Đã xong 19/12:** đã điền `GEMINI_API_KEY`. Thử thật: "Phở bò bao nhiêu vậy?" → "Dạ phở bò tái có giá 65.000đ ạ." | — |
-| L9 | **Code mới chỉ nằm trên máy này.** Nhánh `chatos-cap-nhat-12-2026` (gồm commit `8025020`, `86a956e`, `ccff35e`) chưa đẩy lên GitHub | Mất việc nếu máy/ổ hỏng. | Đẩy nhánh lên GitHub sau khi duyệt. |
+| L9 | ~~Code mới chỉ nằm trên máy này~~ | ✅ **Đã xong 20/12:** nhánh `chatos-cap-nhat-12-2026` đã đẩy lên GitHub. | Gộp vào `main` khi chủ dự án duyệt. |
 | L11 | **Khung chat web không còn chống gửi dồn dập** (bỏ giới hạn 4 giây ngày 20/12 theo yêu cầu) | Người phá có thể gửi hàng loạt tin, mỗi tin gọi AI nên tốn phí. | Trước khi đưa web lên mạng: thêm giới hạn rộng, vd. 30 tin/phút mỗi khách và giới hạn theo IP. |
 | L12 | Thu hồi / sửa tin chỉ có tác dụng với khung chat web | Tin đã gửi qua Messenger, Instagram, Zalo, Telegram vẫn còn bên khách; hai mục bị khoá và ghi lý do. | Tìm hiểu từng kênh có cho thu hồi / sửa qua API không rồi mới làm. |
 | L13 | Logo `public/brand/chatos-logo.png` vẫn in chữ "ChatOST" | Sai tên thương hiệu trên thanh trên. | Cần file logo mới. |
