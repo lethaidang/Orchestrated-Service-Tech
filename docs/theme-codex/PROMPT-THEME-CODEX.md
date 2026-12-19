@@ -1,6 +1,6 @@
 # Prompt làm theme Codex chuyển động (trời sáng) và panel trời đêm cho Claude
 
-*Lưu 20/12/2026. Đây là plugin **Orca** tên "Claude & Codex Sky" (`local.codex-sky`), không phải giao diện web ChatOS. Cảnh trời đêm nằm trên ô nhập của Claude là thứ khác, xem [`PROMPT-THEME-CLAUDE.md`](PROMPT-THEME-CLAUDE.md).*
+*Lưu 20/12/2026. Đây là plugin **Orca** tên "Claude & Codex Sky" (`local.codex-sky`), không phải giao diện web ChatOS. Cảnh trời đêm nằm trên ô nhập của Claude là thứ khác, xem [`PROMPT-THEME-CLAUDE.md`](../theme-claude/PROMPT-THEME-CLAUDE.md).*
 
 ## 1. Theme này làm gì
 
@@ -17,13 +17,13 @@ Một plugin, hai panel ở thanh bên phải của Orca. Mỗi panel chỉ theo
 
 | Ảnh | File |
 |---|---|
-| Mẫu trời sáng | [`theme-codex/mau-troi-sang.png`](theme-codex/mau-troi-sang.png) |
-| Mẫu nhân vật Codex | [`theme-codex/mau-nhan-vat-codex.png`](theme-codex/mau-nhan-vat-codex.png) |
-| Mẫu dòng chúc mừng | [`theme-codex/mau-dong-chuc-mung.png`](theme-codex/mau-dong-chuc-mung.png) |
-| Kết quả: Codex đang làm | [`theme-codex/ket-qua-codex-dang-lam.png`](theme-codex/ket-qua-codex-dang-lam.png) |
-| Kết quả: Codex làm xong | [`theme-codex/ket-qua-codex-xong.png`](theme-codex/ket-qua-codex-xong.png) |
-| Kết quả: Claude đang làm | [`theme-codex/ket-qua-claude-dang-lam.png`](theme-codex/ket-qua-claude-dang-lam.png) |
-| Kết quả: Claude làm xong | [`theme-codex/ket-qua-claude-xong.png`](theme-codex/ket-qua-claude-xong.png) |
+| Mẫu trời sáng | [`mau-troi-sang.png`](mau-troi-sang.png) |
+| Mẫu nhân vật Codex | [`mau-nhan-vat-codex.png`](mau-nhan-vat-codex.png) |
+| Mẫu dòng chúc mừng | [`mau-dong-chuc-mung.png`](mau-dong-chuc-mung.png) |
+| Kết quả: Codex đang làm | [`ket-qua-codex-dang-lam.png`](ket-qua-codex-dang-lam.png) |
+| Kết quả: Codex làm xong | [`ket-qua-codex-xong.png`](ket-qua-codex-xong.png) |
+| Kết quả: Claude đang làm | [`ket-qua-claude-dang-lam.png`](ket-qua-claude-dang-lam.png) |
+| Kết quả: Claude làm xong | [`ket-qua-claude-xong.png`](ket-qua-claude-xong.png) |
 
 ## 2. Cách dùng
 
@@ -45,7 +45,7 @@ Plugin chỉ xin hai quyền đọc: thông tin workspace và trạng thái agen
 
 ```
 Làm một plugin Orca tên "codex-sky" có hai panel HTML ở thanh bên phải.
-Đọc docs/PROMPT-THEME-CODEX.md, xem ảnh trong docs/theme-codex/ và chạy
+Đọc docs/theme-codex/PROMPT-THEME-CODEX.md, xem ảnh trong docs/theme-codex/ và chạy
 "orca skills get orca-plugin-authoring" trước.
 
 1. HAI PANEL: "Codex · Trời sáng" chỉ theo dõi Codex, "Claude · Trời đêm" chỉ theo dõi

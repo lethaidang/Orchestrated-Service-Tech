@@ -1,6 +1,6 @@
-# Việc cần làm — ChatOS (cập nhật 19/12/2026)
+# Việc cần làm — ChatOS (cập nhật 20/12/2026)
 
-## 🐞 Lỗi & rủi ro đang mở (19/12/2026)
+## 🐞 Lỗi & rủi ro đang mở (20/12/2026)
 
 | # | Lỗi / rủi ro | Hậu quả | Cách xử lý đề xuất |
 |---|---|---|---|
@@ -8,17 +8,24 @@
 | L2 | F5 xoá luôn **đơn / đặt bàn** tạo từ chat | Mất lịch sử đơn sau mỗi lần tải lại. | Giữ nếu muốn demo sạch; nếu cần giữ đơn thì bỏ bước xoá trong `resetInbox` (`src/server.ts`). |
 | L3 | F5 không xoá **ảnh/tệp khách gửi** trên ổ đĩa | Dòng trong DB mất nhưng file vẫn nằm ở `.data/media` → rác dồn dần (đã dọn tay 19/12). | Xoá file theo `storage_path` trước khi xoá chat. |
 | L4 | Mở 2 tab, F5 ở một tab | Tab kia vẫn hiện chat cũ (đã bị xoá) tới khi tải lại. | Server phát sự kiện "inbox.reset" để mọi tab tải lại danh sách. |
-| L5 | `npx vitest run` mặc định **báo lỗi 10–12 file** | `beforeAll` hết 10 giây do PGlite khởi tạo chậm khi chạy song song — không phải code hỏng. Phải chạy `--no-file-parallelism` (77/77 qua) hoặc `--hookTimeout 120000`. | Đặt `hookTimeout` / giới hạn số luồng trong file cấu hình vitest. |
+| L5 | `npx vitest run` mặc định **báo lỗi 10–12 file** | `beforeAll` hết 10 giây do PGlite khởi tạo chậm khi chạy song song — không phải code hỏng. Phải chạy `--no-file-parallelism` (77/77 qua) hoặc `--hookTimeout 120000`. | ✅ **Đã xong 20/12:** dùng `npm test` (đã đặt sẵn chạy lần lượt từng file). Muốn nhanh hơn: chạy 3 cửa sổ với `npx vitest run --no-file-parallelism --shard=1/3`, `2/3`, `3/3` (85/85 qua). |
 | L6 | **PGlite hỏng khi tắt server đột ngột** | Đã xảy ra 4/12 và 15/12. | Tắt bằng Ctrl+C; thêm sao lưu DB tự động. |
 | L7 | Bảng phí ship (16.000đ 2 km đầu + 5.000đ/km) lấy từ trang tổng hợp | Có thể lệch giá Grab thật. | Kiểm lại trên app Grab, sửa `SHIP_PRICE` trong `src/services/maps.ts`. |
 | L8 | QR đặt cọc chưa quét thử bằng app ngân hàng | Chưa chắc ra đúng MB 525662611 / số tiền / nội dung. | Tự quét 1 lần. |
 | L10 | ~~`.env` chưa có khoá AI~~ | ✅ **Đã xong 19/12:** đã điền `GEMINI_API_KEY`. Thử thật: "Phở bò bao nhiêu vậy?" → "Dạ phở bò tái có giá 65.000đ ạ." | — |
-| L9 | **Nhiều thay đổi chưa commit** (~29 file, gồm migration 0024–0027, `maps.ts`, reset F5) | Mất việc nếu máy/ổ hỏng. | Commit + push sau khi duyệt. |
+| L9 | **Code mới chỉ nằm trên máy này.** Nhánh `chatos-cap-nhat-12-2026` (gồm commit `8025020`, `86a956e`, `ccff35e`) chưa đẩy lên GitHub | Mất việc nếu máy/ổ hỏng. | Đẩy nhánh lên GitHub sau khi duyệt. |
+| L11 | **Khung chat web không còn chống gửi dồn dập** (bỏ giới hạn 4 giây ngày 20/12 theo yêu cầu) | Người phá có thể gửi hàng loạt tin, mỗi tin gọi AI nên tốn phí. | Trước khi đưa web lên mạng: thêm giới hạn rộng, vd. 30 tin/phút mỗi khách và giới hạn theo IP. |
+| L12 | Thu hồi / sửa tin chỉ có tác dụng với khung chat web | Tin đã gửi qua Messenger, Instagram, Zalo, Telegram vẫn còn bên khách; hai mục bị khoá và ghi lý do. | Tìm hiểu từng kênh có cho thu hồi / sửa qua API không rồi mới làm. |
+| L13 | Logo `public/brand/chatos-logo.png` vẫn in chữ "ChatOST" | Sai tên thương hiệu trên thanh trên. | Cần file logo mới. |
 
 ## ✅ Đã xong
 
 | # | Việc | Kết quả |
 |---|---|---|
+| — | Menu ⋯ của tin nhắn (20/12) | Thu hồi, chỉnh sửa, xoá phía bạn. Migration `0029_message_actions.sql`, test `tests/message-actions.test.ts`. Commit `ccff35e`. |
+| — | Khách gửi tin liên tục (20/12) | Bỏ giới hạn 4 giây, gửi lần lượt đúng thứ tự. Commit `ccff35e`. |
+| — | Tin nhân viên màu xanh trời nhạt (20/12) | `public/chatos.css`. Commit `ccff35e`. |
+| — | Panel Codex / Claude trong Orca (20/12) | Plugin "Claude & Codex Sky", xem `docs/theme-codex/PROMPT-THEME-CODEX.md`. Commit `86a956e`. |
 | 2 | Cứu DB cũ | Đã sửa bằng `pg_resetwal`. DB chính `.data/pglite` giờ có **15 hội thoại, 122 tin nhắn, 15 hồ sơ khách** (dữ liệu tới 23:52 ngày 4/12/2026), đã nâng cấp lên migration 0023. |
 | 3 | Lưu code hôm nay | Commit `8745a4d`, đã push lên nhánh **`fnb-local`** trên GitHub. |
 | 4 | So sánh 2 hướng code | Xem mục "So sánh" bên dưới. |

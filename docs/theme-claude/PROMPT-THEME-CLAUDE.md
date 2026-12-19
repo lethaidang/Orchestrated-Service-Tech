@@ -1,6 +1,6 @@
 # Prompt làm theme Claude chuyển động (trời đêm + pháo hoa)
 
-*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [`THEME.md`](THEME.md).*
+*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [`THEME.md`](../THEME.md).*
 
 ## 1. Theme này làm gì
 
@@ -13,10 +13,10 @@
 
 | Ảnh | File |
 |---|---|
-| Mẫu nhân vật | [`theme-claude/mau-nhan-vat.png`](theme-claude/mau-nhan-vat.png) |
-| Mẫu trời đêm | [`theme-claude/mau-troi-dem.png`](theme-claude/mau-troi-dem.png) |
-| Kết quả: trời đêm | [`theme-claude/ket-qua.png`](theme-claude/ket-qua.png) |
-| Kết quả: ăn mừng | [`theme-claude/ket-qua-an-mung.png`](theme-claude/ket-qua-an-mung.png) |
+| Mẫu nhân vật | [`mau-nhan-vat.png`](mau-nhan-vat.png) |
+| Mẫu trời đêm | [`mau-troi-dem.png`](mau-troi-dem.png) |
+| Kết quả: trời đêm | [`ket-qua.png`](ket-qua.png) |
+| Kết quả: ăn mừng | [`ket-qua-an-mung.png`](ket-qua-an-mung.png) |
 
 ## 2. Cách dùng
 
@@ -32,7 +32,7 @@ Gửi kèm 2 ảnh mẫu ở mục 1:
 
 ```
 Làm một mod Claude Code tên "sky-garden", dùng trong terminal của Orca.
-Đọc docs/PROMPT-THEME-CLAUDE.md và xem ảnh trong docs/theme-claude/ trước.
+Đọc docs/theme-claude/PROMPT-THEME-CLAUDE.md và xem ảnh trong docs/theme-claude/ trước.
 
 1. ĐANG LÀM: từ lúc Claude bắt đầu đến khi xong, hiện cảnh trời đêm giống ảnh
    mau-troi-dem.png ngay trên ô nhập. Nền xanh navy chuyển sắc, trăng pixel viền kem
@@ -99,5 +99,5 @@ Hình vẽ ở `hooks/scene.ts`, nhịp chạy và chuyển cảnh ở `hooks/re
 
 - Claude trong Orca chạy kiểu terminal: cảnh chỉ là một dải trên ô nhập, không phủ được cả cửa sổ như app Claude trên máy tính.
 - Mod để trong thư mục riêng của một phiên thì sang phiên mới sẽ mất. Phải cài vào `.claude\skills\`.
-- Mod chỉ chạy trong Claude Code. Codex dùng plugin Orca riêng, xem [`PROMPT-THEME-CODEX.md`](PROMPT-THEME-CODEX.md).
+- Mod chỉ chạy trong Claude Code. Codex dùng plugin Orca riêng, xem [`PROMPT-THEME-CODEX.md`](../theme-codex/PROMPT-THEME-CODEX.md).
 - Máy không có Python: dặn dùng Node khi cần chạy script.

@@ -6,13 +6,45 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 20/12/2026
 
+### Tóm tắt hôm nay
+| Việc | Trạng thái |
+|---|---|
+| Lưu toàn bộ code web ChatOS (44 file) và theme Claude / Codex (27 file) | ✅ Commit `8025020`, `86a956e` |
+| Panel trời sáng cho Codex, trời đêm cho Claude trong Orca | ✅ Đã cài, đã commit |
+| Dọn tài liệu: prompt theme vào `docs/theme-claude/` và `docs/theme-codex/`, sửa lại link | ✅ Đã commit |
+| Bong bóng tin nhân viên màu xanh trời nhạt | ✅ Commit `ccff35e` |
+| Menu ⋯ của tin nhắn: thu hồi, sửa, xoá phía bạn | ✅ Commit `ccff35e` |
+| Khách gửi tin liên tục, bỏ giới hạn 4 giây | ✅ Commit `ccff35e` |
+
+Tất cả nằm trên nhánh `chatos-cap-nhat-12-2026` ở máy này, **chưa đẩy lên GitHub**.
+
+Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Việc còn mở: `docs/VIEC-CAN-LAM.md`.
+
+### Khách gửi tin liên tục, bỏ giới hạn 4 giây
+- Bỏ giới hạn 4 giây ở cả máy chủ (xoá `src/services/send-cooldown.ts`) và khung chat khách. Nút gửi không bị khoá lúc chờ AI; tin hiện ngay, rồi gửi lần lượt theo đúng thứ tự. Một tin lỗi mạng không làm kẹt tin sau.
+- Sửa thêm: tin nhân viên gửi sát lúc AI trả lời có thể không hiện bên khách (đã tái hiện được, giờ hiện đủ). Dấu "đang trả lời…" luôn nằm cuối đoạn chat.
+- Không đổi: nhân viên vừa nhắn thì AI nghỉ 10 phút, trừ chat đã gửi QR thanh toán.
+- Rủi ro: khung chat web không còn lớp chống gửi dồn dập (L11 trong `docs/VIEC-CAN-LAM.md`).
+- File: `src/routes/api.ts`, `src/widget.ts`, `public/widget.js`, `tests/routes.test.ts`. Đã commit `ccff35e`.
+
+### Bong bóng tin nhân viên màu xanh trời nhạt
+- Nền `#cdeaff` (chuyển màu `#d6eeff` → `#b3defd`), viền `#8ecbf5`, chữ `#0b2f57`. Tin gửi lỗi vẫn nền đỏ nhạt để dễ nhận ra.
+- File: `public/chatos.css`. Đã commit `ccff35e`.
+
+### Menu ⋯ cho từng tin nhắn
+- Rê chuột vào bong bóng chat → ⋯ → **Thu hồi tin nhắn**, **Chỉnh sửa tin nhắn**, **Xoá phía bạn**. Tin của khách chỉ có "Xoá phía bạn".
+- Thu hồi: xoá hẳn nội dung, hai bên thấy "Tin nhắn đã được thu hồi", AI không đọc tin đó nữa. Sửa: hai bên thấy "Đã chỉnh sửa". Xoá phía bạn: chỉ ẩn bên nhân viên, khách vẫn thấy.
+- Câu AI đã học từ tin nhắn cũng đổi theo khi sửa và bị xoá khi thu hồi (chỉ với câu học từ hôm nay trở đi).
+- Giới hạn: tin đã gửi qua Messenger / Instagram / Zalo / Telegram thật thì không thu hồi hoặc sửa được từ ChatOS; hai mục đó bị khoá và ghi lý do. Không sửa được tin có ảnh hoặc tệp.
+- File: `src/services/message-actions.ts`, `supabase/migrations/0029_message_actions.sql`, `src/routes/inbox.ts`, `src/routes/api.ts`, `src/widget.ts`, `public/chatos.js`, `public/chatos.css`. Test: `tests/message-actions.test.ts`. Đã commit `ccff35e`.
+
 ### Panel trời sáng cho Codex, trời đêm cho Claude (plugin Orca, không thuộc code web)
 - Plugin "Claude & Codex Sky" có hai panel ở thanh bên phải của Orca, cài ở `C:\Users\PC\.orca\codex-sky`.
 - **Codex:** trời sáng, mặt trời, mây bay tách rời, nhân vật đám mây tím `>_`. Làm xong thì tỏa nắng, hoa rơi, dòng "Chúc mừng bạn đã hoàn thành!", không pháo hoa.
 - **Claude:** trời đêm; làm xong thì có pháo hoa, trăng, mây và sao giữ nguyên.
 - Sửa lỗi panel kẹt ở "đang làm" khi phiên còn lệnh chạy nền (vd. `npm run dev`): giờ theo trạng thái riêng của agent.
 - Đã thử với Codex và Claude thật từ lúc làm tới lúc xong. Chưa thử lúc bấm dừng và lúc agent chờ trả lời.
-- Prompt, ảnh, cách cài lại, bảng chỉnh nhanh: `docs/PROMPT-THEME-CODEX.md`. *Chưa commit.*
+- Prompt, ảnh, cách cài lại, bảng chỉnh nhanh: `docs/theme-codex/PROMPT-THEME-CODEX.md`. Đã commit `86a956e`.
 
 ---
 
@@ -23,7 +55,7 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 - **Làm xong:** cụm gọn ở giữa (64 cột, 8 dòng): nhân vật cam nhún nhảy, pháo bông hai màu, 16 bông hoa, dòng chúc mừng cầu vồng. Gửi tin mới thì tan biến.
 - Bản to full bề ngang gây khó chịu nên đã thu gọn. Vẽ bằng Raster + blit cho nhẹ. 12/12 test qua.
 - Cài ở `C:\Users\PC\.claude\skills\sky-garden`; bản lưu code trong dự án: `docs/theme-claude/sky-garden/`; các bản cũ ở `C:\Users\PC\.claude\backups\`.
-- Prompt, ảnh, bảng chỉnh nhanh: `docs/PROMPT-THEME-CLAUDE.md`. Bảng màu web: `docs/THEME.md`.
+- Prompt, ảnh, bảng chỉnh nhanh: `docs/theme-claude/PROMPT-THEME-CLAUDE.md`. Bảng màu web: `docs/THEME.md`.
 - Web có thử full bề ngang do hiểu nhầm, đã hoàn tác hết.
 - **Codex:** plugin Orca "Claude & Codex Sky", hai panel bên phải (trời đêm cho Claude, trời sáng cho Codex), cài ở `C:\Users\PC\.orca\codex-sky`, bản lưu `docs/theme-codex/`.
 - Còn lại: chủ quán xem thử trong Orca thật (gõ `/reload-plugins`).
