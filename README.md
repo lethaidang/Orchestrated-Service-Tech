@@ -1,4 +1,4 @@
-# ChatOST (HostIA)
+# ChatOS (OSTAI)
 
 Hộp thư hợp nhất cho quán F&B: khách nhắn qua Messenger / Instagram / Zalo / widget web, AI trả lời, nhân viên tiếp quản khi cần.
 
@@ -8,7 +8,7 @@ Hộp thư hợp nhất cho quán F&B: khách nhắn qua Messenger / Instagram /
 npm install
 npm run dev            # http://localhost:3000, mở /inbox
 npx tsc --noEmit -p .  # kiểm tra kiểu
-npx vitest run         # test (máy chậm: thêm --no-file-parallelism)
+npm test               # test, chạy lần lượt từng file
 ```
 
 Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thật vào `.env.example`.
@@ -22,9 +22,23 @@ Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thậ
 | `src/channels/` | Adapter từng kênh + `pipeline.ts` (nhận tin → AI → gửi trả) |
 | `src/services/` | Logic: AI agent, đơn hàng/đặt bàn, hồ sơ khách, dịch, tóm tắt… |
 | `supabase/migrations/` | Schema DB (PGlite khi dev, Postgres khi `DATABASE_URL`) |
-| `public/` | Giao diện inbox (`chatost.js/.css`), widget, cờ, logo |
+| `public/` | Giao diện inbox (`chatos.js/.css`), widget, cờ, logo |
 | `tests/` | Vitest |
 | `.data/` | Dữ liệu local (DB, ảnh) — không commit |
+
+## API sửa / thu hồi / xoá tin nhắn
+
+Cần header `x-staff-token`. `:id` là mã tin nhắn.
+
+| API | Tác dụng |
+|---|---|
+| `PATCH /api/v1/inbox/messages/:id` với `{ "text": "…" }` | Sửa nội dung; khách thấy "Đã chỉnh sửa" |
+| `POST /api/v1/inbox/messages/:id/recall` | Thu hồi: xoá nội dung ở cả hai bên |
+| `DELETE /api/v1/inbox/messages/:id` | Chỉ ẩn phía nhân viên, khách vẫn thấy |
+
+Lỗi: `400` mã tin sai hoặc nội dung trống, `401` thiếu/sai token, `404` không có tin, `409` không được phép (tin của khách, tin đã thu hồi, sửa tin có tệp, tin đã gửi qua kênh ngoài).
+
+Sự kiện SSE: `message.updated` khi sửa / thu hồi, `message.deleted` khi xoá phía nhân viên.
 
 ## API chuyển hội thoại (AI ↔ nhân viên)
 

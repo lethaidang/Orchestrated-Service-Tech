@@ -4,6 +4,7 @@ import {query} from '../db.js';
 import {broadcast} from '../channels/events.js';
 import {getProfile} from './profile.js';
 import {getMenu} from './fnb.js';
+import {shipRuleText} from './maps.js';
 
 export type SummaryDetail={label:string;value:string};
 export type ConversationSummary={conversation_id:string;headline:string;intent:string;details:SummaryDetail[];questions:string[];concerns:string[];next_action:string;sentiment:'positive'|'neutral'|'negative';source:string;updated_at:string};
@@ -20,7 +21,7 @@ export async function answerHint(question:string,ctx:SummaryContext={}):Promise<
  const dish=menu.find((m:any)=>{const n=fold(m.name);return q.includes(n)||n.split(/\s+/).filter((w:string)=>w.length>=3).every((w:string)=>q.includes(w));});
  if(dish)return `Trả lời: ${dish.name} giá ${money(dish.price)}.`;
  if(/(may|bao nhieu) gio|mo cua|dong cua|open/.test(q)&&p.open_time)return `Trả lời: quán mở cửa ${hhmm(p.open_time)}–${hhmm(p.close_time)} mỗi ngày.`;
- if(/phi ship|tien ship|phi giao|giao hang.*bao nhieu|ship.*bao nhieu/.test(q))return `Trả lời: phí giao hàng ${money(p.delivery_fee)}/đơn.`;
+ if(/phi ship|tien ship|phi giao|giao hang.*bao nhieu|ship.*bao nhieu/.test(q))return `Trả lời: ${shipRuleText()} (xin địa chỉ để tính chính xác).`;
  if(/dia chi|\bo dau\b|duong nao|address/.test(q)&&!/dau xe|do xe/.test(q)&&p.address)return `Trả lời: quán ở ${p.address}.`;
  if(/thuc don|menu|mon gi|co mon/.test(q)&&menu.length)return `Trả lời: gửi khách thực đơn (${menu.length} món), ví dụ ${menu.slice(0,3).map((m:any)=>`${m.name} ${money(m.price)}`).join(', ')}.`;
  return 'Hệ thống chưa có dữ liệu cho câu khách đang hỏi — kiểm tra với chủ quán rồi trả lời trực tiếp cho khách.';
@@ -54,7 +55,7 @@ async function ruleSummary(id:string,messages:any[],profile:any,order:any,bookin
 }
 
 export async function refreshSummary(conversationId:string){
- const messages=(await query<any>("select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,created_at from public.messages where conversation_id=$1 and role in ('guest','ai','staff') and delivery_status is distinct from 'draft' order by created_at,id",[conversationId])).rows;
+ const messages=(await query<any>("select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,created_at from public.messages where conversation_id=$1 and role in ('guest','ai','staff') and recalled_at is null and delivery_status is distinct from 'draft' order by created_at,id",[conversationId])).rows;
  const conv=(await query<any>('select c.needs_staff_at,c.needs_staff_reason,p.id,p.name,p.address,p.open_time,p.close_time,p.delivery_fee from public.conversations c join public.properties p on p.id=c.property_id where c.id=$1',[conversationId])).rows[0];
  const order=(await query<any>('select * from public.orders where conversation_id=$1 order by created_at desc limit 1',[conversationId])).rows[0];
  const booking=(await query<any>('select * from public.table_bookings where conversation_id=$1 order by created_at desc limit 1',[conversationId])).rows[0];

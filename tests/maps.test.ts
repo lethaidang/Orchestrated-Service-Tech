@@ -1,0 +1,85 @@
+import {afterAll,afterEach,beforeAll,describe,expect,it,vi} from 'vitest';
+import {closeDb,initDb,query} from '../src/db.js';
+import {buildApp} from '../src/server.js';
+import {grabShipFee} from '../src/services/maps.js';
+
+let app:any;const H={'x-staff-token':'demo-staff'};const realFetch=globalThis.fetch;
+beforeAll(async()=>{await initDb({memory:true});app=await buildApp({initialize:false} as any);});
+afterEach(()=>{globalThis.fetch=realFetch;});
+afterAll(async()=>{await app?.close();await closeDb();});
+
+describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
+ it('tiền ship: 16.000đ cho 2 km đầu, +5.000đ/km, làm tròn lên 1.000đ',()=>{
+  expect(grabShipFee(0.8)).toBe(16000);
+  expect(grabShipFee(2)).toBe(16000);
+  expect(grabShipFee(3.05)).toBe(22000); // 16.000 + 1,05×5.000 = 21.250 → 22.000
+  expect(grabShipFee(6.2)).toBe(37000);
+ });
+
+ it('OpenStreetMap (Photon + OSRM): chỉ địa chỉ VN, km theo đường đi từ quán, tiền ship theo km',async()=>{
+  const shop=(await app.inject({url:'/api/v1/inbox/shop',headers:H})).json();
+  expect(shop.address).toBe('212B/2B Nguyễn Trãi, Cầu Ông Lãnh, Hồ Chí Minh 700000, Việt Nam');
+  const calls:string[]=[];
+  globalThis.fetch=vi.fn(async(url:any)=>{const u=String(url);calls.push(u);
+   const ok=(j:any)=>new Response(JSON.stringify(j),{status:200,headers:{'content-type':'application/json'}});
+   if(u.includes('photon.komoot.io'))return ok({features:[
+    {properties:{countrycode:'VN',housenumber:'142',street:'Lê Lợi',district:'Bến Thành',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.6990,10.7724]}},
+    {properties:{countrycode:'TH',name:'Le Loi Bangkok'},geometry:{coordinates:[100.5,13.7]}}]});
+   if(u.includes('router.project-osrm.org'))return ok({code:'Ok',routes:[{distance:4321,duration:600}]});
+   return new Response('{}',{status:404});}) as any;
+  const s=(await app.inject({url:'/api/v1/inbox/maps/suggest?q=142%20Le%20Loi',headers:H})).json();
+  expect(s).toHaveLength(1); // bỏ kết quả ngoài Việt Nam
+  expect(s[0]).toMatchObject({place_id:'osm:10.7724,106.699',main:'142 Lê Lợi',secondary:'Bến Thành, Thành phố Hồ Chí Minh'});
+  const q=(await app.inject({url:'/api/v1/inbox/maps/quote?'+new URLSearchParams({place_id:s[0].place_id,address:s[0].address}),headers:H})).json();
+  expect(q).toMatchObject({address:'142 Lê Lợi, Bến Thành, Thành phố Hồ Chí Minh, Việt Nam',km:4.3,minutes:10,fee:28000});
+  expect(calls.find(u=>u.includes('osrm'))).toContain('/106.6871501,10.7651858;106.699,10.7724'); // xuất phát từ quán
+  expect((await app.inject({url:'/api/v1/inbox/maps/quote?place_id=osm:abc',headers:H})).statusCode).toBe(400);
+ });
+
+ it('AI lên đơn giao hàng: phí ship do server tính theo km — AI không tự đặt phí / nguồn đơn; AI dự phòng trả lời cách tính phí ship',async()=>{
+  globalThis.fetch=vi.fn(async(url:any)=>{const u=String(url);const ok=(j:any)=>new Response(JSON.stringify(j),{status:200,headers:{'content-type':'application/json'}});
+   if(u.includes('photon.komoot.io'))return ok({features:[{properties:{countrycode:'VN',housenumber:'25',street:'Nguyễn Thị Minh Khai',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.698,10.783]}}]});
+   if(u.includes('router.project-osrm.org'))return ok({code:'Ok',routes:[{distance:3200,duration:540}]});
+   return new Response('{}',{status:404});}) as any;
+  const {executeTool,mockAgent}=await import('../src/services/agent.js');
+  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values('10000000-0000-4000-8000-000000000001','web',$1) returning id",['ai-ship-'+crypto.randomUUID()])).rows[0].id;
+  const ctx={property:{id:'10000000-0000-4000-8000-000000000001',name:'ChatOS Bistro'},conversation_id:id};
+  const q=await executeTool('quote_delivery',{address:'25 Nguyễn Thị Minh Khai, Q1'},ctx);
+  expect(q).toMatchObject({km:3.2,delivery_fee:22000});
+  // AI cố gửi kèm phí 1đ + nguồn "staff" → bị bỏ qua, server dùng phí theo km
+  const o=await executeTool('create_order',{fulfillment:'delivery',items:[{name:'Phở bò tái',qty:1}],guest_name:'Tâm',guest_phone:'0938444555',address:'25 Nguyễn Thị Minh Khai, Q1',delivery_fee:1,source:'staff'},ctx);
+  expect(o).toMatchObject({delivery_fee:22000,delivery_km:3.2,total:65000+22000});
+  expect((await query<any>('select source from public.orders where id=$1',[o.id])).rows[0].source).toBe('ai_chat');
+  const a=await mockAgent('Ship tới Quận 7 bao nhiêu tiền vậy shop?',ctx);
+  expect(JSON.stringify(a)).toContain('16.000đ cho 2 km đầu, mỗi km tiếp theo 5.000đ');
+  expect(JSON.stringify(a)).not.toContain('Phở bò tái'); // không gửi cả thực đơn
+ });
+
+ it('tra địa chỉ cả câu không khớp (tên phường/quận cũ) → thử lại với "số nhà + tên đường"; vẫn không đoán',async()=>{
+  const asked:string[]=[];
+  globalThis.fetch=vi.fn(async(url:any)=>{const u=String(url);const ok=(j:any)=>new Response(JSON.stringify(j),{status:200,headers:{'content-type':'application/json'}});
+   if(u.includes('photon.komoot.io')){const q=new URL(u).searchParams.get('q')||'';asked.push(q);
+    return ok({features:[q==='25 Lê Thánh Tôn'?{properties:{countrycode:'VN',housenumber:'25',street:'Lê Thánh Tôn',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.70,10.777]}}:{properties:{countrycode:'VN',housenumber:'25',street:'Đường Lê Duẩn',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.699,10.781]}}]});}
+   if(u.includes('router.project-osrm.org'))return ok({code:'Ok',routes:[{distance:2500,duration:300}]});
+   return new Response('{}',{status:404});}) as any;
+  const {quoteAddress}=await import('../src/services/maps.js');
+  expect(await quoteAddress('25 Lê Thánh Tôn, Bến Nghé, Quận 1')).toMatchObject({km:2.5,matched:expect.stringMatching(/^25 Lê Thánh Tôn/)});
+  expect(asked).toEqual(['25 Lê Thánh Tôn, Bến Nghé, Quận 1','25 Lê Thánh Tôn']);
+  expect(await quoteAddress('99 Hai Bà Trưng, Quận 1')).toBeNull(); // chỉ có "Lê Duẩn" → không đoán
+ });
+
+ it('đơn lưu số km; đổi địa chỉ tay mà không kèm km thì xoá km cũ',async()=>{
+  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values('10000000-0000-4000-8000-000000000001','web',$1) returning id",['km-'+crypto.randomUUID()])).rows[0].id;
+  const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
+  const o=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:1}],guest_name:'Lan',guest_phone:'0901234567',address:'1 Lê Lợi'}})).json();
+  const a=(await app.inject({method:'PATCH',url:`/api/v1/inbox/orders/${o.id}`,headers:H,payload:{address:'142 Lê Lợi, Q1',delivery_fee:28000,delivery_km:4.3}})).json();
+  expect(a).toMatchObject({address:'142 Lê Lợi, Q1',delivery_fee:28000,delivery_km:4.3});
+  expect((await app.inject({url:`/api/v1/inbox/conversations/${id}/fnb`,headers:H})).json().order.delivery_km).toBe(4.3); // tải lại vẫn còn
+  expect((await app.inject({method:'PATCH',url:`/api/v1/inbox/orders/${o.id}`,headers:H,payload:{address:'9 Hàm Nghi'}})).json().delivery_km).toBeNull();
+  // nhân viên lên đơn kèm tiền ship theo km đã chọn trên bản đồ
+  const o2=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:1}],guest_name:'Lan',guest_phone:'0901234567',address:'142 Lê Lợi, Q1',delivery_fee:28000,delivery_km:4.3}})).json();
+  expect(o2).toMatchObject({delivery_fee:28000,delivery_km:4.3,total:o2.subtotal+28000});
+  expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:1}],guest_name:'Lan',guest_phone:'0901234567',address:'x',delivery_fee:-5}})).statusCode).toBe(400);
+ });
+
+});

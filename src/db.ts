@@ -4,21 +4,36 @@ import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {rmSync} from 'node:fs';
 import pg from 'pg';
 
 const root = process.cwd();
+// Khoá DB: mỗi thư mục PGlite chỉ cho MỘT tiến trình mở. Hai server cùng mở một DB (vd. còn sót "npm run dev" cũ)
+// là cách nhanh nhất làm hỏng DB — server thứ hai sẽ dừng ngay và báo rõ thay vì âm thầm ghi đè.
+async function lockDataDir(dataDir:string){
+  const lock=dataDir.replace(/[\\/]+$/,'')+'.lock';
+  try{
+    const owner=Number(await fs.readFile(lock,'utf8'));
+    if(owner&&owner!==process.pid){
+      let alive=true;try{process.kill(owner,0);}catch(e:any){alive=e.code==='EPERM';}
+      if(alive)throw Object.assign(new Error(`DB ${dataDir} đang được tiến trình ${owner} dùng. Tắt server kia trước (Ctrl+C) rồi chạy lại.`),{code:'DB_LOCKED'});
+    }
+  }catch(e:any){if(e.code!=='ENOENT')throw e;}
+  await fs.writeFile(lock,String(process.pid));
+  process.once('exit',()=>{try{rmSync(lock);}catch{/* đã xoá */}});
+}
 let local: PGlite | undefined;
 let pool: pg.Pool | undefined;
 export async function initDb(options:{memory?:boolean}={}) {
   if (process.env.DATABASE_URL&&!options.memory) { pool = new pg.Pool({connectionString:process.env.DATABASE_URL}); }
   else {
     if(options.memory||process.env.PGLITE_MEMORY==='1')local=new PGlite({extensions:{vector,btree_gist,pgcrypto}});
-    else {const dataDir=process.env.PGLITE_DATA_DIR||path.join(root,'.data','pglite');await fs.mkdir(dataDir,{recursive:true});local = new PGlite(dataDir, {extensions:{vector, btree_gist, pgcrypto}});}
+    else {const dataDir=process.env.PGLITE_DATA_DIR||path.join(root,'.data','pglite');await fs.mkdir(dataDir,{recursive:true});await lockDataDir(dataDir);local = new PGlite(dataDir, {extensions:{vector, btree_gist, pgcrypto}});}
   }
   await query(`create schema if not exists auth; create table if not exists auth.users(id uuid primary key); create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;`);
   if (!pool) await query(`do $$ begin create role authenticated; exception when duplicate_object then null; end $$;`);
   await query('create table if not exists public.hostia_migrations(name text primary key, applied_at timestamptz not null default now())');
-  for (const name of ['0001_init.sql','0002_phase1.sql','0003_inbox.sql','0004_inbox_actions.sql','0005_integration.sql','0006_agreement_audit.sql','0007_deposit_send.sql','0008_conversation_summaries.sql','0009_deposit_send_repair.sql','0010_payment_card_images.sql','0011_media_files.sql','0012_profile_stay_dates.sql','0013_room_guests_companions.sql','0014_review_and_owner_questions.sql','0015_message_translation.sql','0016_quick_replies.sql','0017_voice_transcript.sql','0018_profile_notes.sql','0019_profile_integrated.sql','0020_profile_integrated_backfill.sql','0021_fnb.sql','0022_needs_staff.sql','0023_staff_notes.sql']) {
+  for (const name of ['0001_init.sql','0002_phase1.sql','0003_inbox.sql','0004_inbox_actions.sql','0005_integration.sql','0006_agreement_audit.sql','0007_deposit_send.sql','0008_conversation_summaries.sql','0009_deposit_send_repair.sql','0010_payment_card_images.sql','0011_media_files.sql','0012_profile_stay_dates.sql','0013_room_guests_companions.sql','0014_review_and_owner_questions.sql','0015_message_translation.sql','0016_quick_replies.sql','0017_voice_transcript.sql','0018_profile_notes.sql','0019_profile_integrated.sql','0020_profile_integrated_backfill.sql','0021_fnb.sql','0022_needs_staff.sql','0023_staff_notes.sql','0024_shop_bank_mb.sql','0025_shop_address_hcm.sql','0026_order_delivery_km.sql','0027_default_ship_fee.sql','0028_rename_chatos.sql','0029_message_actions.sql']) {
     const exists=await query('select 1 from public.hostia_migrations where name=$1',[name]);
     if (!exists.rows.length) { await query(await fs.readFile(path.join(root,'supabase','migrations',name),'utf8')); await query('insert into public.hostia_migrations(name) values($1)',[name]); }
   }

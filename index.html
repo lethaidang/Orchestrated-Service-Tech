@@ -3,26 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123d45">
-  <title>ChatOST</title>
-  <link rel="icon" href="/brand/chatost-logo.png" type="image/png">
+  <meta name="theme-color" content="#1a4fae">
+  <title>ChatOS</title>
+  <link rel="icon" href="/brand/chatos-logo.png" type="image/png">
   <!-- Be Vietnam Pro: font hiện đại, đủ dấu tiếng Việt; không tải được thì dùng font hệ thống -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
   <!--
-    ChatOST — trang chính của HostIA.
+    ChatOS — trang chính của OSTAI.
     Mở qua server (npm run dev → http://localhost:3000), không mở trực tiếp file này:
-    server điền mã widget đặt phòng và (chỉ ở bản chạy thử) mã nhân viên ChatOST vào hai chỗ đánh dấu bên dưới.
+    server điền mã widget đặt phòng và (chỉ ở bản chạy thử) mã nhân viên ChatOS vào hai chỗ đánh dấu bên dưới.
   -->
   <style>
-    /* cùng bảng màu với public/chatost.css và src/widget.ts */
+    /* cùng bảng màu với public/chatos.css và src/widget.ts */
     :root {
-      --primary: #0b2b2a;
-      --primary-2: #0e7c74;
-      --accent: #2cc4b8;
-      --background: #f2f8f6;
-      --text: #0b2b2a;
+      --primary: #1a4fae;
+      --primary-2: #1e6fd0;
+      --accent: #3ba33a;
+      --background: #eaf5fd;
+      --text: #133a66;
       --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
@@ -46,10 +46,10 @@
       align-items: center;
       gap: 14px;
       height: 68px;
-      padding: 8px max(16px, calc((100% - 1500px) / 2)); /* thẳng mép trái với ứng dụng ChatOST (tối đa 1500px) */
+      padding: 8px max(16px, calc((100% - 1500px) / 2)); /* thẳng mép trái với ứng dụng ChatOS (tối đa 1500px) */
       background: var(--primary);
       color: #fff;
-      box-shadow: 0 1px 0 rgba(255, 255, 255, .06), 0 6px 18px rgba(10, 34, 39, .18);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .06), 0 6px 18px rgba(20, 60, 110, .18);
     }
     .site-header img {
       display: block;
@@ -59,21 +59,42 @@
     }
     .site-title { display: grid; line-height: 1.2; }
     .site-title strong { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-    .site-title span { color: #cfe7e4; font-size: 12.5px; }
+    .site-title span { color: #d3e9f8; font-size: 12.5px; }
     .site-badge {
       display: inline-flex; align-items: center; gap: 7px;
       margin-left: auto; padding: 6px 12px;
       border: 1px solid rgba(255, 255, 255, .18); border-radius: 99px;
-      background: rgba(255, 255, 255, .08); color: #e3f1ee;
+      background: rgba(255, 255, 255, .08); color: #e0f0fd;
       font-size: 12.5px; font-weight: 600; white-space: nowrap;
     }
-    .site-badge i { width: 8px; height: 8px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, .22); }
+    .site-badge i { width: 8px; height: 8px; border-radius: 50%; background: #3ba33a; box-shadow: 0 0 0 3px rgba(59, 163, 58, .22); }
     @keyframes logo-arrive {
       from { opacity: 0; transform: translateY(7px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* ChatOST app area */
+    /* trời xanh – địa cầu: thanh trên xanh coban sang xanh trời có vệt sáng, nền bầu trời có mây */
+    body { background: radial-gradient(70% 50% at 12% -5%, rgba(255, 255, 255, .55), transparent 60%), radial-gradient(60% 50% at 100% 100%, rgba(30, 111, 208, .12), transparent 60%), #e8f3fc; }
+    .site-header { position: relative; overflow: hidden; background: linear-gradient(115deg, #16408f 0%, #1a4fae 45%, #3d93db 100%); }
+    .site-header::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(110deg, transparent 0 90px, rgba(255, 255, 255, .07) 90px 130px, transparent 130px 260px); }
+    .site-header > * { position: relative; z-index: 1; }
+
+    /* Codex sky: mặt trời và mây tạo chiều sâu nhưng không che nội dung header. */
+    .sky-decor { position: absolute !important; inset: 0; z-index: 0 !important; pointer-events: none; overflow: hidden; }
+    .sky-sun { position: absolute; top: -34px; right: 16%; width: 126px; height: 126px; border-radius: 50%; background: radial-gradient(circle at 38% 34%, #fff9c4 0 12%, #ffd76a 42%, #ffb52e 75%, #f39a19 100%); opacity: .9; box-shadow: 0 0 0 12px rgba(255, 213, 94, .13), 0 0 42px 18px rgba(255, 201, 69, .28); }
+    .sky-cloud { position: absolute; width: 168px; height: 34px; border-radius: 999px; background: rgba(255, 255, 255, .7); filter: drop-shadow(0 8px 8px rgba(13, 54, 112, .1)); }
+    .sky-cloud::before, .sky-cloud::after { content: ""; position: absolute; bottom: 8px; border-radius: 50%; background: inherit; }
+    .sky-cloud::before { left: 24px; width: 58px; height: 58px; }
+    .sky-cloud::after { left: 72px; width: 76px; height: 76px; }
+    .sky-cloud.one { right: 5%; bottom: 10px; transform: scale(.85); opacity: .72; }
+    .sky-cloud.two { left: 23%; top: 8px; transform: scale(.58); opacity: .48; }
+    @media (max-width: 600px) {
+      .sky-sun { right: -34px; width: 94px; height: 94px; }
+      .sky-cloud.one { right: -40px; transform: scale(.62); }
+      .sky-cloud.two { left: 45%; transform: scale(.42); }
+    }
+
+    /* ChatOS app area */
     main {
       flex: 1;
       min-height: 0;
@@ -99,23 +120,24 @@
       .site-header img { animation: none; }
     }
   </style>
-  <link rel="stylesheet" href="/chatost.css">
+  <link rel="stylesheet" href="/chatos.css">
 </head>
 <body>
   <header class="site-header">
-    <img src="/brand/chatost-logo.png" alt="ChatOST" width="277" height="240">
-    <div class="site-title"><strong>ChatOST</strong><span>Messenger · Instagram · Zalo · Web</span></div>
+    <div class="sky-decor" aria-hidden="true"><span class="sky-sun"></span><span class="sky-cloud one"></span><span class="sky-cloud two"></span></div>
+    <img src="/brand/chatos-logo.png" alt="ChatOS" width="277" height="240">
+    <div class="site-title"><strong>ChatOS</strong><span>Messenger · Instagram · Zalo · Web</span></div>
     <span class="site-badge"><i aria-hidden="true"></i>Trợ lý AI · Trực tuyến</span>
   </header>
 
   <main>
-    <!-- ChatOST: danh sách Messenger · Instagram · Zalo · Web (cột trái) + khung chat (cột phải) -->
-    <div id="chatost"__CHATOST_ATTRS__></div>
-    <!-- Trợ lý AI đặt phòng; chatost.js chuyển khối này vào cột phải -->
+    <!-- ChatOS: danh sách Messenger · Instagram · Zalo · Web (cột trái) + khung chat (cột phải) -->
+    <div id="chatos"__CHATOS_ATTRS__></div>
+    <!-- Trợ lý AI đặt phòng; chatos.js chuyển khối này vào cột phải -->
     <div id="hostia-chat"></div>
   </main>
 
-  <script src="/chatost.js"></script>
+  <script src="/chatos.js"></script>
   <script src="/widget.js" data-key="__HOSTIA_WIDGET_KEY__" data-mode="inline" data-fill="1" data-target="#hostia-chat"></script>
 </body>
 </html>

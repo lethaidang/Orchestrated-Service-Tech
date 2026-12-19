@@ -13,5 +13,5 @@ export async function translateToLanguage(text:string,language:string):Promise<s
 export const translateToVietnamese=(text:string)=>translateToLanguage(text,'vi');
 export function translateMessageInBackground(message:any,language:string,translate=translateToVietnamese):Promise<void>{
  if(language==='vi'||!(process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||(process.env.GEMINI_API_KEY||process.env.GCP_API_KEY)))return Promise.resolve();
- return translate(String(message.content||'')).then(async translation=>{if(!translation)return;const saved=await query<any>('update public.messages set translation_vi=$2 where id=$1 returning *',[message.id,translation]);if(saved.rows[0])broadcast('message.updated',saved.rows[0]);}).catch(error=>{console.error('Message translation failed',error);});
+ return translate(String(message.content||'')).then(async translation=>{if(!translation)return;const saved=await query<any>('update public.messages set translation_vi=$2 where id=$1 and content=$3 and recalled_at is null and hidden_at is null returning *',[message.id,translation,message.content]);if(saved.rows[0])broadcast('message.updated',saved.rows[0]);}).catch(error=>{console.error('Message translation failed',error);});
 }

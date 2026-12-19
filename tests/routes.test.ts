@@ -13,16 +13,19 @@ async function post(url:string,payload:any){return app.inject({method:'POST',url
 beforeAll(async()=>{await initDb({memory:true});property=(await query<any>("select id,name,slug,address,timezone,currency,check_in_time,check_out_time,hold_minutes,max_discount_pct,public_api_key from public.properties where slug='hostia-demo-homestay'")).rows[0];auth['x-hostia-key']=property.public_api_key;app=await buildApp({initialize:false,property});});
 afterAll(async()=>{await app.close();await closeDb();});
 
-describe('ChatOST inbox routes',()=>{
- it('blocks guest and staff text spam within 4 seconds',async()=>{
-  const guest='cooldown-'+crypto.randomUUID();
-  const firstGuest=await post('/api/v1/chat/message',{external_user_id:guest,message:'Xin chào'});expect(firstGuest.statusCode).toBe(200);
-  const spamGuest=await post('/api/v1/chat/message',{external_user_id:guest,message:'Tin gửi nhanh'});expect(spamGuest.statusCode).toBe(429);expect(spamGuest.json()).toMatchObject({retry_after_ms:expect.any(Number)});
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-cooldown-'+crypto.randomUUID()])).rows[0].id;
+describe('ChatOS inbox routes',()=>{
+ it('lets guests and staff send continuously in order',async()=>{
+  const guest='continuous-'+crypto.randomUUID();
+  const guestMessages=['Xin chào','Tin gửi nhanh','Tin thứ ba'];
+  const guestResults=[];
+  for(const message of guestMessages){const result=await post('/api/v1/chat/message',{external_user_id:guest,message});expect(result.statusCode).toBe(200);guestResults.push(result.json());}
+  expect(new Set(guestResults.map(result=>result.conversation_id)).size).toBe(1);
+  expect((await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by id",[guestResults[0].conversation_id])).rows.map(row=>row.content)).toEqual(guestMessages);
+  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-continuous-'+crypto.randomUUID()])).rows[0].id;
   const staff={'x-staff-token':'demo-staff'};
-  const firstStaff=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text:'Chào anh/chị'}});expect(firstStaff.statusCode).toBe(201);
-  const spamStaff=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text:'Tin gửi nhanh'}});
-  expect(spamStaff.statusCode).toBe(429);
+  const staffMessages=['Chào anh/chị','Tin gửi nhanh','Tin thứ ba'];
+  for(const text of staffMessages){const result=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text}});expect(result.statusCode).toBe(201);}
+  expect((await query<any>("select content from public.messages where conversation_id=$1 and role='staff' order by id",[id])).rows.map(row=>row.content)).toEqual(staffMessages);
  });
  it('authenticates and delivers staff attachments intact with private media headers',async()=>{
   const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-media-'+crypto.randomUUID()])).rows[0].id;const raw=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from('original-image-bytes')]);
@@ -47,5 +50,39 @@ describe('ChatOST inbox routes',()=>{
   expect((await app.inject({method:'PUT',url:'/api/v1/inbox/conversations/'+id+'/profile',headers:H,payload:{country:'Vietnam'}})).statusCode).toBe(400);
   expect((await app.inject({method:'GET',url:'/api/v1/inbox/conversations/'+id+'/profile'})).statusCode).toBe(401);
   expect((await app.inject({method:'GET',url:'/api/v1/inbox/conversations/'+id+'/profile',headers:H})).json().full_name).toBe('Lan');
+ });
+ it('Đã nhận tiền → nhắn khách đã nhận tiền, đang lên món — đúng 1 lần; QR tạo sẵn trước khi gửi',async()=>{
+  const H={'x-staff-token':'demo-staff'};
+  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'paid-'+crypto.randomUUID()])).rows[0].id;
+  const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
+  const o=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'takeaway',items:[{menu_item_id:menu[0].id,qty:2}],guest_name:'Lan',guest_phone:'0901234567'}})).json();
+  const qr=await app.inject({url:`/api/v1/inbox/orders/${o.id}/qr`,headers:H});expect(qr.statusCode).toBe(200);expect(qr.json().qr_data_url).toMatch(/^data:image\//);
+  const sent=async()=>(await query<any>("select content from public.messages where conversation_id=$1 and role='staff' and content like '%đã nhận được khoản thanh toán%'",[id])).rows;
+  expect(await sent()).toHaveLength(0);
+  const paid=await app.inject({method:'POST',url:`/api/v1/inbox/orders/${o.id}/paid`,headers:H,payload:{}});
+  expect(paid.statusCode).toBe(200);expect(paid.json().payment_status).toBe('paid');
+  const m=await sent();expect(m).toHaveLength(1);expect(m[0].content).toBe('Dạ em đã nhận được khoản thanh toán của mình rồi nha.\nHiện chúng em đã lên món cho mình nha, anh/chị vui lòng đợi để gửi món đến mình ạ.');
+  await app.inject({method:'POST',url:`/api/v1/inbox/orders/${o.id}/paid`,headers:H,payload:{}}); // bấm lại: không nhắn trùng
+  expect(await sent()).toHaveLength(1);
+ });
+ it('bill QR: tên khách lấy từ Thông tin khách, kiểm tra số liệu, gửi ảnh kèm caption và đánh dấu đã gửi QR',async()=>{
+  const H={'x-staff-token':'demo-staff'};
+  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'bill-'+crypto.randomUUID()])).rows[0].id;
+  const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
+  const o=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:2}],guest_name:'Minh Anh',guest_phone:'0901234567',address:'142 Lê Lợi, Quận 1'}})).json();
+  await app.inject({method:'PUT',url:`/api/v1/inbox/conversations/${id}/profile`,headers:H,payload:{full_name:'Nguyễn Minh Anh',address:'9 Hai Bà Trưng, Quận 3'}}); // AI/nhân viên sửa tên sau khi lên đơn; địa chỉ khách khác địa chỉ giao → bill vẫn dùng địa chỉ giao của đơn
+  const q=(await app.inject({url:`/api/v1/inbox/orders/${o.id}/qr`,headers:H})).json();
+  expect(q.bank).toMatchObject({account:'525662611',holder:'LÊ THÁI ĐĂNG'});
+  expect(q.bill).toMatchObject({customer:'Nguyễn Minh Anh',fulfillment:'delivery',subtotal:o.subtotal,delivery_fee:o.delivery_fee,total:o.total});
+  expect(q.bill.address).toBeUndefined(); // bill QR không in địa chỉ
+  expect(q.description).toBe('NGUYEN MINH ANH '+o.code.replace(/-/g,''));
+  expect(q.ready).toBe(true);expect(q.checks.every((c:any)=>c.ok)).toBe(true);
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+  const r=await app.inject({method:'POST',url:`/api/v1/inbox/orders/${o.id}/send-bill`,headers:{...H,'content-type':'image/png'},payload:png});
+  expect(r.statusCode).toBe(200);
+  expect(r.json().order.payment_status).toBe('qr_sent');
+  expect(r.json().message.content).toBe('Dạ em gửi anh/chị mã QR kèm theo bill ở bên dưới, anh/chị xem xét rồi thanh toán giúp em ạ.');
+  expect(r.json().message.attachments[0]).toMatchObject({type:'image',mime:'image/png'});
+  expect((await app.inject({method:'POST',url:`/api/v1/inbox/orders/${o.id}/send-bill`,headers:{...H,'content-type':'image/gif'},payload:png})).statusCode).toBe(415);
  });
 });

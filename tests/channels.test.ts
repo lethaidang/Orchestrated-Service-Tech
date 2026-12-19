@@ -60,7 +60,7 @@ describe('Zalo and inbox pipeline',()=>{
   const again=(await simulate('web','Another guest','Cho em hỏi có wifi không?','owner-q2-'+crypto.randomUUID())).json();
   expect(again.ai_reply.content).toContain('wifi miễn phí tốc độ cao');
   const pool=(await simulate('web','Another guest','Có hồ bơi không?','owner-q3-'+crypto.randomUUID())).json(); // chủ đề khác → không dùng câu wifi
-  expect(pool.ai_reply.content).not.toContain("wifi");expect(pool.ai_reply.content).toMatch(/chuyển cho nhân viên/);
+  expect(pool.ai_reply).toBeNull(); // chủ đề AI chưa biết → AI im lặng, chờ nhân viên
   const toGuest=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${open[0].id}/send`,headers:staff});
   expect(toGuest.statusCode).toBe(201);expect(toGuest.json().content).toContain('wifi miễn phí');
  });
@@ -107,8 +107,18 @@ describe('Zalo and inbox pipeline',()=>{
  });
  it('requires staff auth, emits SSE message.created, auto-replies only in AI mode, and disables simulator in production',async()=>{
   expect((await app.inject({url:'/api/v1/inbox/conversations'})).statusCode).toBe(401);
-  const streamPromise=app.inject({url:'/api/v1/inbox/stream?once=1',headers:staff});await new Promise(r=>setTimeout(r,20));const sim=await simulate('web','SSE Guest','Need a room','sse-user');expect(sim.statusCode).toBe(200);const stream=await streamPromise;expect(stream.body).toContain('event: message.created');expect(sim.json().ai_reply).toBeTruthy();
+  const streamPromise=app.inject({url:'/api/v1/inbox/stream?once=1',headers:staff});await new Promise(r=>setTimeout(r,20));const sim=await simulate('web','SSE Guest','Hello','sse-user');expect(sim.statusCode).toBe(200);const stream=await streamPromise;expect(stream.body).toContain('event: message.created');expect(sim.json().ai_reply).toBeTruthy();
   const row=(await app.inject({url:'/api/v1/inbox/conversations?channel=web&status=ai',headers:staff})).json().find((x:any)=>x.external_user_id==='sse-user');await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/takeover`,headers:staff});const human=await simulate('web','SSE Guest','Another question','sse-user');expect(human.json().ai_reply).toBeNull();
   const old=process.env.NODE_ENV;process.env.NODE_ENV='production';const production=await buildApp({initialize:false,property});const denied=await production.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel:'web',text:'no'}});expect(denied.statusCode).toBe(404);await production.close();process.env.NODE_ENV=old;
+ });
+ // chạy cuối file: xoá toàn bộ hộp thư
+ it('dev reset (F5) clears every chat and its orders, then restores the 5 sample chats',async()=>{
+  const sim=(await simulate('web','Reset Guest','Cho mình 1 phở','reset-user')).json();
+  await query("insert into public.orders(property_id,conversation_id,code,fulfillment,items,subtotal,total) values($1,$2,'DON-RESET1','takeaway','[]',0,0)",[property.id,sim.conversation_id]);
+  expect((await app.inject({method:'POST',url:'/api/v1/inbox/dev/reset'})).statusCode).toBe(401);
+  expect((await app.inject({method:'POST',url:'/api/v1/inbox/dev/reset',headers:staff,payload:{}})).statusCode).toBe(200);
+  const rows=(await query<any>('select external_user_id from public.conversations where property_id=$1 order by external_user_id',[property.id])).rows.map((r:any)=>r.external_user_id);
+  expect(rows).toEqual(['demo-fnb-delivery','demo-fnb-foreign','demo-fnb-hours','demo-fnb-table','demo-fnb-takeaway']);
+  expect((await query<any>("select 1 from public.orders where code='DON-RESET1'")).rows).toHaveLength(0);
  });
 });

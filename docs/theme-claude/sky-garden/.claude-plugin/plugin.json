@@ -1,0 +1,6 @@
+{
+  "name": "sky-garden",
+  "version": "0.1.0",
+  "description": "Bầu trời xanh 2D có mây bay, đất, hoa và cây; mỗi lần Claude làm xong, nhân vật pixel cam hiện lên giữa pháo hoa.",
+  "types": "./types/index.d.ts"
+}
