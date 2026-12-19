@@ -43,6 +43,7 @@ Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Vi�
 - **Codex:** trời sáng, mặt trời, mây bay tách rời, nhân vật đám mây tím `>_`. Làm xong thì tỏa nắng, hoa rơi, dòng "Chúc mừng bạn đã hoàn thành!", không pháo hoa.
 - **Claude:** trời đêm; làm xong thì có pháo hoa, trăng, mây và sao giữ nguyên.
 - Sửa lỗi panel kẹt ở "đang làm" khi phiên còn lệnh chạy nền (vd. `npm run dev`): giờ theo trạng thái riêng của agent.
+- Chuyển plugin từ nạp kiểu dev sang **cài chính thức** để dùng lâu dài; quyền giữ nguyên (chỉ đọc workspace và trạng thái agent). Chưa thử tắt mở lại hoặc cập nhật Orca.
 - Đã thử với Codex và Claude thật từ lúc làm tới lúc xong. Chưa thử lúc bấm dừng và lúc agent chờ trả lời.
 - Prompt, ảnh, cách cài lại, bảng chỉnh nhanh: `docs/theme-codex/PROMPT-THEME-CODEX.md`. Đã commit `86a956e`.
 

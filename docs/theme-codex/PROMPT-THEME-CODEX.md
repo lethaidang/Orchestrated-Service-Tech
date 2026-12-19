@@ -31,12 +31,14 @@ Một plugin, hai panel ở thanh bên phải của Orca. Mỗi panel chỉ theo
 - **Mở bằng lệnh:** `orca plugin open local.codex-sky --panel day` (Codex) hoặc `--panel sky` (Claude).
 - **Tắt / bật:** `orca plugin disable local.codex-sky` / `orca plugin enable local.codex-sky`.
 - **Màu terminal:** plugin kèm bảng màu "Pixel Night", tự chọn trong cài đặt Orca nếu thích.
-- Plugin chạy từ `C:\Users\PC\.orca\codex-sky`, **đừng xoá thư mục này**. Bản lưu: `docs/theme-codex/codex-sky/`.
+- **Dùng lâu dài:** từ 20/12/2026 plugin được cài chính thức (không còn nạp kiểu dev). Orca giữ bản sao riêng trong thư mục dữ liệu người dùng `AppData\Roaming\orca\plugins\local.codex-sky`, nằm ngoài chỗ cài app.
+- Bản gốc để sửa: `C:\Users\PC\.orca\codex-sky`, **đừng xoá thư mục này**. Bản lưu: `docs/theme-codex/codex-sky/`.
+- Sau khi cập nhật Orca mà không thấy panel: chạy `orca plugin list`. Chưa bật hoặc chờ duyệt thì chạy `orca plugin enable local.codex-sky`; không có trong danh sách thì cài lại như dưới đây.
 
 **Cài lại khi đổi máy hoặc mất plugin:**
 
 1. Chép `docs/theme-codex/codex-sky/` vào `C:\Users\PC\.orca\`.
-2. Chạy `orca plugin dev load C:/Users/PC/.orca/codex-sky`. Orca in ra danh sách quyền và một mã duyệt.
+2. Chạy `orca plugin install C:/Users/PC/.orca/codex-sky`. Orca in ra danh sách quyền và một mã duyệt.
 3. Đọc quyền, đồng ý thì chạy lại lệnh trên kèm `--approve <mã>`.
 
 Plugin chỉ xin hai quyền đọc: thông tin workspace và trạng thái agent.
@@ -76,8 +78,8 @@ duyệt. Dựng ảnh mọi trạng thái, rồi thử với Codex thật bằng
 ```
 Sửa plugin ở C:\Users\PC\.orca\codex-sky, phần của [Codex / Claude].
 Muốn đổi: [vd. mây bay nhanh hơn / thêm chim bay / đổi dòng chúc mừng]
-Giữ nguyên các phần khác. Sao lưu trước, dựng ảnh kiểm tra, cài xong chép cả vào
-docs/theme-codex/codex-sky/.
+Giữ nguyên các phần khác. Sao lưu trước, dựng ảnh kiểm tra, chạy `orca plugin update local.codex-sky`
+để Orca nhận bản mới, rồi chép cả vào docs/theme-codex/codex-sky/.
 ```
 
 ## 5. Chỗ chỉnh nhanh trong code
@@ -101,7 +103,7 @@ Tất cả ở `panel/sky.js`, trừ khi ghi khác:
 | Kiểu dòng chúc mừng | `#say.cheer` trong `panel/codex.html` | nền `#14141f`, chữ vàng → tím |
 | Thời gian tan | `OUT_MS` | 1600 ms |
 
-Sửa xong chạy `orca plugin dev reload C:/Users/PC/.orca/codex-sky`.
+Sửa xong chạy `orca plugin update local.codex-sky` để Orca chép bản mới. Không thêm quyền thì không phải duyệt lại.
 
 ## 6. Điều đã rút ra
 

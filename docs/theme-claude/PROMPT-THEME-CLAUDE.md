@@ -20,7 +20,7 @@
 
 ## 2. Cách dùng
 
-- Mod cài ở `C:\Users\PC\.claude\skills\sky-garden`. Đặt ở đây thì phiên Claude nào cũng tự có.
+- Mod cài ở `C:\Users\PC\.claude\skills\sky-garden`. Đặt ở đây thì phiên Claude nào cũng tự có, và tắt hay cập nhật app Orca không đụng tới thư mục này.
 - Chưa thấy hiện: gõ `/reload-plugins` hoặc mở phiên Claude mới.
 - Tắt / bật cảnh trời: gõ `/sky`.
 - Gỡ hẳn: xoá thư mục `sky-garden` ở trên.
