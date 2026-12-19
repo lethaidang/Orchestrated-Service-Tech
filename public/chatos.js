@@ -156,6 +156,8 @@
   const send = el('button', 'co-send', '➤'); send.type = 'submit'; send.setAttribute('aria-label', 'Gửi');
   const translateBtn = el('button', 'co-translate', 'Dịch sang ngôn ngữ khách'); translateBtn.type = 'button';
   const translationPreview = el('div', 'co-translation-preview'); translationPreview.hidden = true;
+  const editBar = el('div', 'co-edit-bar'); editBar.hidden = true;
+  const editCancel = el('button', null, 'Huỷ'); editCancel.type = 'button'; editBar.append(el('span', null, '✏️ Đang sửa tin nhắn'), editCancel);
   // Suggested-reply chips (deals / promotions) removed at the owner's request; not needed yet.
   const smart = el('div'); // detached placeholder so loadSuggestions keeps working for lead score + insights
   // 📎 attach images / files — sent as original files (no recompression) so photos stay HD
@@ -210,8 +212,9 @@
     };
     tick(); r.timer = setInterval(tick, 500);
   });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Escape' && rec) { e.preventDefault(); e.stopPropagation(); stopMic(true); } });
-  form.append(attachBtn, micBtn, fileInput, input, translateBtn, send, translationPreview);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && editing) { e.preventDefault(); e.stopPropagation(); endEdit(); return; } if (e.key === 'Escape' && rec) { e.preventDefault(); e.stopPropagation(); stopMic(true); } });
+  form.append(editBar, attachBtn, micBtn, fileInput, input, translateBtn, send, translationPreview);
   conv.append(head, res, msgs, down, tray, form);
   main.append(status, booking, conv);
   const info = buildInfoPanel();
@@ -338,7 +341,7 @@
   function current() { return state.rows.find((c) => c.id === state.selected); }
   async function select(id) {
     stopMic(); // không để chữ đang đọc rơi sang hội thoại khác
-    translationPreview.hidden = true;
+    translationPreview.hidden = true; endEdit();
     state.selected = id;
     root.classList.add('open');
     renderList();
@@ -416,6 +419,7 @@
   function renderMessages(stick) {
     const items = state.messages.get(state.selected) || [];
     const nearBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
+    const openMenu = msgs.querySelector('.co-msg-menu[open]')?.dataset.id;
     msgs.textContent = '';
     if (!items.length) { msgs.append(el('div', 'co-placeholder', 'Chưa có tin nhắn.')); return; }
     if (state.hasOlder.get(state.selected)) msgs.append(el('div', 'co-older', state.loadingOlder ? 'Đang tải tin cũ hơn…' : '↑ Kéo lên để xem tin cũ hơn'));
@@ -430,14 +434,80 @@
       msgs.append(bubble(m, lastGuestText));
       if (m.role === 'guest') lastGuestText = m.content || '';
     }
+    if (openMenu) { const d = msgs.querySelector('.co-msg-menu[data-id="' + CSS.escape(openMenu) + '"]'); if (d) d.open = true; } // tin mới tới không làm đóng menu đang mở
     if (stick || nearBottom) { msgs.scrollTop = msgs.scrollHeight; state.unseenBelow = 0; }
     updateDown();
   }
+  // ---------- menu ⋯ của từng tin ----------
+  const CHANNEL_NAME = { messenger: 'Messenger', instagram: 'Instagram', zalo: 'Zalo', telegram: 'Telegram' };
+  function messageActions(m) {
+    const details = el('details', 'co-actions co-msg-menu'); details.dataset.id = m.id;
+    const summary = el('summary', null, '⋯'); summary.setAttribute('aria-label', 'Thao tác với tin nhắn'); summary.title = 'Thao tác';
+    const menu = el('div', 'co-menu');
+    const add = (label, cls, run, why) => {
+      const b = el('button', cls, label); b.type = 'button';
+      if (why) { b.disabled = true; b.title = why; }
+      b.addEventListener('click', async () => {
+        details.open = false;
+        try { await run(); } catch (e) { status.hidden = false; status.textContent = 'Không thực hiện được thao tác: ' + e.message; }
+      });
+      menu.append(b);
+    };
+    const url = '/api/v1/inbox/messages/' + encodeURIComponent(m.id);
+    if ((m.role === 'staff' || m.role === 'ai') && !m.recalled_at) {
+      const c = current() || {};
+      const outside = c.channel !== 'web' && c.channel_account_id ? 'Tin đã gửi qua ' + (CHANNEL_NAME[c.channel] || c.channel) + ' không thu hồi hoặc sửa được từ ChatOS' : '';
+      add('Thu hồi tin nhắn', null, async () => { if (confirm('Thu hồi tin nhắn này? Khách sẽ không xem được nữa.')) upsertMessage(await api(url + '/recall', { method: 'POST' })); }, outside);
+      add('Chỉnh sửa tin nhắn', null, () => startEdit(m), outside || ((m.attachments || []).length ? 'Không sửa được tin có ảnh hoặc tệp' : ''));
+      if (outside) menu.append(el('small', 'co-menu-note', outside + '.'));
+    }
+    add('Xoá phía bạn', 'danger', async () => { if (confirm('Xoá tin nhắn này ở phía bạn? Khách vẫn thấy tin.')) { await api(url, { method: 'DELETE' }); removeMessage(m); } });
+    // mở về phía còn chỗ để không bị khung chat cắt mất
+    details.addEventListener('toggle', () => {
+      if (!details.open) return;
+      const at = summary.getBoundingClientRect(), box = msgs.getBoundingClientRect();
+      menu.classList.toggle('to-right', at.left + menu.offsetWidth < box.right);
+      menu.classList.toggle('up', at.bottom + menu.offsetHeight + 8 > box.bottom && at.top - menu.offsetHeight > box.top);
+    });
+    details.append(summary, menu); return details;
+  }
+  document.addEventListener('click', (e) => { for (const d of msgs.querySelectorAll('.co-msg-menu[open]')) if (!d.contains(e.target)) d.open = false; });
+  function removeMessage(m) {
+    const arr = state.messages.get(m.conversation_id || state.selected); if (!arr) return;
+    const i = arr.findIndex((x) => String(x.id) === String(m.id)); if (i < 0) return;
+    arr.splice(i, 1);
+    if (editing && String(editing.id) === String(m.id)) endEdit();
+    const last = arr.filter((x) => x.role !== 'note' && x.role !== 'tool').pop();
+    if (last) state.lastRole.set(m.conversation_id || state.selected, last.role);
+    renderList(); if ((m.conversation_id || state.selected) === state.selected) renderMessages(false);
+  }
+  // Sửa tin ngay trong ô soạn; chữ đang soạn dở được cất lại và trả về khi xong
+  let editing = null; // { id, draft }
+  function startEdit(m) {
+    editing = { id: m.id, draft: editing ? editing.draft : input.value };
+    editBar.hidden = false; input.value = m.content || ''; input.dispatchEvent(new Event('input')); input.focus();
+  }
+  function endEdit() {
+    if (!editing) return;
+    input.value = editing.draft; editing = null; editBar.hidden = true; input.dispatchEvent(new Event('input'));
+  }
+  async function saveEdit() {
+    const { id } = editing; const text = input.value.trim();
+    if (!text) { status.hidden = false; status.textContent = 'Tin nhắn không được để trống.'; return; }
+    send.disabled = true;
+    try {
+      const m = await api('/api/v1/inbox/messages/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ text }) });
+      upsertMessage(m); if (editing && editing.id === id) endEdit(); status.hidden = true;
+    } catch (e) { status.hidden = false; status.textContent = 'Không sửa được tin nhắn: ' + e.message; }
+    finally { send.disabled = false; }
+  }
+  editCancel.addEventListener('click', endEdit);
   function bubble(m, guestContext = '') {
     const role = m.role === 'staff' || m.role === 'ai' ? m.role : 'guest';
     const b = el('div', 'co-msg ' + role + (m.delivery_status === 'failed' ? ' failed' : ''));
     if (role === 'ai') b.append(el('span', 'co-who', 'AI'));
     else if (role === 'staff') b.append(el('span', 'co-who', m.sender_name || 'Nhân viên'));
+    if (m.recalled_at) { b.classList.add('recalled'); b.append(document.createTextNode('Tin nhắn đã được thu hồi')); }
     // Show exactly what was sent. (Earlier code appended invented itinerary / voice-note / "Flash Deal −8%"
     // cards to real messages based on keywords; removed — no fabricated content and no discounts.)
     renderRichContent(b, m.content || '');
@@ -445,8 +515,9 @@
     if (m.transcript) b.append(el('small', 'co-transcript', '📝 AI nghe được: “' + m.transcript + '”'));
     if (m.translation_vi) b.append(el('small', 'co-translation', '🇻🇳 Bản dịch: ' + m.translation_vi));
     const meta = el('div', 'co-meta');
+    if (m.edited_at && !m.recalled_at) meta.append(el('span', null, 'Đã chỉnh sửa'));
     meta.append(el('span', null, new Date(m.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })));
-    if (role !== 'guest') {
+    if (role !== 'guest' && !m.recalled_at) {
       if (m.delivery_status === 'failed') {
         const r = el('button', 'co-retry', 'Gửi lỗi · Thử lại'); r.type = 'button';
         r.addEventListener('click', () => sendText(m.content));
@@ -454,7 +525,7 @@
       } else if (m.delivery_status === 'queued') meta.append(el('span', null, '🕓'));
       else meta.append(el('span', 'co-ticks', m.delivery_status === 'read' ? '✓✓' : '✓'));
     }
-    b.append(meta);
+    b.append(meta, messageActions(m));
     return b;
   }
   function renderRichContent(target, raw) {
@@ -546,11 +617,13 @@
   });
   function upsertMessage(m) {
     const arr = state.messages.get(m.conversation_id);
+    let isOld = false; // sửa / thu hồi tin cũ không đổi "người nhắn cuối" trong danh sách
     if (arr) {
       const i = arr.findIndex((x) => x.id === m.id);
-      if (i >= 0) arr[i] = m; else arr.push(m);
+      isOld = i >= 0 && i < arr.length - 1;
+      if (i >= 0) arr[i] = { ...arr[i], ...m }; else arr.push(m);
     }
-    if (m.role !== 'note') state.lastRole.set(m.conversation_id, m.role);
+    if (m.role !== 'note' && !isOld) state.lastRole.set(m.conversation_id, m.role);
     if (m.conversation_id === state.selected) {
       const atBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
       if (!atBottom && m.role === 'guest') state.unseenBelow += 1;
@@ -596,6 +669,8 @@
     if (name === 'message.created' || name === 'message.updated') {
       upsertMessage(data);
       if (data.role === 'guest' && data.conversation_id === state.selected && document.visibilityState === 'visible') markRead(data.conversation_id);
+    } else if (name === 'message.deleted') {
+      removeMessage(data);
     } else if (name === 'conversation.updated') {
       const i = state.rows.findIndex((r) => r.id === data.id);
       if (i < 0) { loadList(); return; }
@@ -698,7 +773,7 @@
     if (root.classList.contains('open')) root.classList.remove('open');
   });
   form.addEventListener('submit', (e) => {
-    e.preventDefault(); if (rec) { stopMic(false); return; } const t = input.value; input.value = ''; input.style.height = ''; translationPreview.hidden = true;
+    e.preventDefault(); if (rec) { stopMic(false); return; } if (editing) { saveEdit(); return; } const t = input.value; input.value = ''; input.style.height = ''; translationPreview.hidden = true;
     if (pending.length) sendFiles(t); else sendText(t);
   });
 

@@ -78,8 +78,9 @@ export async function learnFromStaff(conversationId:string,answer:string){
  const question=q?.question||(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by created_at desc,id desc limit 1",[conversationId])).rows[0]?.content;
  if(!question)return;
  const topic=q?.topic||ownerTopicOf(question);
- await query('insert into public.kb_chunks(property_id,source,content) values($1,$2,$3)',[c.property_id,'owner_answer:'+topic,`[${topic}] ${String(question).trim()}\n${answer.trim()}`]);
+ const learned=(await query<any>('insert into public.kb_chunks(property_id,source,content) values($1,$2,$3) returning id',[c.property_id,'owner_answer:'+topic,`[${topic}] ${String(question).trim()}\n${answer.trim()}`])).rows[0].id;
  if(q)await query("update public.open_questions set status='answered',answer=$2,answered_at=now() where id=$1",[q.id,answer.trim()]);
+ return learned; // mã câu vừa học, để gắn với tin nhắn (sửa/thu hồi tin thì câu học đổi theo)
 }
 
 export async function sendOutbound(conversation:any,text:string,role:'ai'|'staff',replyToMessageId:number|null){

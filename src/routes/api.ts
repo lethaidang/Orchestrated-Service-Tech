@@ -2,7 +2,6 @@ import {safeEqual} from '../utils/security.js';
 import type {FastifyInstance} from 'fastify';
 import {query} from '../db.js';
 import {processInbound} from '../channels/pipeline.js';
-import {takeSendSlot} from '../services/send-cooldown.js';
 
 export async function registerApiRoutes(app:FastifyInstance,property:any){
  const auth=(req:any)=>safeEqual(req.headers['x-hostia-key'],property.public_api_key);
@@ -10,9 +9,11 @@ export async function registerApiRoutes(app:FastifyInstance,property:any){
  app.get('/api/v1/widget/config',async(req,reply)=>{if(!guard(req,reply))return;return {property:{id:property.id,name:property.name,slug:property.slug,address:property.address,check_in_time:property.check_in_time,check_out_time:property.check_out_time,currency:property.currency,palette:{primary:'#123D45',accent:'#C76A42',background:'#F4F2EC'}}};});
  app.post('/api/v1/chat/message',async(req:any,reply)=>{
   if(!guard(req,reply))return;const b=req.body||{};if(!b.message||!b.external_user_id)return reply.code(400).send({error:'Vui lòng nhập nội dung và mã phiên khách.'});
-  const remaining=takeSendSlot(`guest:${property.id}:${String(b.external_user_id)}`);
-  if(remaining>0){reply.header('retry-after',Math.ceil(remaining/1000)).code(429);return {error:'Vui lòng chờ trước khi gửi tin tiếp theo.',retry_after_ms:remaining};}
   try{const result=await processInbound({propertyId:property.id,channel:'web',channelAccountId:null,externalUserId:String(b.external_user_id),externalMessageId:b.external_message_id?String(b.external_message_id):null,text:String(b.message),senderName:b.guest_name||null,avatarUrl:null,attachments:[],createdAt:new Date()});return {conversation_id:result.conversation.id,message:{role:result.aiReply?'ai':'guest',content:result.aiReply?.content||result.message?.content||''},inbound_message:result.message,ai_reply:result.aiReply,action:result.action};}catch(error:any){return reply.code(400).send({error:error.message});}
  });
- app.get('/api/v1/chat/messages',async(req:any,reply)=>{if(!guard(req,reply))return;const b=req.query||{},id=String(b.conversation_id||''),external=String(b.external_user_id||''),after=Math.max(0,Number(b.after)||0);if(!id||!external)return reply.code(400).send({error:'conversation_id and external_user_id are required'});const c=(await query<any>("select id from public.conversations where id=$1 and property_id=$2 and channel='web' and external_user_id=$3",[id,property.id,external])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});return (await query<any>(`select id,role,content,attachments,created_at from public.messages where conversation_id=$1 and direction='out' and delivery_status is distinct from 'draft' and id>$2 order by id limit 50`,[id,after])).rows;});
+ app.get('/api/v1/chat/messages',async(req:any,reply)=>{if(!guard(req,reply))return;const b=req.query||{},id=String(b.conversation_id||''),external=String(b.external_user_id||''),after=Math.max(0,Number(b.after)||0);if(!id||!external)return reply.code(400).send({error:'conversation_id and external_user_id are required'});const c=(await query<any>("select id from public.conversations where id=$1 and property_id=$2 and channel='web' and external_user_id=$3",[id,property.id,external])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});const cols="select id,role,content,attachments,created_at,recalled_at,edited_at,date_trunc('milliseconds',greatest(recalled_at,edited_at)) as changed_at from public.messages where conversation_id=$1 and direction='out' and delivery_status is distinct from 'draft'";
+  const rows=(await query<any>(cols+' and id>$2 order by id limit 50',[id,after])).rows;
+  // tin khách đã tải nhưng sau đó quán sửa / thu hồi
+  const since=new Date(String(b.changed_after||''));if(Number.isNaN(since.getTime()))return rows;
+  return [...(await query<any>(cols+" and id<=$2 and date_trunc('milliseconds',greatest(recalled_at,edited_at))>$3 order by 8 limit 50",[id,after,since])).rows,...rows];});
 }

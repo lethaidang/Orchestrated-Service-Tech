@@ -55,7 +55,7 @@ async function ruleSummary(id:string,messages:any[],profile:any,order:any,bookin
 }
 
 export async function refreshSummary(conversationId:string){
- const messages=(await query<any>("select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,created_at from public.messages where conversation_id=$1 and role in ('guest','ai','staff') and delivery_status is distinct from 'draft' order by created_at,id",[conversationId])).rows;
+ const messages=(await query<any>("select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,created_at from public.messages where conversation_id=$1 and role in ('guest','ai','staff') and recalled_at is null and delivery_status is distinct from 'draft' order by created_at,id",[conversationId])).rows;
  const conv=(await query<any>('select c.needs_staff_at,c.needs_staff_reason,p.id,p.name,p.address,p.open_time,p.close_time,p.delivery_fee from public.conversations c join public.properties p on p.id=c.property_id where c.id=$1',[conversationId])).rows[0];
  const order=(await query<any>('select * from public.orders where conversation_id=$1 order by created_at desc limit 1',[conversationId])).rows[0];
  const booking=(await query<any>('select * from public.table_bookings where conversation_id=$1 order by created_at desc limit 1',[conversationId])).rows[0];

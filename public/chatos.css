@@ -22,9 +22,9 @@
   --co-ai-bg: #e3f1fd;
   --co-ai-line: #c2dcf3;
   --co-ai-text: #1a4fae;
-  --co-staff-bg: #e8f6e3;
-  --co-staff-line: #c9e7bd;
-  --co-staff-text: #133a66;
+  --co-staff-bg: #cdeaff;
+  --co-staff-line: #8ecbf5;
+  --co-staff-text: #0b2f57;
   --co-warn-bg: #fff4e0;
   --co-warn-text: #8a4b06;
   --co-ok-bg: #e6f6ed;
@@ -173,10 +173,28 @@
 .co-msg.ai { align-self: flex-end; border-color: var(--co-ai-line); border-top-right-radius: 4px; background: var(--co-ai-bg); color: var(--co-ai-text); }
 .co-msg.failed { border-color: #f3cfcb; background: var(--co-danger-bg); color: var(--co-danger); }
 .co-who { display: block; margin-bottom: 2px; color: var(--co-brand-2); font-size: 12px; font-weight: 700; }
-.co-msg.staff .co-who, .co-msg.ai .co-who { color: var(--co-brand-2); }
+.co-msg.staff .co-who { color: #0b3f7a; }
+.co-msg.ai .co-who { color: var(--co-brand-2); }
 .co-meta { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 2px; color: var(--co-sub); font-size: 11px; }
+.co-msg.staff .co-meta { color: var(--co-staff-text); }
+.co-msg.staff .co-ticks { color: var(--co-staff-text); }
 .co-ticks { color: var(--co-accent); font-weight: 800; letter-spacing: -2px; }
 .co-retry { padding: 0; border: 0; background: none; color: var(--co-danger); font-size: 11px; font-weight: 700; text-decoration: underline; }
+/* ⋯ của từng tin: nằm cạnh bong bóng, hiện khi rê chuột */
+.co-msg { position: relative; }
+.co-msg:has(.co-msg-menu[open]) { z-index: 5; }
+.co-msg-menu { position: absolute; top: 4px; left: -34px; opacity: 0; transition: opacity .12s; white-space: normal; }
+.co-msg.guest .co-msg-menu { left: auto; right: -34px; }
+.co-msg:hover .co-msg-menu, .co-msg:focus-within .co-msg-menu, .co-msg-menu[open] { opacity: 1; }
+@media (hover: none) { .co-msg-menu { opacity: 1; } }
+.co-msg-menu .co-menu.to-right { right: auto; left: 0; }
+.co-msg-menu .co-menu.up { top: auto; bottom: calc(100% + 4px); }
+.co-menu button:disabled { opacity: .45; cursor: not-allowed; }
+.co-menu-note { padding: 4px 10px 8px; color: var(--co-sub); font-size: 11px; line-height: 1.4; }
+.co-msg.recalled { border-style: dashed; border-color: var(--co-line); background: transparent; box-shadow: none; color: var(--co-sub); font-style: italic; }
+.co-edit-bar { flex-basis: 100%; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 9px; background: var(--co-tint); color: var(--co-brand); font-size: 12.5px; font-weight: 600; }
+.co-edit-bar[hidden] { display: none; }
+.co-edit-bar button { padding: 2px 8px; border: 0; background: none; color: var(--co-danger); font-weight: 700; }
 /* trạng thái trống / đang tải: thẻ mềm ở giữa khung */
 .co-placeholder { margin: auto; padding: 18px 22px; max-width: 340px; border: 1px dashed #c2d6e8; border-radius: 14px; background: rgba(255, 255, 255, .7); color: var(--co-sub); font-size: 13.5px; text-align: center; }
 .co-placeholder::before { content: "💬"; display: block; margin-bottom: 6px; font-size: 22px; opacity: .8; }
@@ -627,7 +645,10 @@ select.co-input { cursor: pointer; }
 .co-row:hover { background: rgba(255, 255, 255, .6); }
 .co-row[aria-selected="true"] { box-shadow: inset 3px 0 0 #3ba33a, 0 4px 14px rgba(20, 60, 110, .1); }
 .co-msg.ai { background: linear-gradient(160deg, #eef7fe, #ddeefb); box-shadow: inset 3px 0 0 rgba(30, 111, 208, .35), 0 1px 2px rgba(20, 60, 110, .06); }
-.co-msg.staff { background: linear-gradient(160deg, #f1f9ec, #e4f3de); }
+.co-msg.staff { background: linear-gradient(160deg, #d6eeff, #b3defd); }
+.co-msg.staff.failed { background: var(--co-danger-bg); }
+.co-msg.staff.recalled, .co-msg.ai.recalled { background: transparent; box-shadow: none; }
+.co-msg.staff.failed .co-who, .co-msg.staff.failed .co-meta { color: var(--co-danger); }
 .co .co-send, .co .co-btn.primary { background: linear-gradient(150deg, #6cc75a, #2f8f2f); box-shadow: 0 4px 12px rgba(47, 143, 47, .35); }
 .co .co-send:hover:not(:disabled), .co .co-btn.primary:hover:not(:disabled) { background: linear-gradient(150deg, #5dbb4c, #2f8f2f); }
 .co .co-chip[aria-pressed="true"] { background: linear-gradient(150deg, #6cc75a, #3ba33a); box-shadow: 0 2px 8px rgba(47, 143, 47, .3); }

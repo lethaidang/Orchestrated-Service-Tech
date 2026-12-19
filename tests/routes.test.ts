@@ -14,15 +14,18 @@ beforeAll(async()=>{await initDb({memory:true});property=(await query<any>("sele
 afterAll(async()=>{await app.close();await closeDb();});
 
 describe('ChatOS inbox routes',()=>{
- it('blocks guest spam within 4 seconds but lets staff send continuously',async()=>{
-  const guest='cooldown-'+crypto.randomUUID();
-  const firstGuest=await post('/api/v1/chat/message',{external_user_id:guest,message:'Xin chào'});expect(firstGuest.statusCode).toBe(200);
-  const spamGuest=await post('/api/v1/chat/message',{external_user_id:guest,message:'Tin gửi nhanh'});expect(spamGuest.statusCode).toBe(429);expect(spamGuest.json()).toMatchObject({retry_after_ms:expect.any(Number)});
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-cooldown-'+crypto.randomUUID()])).rows[0].id;
+ it('lets guests and staff send continuously in order',async()=>{
+  const guest='continuous-'+crypto.randomUUID();
+  const guestMessages=['Xin chào','Tin gửi nhanh','Tin thứ ba'];
+  const guestResults=[];
+  for(const message of guestMessages){const result=await post('/api/v1/chat/message',{external_user_id:guest,message});expect(result.statusCode).toBe(200);guestResults.push(result.json());}
+  expect(new Set(guestResults.map(result=>result.conversation_id)).size).toBe(1);
+  expect((await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by id",[guestResults[0].conversation_id])).rows.map(row=>row.content)).toEqual(guestMessages);
+  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-continuous-'+crypto.randomUUID()])).rows[0].id;
   const staff={'x-staff-token':'demo-staff'};
-  const firstStaff=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text:'Chào anh/chị'}});expect(firstStaff.statusCode).toBe(201);
-  const spamStaff=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text:'Tin gửi nhanh'}});
-  expect(spamStaff.statusCode).toBe(201);
+  const staffMessages=['Chào anh/chị','Tin gửi nhanh','Tin thứ ba'];
+  for(const text of staffMessages){const result=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text}});expect(result.statusCode).toBe(201);}
+  expect((await query<any>("select content from public.messages where conversation_id=$1 and role='staff' order by id",[id])).rows.map(row=>row.content)).toEqual(staffMessages);
  });
  it('authenticates and delivers staff attachments intact with private media headers',async()=>{
   const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-media-'+crypto.randomUUID()])).rows[0].id;const raw=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from('original-image-bytes')]);

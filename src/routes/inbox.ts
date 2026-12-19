@@ -8,6 +8,7 @@ import {getSummary} from '../services/summary.js';
 import {getProfile,profilePayload,detectGuestLanguage,markIntegrated} from '../services/profile.js';
 import {MEDIA_TYPES,storeMedia} from '../services/media.js';
 import {translateToLanguage} from '../services/translation.js';
+import {editMessage,hideMessage,recallMessage} from '../services/message-actions.js';
 export async function registerInboxRoutes(app:FastifyInstance,property:any){
  const staffToken=process.env.STAFF_TOKEN||(process.env.NODE_ENV==='production'?'':'demo-staff');
  const guard=(req:any,reply:any)=>{if(!staffToken||!safeEqual(req.headers['x-staff-token'],staffToken)){reply.code(401).send({error:'Unauthorized'});return false;}return true;};
@@ -24,7 +25,7 @@ export async function registerInboxRoutes(app:FastifyInstance,property:any){
  app.get('/api/v1/inbox/conversations/:id/messages',async(req:any,reply)=>{
   if(!guard(req,reply))return;const c=await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id]);if(!c.rows[0])return reply.code(404).send({error:'Conversation not found'});
   const limit=Math.max(1,Math.min(100,Number(req.query?.limit)||50));const before=req.query?.before;const params:any[]=[req.params.id,limit];const clause=before?' and created_at < $3::timestamptz':'';if(before)params.push(before);
-  return (await query<any>('select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at from public.messages where conversation_id=$1'+clause+' order by created_at desc,id desc limit $2',params)).rows.reverse();
+  return (await query<any>('select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at from public.messages where conversation_id=$1 and hidden_at is null'+clause+' order by created_at desc,id desc limit $2',params)).rows.reverse();
  });
  app.post('/api/v1/inbox/conversations/:id/attachments',async(req:any,reply)=>{
   if(!guard(req,reply))return;const conversation=(await query<any>('select * from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!conversation)return reply.code(404).send({error:'Conversation not found'});
@@ -55,8 +56,8 @@ export async function registerInboxRoutes(app:FastifyInstance,property:any){
   let replyTo:number|null=null;if(req.body?.reply_to){const linked=(await query<any>('select id from public.messages where id=$1 and conversation_id=$2',[Number(req.body.reply_to),conversation.id])).rows[0];if(!linked)return reply.code(400).send({error:'reply_to message not found'});replyTo=linked.id;}
   // Nhân viên nhắn lúc nào cũng được. AI chỉ tạm dừng (xem STAFF_PAUSE_MINUTES); hội thoại đã chuyển nhân viên thì trả lại cho AI tự tiếp tục.
   await query("update public.conversations set mode='ai' where id=$1 and mode='human'",[conversation.id]);conversation.mode=conversation.mode==='human'?'ai':conversation.mode;
-  await learnFromStaff(conversation.id,text).catch(e=>console.error('learnFromStaff failed',e)); // nhân viên tự gõ trả lời câu AI chưa biết → AI học
-  const sent=await sendOutbound(conversation,text,'staff',replyTo);return reply.code(sent.delivery_status==='failed'?502:201).send(sent);
+  const learned=await learnFromStaff(conversation.id,text).catch(e=>console.error('learnFromStaff failed',e)); // nhân viên tự gõ trả lời câu AI chưa biết → AI học
+  const sent=await sendOutbound(conversation,text,'staff',replyTo);if(learned)await query('update public.kb_chunks set source_message_id=$2 where id=$1',[learned,sent.id]);return reply.code(sent.delivery_status==='failed'?502:201).send(sent);
  });
  app.post('/api/v1/inbox/conversations/:id/translate',async(req:any,reply)=>{if(!guard(req,reply))return;const c=(await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});const text=String(req.body?.text||'').trim(),language=String(req.body?.language||'');if(!text||!['en','ko','zh','ja'].includes(language))return reply.code(400).send({error:'Invalid translation request'});try{return {translation:await translateToLanguage(text,language)};}catch(e:any){return reply.code(502).send({error:e.message});}});
  app.get('/api/v1/inbox/open-questions',async(req:any,reply)=>{if(!guard(req,reply))return;return (await query<any>("select q.*,c.guest_display_name,c.channel from public.open_questions q join public.conversations c on c.id=q.conversation_id where q.property_id=$1 and q.status='open' order by q.created_at desc",[property.id])).rows;});
@@ -78,6 +79,11 @@ export async function registerInboxRoutes(app:FastifyInstance,property:any){
  app.post('/api/v1/inbox/conversations/:id/read',async(req:any,reply)=>{
   if(!guard(req,reply))return;const r=await query<any>('update public.conversations set unread_count=0,last_read_at=now() where id=$1 and property_id=$2 returning id,unread_count,last_read_at',[req.params.id,property.id]);if(!r.rows[0])return reply.code(404).send({error:'Conversation not found'});broadcast('conversation.updated',r.rows[0]);return r.rows[0];
  });
+ // Menu ⋯ của từng tin: sửa, thu hồi (khách cũng không thấy nữa), xoá phía nhân viên (khách vẫn thấy)
+ const act=async(req:any,reply:any,fn:()=>Promise<any>)=>{if(!guard(req,reply))return;try{return await fn();}catch(e:any){if(!e.statusCode)throw e;return reply.code(e.statusCode).send({error:e.message});}};
+ app.patch('/api/v1/inbox/messages/:id',async(req:any,reply)=>act(req,reply,()=>editMessage(property.id,req.params.id,String(req.body?.text||'').trim())));
+ app.post('/api/v1/inbox/messages/:id/recall',async(req:any,reply)=>act(req,reply,()=>recallMessage(property.id,req.params.id)));
+ app.delete('/api/v1/inbox/messages/:id',async(req:any,reply)=>act(req,reply,()=>hideMessage(property.id,req.params.id)));
  app.post('/api/v1/inbox/conversations/:id/pin',async(req:any,reply)=>{
   if(!guard(req,reply))return;const pinned=req.body?.pinned;if(typeof pinned!=='boolean')return reply.code(400).send({error:'pinned must be a boolean'});
   const r=await query<any>('update public.conversations set is_pinned=$1 where id=$2 and property_id=$3 returning id,is_pinned,last_message_at',[pinned,req.params.id,property.id]);if(!r.rows[0])return reply.code(404).send({error:'Conversation not found'});
