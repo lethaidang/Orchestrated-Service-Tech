@@ -8,9 +8,9 @@ import {broadcast} from './events.js';
 import {mergeProfile,ensureProfile,guestLanguage} from '../services/profile.js';
 import {refreshSummary} from '../services/summary.js';
 import {transcribePending} from '../services/transcribe.js';
-import {extractFromChat,COUNTRY_CODES} from '../services/extract.js';
-import {loadHistory} from '../services/reception.js';
-import {inferDates} from '../services/agent.js';
+import {extractFromChat,COUNTRY_CODES,fold} from '../services/extract.js';
+import {loadHistory,ownerTopicOf} from '../services/reception.js';
+import {inferDates,aiSection} from '../services/agent.js';
 import {findPhone} from '../services/profile.js';
 import {detectGuestLanguage} from '../services/profile.js';
 import {translateMessageInBackground} from '../services/translation.js';
@@ -47,11 +47,12 @@ export async function processInbound(event:NormalizedInbound){
    const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;
   const result=await (process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||geminiKey?providerAgent:mockAgent)(event.text,context);
   const action=result.action||context.actionFromTools||{type:'NONE'};
+  if(context.silent)return {...conversation,aiReply:null,action:{type:'NONE'}}; // AI không biết trả lời → không nhắn khách, chờ nhân viên
   let replyText=result.content; // AI tự hỏi thông tin còn thiếu theo lời dặn (chỉ khi khách đã quyết định đặt)
   if(!String(replyText||'').trim())replyText=(await mockAgent(event.text,context)).content;
   const outbound=await sendOutbound(conversation.conversation,replyText,'ai',null);
   return {...conversation,aiReply:outbound,action};
- }catch(error:any){console.error('Inbox AI reply failed',error);try{const fallback=await mockAgent(event.text,{property,conversation_id:conversation.conversation.id});const content=fallback.content||'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';const outbound=await sendOutbound(conversation.conversation,content,'ai',null);return {...conversation,aiReply:outbound,action:fallback.action||{type:'NONE'},error:error.message};}catch{return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};}}
+ }catch(error:any){console.error('Inbox AI reply failed',error);try{const fctx:any={property,conversation_id:conversation.conversation.id};const fallback=await mockAgent(event.text,fctx);if(fctx.silent)return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};const content=fallback.content||'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';const outbound=await sendOutbound(conversation.conversation,content,'ai',null);return {...conversation,aiReply:outbound,action:fallback.action||{type:'NONE'},error:error.message};}catch{return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};}}
 }
 
 export async function sendStaffAttachment(conversation:any,media:any,caption:string){
@@ -66,6 +67,19 @@ export async function sendStaffAttachment(conversation:any,media:any,caption:str
  }
  const saved=(await query<any>(`insert into public.messages(conversation_id,role,content,direction,delivery_status,external_message_id,error,attachments,sender_name) values($1,'staff',$2,'out',$3,$4,$5,$6::jsonb,'Nhân viên') returning id,conversation_id,role,content,direction,delivery_status,external_message_id,error,attachments,sender_name,created_at`,[conversation.id,caption,deliveryStatus,externalId,error,JSON.stringify([attachment])])).rows[0];
  const updated=(await query<any>('update public.conversations set last_message_preview=$2,last_message_at=now() where id=$1 returning id,property_id,channel,mode,unread_count,last_message_preview,last_message_at',[conversation.id,(caption||(type==='audio'?'🎤 Tin nhắn thoại':media.name)).slice(0,500)])).rows[0];broadcast('message.created',saved);broadcast('conversation.updated',updated);return saved;
+}
+
+// AI tự học: cuộc chat đang có cờ "AI chưa trả lời được" mà nhân viên trả lời → lưu câu khách + câu nhân viên vào kb_chunks
+// (cùng nguồn với câu chủ quán trả lời). Lần sau khách hỏi tương tự, AI dùng đúng thông tin và cách nhân viên đã trả lời.
+export async function learnFromStaff(conversationId:string,answer:string){
+ const c=(await query<any>('select property_id,needs_staff_reason from public.conversations where id=$1 and needs_staff_at is not null',[conversationId])).rows[0];
+ if(!c||!String(c.needs_staff_reason||'').startsWith('AI chưa')||!answer.trim())return;
+ const q=(await query<any>("select id,question,topic from public.open_questions where conversation_id=$1 and status='open' order by created_at desc limit 1",[conversationId])).rows[0];
+ const question=q?.question||(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by created_at desc,id desc limit 1",[conversationId])).rows[0]?.content;
+ if(!question)return;
+ const topic=q?.topic||ownerTopicOf(question);
+ await query('insert into public.kb_chunks(property_id,source,content) values($1,$2,$3)',[c.property_id,'owner_answer:'+topic,`[${topic}] ${String(question).trim()}\n${answer.trim()}`]);
+ if(q)await query("update public.open_questions set status='answered',answer=$2,answered_at=now() where id=$1",[q.id,answer.trim()]);
 }
 
 export async function sendOutbound(conversation:any,text:string,role:'ai'|'staff',replyToMessageId:number|null){
@@ -89,33 +103,88 @@ export function mockInbound(propertyId:string,event:Partial<NormalizedInbound>&P
 // Đọc cả đoạn chat (khách + AI/nhân viên + kết quả tìm phòng) để lấy thông tin theo ngữ cảnh; có khoá OpenAI thì
 // nhờ mô hình điền thêm những ô quy tắc chưa tìm ra (luôn kiểm tra lại giá trị trước khi dùng).
 // Địa chỉ giao hàng khách tự nói: "địa chỉ: …", "giao tới …", "ship về …" (lấy câu gần nhất)
+const HOME_CLAUSE=/(?:địa chỉ nhà|nhà (?:mình|em|tôi|anh|chị)|(?:mình|em|tôi|anh|chị) sống|i live|my home)[^.\n]*/giu;
 export function findAddress(history:any[]){
- let out:string|undefined;
- for(const t of history){if(t.role!=='guest')continue;const m=String(t.content||'').match(/(?:địa chỉ(?: (?:nhận|giao)(?: hàng)?)?|dia chi|giao (?:tới|đến|toi|den|về|ve|qua|giúp|giup)(?: (?:em|anh|chị|mình))?(?: (?:tới|đến|về))?|ship (?:tới|đến|về|qua|toi|den|ve))\s*(?:là|la|ở|o|tại|tai)?\s*[:：-]?\s*(.{6,160})/iu);if(m){const a=m[1].split(/\n/)[0].replace(/[.!?…]+\s*$/u,'').replace(/(?:[\s,]+(?:nhé|nhe|nha|ạ|à|với|em|giúp (?:em|mình|anh|chị)))+\s*$/iu,'').trim();if(/\d|đường|phường|quận|hẻm|ngõ|kiệt|thôn|xã|huyện|tp\.?|thành phố/iu.test(a))out=a;}}
+ let out:string|undefined,asked=false;
+ for(const t of history){
+  // quán vừa hỏi địa chỉ → câu trả lời trống không ("45 Lê Thánh Tôn, Q1") cũng là địa chỉ, nếu có số nhà + tên đường
+  if(t.role==='ai'||t.role==='staff'){const c=String(t.content||'');asked=/địa chỉ/iu.test(c)&&!/địa chỉ (?:của )?quán/iu.test(c);continue;}
+  if(t.role!=='guest')continue;const answer=asked;asked=false;
+  // bỏ câu nói nơi ở ("nhà mình ở …", "mình sống ở …") khỏi địa chỉ giao — trừ khi chính câu đó nói giao / ship tới nhà
+  const text=String(t.content||'').split(/(?<=[.!?\n])/).map(s=>/(?<![\p{L}])(?:giao|ship|deliver|nhận hàng)/iu.test(s)?s:s.replace(HOME_CLAUSE,' ')).join('');
+  let m=text.match(/(?:địa chỉ(?: (?:nhận|giao)(?: hàng)?)?|dia chi|giao (?:tới|đến|toi|den|về|ve|qua|giúp|giup)(?: (?:em|anh|chị|mình))?(?: (?:tới|đến|về))?|ship (?:tới|đến|về|qua|toi|den|ve|to)|deliver(?:ed|y)? to|send (?:it )?to|(?:my )?address(?: is)?)\s*(?:là|la|ở|o|tại|tai)?\s*[:：-]?\s*(.{6,160})/iu);
+  // "mình ở chung cư X, 23 Nguyễn Hữu Thọ, Q7" — chỉ nhận khi có số nhà + tên đường
+  if(!m){const o=text.match(/(?<![\p{L}])(?:ở|tại)\s+(.{6,160})/iu);if(o&&/(?<![\d.,])\d+[a-z]?(?:\/\d+)*\s+\p{Lu}/u.test(o[1].split(/\n|\.\s/)[0]))m=o;}
+  if(!m&&answer&&/(?<![\d.,])\d+[a-z]?(?:\/\d+)*\s+\p{L}/u.test(text.replace(/\+?\d[\d\s().-]{7,}\d/g,' ')))m=[text,text.slice(0,160)] as any;
+  if(m){const a=m[1].split(/\n|\.\s/)[0].replace(/[.!?…]+\s*$/u,'').replace(/(?:[\s,]+(?:nhé|nhe|nha|ạ|à|với|em|giúp (?:em|mình|anh|chị)))+\s*$/iu,'').trim();if(/\d|đường|phường|quận|hẻm|ngõ|kiệt|thôn|xã|huyện|tp\.?|thành phố/iu.test(a))out=a;}}
  return out;
 }
-// "Tích hợp" (F&B): họ tên, SĐT, quốc gia, địa chỉ giao hàng — đọc theo quy tắc trước, thiếu thì hỏi AI (OpenAI-compatible hoặc Gemini).
+// Địa chỉ của khách (ô "Địa chỉ" trong Thông tin khách): nơi ở khách tự nói — "nhà mình ở …", "mình sống ở …", "địa chỉ nhà …",
+// "I live at …". KHÔNG lấy địa chỉ giao hàng: câu có giao / ship / nhận hàng / deliver bị bỏ qua (địa chỉ giao ở tab Giao hàng).
+export function findHomeAddress(history:any[]){
+ let out:string|undefined;
+ for(const t of history){
+  if(t.role!=='guest')continue;
+  for(const sentence of String(t.content||'').split(/\n|(?<=[.!?])\s/)){
+   if(/(?<![\p{L}])(?:giao|ship|nhận hàng|deliver)/iu.test(sentence))continue;
+   let m=sentence.match(/(?:địa chỉ nhà(?: (?:mình|em|tôi|anh|chị))?|nhà (?:mình|em|tôi|anh|chị)|(?:mình|em|tôi|anh|chị) (?:sống|ở)|i live|my home(?: address)?(?: is)?)\s*(?:là|ở|tại|at|in)?\s*[:：-]?\s*(.{6,160})/iu);
+   // "… ở chung cư X, 23 Nguyễn Hữu Thọ, Q7" — chỉ nhận khi có số nhà + tên đường
+   if(!m){const o=sentence.match(/(?<![\p{L}])(?:ở|tại)\s+(.{6,160})/iu);if(o&&/(?<![\d.,])\d+[a-z]?(?:\/\d+)*\s+\p{Lu}/u.test(o[1]))m=o;}
+   if(m){const a=m[1].replace(/[.!?…]+\s*$/u,'').replace(/(?:[\s,]+(?:nhé|nhe|nha|ạ|à))+\s*$/iu,'').trim();if(/\d|đường|phường|quận|hẻm|ngõ|kiệt|thôn|xã|huyện|tp\.?|thành phố/iu.test(a))out=a;}
+  }
+ }
+ return out;
+}
+// "Tích hợp" (F&B): họ tên, SĐT, quốc gia, địa chỉ khách đưa (địa chỉ giao khách trả lời khi quán hỏi, không có thì nơi ở). Có khoá AI → AI đọc cả đoạn chat và điền mọi ô (giá trị được kiểm tra lại);
+// ô AI bỏ trống (hoặc chưa có khoá AI) thì lấy theo quy tắc.
+const FACT_KEYS=['full_name','phone','country','address'];
 async function chatFacts(conversationId:string,_propertyId?:string){
  const history=await loadHistory(conversationId);
- const base:any=extractFromChat(history,[],inferDates),facts:any={};
- for(const k of ['full_name','phone','country'])if(base[k])facts[k]=base[k];
- const address=findAddress(history);if(address)facts.address=address;
- const missing=['full_name','phone','country','address'].filter(k=>!facts[k]);
- if(missing.length&&(process.env.OPENAI_API_KEY||process.env.GEMINI_API_KEY))Object.assign(facts,await modelFacts(history,missing,facts));
+ const base:any=extractFromChat(history,[],inferDates),rules:any={};
+ for(const k of ['full_name','phone','country'])if(base[k])rules[k]=base[k];
+ const address=findAddress(history)??findHomeAddress(history);if(address)rules.address=address; // địa chỉ khách đưa → ô Địa chỉ của khách (shipper nhân viên tự đặt tay)
+ const ai=hasModelKey()?await modelFacts(history):{};
+ const facts:any={};for(const k of FACT_KEYS){const v=ai[k]??rules[k];if(v)facts[k]=v;}
  return facts;
 }
-async function modelFacts(history:any[],missing:string[],known:any){
- const transcript=history.filter(t=>t.role!=='tool').slice(-40).map(t=>`${t.role==='guest'?'Khách':'Quán'}: ${String(t.content).slice(0,500)}`).join('\n');
- const system=`Trích thông tin khách đặt món / đặt bàn từ đoạn chat của quán ăn. Chỉ trả JSON với các khoá: ${missing.join(', ')}. full_name: họ tên khách tự nói; phone; country: mã ISO 2 chữ; address: địa chỉ nhận hàng khách đưa. Không chắc chắn thì để null, không đoán. Đã biết: ${JSON.stringify(known)}.`;
+const hasModelKey=()=>!!(process.env.OPENAI_API_KEY||process.env.GEMINI_API_KEY||process.env.GCP_API_KEY);
+const chatTranscript=(history:any[])=>history.filter(t=>t.role!=='tool').slice(-40).map(t=>`${t.role==='guest'?'Khách':'Quán'}: ${String(t.content).slice(0,500)}`).join('\n');
+// Hỏi AI (OpenAI-compatible hoặc Gemini), nhận về JSON. Lỗi / không có khoá → null.
+// AI báo bận (429/503, Gemini hay gặp lúc đông) → thử lại tối đa 2 lần trước khi bỏ cuộc.
+async function askModelJson(system:string,transcript:string):Promise<any|null>{
+ for(let attempt=0;attempt<3;attempt++){
+  const p=await askModelJsonOnce(system,transcript);
+  if(p!=='busy')return p;
+  await new Promise(r=>setTimeout(r,600*(attempt+1)));
+ }
+ return null;
+}
+async function askModelJsonOnce(system:string,transcript:string):Promise<any|null|'busy'>{
+ const busy=(r:Response)=>r.status===429||r.status===503;
  try{
   let text='';
-  if(process.env.OPENAI_API_KEY){const r=await fetch((process.env.OPENAI_BASE_URL||'https://api.openai.com/v1')+'/chat/completions',{method:'POST',headers:{authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'content-type':'application/json'},body:JSON.stringify({model:process.env.SUMMARY_MODEL||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:system},{role:'user',content:transcript}]}),signal:AbortSignal.timeout(10_000)});if(!r.ok)return {};text=(await r.json() as any).choices?.[0]?.message?.content||'{}';}
-  else{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${process.env.LLM_MODEL||'gemini-3.5-flash-lite'}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':String(process.env.GEMINI_API_KEY)},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:transcript}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}}),signal:AbortSignal.timeout(15_000)});if(!r.ok)return {};text=(await r.json() as any).candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('')||'{}';}
-  const p=JSON.parse(text),out:any={};
-  if(missing.includes('full_name')&&typeof p.full_name==='string'&&/^[\p{L}\s'.-]{2,60}$/u.test(p.full_name.trim()))out.full_name=p.full_name.trim();
-  if(missing.includes('phone')&&p.phone){const ph=findPhone(String(p.phone));if(ph)out.phone=ph;}
-  if(missing.includes('country')&&typeof p.country==='string'&&COUNTRY_CODES.includes(p.country.toUpperCase()))out.country=p.country.toUpperCase();
-  if(missing.includes('address')&&typeof p.address==='string'&&p.address.trim().length>=6)out.address=p.address.trim().slice(0,300);
+  if(process.env.OPENAI_API_KEY){const r=await fetch((process.env.OPENAI_BASE_URL||'https://api.openai.com/v1')+'/chat/completions',{method:'POST',headers:{authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'content-type':'application/json'},body:JSON.stringify({model:process.env.SUMMARY_MODEL||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:system},{role:'user',content:transcript}]}),signal:AbortSignal.timeout(10_000)});if(busy(r))return 'busy';if(!r.ok)return null;text=(await r.json() as any).choices?.[0]?.message?.content||'{}';}
+  else if(process.env.GEMINI_API_KEY||process.env.GCP_API_KEY){const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${process.env.LLM_MODEL||'gemini-3.5-flash-lite'}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':String(process.env.GEMINI_API_KEY||process.env.GCP_API_KEY)},body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:transcript}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}}),signal:AbortSignal.timeout(15_000)});if(busy(r))return 'busy';if(!r.ok)return null;text=(await r.json() as any).candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('')||'{}';}
+  else return null;
+  return JSON.parse(text);
+ }catch{return null;}
+}
+async function modelFacts(history:any[]){
+ const system=`Bạn đọc toàn bộ đoạn chat giữa khách và quán ăn, lấy thông tin của KHÁCH. Chỉ trả JSON đúng 4 khoá: {"full_name":…,"phone":…,"country":…,"address":…}.
+- full_name: họ tên khách tự nói (vd. trả lời khi quán hỏi tên, hoặc "mình là Lan"). Bỏ xưng hô (anh, chị, em, Mr…). Không lấy tên quán, tên món, tên đường, tên nhân viên.
+- phone: số điện thoại khách đưa, giữ nguyên chữ số.
+- country: mã ISO 2 chữ CHỈ khi khách nói rõ quốc tịch / đến từ nước nào; không suy ra từ ngôn ngữ hay đầu số.
+- address: địa chỉ khách đưa (địa chỉ giao hàng khi quán hỏi, hoặc nơi ở khách tự nói), viết đầy đủ như khách nói. Khách đưa nhiều địa chỉ thì ưu tiên địa chỉ giao hàng nói sau cùng.
+Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc không chắc thì để null, tuyệt đối không đoán.`+(()=>{const t=aiSection('Đọc tên và số điện thoại khách');return t?'\nCách đọc tên và số điện thoại (chủ quán dạy, trong docs/AI-HOC.md):\n'+t:'';})();
+ const p=await askModelJson(system,chatTranscript(history));if(!p)return {};
+ // chống bịa: tên và SĐT AI trả về phải có thật trong tin nhắn của khách
+ const guest=history.filter(t=>t.role==='guest').map(t=>String(t.content||'')).join('\n'),said=fold(guest),digits=guest.replace(/\D/g,'');
+ try{
+  const out:any={};
+  if(typeof p.full_name==='string'&&/^[\p{L}\s'.-]{2,60}$/u.test(p.full_name.trim())&&fold(p.full_name).split(/\s+/).every(w=>said.includes(w)))out.full_name=p.full_name.trim().replace(/(^|[\s-])(\p{L})/gu,(_:string,a:string,c:string)=>a+c.toUpperCase()); // "thái đăng" → "Thái Đăng"
+  if(p.phone){const ph=findPhone(String(p.phone));if(ph&&digits.includes(ph.replace(/\D/g,'').slice(-9)))out.phone=ph;}
+  if(typeof p.country==='string'&&COUNTRY_CODES.includes(p.country.toUpperCase()))out.country=p.country.toUpperCase();
+  if(typeof p.address==='string'&&p.address.trim().length>=6)out.address=p.address.trim().slice(0,300);
   return out;}catch{return {};}
 }
 
@@ -127,3 +196,4 @@ export async function integrateConversation(conversationId:string,propertyId:str
  if(Object.keys(found).length)await mergeProfile(conversationId,propertyId,found,'ai');
  return refreshSummary(conversationId);
 }
+

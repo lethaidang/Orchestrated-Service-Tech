@@ -18,9 +18,8 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B',()=>{
  it('trả lời giờ mở cửa, địa chỉ; hỏi ngày/giờ/số người khi khách muốn đặt bàn; không bịa',async()=>{
   const say=chat();
   expect(await say('Quán mở cửa mấy giờ?')).toMatch(/07:00.*22:00/);
-  expect(await say('Địa chỉ quán ở đâu vậy?')).toContain('Đà Lạt');
+  expect(await say('Địa chỉ quán ở đâu vậy?')).toContain('Nguyễn Trãi');
   expect(await say('Mình muốn đặt bàn')).toMatch(/ngày, giờ.*số người/);
-  expect(await say('Quán có chỗ đậu ô tô không?')).toMatch(/chuyển cho nhân viên/);
  });
  it('không hiểu / không trả lời được → báo nhân viên (cờ Cần nhân viên); nhân viên nhắn thì cờ tắt',async()=>{
   const uid='sim-flag-'+crypto.randomUUID(),H={'x-staff-token':'demo-staff'};
@@ -29,10 +28,26 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B',()=>{
   const flag=async(id:string)=>(await query<any>('select needs_staff_at,needs_staff_reason from public.conversations where id=$1',[id])).rows[0];
   expect((await flag(hi.conversation_id)).needs_staff_at).toBeNull(); // lời chào: không làm phiền nhân viên
   const odd=await say('Hôm qua mình để quên cái áo khoác ở quán');
-  expect(odd.ai_reply.content).toMatch(/nhân viên/);expect(odd.ai_reply.content).not.toMatch(/thực đơn/);
+  expect(odd.ai_reply).toBeNull(); // AI không biết trả lời → không nhắn gì cho khách, chỉ gắn cờ
   const f=await flag(odd.conversation_id);expect(f.needs_staff_at).not.toBeNull();expect(f.needs_staff_reason).toContain('áo khoác');
   const list=(await app.inject({url:'/api/v1/inbox/conversations',headers:H})).json().find((c:any)=>c.id===odd.conversation_id);expect(list.needs_staff_reason).toContain('áo khoác');
   await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+odd.conversation_id+'/messages',headers:H,payload:{text:'Dạ quán giữ áo giúp anh/chị rồi ạ.'}});
   expect((await flag(odd.conversation_id)).needs_staff_at).toBeNull();
+ });
+ it('AI chưa biết → im lặng + cờ; nhân viên tự gõ trả lời → AI học, lần sau khách khác hỏi thì AI trả lời đúng như nhân viên',async()=>{
+  const H={'x-staff-token':'demo-staff'};
+  const ask=async(text:string,uid:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text,external_user_id:uid}})).json();
+  const first=await ask('Quán có chỗ đậu xe ô tô không?','sim-learn-a-'+crypto.randomUUID());
+  expect(first.ai_reply).toBeNull();
+  const list=(await app.inject({url:'/api/v1/inbox/conversations',headers:H})).json().find((c:any)=>c.id===first.conversation_id);
+  expect(list.needs_staff_reason).toMatch(/^AI chưa trả lời được/);
+  await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+first.conversation_id+'/messages',headers:H,payload:{text:'Dạ quán có bãi đậu ô tô miễn phí ngay trước cửa ạ.'}});
+  expect((await query<any>("select content from public.kb_chunks where content like '%bãi đậu ô tô miễn phí%'")).rows).toHaveLength(1);
+  const again=await ask('Cho hỏi quán có chỗ đậu xe ô tô không ạ?','sim-learn-b-'+crypto.randomUUID());
+  expect(again.ai_reply.content).toContain('bãi đậu ô tô miễn phí');
+  // tin tự động / chat không bị cờ "AI chưa…" thì không học
+  const plain=await ask('Chào em','sim-learn-c-'+crypto.randomUUID());
+  await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+plain.conversation_id+'/messages',headers:H,payload:{text:'Dạ chào anh ạ'}});
+  expect((await query<any>("select 1 from public.kb_chunks where content like '%Dạ chào anh ạ%'")).rows).toHaveLength(0);
  });
 });

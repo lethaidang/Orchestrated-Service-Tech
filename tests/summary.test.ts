@@ -49,7 +49,7 @@ describe('conversation summary and language detection',()=>{
   try{
    expect(await ask('Phở bò tái bao nhiêu tiền vậy?')).toBe('Trả lời: Phở bò tái giá 65.000đ.');
    expect(await ask('Quán mở cửa mấy giờ?')).toMatch(/^Trả lời: quán mở cửa 07:00–22:00/);
-   expect(await ask('Phí ship bao nhiêu ạ?')).toContain('15.000đ');
+   expect(await ask('Phí ship bao nhiêu ạ?')).toContain('16.000đ cho 2 km đầu');
    expect(await ask('Có giảm giá không ạ?')).toContain('chưa có chương trình giảm giá');
    expect(await ask('Có chỗ đậu xe ô tô không?')).toContain('kiểm tra với chủ quán');
    for(const t of ['Có wifi không?','Bên mình có karaoke không?'])expect(await ask(t)).not.toContain(t);

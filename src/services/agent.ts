@@ -2,8 +2,12 @@ import {query} from '../db.js';
 import {guestLanguage,detectGuestLanguage} from './profile.js';
 import {translateToLanguage} from './translation.js';
 import {recordOpenQuestion,ownerTopicOf,ownerAnswer} from './reception.js';
-import {getMenu,checkTables,bookTable,createOrder,orderPayload,bookingPayload} from './fnb.js';
+import {getMenu,checkTables,bookTable,createOrder,orderPayload,bookingPayload,orderDraftFromText,wantedFulfillment} from './fnb.js';
 import {broadcast} from '../channels/events.js';
+import {quoteAddress,shipRuleText} from './maps.js';
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 // Báo nhân viên: gắn cờ "Cần nhân viên" cho cuộc chat (hiện ở danh sách + đầu khung chat). Tự tắt khi nhân viên nhắn khách.
 export async function flagStaff(conversationId:string|null|undefined,reason:string){
@@ -12,21 +16,20 @@ export async function flagStaff(conversationId:string|null|undefined,reason:stri
  if(r)broadcast('conversation.updated',r);
 }
 
-// Lời dặn AI của quán (F&B). Muốn đổi giọng văn / quy trình thì sửa ở đây.
+// Lời dặn AI của quán (F&B). Quy tắc, giọng văn, kiến thức thêm: sửa trong docs/AI-HOC.md.
 export const systemPrompt=(property:any)=>`You are the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name?' named "'+property.name+'"':''}. Today (Vietnam) is ${todayVN()}.
-SERVICES: (1) order food online for TAKEAWAY (khách tự đến lấy), (2) order food for DELIVERY by the shop's shipper (fee added by the server), (3) TABLE BOOKING.
-RULES:
-- First understand what the guest really wants: read the whole conversation (earlier messages give context, e.g. "cái đó", "thêm 1 ly nữa", "giờ đó"). Reply to that intent — not to keywords.
-- Answer exactly what the guest asked — short and natural, usually 1–2 sentences. No extra explanations, no unrequested suggestions, no long greetings or summaries. Never answer a different question than the one asked.
-- If the guest's message is unclear, ask ONE short clarifying question instead of guessing.
-- If you cannot answer from the tools, the menu or the shop data (opening hours, address, fee), do NOT guess: call handoff_to_human with reason "missing_info" and tell the guest briefly that staff will answer shortly. In Vietnamese call yourself "em" and the guest "anh/chị".
-- Menu items and prices ONLY from get_menu. Never invent dishes, prices, promotions or facts. No discounts. If something is unknown, say you will check with the shop.
-- Do NOT ask for name/phone/address while the guest is only asking questions. Only after the guest clearly decides to order or book, ask for the next missing item one at a time.
-- ORDER flow: dishes + quantities → takeaway or delivery → (delivery: address) → desired time if any → full name → phone → read back items, quantities, delivery fee and total, then ask "Anh/chị xác nhận đặt đơn này nhé?" → call create_order ONLY after the guest clearly confirms (ok, chốt, đúng rồi…). Giving the address or phone is NOT a confirmation.
-- TABLE flow: date + time + number of people (+ area if asked) → check_tables → offer the result → full name → phone → read back and ask for confirmation → book_table only after the guest confirms.
-- Call create_order / book_table at most ONCE per order or booking. If it was already created in this conversation, do not create it again — just confirm it. To change an existing order or booking, hand it to staff (handoff_to_human).
-- Payment: after an order is created, tell the guest staff will send a VietQR payment code shortly (staff sends it, not you). Never ask for card numbers or passwords.
-- Use handoff_to_human for complaints, allergies/safety concerns, very large groups/catering, or when the guest asks for a real person. Use reason "missing_info" when only a fact is unknown.`;
+${aiKnowledge()}`;
+// Kiến thức + quy tắc của AI nằm trong docs/AI-HOC.md (chủ quán tự sửa). Đọc lại mỗi lần trả lời nên sửa file là AI biết ngay.
+// Bỏ chú thích <!-- --> (lời hướng dẫn cho người sửa) và mục trống.
+const AI_HOC=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../docs/AI-HOC.md');
+export function aiKnowledge(){
+ return readFileSync(AI_HOC,'utf8').replace(/<!--[\s\S]*?-->/g,'').replace(/^# .*\n/,'').replace(/^## [^\n]*\n\s*(?=^## |(?![\s\S]))/gm,'').replace(/\n{3,}/g,'\n\n').trim();
+}
+// Một mục của docs/AI-HOC.md (vd. ví dụ đọc tên + SĐT cho Tích hợp); không có thì trả chuỗi rỗng.
+export function aiSection(heading:string){
+ const m=readFileSync(AI_HOC,'utf8').replace(/<!--[\s\S]*?-->/g,'').split(/^## /m).find(s=>s.startsWith(heading));
+ return m?m.slice(heading.length).trim():'';
+}
 const todayVN=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
 // Lịch sử hội thoại gửi kèm cho mô hình (để AI nhớ khách đã nói gì), gộp các lượt liền nhau cùng vai.
 async function chatHistory(ctx:any,message:string){
@@ -44,9 +47,12 @@ export const toolDefs=[
  {name:'get_menu',description:'Thực đơn hiện có của quán: danh mục, tên món, mô tả, giá (VND).',input_schema:{type:'object',properties:{}}},
  {name:'check_tables',description:'Kiểm tra bàn trống cho ngày/giờ/số người (giờ Việt Nam).',input_schema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'},time:{type:'string',description:'HH:MM 24h'},party_size:{type:'integer'},area:{type:'string'}},required:['date','time','party_size']}},
  {name:'book_table',description:'Giữ bàn sau khi khách xác nhận. Chọn bàn trống nhỏ nhất đủ chỗ.',input_schema:{type:'object',properties:{date:{type:'string'},time:{type:'string'},party_size:{type:'integer'},area:{type:'string'},guest_name:{type:'string'},guest_phone:{type:'string'},notes:{type:'string'}},required:['date','time','party_size','guest_name','guest_phone']}},
- {name:'create_order',description:'Lên đơn món sau khi khách xác nhận. Giá do server tính từ thực đơn; giao hàng tự cộng phí ship.',input_schema:{type:'object',properties:{fulfillment:{type:'string',enum:['takeaway','delivery','dine_in']},items:{type:'array',items:{type:'object',properties:{name:{type:'string'},qty:{type:'integer'},note:{type:'string'}},required:['name','qty']}},guest_name:{type:'string'},guest_phone:{type:'string'},address:{type:'string'},date:{type:'string',description:'YYYY-MM-DD (nếu khách hẹn giờ)'},time:{type:'string',description:'HH:MM'},notes:{type:'string'}},required:['fulfillment','items','guest_name','guest_phone']}},
+ {name:'quote_delivery',description:'Tính phí ship cho đơn giao tận nơi: đưa địa chỉ khách → quãng đường (km) từ quán + phí ship. Gọi trước khi đọc lại tổng tiền đơn giao hàng; dùng đúng phí trả về.',input_schema:{type:'object',properties:{address:{type:'string',description:'Địa chỉ giao hàng khách đưa'}},required:['address']}},
+ {name:'create_order',description:'Lên đơn món sau khi khách xác nhận. Giá do server tính từ thực đơn; đơn giao hàng server tự cộng phí ship theo km (giống quote_delivery).',input_schema:{type:'object',properties:{fulfillment:{type:'string',enum:['takeaway','delivery','dine_in']},items:{type:'array',items:{type:'object',properties:{name:{type:'string'},qty:{type:'integer'},note:{type:'string'}},required:['name','qty']}},guest_name:{type:'string'},guest_phone:{type:'string'},address:{type:'string'},date:{type:'string',description:'YYYY-MM-DD (nếu khách hẹn giờ)'},time:{type:'string',description:'HH:MM'},notes:{type:'string'}},required:['fulfillment','items','guest_name','guest_phone']}},
  {name:'handoff_to_human',description:'Chuyển cuộc hội thoại cho nhân viên quán.',input_schema:{type:'object',properties:{reason:{type:'string'},summary:{type:'string'},guest_phone:{type:'string'}},required:['reason','summary']}}
 ];
+// Phí ship AI vừa tính cho từng cuộc chat (quote_delivery) — create_order dùng lại nếu cùng địa chỉ
+const shipQuotes=new Map<string,{key:string;fee:number;km:number}>();
 // Chống AI tạo trùng: cùng cuộc chat, trong 60 phút, cùng món + số lượng + hình thức → trả lại đơn cũ (nhân viên lên đơn tay thì không chặn).
 const plainName=(s:any)=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase().trim();
 async function sameOrder(conversationId:string,args:any){
@@ -69,14 +75,30 @@ export async function executeTool(name:string,args:any,ctx:any){
   if(name==='update_guest_profile')result={noted:true,saved:false,fields:args};
   else if(name==='get_menu')result=await getMenu(ctx.property.id);
   else if(name==='check_tables')result=await checkTables(ctx.property.id,args.date,args.time,Number(args.party_size),args.area||undefined);
-  else if(name==='book_table')result=await sameBooking(ctx.conversation_id,args)||await bookTable(ctx.property.id,{...args,conversation_id:ctx.conversation_id});
-  else if(name==='create_order')result=await sameOrder(ctx.conversation_id,args)||await createOrder(ctx.property.id,{...args,conversation_id:ctx.conversation_id});
+  else if(name==='book_table')result=await sameBooking(ctx.conversation_id,args)||await bookTable(ctx.property.id,{...args,conversation_id:ctx.conversation_id,source:'ai_chat'});
+  else if(name==='quote_delivery'){
+   const q=await quoteAddress(String(args.address||'')).catch(()=>null);
+   if(q)shipQuotes.set(ctx.conversation_id,{key:plainName(args.address),fee:q.fee,km:q.km});
+   result=q?{address:args.address,matched_on_map:q.matched,km:q.km,delivery_fee:q.fee}:{error:'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.'};
+  }
+  else if(name==='create_order'){
+   // phí ship do SERVER tính theo km (không lấy từ AI); AI không tự đặt nguồn đơn / phí
+   const {delivery_fee:_f,delivery_km:_k,source:_s,...safe}=args||{};
+   let trusted={};
+   if(safe.fulfillment==='delivery'&&safe.address){
+    const c=shipQuotes.get(ctx.conversation_id);
+    const q=c&&c.key===plainName(safe.address)?c:await quoteAddress(String(safe.address)).catch(()=>null);
+    if(q)trusted={delivery_fee:q.fee,delivery_km:q.km};
+   }
+   result=await sameOrder(ctx.conversation_id,safe)||await createOrder(ctx.property.id,{...safe,conversation_id:ctx.conversation_id,source:'ai_chat'},trusted);
+  }
   else if(name==='handoff_to_human'&&args.reason==='missing_info'){
    // Thiếu dữ liệu: ghi câu hỏi cho chủ nhà trả lời một lần; AI vẫn tiếp tục trực hội thoại (giống nhân viên dự phòng).
    const guest=(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by created_at desc,id desc limit 1",[ctx.conversation_id])).rows[0]?.content||String(args.summary||'');
    await recordOpenQuestion(ctx.property.id,ctx.conversation_id,guest,ownerTopicOf(guest));
    await flagStaff(ctx.conversation_id,'AI chưa trả lời được: '+String(guest).slice(0,120));
-   result={noted:true,notice:'Đã báo nhân viên trả lời câu này.'};
+   ctx.silent=true; // AI không nhắn gì cho khách; nhân viên thấy cờ "Cần nhân viên" và tự trả lời
+   result={noted:true,notice:'Staff will answer this guest directly. Do not write anything to the guest.'};
   }
   else if(name==='handoff_to_human'){
    await query("update public.conversations set mode='human' where id=$1",[ctx.conversation_id]);
@@ -109,7 +131,8 @@ export async function mockAgent(message:string,ctx:any){
  const f=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase();
  const lang=ctx?.conversation_id?await guestLanguage(ctx.conversation_id):detectGuestLanguage(message);
  const done=async(content:string,action:any={type:'NONE'})=>{if(lang!=='vi'&&(process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||process.env.GEMINI_API_KEY)){try{content=await translateToLanguage(content,lang)||content;}catch{}}return {content,action,handled:true};};
- if(/giam gia|uu dai|khuyen mai|discount|promotion|\bdeal\b/.test(f)||/할인/.test(message))return {content:(guestQuestions as any)[lang]?.fixed||guestQuestions.en.fixed,action:{type:'NONE'},handled:true};
+ // xin giảm giá, kể cả "giảm 20%", "10% được không", "bớt 20k", "bớt giá"
+ if(/giam gia|uu dai|khuyen mai|discount|promotion|\bdeal\b|\bgiam\s*\d+\s*(%|k\b|nghin|ngan)|\d+\s*%\s*(duoc|dc|khong|ko|nha|nhe|di)|\bbot\s*(gia|tien|cho|chut|\d)/.test(f)||/할인/.test(message))return {content:(guestQuestions as any)[lang]?.fixed||guestQuestions.en.fixed,action:{type:'NONE'},handled:true};
  if(/(gap|noi chuyen voi|goi|can|chuyen|cho gap|ket noi)\s+(voi\s+)?(nhan vien|le tan|nguoi that|quan ly|chu quan)|khieu nai|talk to (a |the )?(human|person|staff|someone|manager)|real person|complain/.test(f)){await executeTool('handoff_to_human',{reason:'guest_requested',summary:message},ctx);return done('Dạ em đã báo nhân viên quán rồi ạ 🙏 Anh/chị chờ một chút, nhân viên sẽ nhắn trực tiếp ngay nhé.',{type:'HANDOFF'});}
  const tell=async(reason:string,reply:string)=>{await flagStaff(ctx?.conversation_id,reason+': '+message.slice(0,120));return done(reply);};
  // chào / cảm ơn / xác nhận ngắn: đáp lại tự nhiên, không đọc thực đơn
@@ -118,9 +141,27 @@ export async function mockAgent(message:string,ctx:any){
  if(/^\s*(ok|oke|okay|vang|da|u|uh|duoc|dong y|chot|yes)[\s!.a-z]*$/.test(f)&&f.length<20)return tell('Khách đồng ý / xác nhận','Dạ vâng ạ, nhân viên quán sẽ xác nhận lại với anh/chị ngay.');
  const hasTimeOrPeople=/\b\d{1,2}\s*(h|gio|g)\b|\d{1,2}:\d{2}|\b\d{1,2}\s*(nguoi|khach)\b|toi nay|trua nay|ngay mai|\bmai\b|thu [2-7]|chu nhat|\d{1,2}\/\d{1,2}/.test(f);
  if(/dat ban|giu ban|book (a )?table|reservation|con ban|bao nhieu nguoi|may nguoi/.test(f))return hasTimeOrPeople?tell('Khách muốn đặt bàn','Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ kiểm tra bàn và xác nhận với anh/chị ngay.'):done('Dạ anh/chị cho em xin ngày, giờ đến và số người để em giữ bàn ạ.');
- // Khách đã nói món / địa chỉ / SĐT: không đọc lại thực đơn, nhân viên quán xác nhận đơn.
- if(!/thuc don|menu|mon gi|co mon|bao nhieu tien|gia (mon|bao nhieu|ca)|dia chi (cua )?quan|quan (o|nam o) dau/.test(f)&&(/dat mon|goi mon|mang ve|giao|ship|dia chi|\b0\d{8,10}\b|\+\d{9,12}/.test(f)||/\b\d+\s*(phan|ly|to|dia|suat|cai|chai|coc)\b/.test(f)))return tell('Khách muốn đặt món','Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ xác nhận đơn và báo tổng tiền cho anh/chị ngay.');
- if(/thuc don|menu|mon gi|co mon|gia|bao nhieu tien|order/.test(f)&&ctx?.property?.id){
+ // Hỏi phí ship → trả lời cách tính theo km (không gửi cả thực đơn), xin địa chỉ để nhân viên báo phí chính xác.
+ if(/(phi|tien) (ship|giao|van chuyen)|ship.*(bao nhieu|bn|nhieu tien|het)|giao.*(bao nhieu|bn) tien|shipping (fee|cost)|delivery fee/.test(f))return done(`Dạ ${shipRuleText()} ạ. Anh/chị gửi địa chỉ giao, quán báo phí ship chính xác cho mình nhé.`);
+ // Đặt món, hỏi lần lượt (đọc cả đoạn chat): món → mang về hay giao tận nơi → (giao) địa chỉ → báo nhân viên lên đơn.
+ // Không tự lên đơn; món + địa chỉ được điền vào panel khi lễ tân bấm "✦ Tích hợp".
+ const {loadHistory}=await import('./reception.js'),history=ctx?.conversation_id?await loadHistory(ctx.conversation_id):[{role:'guest',content:message}];
+ const lastAi=String([...history].reverse().find(t=>t.role==='ai'||t.role==='staff')?.content||'');
+ const ordering=/mang về hay giao tận nơi|địa chỉ giao hàng|muốn đặt món nào/.test(lastAi)&&!/[?]\s*$/.test(message);
+ const menu=ctx?.property?.id?await getMenu(ctx.property.id):[];
+ const asksInfo=/thuc don|menu|mon gi|co mon|bao nhieu tien|gia (mon|bao nhieu|ca)|dia chi (cua )?quan|quan (o|nam o) dau/.test(f);
+ const namesDish=!/[?]\s*$/.test(message)&&orderDraftFromText(message,menu).items.length>0; // "cho mình 2 phở bò tái" (không phải câu hỏi)
+ if(ordering||!asksInfo&&(/dat mon|goi mon|mang ve|giao|ship|dia chi|\b0\d{8,10}\b|\+\d{9,12}/.test(f)||/\b\d+\s*(phan|ly|to|dia|suat|cai|chai|coc)\b/.test(f)||namesDish)){
+  const guestText=history.filter(t=>t.role==='guest').map(t=>t.content).join('\n');
+  const items=orderDraftFromText(guestText,menu).items;
+  const way=wantedFulfillment(guestText);
+  if(!items.length)return done('Dạ anh/chị muốn đặt món nào ạ? Anh/chị nhắn tên món và số lượng giúp em nhé.');
+  const list=items.map(x=>x.qty+' '+x.name).join(', ');
+  if(!way)return done(`Dạ em ghi nhận ${list} ạ. Anh/chị muốn mang về hay giao tận nơi ạ?`);
+  if(way==='delivery'){const {findAddress}=await import('../channels/pipeline.js');if(!findAddress(history))return done('Dạ anh/chị cho em xin địa chỉ giao hàng ạ.');}
+  return tell('Khách muốn đặt món','Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ xác nhận đơn và báo tổng tiền cho anh/chị ngay.');
+ }
+ if(/thuc don|menu|mon gi|co mon|\bgia\b|bao nhieu tien|order/.test(f)&&ctx?.property?.id){ // \bgia\b: chữ "giá", không bắt nhầm "giảm" / "giao"
   const menu=await getMenu(ctx.property.id);const groups:Record<string,string[]>={};for(const m of menu)(groups[m.category]||=[]).push(`${m.name}: ${Number(m.price).toLocaleString('vi-VN')}đ`);
   const list=Object.entries(groups).map(([c,xs])=>`${c}\n- ${xs.join('\n- ')}`).join('\n');
   return done(`Dạ thực đơn của quán đây ạ:\n${list}\n\nAnh/chị muốn dùng món nào, tự đến lấy hay để quán giao tận nơi ạ?`,{type:'MENU',data:menu});
@@ -133,10 +174,16 @@ export async function mockAgent(message:string,ctx:any){
  if(topic!=='khac'||/\?|\b(khong|ko|k|hong)\s*(a|em|vay|ha|nhi)?\s*$/.test(f)){
   const known=topic!=='khac'?await ownerAnswer(shop.id,topic):null;if(known)return done(known);
   await recordOpenQuestion(shop.id,ctx?.conversation_id,message,topic);
-  return tell('AI chưa trả lời được','Dạ câu này em đã chuyển cho nhân viên quán, nhân viên sẽ trả lời anh/chị ngay ạ.');
+  if(ctx)ctx.silent=true;return tell('AI chưa trả lời được',''); // im lặng, chờ nhân viên
  }
  // không hiểu ý khách → không trả lời lạc đề, báo nhân viên
- return tell('AI chưa hiểu ý khách','Dạ em đã báo nhân viên quán, nhân viên sẽ hỗ trợ anh/chị ngay ạ.');
+ if(ctx)ctx.silent=true;return tell('AI chưa trả lời được',''); // không hiểu ý khách → im lặng, chờ nhân viên
+}
+// Thông tin quán đã kiểm chứng đưa vào lời dặn AI — AI chỉ được nói đúng các thông tin này (trước đây thiếu nên AI từng bịa địa chỉ).
+export async function shopFacts(propertyId:string){
+ const s=(await query<any>("select name,address,to_char(open_time,'HH24:MI') o,to_char(close_time,'HH24:MI') c from public.properties where id=$1",[propertyId])).rows[0];if(!s)return '';
+ return `
+SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. For a DELIVERY order call quote_delivery with the guest's address and use exactly the returned delivery_fee when reading back the total; if it fails, say staff will confirm the shipping fee.`;
 }
 export async function providerAgent(message:string,ctx:any){
  const defs=toolDefs.map(({name,description,input_schema})=>({name,description,parameters:input_schema}));
@@ -144,7 +191,7 @@ export async function providerAgent(message:string,ctx:any){
  const words=(message.match(/[\p{L}\p{N}]{4,}/gu)||[]).slice(0,5).map((w:string)=>'%'+w+'%');
  const kb=(await query<any>('select content from public.kb_chunks where property_id=$1 and (source=$2 or content ilike any($3::text[])) order by id desc limit 5',[ctx.property.id,'owner_answer:'+ownerTopicOf(message),words])).rows;
  const language=ctx.conversation_id?await guestLanguage(ctx.conversation_id):'vi';
- const prompt=systemPrompt(ctx.property)+`\nReply in the guest's language (${language}); preserve all property rules and use only verified facts.`+(kb.length?'\nOwner-provided answers (use only when relevant; do not infer beyond them):\n'+kb.map((x:any)=>x.content).join('\n'):'');
+ const prompt=systemPrompt(ctx.property)+await shopFacts(ctx.property.id)+`\nReply in the guest's language (${language}); preserve all property rules and use only verified facts.`+(kb.length?'\nAnswers the shop staff/owner gave to earlier guest questions — reuse these facts and the way staff replied, only when relevant; do not infer beyond them:\n'+kb.map((x:any)=>x.content).join('\n'):'');
  if(process.env.ANTHROPIC_API_KEY){const {default:Anthropic}=await import('@anthropic-ai/sdk');const client=new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY});let msgs:any[]=await chatHistory(ctx,message);for(let i=0;i<5;i++){const r=await client.messages.create({model:process.env.LLM_MODEL||'claude-haiku-5-5',max_tokens:900,system:prompt,messages:msgs,tools:toolDefs as any});const blocks=r.content as any[];const calls=blocks.filter((x:any)=>x.type==='tool_use');if(!calls.length)return {content:blocks.filter((x:any)=>x.type==='text').map((x:any)=>x.text).join(''),action:ctx.actionFromTools};msgs=[...msgs,{role:'assistant',content:blocks}];const results=[];for(const c of calls){const result=await executeTool(c.name,c.input,ctx);ctx.actionFromTools=actionFor(c.name,result);results.push({type:'tool_result',tool_use_id:c.id,content:JSON.stringify(result)});}msgs=[...msgs,{role:'user',content:results}];}throw new Error('Agent reached tool call limit');}
  if(process.env.OPENAI_API_KEY){const {default:OpenAI}=await import('openai');const client=new OpenAI({apiKey:process.env.OPENAI_API_KEY});let msgs:any[]=[{role:'system',content:prompt},...await chatHistory(ctx,message)];for(let i=0;i<5;i++){const r=await client.chat.completions.create({model:process.env.LLM_MODEL||'gpt-4o-mini',messages:msgs,tools:defs.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}})) as any});const m=r.choices[0].message;const calls=(m.tool_calls||[]) as any[];if(!calls.length)return {content:m.content||'',action:ctx.actionFromTools};msgs.push(m as any);for(const call of calls){const result=await executeTool(call.function.name,JSON.parse(call.function.arguments),ctx);ctx.actionFromTools=actionFor(call.function.name,result);msgs.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});}}throw new Error('Agent reached tool call limit');}
  const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;

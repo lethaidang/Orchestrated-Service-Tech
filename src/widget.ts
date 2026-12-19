@@ -1,35 +1,35 @@
 const script=document.currentScript as HTMLScriptElement|null;
 const key=script?.dataset.key||'';const api='/api/v1';
 const mode=script?.dataset.mode||'floating';const target=script?.dataset.target?document.querySelector(script.dataset.target):null;const inline=mode==='inline'&&!!target;
-// data-fill="1": inline panel fills its container's height (used inside the ChatOST pane) so the composer is always on screen.
+// data-fill="1": inline panel fills its container's height (used inside the ChatOS pane) so the composer is always on screen.
 const fill=inline&&script?.dataset.fill==='1';
 const host=document.createElement('div');host.className=(inline?'hostia-inline':'hostia-floating')+(fill?' fill':'');(inline?target!:document.body).append(host);const shadow=host.attachShadow({mode:'open'});
-// Bảng màu chung với index.html + public/chatost.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
-const colors=`:host{display:block;width:100%;--primary:#0b2b2a;--primary-2:#0e7c74;--primary-hover:#095e57;--tint:#ddf3f0;--background:#f2f8f6;--surface:#fff;--border:#cde4e0;--text:#0b2b2a;--muted:#3a5553;--accent:#2cc4b8;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+// Bảng màu chung với index.html + public/chatos.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
+const colors=`:host{display:block;width:100%;--primary:#1a4fae;--primary-2:#1e6fd0;--primary-hover:#1858b0;--tint:#e0f0fd;--background:#eaf5fd;--surface:#fff;--border:#cde3f3;--text:#133a66;--muted:#3f5f80;--accent:#3ba33a;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
 *{box-sizing:border-box}button,input{font:inherit}
-button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#062b29;font-weight:600;transition:background .15s,opacity .15s}
-button:hover:not(:disabled){background:#20b4a9}button:disabled{opacity:.55;cursor:progress}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#ffffff;font-weight:600;transition:background .15s,opacity .15s}
+button:hover:not(:disabled){background:#2f8f2f}button:disabled{opacity:.55;cursor:progress}
 :focus-visible{outline:2px solid var(--primary-2);outline-offset:2px}
-.launcher{position:fixed;right:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:var(--primary);color:#fff;font-size:25px;box-shadow:0 8px 25px #0003;z-index:2147483647}.launcher:hover:not(:disabled){background:var(--primary-hover)}
+.launcher{position:fixed;right:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:linear-gradient(140deg,#3d93db,#1a4fae);color:#fff;font-size:25px;box-shadow:0 8px 25px #0003;z-index:2147483647}.launcher:hover:not(:disabled){background:var(--primary-hover)}
 .panel{position:fixed;right:24px;bottom:96px;width:380px;height:560px;background:var(--background);border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 60px #0003;display:none;overflow:hidden;z-index:2147483647}
 .panel.open{display:flex;flex-direction:column}
 .panel.inline{position:relative;inset:auto;width:min(760px,100%);height:620px;max-width:100%;margin:0 auto;display:flex;flex-direction:column;border-radius:16px;z-index:auto;box-shadow:0 14px 36px #123d4514}
-.head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:var(--primary);color:#fff;font-weight:700}
-.head small{display:block;color:#a9c9c3;font-size:12px;font-weight:500}
-.head .close{margin-left:auto;width:32px;height:32px;padding:0;border-radius:8px;background:transparent;color:#cfe7e1;font-size:16px;line-height:1}
+.head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:linear-gradient(115deg,#16408f,#1a4fae 45%,#3d93db);color:#fff;font-weight:700}
+.head small{display:block;color:#cfe6f7;font-size:12px;font-weight:500}
+.head .close{margin-left:auto;width:32px;height:32px;padding:0;border-radius:8px;background:transparent;color:#dceefa;font-size:16px;line-height:1}
 .head .close:hover{background:#ffffff1f}
-.dot{flex:none;width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px #34d39933}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:#3ba33a;box-shadow:0 0 0 3px #3ba33a40}
 .scroll{flex:1;min-height:0;overflow:auto;padding:16px}
 .scroll::-webkit-scrollbar{width:6px}
 .scroll::-webkit-scrollbar-thumb{border-radius:99px;background:#0f2a3029}
 .msg{margin:0 0 10px;padding:10px 13px;border:1px solid var(--border);border-radius:14px;border-top-left-radius:4px;background:var(--surface);max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 2px #0f2a300d;animation:msgIn .18s ease-out both}
 @keyframes msgIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-.user{margin-left:auto;border-color:#d3e7e0;border-radius:14px;border-top-right-radius:4px;background:var(--tint)}
+.user{margin-left:auto;border-color:#c9e7bd;border-radius:14px;border-top-right-radius:4px;background:var(--tint)}
 .typing{display:flex;gap:4px;width:max-content;padding:13px 15px}
-.typing i{width:7px;height:7px;border-radius:50%;background:#9fb3b0;animation:blink 1.2s infinite both}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+.typing i{width:7px;height:7px;border-radius:50%;background:#9fb4c8;animation:blink 1.2s infinite both}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 .quick{display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 12px}
-.quick button{padding:7px 12px;border:1px solid #cfe3da;border-radius:99px;background:var(--surface);color:var(--primary-2);font-size:13px}
+.quick button{padding:7px 12px;border:1px solid #c9e7bd;border-radius:99px;background:var(--surface);color:var(--primary-2);font-size:13px}
 .quick button:hover:not(:disabled){background:var(--tint)}
 .payment,.confirmed{min-width:0;overflow-wrap:anywhere;margin-bottom:10px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 1px 3px #0f2a300f}
 .payment{display:grid;gap:6px;justify-items:start}.payment b{font-size:15px}.payment p{margin:0}
@@ -42,12 +42,12 @@ button:hover:not(:disabled){background:#20b4a9}button:disabled{opacity:.55;curso
 .muted{color:var(--muted);font-size:12px}
 .foot{display:flex;padding:11px 12px;border-top:1px solid var(--border);gap:8px;background:var(--surface)}
 .foot input{min-width:0;flex:1;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--background);color:var(--text)}
-.foot input:focus{outline:0;border-color:var(--primary-2);background:#fff;box-shadow:0 0 0 3px #1f6b6229}
+.foot input:focus{outline:0;border-color:var(--primary-2);background:#fff;box-shadow:0 0 0 3px #1e6fd029}
 .count{margin-bottom:10px;padding:9px 12px;border:1px solid #f3d19c;border-radius:10px;background:var(--warning-bg);color:var(--warning);font-weight:700}
 @media(max-width:480px){.panel{inset:0;width:100vw;height:100dvh;border-radius:0}.panel.inline{inset:auto;width:100%;height:80vh;min-height:460px;border-radius:12px}.launcher{right:16px;bottom:16px}}
 @media(prefers-reduced-motion:reduce){.typing i,.msg{animation:none}}
 :host(.fill){height:100%}.panel.inline.fill{width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none}.fill .scroll{overscroll-behavior:contain}`;
-shadow.innerHTML=`<style>${colors}</style>${inline?'':`<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline?'inline open':''}${fill?' fill':''}"><header class="head"><i class="dot" aria-hidden="true"></i><div>ChatOST Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline?'':`<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
+shadow.innerHTML=`<style>${colors}</style>${inline?'':`<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline?'inline open':''}${fill?' fill':''}"><header class="head"><i class="dot" aria-hidden="true"></i><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline?'':`<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
 const q=(s:string)=>shadow.querySelector(s)! as HTMLElement;const panel=q('.panel'),scroll=q('.scroll'),input=q('.foot input') as HTMLInputElement,sendBtn=q('.foot button') as HTMLButtonElement;let conversation='',state='greeting',lastMessageId=0;
 try{conversation=localStorage.getItem('hostia_conversation')||'';}catch{}
 function save(){try{localStorage.setItem('hostia_conversation',conversation);}catch{}}

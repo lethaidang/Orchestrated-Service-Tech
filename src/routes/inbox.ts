@@ -3,12 +3,12 @@ import {integrateConversation} from '../channels/pipeline.js';
 import type {FastifyInstance} from 'fastify';
 import {query} from '../db.js';
 import {inboxEvents,broadcast} from '../channels/events.js';
-import {mockInbound,sendOutbound,sendStaffAttachment} from '../channels/pipeline.js';
+import {mockInbound,sendOutbound,learnFromStaff,sendStaffAttachment} from '../channels/pipeline.js';
 import {getSummary} from '../services/summary.js';
 import {getProfile,profilePayload,detectGuestLanguage,markIntegrated} from '../services/profile.js';
 import {MEDIA_TYPES,storeMedia} from '../services/media.js';
 import {translateToLanguage} from '../services/translation.js';
-import {takeSendSlot} from '../services/send-cooldown.js';export async function registerInboxRoutes(app:FastifyInstance,property:any){
+export async function registerInboxRoutes(app:FastifyInstance,property:any){
  const staffToken=process.env.STAFF_TOKEN||(process.env.NODE_ENV==='production'?'':'demo-staff');
  const guard=(req:any,reply:any)=>{if(!staffToken||!safeEqual(req.headers['x-staff-token'],staffToken)){reply.code(401).send({error:'Unauthorized'});return false;}return true;};
  app.get('/api/v1/inbox/conversations',async(req:any,reply)=>{
@@ -42,7 +42,9 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
  app.delete('/api/v1/inbox/quick-replies/:id',async(req:any,reply)=>{if(!guard(req,reply))return;const r=await query<any>('delete from public.quick_replies where id=$1 and property_id=$2 returning id',[Number(req.params.id)||0,property.id]);if(!r.rows[0])return reply.code(404).send({error:'Quick reply not found'});return {deleted:true};});
  app.post('/api/v1/inbox/conversations/:id/analyze',async(req:any,reply)=>{
   if(!guard(req,reply))return;const c=(await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});
-  const summary=await integrateConversation(c.id,property.id);await markIntegrated(c.id,property.id);const profile=await getProfile(c.id);return {summary,profile:profile?profilePayload(profile):null};
+  const summary=await integrateConversation(c.id,property.id);await markIntegrated(c.id,property.id);const profile=await getProfile(c.id);
+  // Tích hợp chỉ điền Thông tin khách + tóm tắt; lên món và shipper nhân viên làm tay, không liên quan AI.
+  return {summary,profile:profile?profilePayload(profile):null};
  });
  app.get('/api/v1/inbox/conversations/:id/summary',async(req:any,reply)=>{
   if(!guard(req,reply))return;const c=(await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});const summary=await getSummary(c.id);return summary||reply.code(404).send({error:'Summary not found'});
@@ -50,11 +52,10 @@ import {takeSendSlot} from '../services/send-cooldown.js';export async function 
  app.post('/api/v1/inbox/conversations/:id/messages',async(req:any,reply)=>{
   if(!guard(req,reply))return;const text=String(req.body?.text||'').trim();if(!text)return reply.code(400).send({error:'text is required'});
   const conversation=(await query<any>('select * from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!conversation)return reply.code(404).send({error:'Conversation not found'});
-  const remaining=takeSendSlot(`staff:${property.id}:${conversation.id}`);
-  if(remaining>0){reply.header('retry-after',Math.ceil(remaining/1000)).code(429);return {error:'Vui lòng chờ 4 giây trước khi gửi tin tiếp theo.',retry_after_ms:remaining};}
   let replyTo:number|null=null;if(req.body?.reply_to){const linked=(await query<any>('select id from public.messages where id=$1 and conversation_id=$2',[Number(req.body.reply_to),conversation.id])).rows[0];if(!linked)return reply.code(400).send({error:'reply_to message not found'});replyTo=linked.id;}
   // Nhân viên nhắn lúc nào cũng được. AI chỉ tạm dừng (xem STAFF_PAUSE_MINUTES); hội thoại đã chuyển nhân viên thì trả lại cho AI tự tiếp tục.
   await query("update public.conversations set mode='ai' where id=$1 and mode='human'",[conversation.id]);conversation.mode=conversation.mode==='human'?'ai':conversation.mode;
+  await learnFromStaff(conversation.id,text).catch(e=>console.error('learnFromStaff failed',e)); // nhân viên tự gõ trả lời câu AI chưa biết → AI học
   const sent=await sendOutbound(conversation,text,'staff',replyTo);return reply.code(sent.delivery_status==='failed'?502:201).send(sent);
  });
  app.post('/api/v1/inbox/conversations/:id/translate',async(req:any,reply)=>{if(!guard(req,reply))return;const c=(await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});const text=String(req.body?.text||'').trim(),language=String(req.body?.language||'');if(!text||!['en','ko','zh','ja'].includes(language))return reply.code(400).send({error:'Invalid translation request'});try{return {translation:await translateToLanguage(text,language)};}catch(e:any){return reply.code(502).send({error:e.message});}});

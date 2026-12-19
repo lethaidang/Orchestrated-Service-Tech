@@ -6,3 +6,5 @@
 !package.json
 !package-lock.json
 !tsconfig.json
+!docs/theme-claude/sky-garden/**/*.json
+!docs/theme-codex/codex-sky/**/*.json

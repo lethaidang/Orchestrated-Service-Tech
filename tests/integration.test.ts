@@ -6,7 +6,7 @@ import {mockAgent,guestQuestions} from '../src/services/agent.js';
 import {legalAgreement} from '../src/templates/legal.js';
 import {depositAmount,depositReference} from '../src/services/payments.js';
 
-describe('ChatOST guest profile and payments',()=>{
+describe('ChatOS guest profile and payments',()=>{
  it('extracts names, international and Vietnamese phones, countries and ID type',()=>{
   expect(extractProfile('Tên mình là Nguyễn An, số +1 415 555 2671, mình từ Mỹ dùng passport')).toMatchObject({full_name:'Nguyễn An',phone:'+14155552671',country:'US',id_type:'passport'});
   expect(normalizePhone('0912 345 678')).toBe('+84912345678');
@@ -29,5 +29,8 @@ describe('ChatOST guest profile and payments',()=>{
   for(let i=1;i<=7;i++)expect(html).toContain(`${i}.`);expect(html).not.toContain('{{');
  });
  it('uses the approved fixed-price response and does not negotiate',async()=>{const answer=await mockAgent('Cho mình xin giảm giá',{});expect(answer.content).toBe(guestQuestions.vi.fixed);expect(answer.action.type).toBe('NONE');});
+ it('xin giảm theo % / bớt tiền cũng là xin giảm giá — không gửi thực đơn',async()=>{
+  for(const ask of ['Giảm 20% được không quán','10% được không shop','Bớt cho mình 20k nha','bớt giá chút đi quán'])expect((await mockAgent(ask,{})).content,ask).toBe(guestQuestions.vi.fixed);
+ });
  it('does not render or create a guest agreement without owner legal template',async()=>{expect(await legalAgreement({},'token')).toBeNull();});
 });

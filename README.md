@@ -1,4 +1,4 @@
-# ChatOST (HostIA)
+# ChatOS (OSTAI)
 
 Hộp thư hợp nhất cho quán F&B: khách nhắn qua Messenger / Instagram / Zalo / widget web, AI trả lời, nhân viên tiếp quản khi cần.
 
@@ -22,7 +22,7 @@ Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thậ
 | `src/channels/` | Adapter từng kênh + `pipeline.ts` (nhận tin → AI → gửi trả) |
 | `src/services/` | Logic: AI agent, đơn hàng/đặt bàn, hồ sơ khách, dịch, tóm tắt… |
 | `supabase/migrations/` | Schema DB (PGlite khi dev, Postgres khi `DATABASE_URL`) |
-| `public/` | Giao diện inbox (`chatost.js/.css`), widget, cờ, logo |
+| `public/` | Giao diện inbox (`chatos.js/.css`), widget, cờ, logo |
 | `tests/` | Vitest |
 | `.data/` | Dữ liệu local (DB, ảnh) — không commit |
 

@@ -4,6 +4,7 @@ import {query} from '../db.js';
 import {broadcast} from '../channels/events.js';
 import {getProfile} from './profile.js';
 import {getMenu} from './fnb.js';
+import {shipRuleText} from './maps.js';
 
 export type SummaryDetail={label:string;value:string};
 export type ConversationSummary={conversation_id:string;headline:string;intent:string;details:SummaryDetail[];questions:string[];concerns:string[];next_action:string;sentiment:'positive'|'neutral'|'negative';source:string;updated_at:string};
@@ -20,7 +21,7 @@ export async function answerHint(question:string,ctx:SummaryContext={}):Promise<
  const dish=menu.find((m:any)=>{const n=fold(m.name);return q.includes(n)||n.split(/\s+/).filter((w:string)=>w.length>=3).every((w:string)=>q.includes(w));});
  if(dish)return `Trả lời: ${dish.name} giá ${money(dish.price)}.`;
  if(/(may|bao nhieu) gio|mo cua|dong cua|open/.test(q)&&p.open_time)return `Trả lời: quán mở cửa ${hhmm(p.open_time)}–${hhmm(p.close_time)} mỗi ngày.`;
- if(/phi ship|tien ship|phi giao|giao hang.*bao nhieu|ship.*bao nhieu/.test(q))return `Trả lời: phí giao hàng ${money(p.delivery_fee)}/đơn.`;
+ if(/phi ship|tien ship|phi giao|giao hang.*bao nhieu|ship.*bao nhieu/.test(q))return `Trả lời: ${shipRuleText()} (xin địa chỉ để tính chính xác).`;
  if(/dia chi|\bo dau\b|duong nao|address/.test(q)&&!/dau xe|do xe/.test(q)&&p.address)return `Trả lời: quán ở ${p.address}.`;
  if(/thuc don|menu|mon gi|co mon/.test(q)&&menu.length)return `Trả lời: gửi khách thực đơn (${menu.length} món), ví dụ ${menu.slice(0,3).map((m:any)=>`${m.name} ${money(m.price)}`).join(', ')}.`;
  return 'Hệ thống chưa có dữ liệu cho câu khách đang hỏi — kiểm tra với chủ quán rồi trả lời trực tiếp cho khách.';
