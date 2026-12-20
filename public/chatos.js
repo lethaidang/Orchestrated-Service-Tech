@@ -569,6 +569,8 @@
     finally { send.disabled = false; }
   }
   editCancel.addEventListener('click', endEdit);
+  // Đưa câu mẫu vào ô soạn tin để nhân viên sửa rồi tự gửi (trong panel, tên "input" là hàm khác nên phải gọi qua đây)
+  function composeText(text) { endEdit(); input.value = text; input.dispatchEvent(new Event('input')); input.focus(); }
   function bubble(m, guestContext = '') {
     const role = m.role === 'staff' || m.role === 'ai' ? m.role : 'guest';
     const b = el('div', 'co-msg ' + role + (m.delivery_status === 'failed' ? ' failed' : ''));
@@ -1050,8 +1052,8 @@
         const use = el('button', 'co-quick-item'); use.type = 'button'; use.title = 'Chèn vào ô nhắn';
         use.append(el('strong', null, q.title), el('span', null, q.text));
         use.addEventListener('click', () => {
-          input.value = q.text; input.dispatchEvent(new Event('input')); input.focus();
           closeQuick(); root.classList.remove('info-open'); // điện thoại: đóng ngăn kéo để thấy ô nhắn
+          composeText(q.text);
         });
         const del = el('button', 'co-quick-del', '🗑'); del.type = 'button'; del.title = 'Xoá câu mẫu'; del.setAttribute('aria-label', 'Xoá câu mẫu ' + q.title);
         del.addEventListener('click', async () => {

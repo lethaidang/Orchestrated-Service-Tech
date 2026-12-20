@@ -4,6 +4,15 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ---
 
+## 21/12/2026
+
+### Sửa câu trả lời mẫu
+- Bấm câu mẫu giờ đưa nội dung vào ô soạn tin, con trỏ nằm sẵn để sửa rồi tự gửi. Trước đó bấm không có gì xảy ra vì panel có hàm trùng tên với ô soạn tin.
+- Đã thử trên Chrome cỡ máy tính và điện thoại; 85/85 test qua.
+- File: `public/chatos.js`.
+
+---
+
 ## 20/12/2026
 
 ### Tóm tắt hôm nay
