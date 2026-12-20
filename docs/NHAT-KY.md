@@ -20,6 +20,19 @@ Tất cả nằm trên nhánh `chatos-cap-nhat-12-2026`, đã đẩy lên GitHub
 
 Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Việc còn mở: `docs/VIEC-CAN-LAM.md`.
 
+### Voice, đính tệp và nút Tích hợp màu cam
+- Icon nét mảnh mới cho đính tệp và voice. Khi ghi âm có thanh riêng: huỷ, đồng hồ, sóng âm theo micro thật, gửi. Tin thoại có trình phát mới, tua được.
+- Sửa lỗi: tệp chọn cho khách này không còn gửi nhầm sang khách khác (mỗi hội thoại một khay); Enter hai lần không gửi trùng; gửi voice lỗi thì giữ bản ghi để gửi lại; micro không bị bật mãi khi bấm hai lần; tin mới tới không ngắt tin thoại đang nghe.
+- Nút **✦ Tích hợp** và tab ChatOS trên điện thoại chuyển sang màu cam.
+- Kiểm tra: 85/85 test, 31 tình huống trên Chrome với micro giả. Chưa thử micro thật, Safari/iPhone, Messenger/Zalo thật. Khung chat của khách trên web vẫn dùng trình phát cũ.
+- File: `public/chatos.js`, `public/chatos.css`. Nhánh `voice-dinh-tep-dat-ban`.
+
+### Làm lại phần Đặt bàn
+- Tab Đặt bàn: form màu cam vàng; giữ bàn xong hiện **phiếu "Đặt bàn thành công"** kiểu vé. Khách chat web cũng thấy phiếu khi AI giữ bàn; nhân viên tự giữ bàn thì không tự nhắn cho khách.
+- Đầu khung chat không còn dòng đặt bàn; nhãn giờ đặt trong danh sách chat vẫn giữ.
+- Nút **Khách đã đến** / **Khách huỷ** (có hỏi lại) ghi chú vào đoạn chat, chỉ nhân viên thấy: xanh khi đến, đỏ khi huỷ.
+- File: `public/chatos.js`, `public/chatos.css`, `src/widget.ts`, `public/widget.js`, `src/services/fnb.ts`, `tests/fnb.test.ts`. Nhánh `voice-dinh-tep-dat-ban`.
+
 ### Khách gửi tin liên tục, bỏ giới hạn 4 giây
 - Bỏ giới hạn 4 giây ở cả máy chủ (xoá `src/services/send-cooldown.ts`) và khung chat khách. Nút gửi không bị khoá lúc chờ AI; tin hiện ngay, rồi gửi lần lượt theo đúng thứ tự. Một tin lỗi mạng không làm kẹt tin sau.
 - Sửa thêm: tin nhân viên gửi sát lúc AI trả lời có thể không hiện bên khách (đã tái hiện được, giờ hiện đủ). Dấu "đang trả lời…" luôn nằm cuối đoạn chat.

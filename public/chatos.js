@@ -34,6 +34,22 @@
   function readSession(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
   function writeSession(k, v) { try { sessionStorage.setItem(k, v); } catch { /* private mode */ } }
   function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  // Icon nét mảnh cùng một bộ, ăn theo màu chữ của nút
+  const ICONS = {
+    clip: 'M20.5 11.6l-8.3 8.3a5.4 5.4 0 0 1-7.7-7.7l8.7-8.7a3.6 3.6 0 0 1 5.1 5.1l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.5l7.9-7.9',
+    mic: 'M12 3a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6',
+    trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 11v5M13.7 11v5',
+    send: 'M12 19V5M6 11l6-6 6 6',
+    play: 'M8.5 5.5v13l10-6.5z',
+    pause: 'M9 6v12M15 6v12',
+  };
+  function icon(name) {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', 'co-icon ' + name); svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', ICONS[name]); svg.append(path); return svg;
+  }
+  function iconBtn(cls, name, label) { const b = el('button', cls); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.append(icon(name)); return b; }
+  function clock(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function initials(name) { return String(name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?'; }
   function colorFor(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVATAR_COLORS[h % AVATAR_COLORS.length]; }
   // Tên hiển thị ở danh sách + tiêu đề chat = tên khách trên kênh (Messenger / Instagram / Zalo / Web).
@@ -160,61 +176,109 @@
   const editCancel = el('button', null, 'Huỷ'); editCancel.type = 'button'; editBar.append(el('span', null, '✏️ Đang sửa tin nhắn'), editCancel);
   // Suggested-reply chips (deals / promotions) removed at the owner's request; not needed yet.
   const smart = el('div'); // detached placeholder so loadSuggestions keeps working for lead score + insights
-  // 📎 attach images / files — sent as original files (no recompression) so photos stay HD
-  const attachBtn = el('button', 'co-attach', '📎'); attachBtn.type = 'button';
-  attachBtn.title = 'Thêm ảnh hoặc tệp (gửi nguyên chất lượng HD)'; attachBtn.setAttribute('aria-label', 'Thêm ảnh hoặc tệp');
+  // Đính ảnh / tệp — sent as original files (no recompression) so photos stay HD
+  const attachBtn = iconBtn('co-attach', 'clip', 'Thêm ảnh hoặc tệp (gửi nguyên chất lượng HD)');
   const fileInput = el('input'); fileInput.type = 'file'; fileInput.multiple = true; fileInput.hidden = true;
   fileInput.accept = 'image/jpeg,image/png,image/webp,image/gif,application/pdf,.docx,.xlsx';
   const tray = el('div', 'co-tray'); tray.hidden = true; tray.setAttribute('aria-label', 'Tệp sẽ gửi');
-  const pending = []; // { file, url }
-  // 🎤 Tin nhắn thoại: bấm để ghi âm, bấm lại để gửi file âm thanh cho khách (Esc / đổi hội thoại = huỷ). Bấm ▶ trong khung chat để nghe.
-  const micBtn = el('button', 'co-mic', '🎤'); micBtn.type = 'button'; micBtn.hidden = !(window.MediaRecorder && navigator.mediaDevices);
-  micBtn.title = 'Ghi âm tin nhắn thoại — bấm lại để gửi'; micBtn.setAttribute('aria-label', 'Ghi âm tin nhắn thoại'); micBtn.setAttribute('aria-pressed', 'false');
-  let rec = null; // { recorder, stream, chunks, convId, timer, started, cancelled }
-  function stopMic(cancel = true) { if (!rec) return; rec.cancelled = cancel; if (rec.recorder.state !== 'inactive') rec.recorder.stop(); }
-  function micIdle() { micBtn.classList.remove('on'); micBtn.textContent = '🎤'; micBtn.setAttribute('aria-pressed', 'false'); input.placeholder = 'Nhập tin nhắn trả lời khách…'; input.readOnly = false; }
-  async function sendVoice(blob, convId, seconds) {
-    const type = (blob.type || 'audio/webm').split(';')[0], ext = type === 'audio/mp4' ? 'm4a' : type.split('/')[1];
-    micBtn.disabled = true;
+  const trays = new Map(); // mỗi hội thoại một khay tệp chờ gửi [{ file, url, caption }] — không gửi nhầm khách
+  const uploading = new Set(); // hội thoại đang gửi tệp
+  function pendingOf(id) { if (!trays.has(id)) trays.set(id, []); return trays.get(id); }
+  // Báo ngắn rồi tự ẩn (không đè lên thông báo khác tới sau)
+  function say(text) { status.hidden = false; status.textContent = text; setTimeout(() => { if (status.textContent === text) status.hidden = true; }, 8000); }
+  // Tin nhắn thoại: bấm micro → thanh ghi âm (huỷ · sóng âm · đồng hồ · gửi). Esc / đổi hội thoại = huỷ.
+  const micBtn = iconBtn('co-mic', 'mic', 'Ghi âm tin nhắn thoại'); micBtn.hidden = !(window.MediaRecorder && navigator.mediaDevices);
+  const recBar = el('div', 'co-rec'); recBar.hidden = true; recBar.setAttribute('role', 'group'); recBar.setAttribute('aria-label', 'Đang ghi âm');
+  const recCancel = iconBtn('co-rec-cancel', 'trash', 'Huỷ ghi âm (Esc)'), recSend = iconBtn('co-send', 'send', 'Gửi tin nhắn thoại');
+  const recWave = el('canvas', 'co-rec-wave'); recWave.setAttribute('aria-hidden', 'true');
+  const recTime = el('span', 'co-rec-time', '0:00');
+  recBar.append(recCancel, el('i', 'co-rec-dot'), recTime, recWave, recSend);
+  const voiceRow = el('div', 'co-voice-out'); voiceRow.hidden = true; voiceRow.setAttribute('role', 'status');
+  const voiceOut = new Map(); // hội thoại → bản ghi đang gửi / chưa gửi được { blob, seconds, sending, error }
+  let rec = null; // lần ghi hiện tại; gán ngay khi bấm, trước cả lúc trình duyệt hỏi quyền
+  function drawVoice() {
+    form.classList.toggle('recording', !!rec); recBar.hidden = !rec;
+    const v = voiceOut.get(state.selected); voiceRow.hidden = !v; micBtn.disabled = !!v; voiceRow.replaceChildren();
+    if (!v) return;
+    voiceRow.classList.toggle('bad', !v.sending);
+    voiceRow.append(icon('mic'), el('span', null, v.sending ? 'Đang gửi tin thoại ' + clock(v.seconds) + '…' : 'Tin thoại ' + clock(v.seconds) + ' chưa gửi: ' + v.error));
+    if (v.sending) return;
+    const id = state.selected, again = el('button', 'again', 'Gửi'), drop = el('button', null, 'Bỏ'); again.type = drop.type = 'button';
+    again.addEventListener('click', () => sendVoice(id)); drop.addEventListener('click', () => { voiceOut.delete(id); drawVoice(); });
+    voiceRow.append(again, drop);
+  }
+  function drawWave(r) {
+    const w = recWave.clientWidth, h = recWave.clientHeight, dpr = window.devicePixelRatio || 1; if (!w) return;
+    recWave.width = w * dpr; recWave.height = h * dpr;
+    const g = recWave.getContext('2d'); g.scale(dpr, dpr); g.fillStyle = getComputedStyle(recWave).color;
+    const bars = r.levels.slice(-Math.floor(w / 5));
+    bars.forEach((v, i) => { const bh = Math.max(3, v * h), x = w - (bars.length - i) * 5; g.beginPath(); g.roundRect(x, (h - bh) / 2, 3, bh, 1.5); g.fill(); });
+  }
+  // Mọi đường thoát đều qua đây: tắt micro, đồng hồ, bộ đo âm lượng
+  function endRec(r) {
+    clearInterval(r.timer); if (r.stream) r.stream.getTracks().forEach((t) => t.stop()); if (r.audio) r.audio.close().catch(() => {});
+    if (rec === r) { rec = null; drawVoice(); }
+  }
+  function stopMic(cancel = true) {
+    const r = rec; if (!r || r.ended) return;
+    r.cancelled = cancel || !r.recorder; r.ended = Date.now();
+    if (r.recorder && r.recorder.state !== 'inactive') r.recorder.stop();
+    if (r.cancelled) endRec(r);
+  }
+  async function sendVoice(convId) {
+    const v = voiceOut.get(convId); if (!v || v.sending) return;
+    v.sending = true; drawVoice();
+    const type = (v.blob.type || 'audio/webm').split(';')[0], ext = type === 'audio/mp4' ? 'm4a' : type.split('/')[1];
     try {
-      const q = new URLSearchParams({ filename: 'tin-nhan-thoai-' + seconds + 's.' + ext });
-      const res = await fetch('/api/v1/inbox/conversations/' + encodeURIComponent(convId) + '/attachments?' + q, { method: 'POST', headers: { 'content-type': type, 'x-staff-token': state.token }, body: blob });
-      if (res.status === 401) { showLogin(); return; }
+      const q = new URLSearchParams({ filename: 'tin-nhan-thoai-' + v.seconds + 's.' + ext });
+      const res = await fetch('/api/v1/inbox/conversations/' + encodeURIComponent(convId) + '/attachments?' + q, { method: 'POST', headers: { 'content-type': type, 'x-staff-token': state.token }, body: v.blob });
+      if (res.status === 401) { showLogin(); throw new Error('cần đăng nhập lại'); }
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || res.statusText);
+      if (!res.ok) throw new Error(body.error || res.statusText || 'máy chủ báo lỗi');
+      voiceOut.delete(convId);
       if (body && body.id) upsertMessage(body);
-      const c = current(); if (c && c.id === convId && c.mode === 'human') { c.mode = 'ai'; renderHead(); renderList(); }
-    } catch (e) { status.hidden = false; status.textContent = 'Gửi tin nhắn thoại không thành công: ' + e.message; }
-    finally { micBtn.disabled = false; }
+      const c = state.rows.find((x) => x.id === convId); if (c && c.mode === 'human') { c.mode = 'ai'; renderHead(); renderList(); }
+    } catch (e) {
+      v.error = e instanceof TypeError ? 'mất kết nối' : e.message;
+      if (state.selected !== convId) say('Có tin nhắn thoại chưa gửi được, mở lại hội thoại đó để gửi.');
+    } finally { v.sending = false; drawVoice(); }
   }
   micBtn.addEventListener('click', async () => {
-    if (rec) { stopMic(false); return; }
-    const c = current(); if (!c) return;
-    let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { status.hidden = false; status.textContent = e.name === 'NotAllowedError' ? 'Trình duyệt chưa cho phép dùng micro — bấm biểu tượng 🔒 trên thanh địa chỉ để cho phép.' : 'Không mở được micro: ' + e.message; return; }
-    const mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
-    const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    const r = rec = { recorder, stream, chunks: [], convId: c.id, started: Date.now(), cancelled: false, timer: 0 };
-    recorder.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
-    recorder.onstop = () => {
-      clearInterval(r.timer); r.stream.getTracks().forEach((t) => t.stop()); rec = null; micIdle();
-      const seconds = Math.round((Date.now() - r.started) / 1000);
-      if (!r.cancelled && seconds >= 1 && r.chunks.length) sendVoice(new Blob(r.chunks, { type: recorder.mimeType || mime || 'audio/webm' }), r.convId, seconds);
-    };
-    try { recorder.start(); }
-    catch (e) { r.cancelled = true; stream.getTracks().forEach((t) => t.stop()); rec = null; micIdle(); status.hidden = false; status.textContent = 'Không ghi âm được: ' + e.message; return; }
-    micBtn.classList.add('on'); micBtn.textContent = '■'; micBtn.setAttribute('aria-pressed', 'true'); input.readOnly = true;
-    const tick = () => {
-      const s = Math.round((Date.now() - r.started) / 1000);
-      input.placeholder = '🔴 Đang ghi âm ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' — bấm ■ để gửi, Esc để huỷ';
-      if (s >= 300) stopMic(false); // tối đa 5 phút
-    };
-    tick(); r.timer = setInterval(tick, 500);
+    const c = current(); if (!c || rec || voiceOut.has(c.id)) return;
+    const r = rec = { convId: c.id, chunks: [], levels: [], started: 0 };
+    pauseVoice(); recTime.textContent = '0:00'; recSend.disabled = true; drawVoice(); recCancel.focus(); drawWave(r);
+    try { r.stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { if (rec === r) { endRec(r); say(e.name === 'NotAllowedError' ? 'Trình duyệt chưa cho phép dùng micro — bấm biểu tượng bên trái thanh địa chỉ để cho phép.' : e.name === 'NotFoundError' ? 'Không tìm thấy micro trên máy này.' : 'Không mở được micro: ' + e.message); } return; }
+    if (rec !== r) { endRec(r); return; } // đã huỷ hoặc đổi hội thoại trong lúc chờ cấp quyền
+    try {
+      const mime = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      r.recorder = new MediaRecorder(r.stream, mime ? { mimeType: mime } : undefined);
+      r.recorder.ondataavailable = (e) => { if (e.data.size) r.chunks.push(e.data); };
+      r.recorder.onstop = () => {
+        const ms = (r.ended || Date.now()) - r.started, lost = !r.ended; // dừng mà không ai bấm = micro bị rút / thu quyền
+        endRec(r); if (r.cancelled) return;
+        if (ms < 1000 || !r.chunks.length) { say(lost ? 'Micro bị ngắt, chưa ghi được gì.' : 'Bản ghi ngắn hơn 1 giây nên chưa gửi.'); return; }
+        voiceOut.set(r.convId, { blob: new Blob(r.chunks, { type: r.recorder.mimeType || mime || 'audio/webm' }), seconds: Math.round(ms / 1000), sending: false, error: 'micro bị ngắt giữa chừng' });
+        if (lost) drawVoice(); else sendVoice(r.convId);
+      };
+      r.recorder.start(); r.started = Date.now();
+    } catch (e) { r.cancelled = true; endRec(r); say('Không ghi âm được: ' + e.message); return; }
+    let meter = null, buf = null;
+    try { r.audio = new AudioContext(); meter = r.audio.createAnalyser(); meter.fftSize = 1024; buf = new Float32Array(1024); r.audio.createMediaStreamSource(r.stream).connect(meter); } catch { meter = null; /* không đo được âm lượng thì vẫn ghi bình thường */ }
+    recSend.disabled = false; recSend.focus();
+    r.timer = setInterval(() => {
+      let sum = 0; if (meter) { meter.getFloatTimeDomainData(buf); for (const x of buf) sum += x * x; }
+      r.levels.push(Math.min(1, Math.sqrt(sum / 1024) * 5)); if (r.levels.length > 400) r.levels.shift();
+      const ms = Date.now() - r.started; recTime.textContent = clock(ms / 1000); drawWave(r);
+      if (ms >= 300000) stopMic(false); // tối đa 5 phút
+    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 80);
   });
+  recCancel.addEventListener('click', () => { stopMic(); input.focus(); });
+  recSend.addEventListener('click', () => { stopMic(false); input.focus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && rec) { e.preventDefault(); e.stopPropagation(); stopMic(); input.focus(); } }, true);
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && editing) { e.preventDefault(); e.stopPropagation(); endEdit(); return; } if (e.key === 'Escape' && rec) { e.preventDefault(); e.stopPropagation(); stopMic(true); } });
-  form.append(editBar, attachBtn, micBtn, fileInput, input, translateBtn, send, translationPreview);
+    if (e.key === 'Escape' && editing) { e.preventDefault(); e.stopPropagation(); endEdit(); return; } });
+  form.append(editBar, voiceRow, recBar, attachBtn, micBtn, fileInput, input, translateBtn, send, translationPreview);
   conv.append(head, res, msgs, down, tray, form);
   main.append(status, booking, conv);
   const info = buildInfoPanel();
@@ -340,9 +404,10 @@
   // ---------- conversation ----------
   function current() { return state.rows.find((c) => c.id === state.selected); }
   async function select(id) {
-    stopMic(); // không để chữ đang đọc rơi sang hội thoại khác
+    stopMic(); // không để bản ghi rơi sang hội thoại khác
+    if (id !== state.selected) resetVoices();
     translationPreview.hidden = true; endEdit();
-    state.selected = id;
+    state.selected = id; drawVoice(); drawTray();
     root.classList.add('open');
     renderList();
     info.show(id);
@@ -369,10 +434,9 @@
     headName.textContent = displayName(c);
     const languageLabel = ({vi:'Tiếng Việt',en:'English',ko:'한국어',zh:'中文',ja:'日本語'})[c.guest_language] || 'Tiếng Việt';
     translateBtn.hidden = c.guest_language === 'vi'; translateBtn.textContent = 'Dịch sang ' + languageLabel;
-    // dòng tóm tắt dưới tên khách: đơn món + đặt bàn mới nhất
+    // dòng tóm tắt dưới tên khách: đơn món (đặt bàn chỉ xem ở tab Đặt bàn)
     const parts = [];
     if (c.order_code) parts.push((c.order_fulfillment === 'delivery' ? '🛵 ' : '🥡 ') + c.order_code + ' · ' + orderLabel(c.order_status) + ' · ' + Number(c.order_total || 0).toLocaleString('vi-VN') + ' ₫');
-    if (c.booking_code && c.booking_status !== 'cancelled') parts.push('🍽️ ' + c.booking_code + ' · ' + bookingTime(c.booking_at) + ' · ' + c.booking_party + ' người');
     if (c.needs_staff_at) parts.unshift('🔔 ' + (c.needs_staff_reason || 'Cần nhân viên xử lý'));
     res.hidden = !parts.length; res.textContent = parts.join('   '); res.classList.toggle('needs-staff', !!c.needs_staff_at);
   }
@@ -420,6 +484,7 @@
     const items = state.messages.get(state.selected) || [];
     const nearBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
     const openMenu = msgs.querySelector('.co-msg-menu[open]')?.dataset.id;
+    const voiceFocus = document.activeElement?.closest?.('.co-voice') && document.activeElement;
     msgs.textContent = '';
     if (!items.length) { msgs.append(el('div', 'co-placeholder', 'Chưa có tin nhắn.')); return; }
     if (state.hasOlder.get(state.selected)) msgs.append(el('div', 'co-older', state.loadingOlder ? 'Đang tải tin cũ hơn…' : '↑ Kéo lên để xem tin cũ hơn'));
@@ -430,12 +495,14 @@
       const d = new Date(m.created_at);
       if (m.delivery_status === 'draft') continue; // nháp cũ (chế độ Duyệt đã bỏ) không hiện
       if (!lastDay || !sameDay(lastDay, d)) { msgs.append(el('div', 'co-day', fmtDay(d))); lastDay = d; }
-      if (m.role === 'note') { const n = el('div', 'co-note', m.content || ''); n.append(el('small', null, '🔒 Chỉ nhân viên thấy · ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))); msgs.append(n); continue; }
+      if (m.role === 'note') { const n = el('div', 'co-note' + (/^✅/.test(m.content) ? ' ok' : /^❌/.test(m.content) ? ' bad' : ''), m.content || ''); n.append(el('small', null, '🔒 Chỉ nhân viên thấy · ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))); msgs.append(n); continue; }
       msgs.append(bubble(m, lastGuestText));
       if (m.role === 'guest') lastGuestText = m.content || '';
     }
     if (openMenu) { const d = msgs.querySelector('.co-msg-menu[data-id="' + CSS.escape(openMenu) + '"]'); if (d) d.open = true; } // tin mới tới không làm đóng menu đang mở
     if (stick || nearBottom) { msgs.scrollTop = msgs.scrollHeight; state.unseenBelow = 0; }
+    if (voiceFocus && voiceFocus.isConnected) voiceFocus.focus({ preventScroll: true });
+    if (playing && !playing.node.isConnected) pauseVoice(); // tin đang nghe vừa bị xoá / thu hồi
     updateDown();
   }
   // ---------- menu ⋯ của từng tin ----------
@@ -556,16 +623,72 @@
     return '';
   }
   function fmtSize(n) { n = Number(n) || 0; return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n ? n + ' B' : ''; }
+  // Trình phát tin thoại. Giữ lại theo từng tin để tin mới tới (vẽ lại khung chat) không làm ngắt tin đang nghe.
+  const voices = new Map(); let playing = null;
+  const BARS = 32;
+  function pauseVoice() { if (playing) playing.audio.pause(); }
+  function resetVoices() { pauseVoice(); playing = null; for (const v of voices.values()) v.free(); voices.clear(); }
+  const voiceSeen = new IntersectionObserver((list) => { for (const x of list) if (x.isIntersecting) { voiceSeen.unobserve(x.target); for (const v of voices.values()) if (v.node === x.target) v.load().catch(() => {}); } });
+  function voicePlayer(key, url, name) {
+    if (voices.has(key)) return voices.get(key).node;
+    const node = el('div', 'co-voice'), play = iconBtn('co-voice-btn', 'play', 'Nghe tin nhắn thoại');
+    const track = el('div', 'co-voice-track'), seek = el('input'), time = el('span', 'co-voice-time');
+    seek.type = 'range'; seek.min = 0; seek.max = 1000; seek.value = 0; seek.step = 1; seek.setAttribute('aria-label', 'Tua tin nhắn thoại');
+    const bars = Array.from({ length: BARS }, () => el('i')); track.append(...bars, seek); node.append(play, track, time);
+    const audio = new Audio();
+    let total = Number((/-(\d+)s\.\w+$/.exec(name || '') || [])[1]) || 0, blobUrl = '', loading = null, freed = false;
+    const draw = () => {
+      const at = audio.currentTime || 0, p = total ? Math.min(1, at / total) : 0;
+      seek.value = Math.round(p * 1000); seek.setAttribute('aria-valuetext', clock(at) + ' trên ' + clock(total));
+      bars.forEach((b, i) => b.classList.toggle('on', p > 0 && i < p * BARS));
+      time.textContent = at > 0 ? clock(at) + ' / ' + clock(total) : total ? clock(total) : '–:––';
+    };
+    const setPlay = (on) => { node.classList.toggle('on', on); play.replaceChildren(icon(on ? 'pause' : 'play')); const l = on ? 'Tạm dừng' : 'Nghe tin nhắn thoại'; play.title = l; play.setAttribute('aria-label', l); };
+    // Tải cả tệp về (máy chủ không trả từng đoạn) → tua được ngay, và lấy sóng âm + độ dài từ chính âm thanh
+    const load = () => loading ||= (async () => {
+      const res = await fetch(url); if (!res.ok) throw new Error('không tải được tệp');
+      const blob = await res.blob(); if (freed) throw new Error('đã đóng');
+      blobUrl = URL.createObjectURL(blob);
+      await new Promise((ok, fail) => {
+        audio.addEventListener('error', () => fail(new Error('trình duyệt không đọc được tệp này')), { once: true });
+        audio.addEventListener('loadedmetadata', () => {
+          if (Number.isFinite(audio.duration)) { ok(); return; }
+          // Tệp ghi từ Chrome không ghi độ dài: nhảy tới cuối để trình duyệt tự tính, rồi về đầu
+          const fixed = () => { if (!Number.isFinite(audio.duration)) return; audio.removeEventListener('durationchange', fixed); audio.currentTime = 0; audio.addEventListener('seeked', ok, { once: true }); };
+          audio.addEventListener('durationchange', fixed); audio.currentTime = 1e7;
+        }, { once: true });
+        audio.src = blobUrl;
+      });
+      if (Number.isFinite(audio.duration) && audio.duration > 0) total = audio.duration;
+      draw();
+      try {
+        const pcm = (await new OfflineAudioContext(1, 1, 8000).decodeAudioData(await blob.arrayBuffer())).getChannelData(0), step = Math.floor(pcm.length / BARS);
+        const peaks = bars.map((_, i) => { let s = 0; for (let k = i * step; k < (i + 1) * step; k++) s += pcm[k] * pcm[k]; return Math.sqrt(s / (step || 1)); }), top = Math.max(...peaks);
+        if (top > 0) bars.forEach((b, i) => { b.style.height = Math.max(12, peaks[i] / top * 100) + '%'; });
+      } catch { /* không giải mã được thì giữ thanh tiến độ phẳng */ }
+    })().catch((e) => { loading = null; throw e; });
+    const v = { node, audio, load, free() { freed = true; voiceSeen.unobserve(node); audio.removeAttribute('src'); if (blobUrl) URL.revokeObjectURL(blobUrl); } };
+    play.addEventListener('click', async () => {
+      if (!audio.paused) { audio.pause(); return; }
+      if (rec) return;
+      play.disabled = true;
+      try { await load(); if (freed || rec) return; if (playing !== v) pauseVoice(); playing = v; await audio.play(); }
+      catch (e) { if (!freed && e.name !== 'AbortError') say('Không nghe được tin thoại: ' + e.message); }
+      finally { play.disabled = false; }
+    });
+    seek.addEventListener('input', async () => { const p = seek.value / 1000; try { await load(); audio.currentTime = p * total; draw(); } catch (e) { say('Không nghe được tin thoại: ' + e.message); } });
+    audio.addEventListener('play', () => setPlay(true)); audio.addEventListener('pause', () => setPlay(false));
+    audio.addEventListener('ended', () => { setPlay(false); audio.currentTime = 0; draw(); });
+    audio.addEventListener('timeupdate', () => { if (!audio.paused) draw(); });
+    draw(); voices.set(key, v); voiceSeen.observe(node); return node;
+  }
   function renderAttachments(target, m) {
     const list = Array.isArray(m.attachments) ? m.attachments : [];
     for (const a of list) {
       if (!a) continue;
       const img = safeUrl(a.type === 'payment' ? (a.image_url || a.qr_data_url) : (a.url || a.image_url));
       if ((a.type === 'audio' || /^audio\//.test(a.mime || '')) && safeUrl(a.url)) {
-        const audio = el('audio', 'co-att-audio'); audio.controls = true; audio.preload = 'metadata'; audio.src = safeUrl(a.url);
-        // file ghi âm của Chrome không có độ dài → ghi số giây (lấy từ tên tệp) bên cạnh
-        const secs = /-(\d+)s\.\w+$/.exec(a.name || '');
-        target.append(el('div', 'co-att-voice', '🎤 Tin nhắn thoại' + (secs ? ' · ' + Math.floor(secs[1] / 60) + ':' + String(secs[1] % 60).padStart(2, '0') : '')), audio);
+        target.append(voicePlayer(m.id + ' ' + a.url, safeUrl(a.url), a.name));
       } else if ((a.type === 'image' || a.type === 'payment' || /^image\//.test(a.mime || '')) && img) {
         const link = el('a', 'co-att-img'); link.href = img; link.target = '_blank'; link.rel = 'noopener';
         const pic = el('img'); pic.src = img; pic.alt = a.name || (a.type === 'payment' ? 'Mã QR đặt cọc' : 'Ảnh'); pic.loading = 'lazy';
@@ -773,14 +896,15 @@
     if (root.classList.contains('open')) root.classList.remove('open');
   });
   form.addEventListener('submit', (e) => {
-    e.preventDefault(); if (rec) { stopMic(false); return; } if (editing) { saveEdit(); return; } const t = input.value; input.value = ''; input.style.height = ''; translationPreview.hidden = true;
-    if (pending.length) sendFiles(t); else sendText(t);
+    e.preventDefault(); if (rec) return; if (editing) { saveEdit(); return; } if (uploading.has(state.selected)) return; const t = input.value; input.value = ''; input.style.height = ''; translationPreview.hidden = true;
+    if (pendingOf(state.selected).length) sendFiles(t); else sendText(t);
   });
 
   // ---------- attachments (staff -> guest) ----------
   const MAX_FILE = 20 * 1024 * 1024;
   const ALLOWED = /^(image\/(jpeg|png|webp|gif)|application\/pdf|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))$/;
   function addFiles(files) {
+    const c = current(); if (!c) return; const pending = pendingOf(c.id);
     for (const f of files) {
       if (!ALLOWED.test(f.type)) { status.hidden = false; status.textContent = 'Không hỗ trợ tệp “' + f.name + '”. Chỉ nhận ảnh JPG/PNG/WEBP/GIF, PDF, Word, Excel.'; continue; }
       if (f.size > MAX_FILE) { status.hidden = false; status.textContent = '“' + f.name + '” quá lớn (tối đa 20 MB).'; continue; }
@@ -789,39 +913,40 @@
     drawTray();
   }
   function drawTray() {
-    tray.replaceChildren(); tray.hidden = !pending.length;
-    pending.forEach((p, i) => {
+    const id = state.selected, pending = pendingOf(id), busy = uploading.has(id);
+    tray.replaceChildren(); tray.hidden = !pending.length; tray.classList.toggle('busy', busy); send.disabled = attachBtn.disabled = busy;
+    pending.forEach((p) => {
       const item = el('div', 'co-tray-item');
       if (p.url) { const im = el('img'); im.src = p.url; im.alt = p.file.name; item.append(im); }
       else item.append(el('span', 'co-att-ico', '📄'));
       item.append(el('span', 'co-tray-name', p.file.name), el('small', null, fmtSize(p.file.size)));
-      const x = el('button', 'co-tray-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Bỏ ' + p.file.name);
-      x.addEventListener('click', () => { if (p.url) URL.revokeObjectURL(p.url); pending.splice(i, 1); drawTray(); });
+      const x = el('button', 'co-tray-x', '✕'); x.type = 'button'; x.hidden = busy; x.setAttribute('aria-label', 'Bỏ ' + p.file.name);
+      x.addEventListener('click', () => { dropFile(id, p); drawTray(); });
       item.append(x); tray.append(item);
     });
   }
-  function clearTray() { for (const p of pending) if (p.url) URL.revokeObjectURL(p.url); pending.length = 0; drawTray(); }
+  function dropFile(id, p) { if (p.url) URL.revokeObjectURL(p.url); trays.set(id, pendingOf(id).filter((x) => x !== p)); }
   async function sendFiles(caption) {
     const c = current(); if (!c) return;
-    send.disabled = true; attachBtn.disabled = true;
-    const items = pending.slice(); let i = 0;
+    const items = pendingOf(c.id).slice(); let sent = 0;
+    const text = caption.trim() || items[0].caption || '';
+    uploading.add(c.id); drawTray();
     try {
       for (const p of items) {
-        const q = new URLSearchParams({ filename: p.file.name }); if (i === 0 && caption.trim()) q.set('caption', caption.trim());
+        const q = new URLSearchParams({ filename: p.file.name }); if (sent === 0 && text) q.set('caption', text);
         const res = await fetch('/api/v1/inbox/conversations/' + encodeURIComponent(c.id) + '/attachments?' + q, { method: 'POST', headers: { 'content-type': p.file.type, 'x-staff-token': state.token }, body: p.file });
-        if (res.status === 401) { showLogin(); return; }
+        if (res.status === 401) { showLogin(); throw new Error('cần đăng nhập lại'); }
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(res.status === 404 ? 'máy chủ chưa hỗ trợ gửi tệp' : body.error || res.statusText);
+        sent += 1; dropFile(c.id, p); drawTray();
         if (body && body.id) upsertMessage(body);
-        i += 1;
       }
       if (c.mode === 'human') { c.mode = 'ai'; renderHead(); renderList(); }
-      clearTray();
     } catch (e) {
-      pending.splice(0, i); drawTray();
-      if (caption.trim() && i === 0) input.value = caption; // keep the caption for retry
+      // giữ lời nhắn kèm để gửi lại: trả về ô nhập nếu còn ở hội thoại này, không thì giữ theo tệp
+      if (text && sent === 0) { if (state.selected === c.id && !input.value) { input.value = text; items[0].caption = ''; } else items[0].caption = text; }
       status.hidden = false; status.textContent = 'Gửi tệp không thành công: ' + e.message;
-    } finally { send.disabled = false; attachBtn.disabled = false; }
+    } finally { uploading.delete(c.id); drawTray(); }
   }
   attachBtn.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => { addFiles([...fileInput.files]); fileInput.value = ''; });
@@ -1498,15 +1623,19 @@
       bookChip.textContent = b ? BOOK_ST[b.status] || b.status : 'Chưa đặt';
       bookChip.className = 'co-chip-status ' + (!b ? 'none' : ['cancelled', 'no_show'].includes(b.status) ? 'void' : b.status === 'booked' ? 'sent' : 'accepted');
       if (b) {
-        const when = new Date(b.booked_at);
-        bookBox.append(line('Mã', b.code), line('Thời gian', when.toLocaleString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })), line('Số người', String(b.party_size)), line('Bàn', (b.table_code || '—') + (b.area ? ' · ' + b.area : '')));
+        const at = (o) => new Date(b.booked_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', ...o });
+        const ticket = el('article', 'co-ticket ' + b.status), top = el('div', 'co-ticket-top'), rows = el('div', 'co-ticket-rows');
+        top.append(el('span', 'co-ticket-mark', '✓'), el('strong', null, b.status === 'booked' ? 'Đặt bàn thành công' : BOOK_ST[b.status] || b.status), el('span', 'co-ticket-code', b.code));
+        const info = [['🕒', 'Giờ đến', at({ hour: '2-digit', minute: '2-digit' })], ['📅', 'Ngày', at({ weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })], ['👥', 'Số người', b.party_size + ' người'], ['🪑', 'Bàn', [b.table_code, b.area].filter(Boolean).join(' · ')], ['👤', 'Khách', b.guest_name], ['📞', 'Điện thoại', b.guest_phone]];
+        for (const [icon, k, v] of info) if (v) { const r = el('div', 'co-ticket-row'); r.append(el('span', null, icon + ' ' + k), el('strong', null, v)); rows.append(r); }
+        ticket.append(top, rows); bookBox.append(ticket);
         // huỷ bàn → khung "Đặt bàn" trở về form trống như ban đầu
-        const setStatus = (b2, status, msg) => b2.addEventListener('click', () => act(b2, async (id) => { const r = await api('/api/v1/inbox/bookings/' + b.id, { method: 'PATCH', body: JSON.stringify({ status }) }); const dd = data(id); if (r.status === 'cancelled') Object.assign(dd, { booking: null, bDate: null, bTime: null, bSize: null, bFree: null }); else dd.booking = r; }, msg));
+        const setStatus = (b2, status, msg) => b2.addEventListener('click', () => (status !== 'cancelled' || window.confirm('Khách huỷ đặt bàn ' + b.code + '?')) && act(b2, async (id) => { const r = await api('/api/v1/inbox/bookings/' + b.id, { method: 'PATCH', body: JSON.stringify({ status }) }); const dd = data(id); if (r.status === 'cancelled') Object.assign(dd, { booking: null, bDate: null, bTime: null, bSize: null, bFree: null }); else dd.booking = r; }, msg));
         const fresh = btn('＋ Đặt bàn khác'); fresh.addEventListener('click', () => { d.booking = null; render(); });
-        const acts = el('div', 'co-box-actions');
+        const acts = el('div', 'co-box-actions co-ticket-acts');
         if (b.status === 'booked') {
           const arrived = btn('✅ Khách đã đến', 'primary'); setStatus(arrived, 'seated', 'Đã ghi nhận khách đến.');
-          const cancel = btn('✖ Khách huỷ đặt bàn'); setStatus(cancel, 'cancelled', 'Đã huỷ đặt bàn.');
+          const cancel = btn('✖ Khách huỷ', 'co-cancel'); setStatus(cancel, 'cancelled', 'Đã huỷ đặt bàn.');
           acts.append(arrived, cancel);
         }
         acts.append(fresh);
@@ -1535,10 +1664,11 @@
       const keep = () => { d.bDate = date.value; d.bTime = time.value; d.bSize = people; d.bFree = null; };
       for (const x of [date, time]) x.addEventListener('change', () => { keep(); render(); });
       const row = el('div', 'co-book-form');
-      const peopleField = el('div', 'co-field'); peopleField.append(el('span', 'co-label', 'Số người'), stepper); // div, không dùng <label>: bấm chữ không bấm nhầm nút −
-      const pair = el('div', 'co-book-pair'); pair.append(smallField('Giờ', time), peopleField);
-      row.append(smallField('Ngày', date), pair);
-      const check = btn('Kiểm tra bàn trống'); check.disabled = !time.value;
+      const hero = el('div', 'co-book-hero'); hero.append(el('strong', null, '🍽️ Giữ bàn cho khách'), el('span', null, 'Chọn ngày, giờ và số người')); row.append(hero);
+      const peopleField = el('div', 'co-field'); peopleField.append(el('span', 'co-label', '👥 Số người'), stepper); // div, không dùng <label>: bấm chữ không bấm nhầm nút −
+      const pair = el('div', 'co-book-pair'); pair.append(smallField('🕒 Giờ', time), peopleField);
+      row.append(smallField('📅 Ngày', date), pair);
+      const check = btn('Kiểm tra bàn trống', 'co-book-check'); check.disabled = !time.value;
       check.addEventListener('click', () => act(check, async (id) => {
         keep(); const q = new URLSearchParams({ date: date.value, time: time.value, party_size: size.value });
         data(id).bFree = await api('/api/v1/inbox/tables?' + q);
@@ -1547,7 +1677,7 @@
       bookBox.append(row);
       if (d.bFree) {
         const t = d.bFree.tables && d.bFree.tables[0];
-        bookBox.append(el('p', 'co-fnb-hint' + (t ? '' : ' bad'), t ? 'Còn ' + d.bFree.tables.length + ' bàn · gợi ý ' + t.code + ' (' + t.area + ', ' + t.seats + ' chỗ)' : 'Khung giờ này đã hết bàn phù hợp.'));
+        bookBox.append(el('p', 'co-book-free' + (t ? '' : ' bad'), t ? '✓ Còn ' + d.bFree.tables.length + ' bàn · gợi ý ' + t.code + ' (' + t.area + ', ' + t.seats + ' chỗ)' : 'Khung giờ này đã hết bàn phù hợp.'));
         if (t) {
           const hold = btn('Giữ bàn', 'primary');
           hold.addEventListener('click', () => act(hold, async (id) => {

@@ -35,6 +35,11 @@ button:hover:not(:disabled){background:#2f8f2f}button:disabled{opacity:.55;curso
 .payment{display:grid;gap:6px;justify-items:start}.payment b{font-size:15px}.payment p{margin:0}
 .payment img:not(.attachment){padding:8px;border:1px solid var(--border);border-radius:12px;background:#fff}
 .confirmed{border-color:#bfe6d0;background:var(--success-bg)}.confirmed h3{margin:0 0 4px;color:var(--success);font-size:16px}.confirmed p{margin:4px 0 0}
+.ticket{overflow:hidden;max-width:300px;margin-bottom:12px;padding-bottom:10px;border:1px solid #ffd9a0;border-radius:16px;background:#fffaf0;box-shadow:0 6px 16px #7a3d0024}
+.ticket-top{display:grid;justify-items:center;gap:6px;margin-bottom:10px;padding:14px 12px 16px;border-bottom:2px dashed #ffd9a0;background:linear-gradient(135deg,#1a7a38,#0f6a5c);color:#fff}
+.ticket-top i{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#fff;color:#1a7a38;font-style:normal;font-weight:800}
+.ticket-top span{padding:3px 14px;border-radius:99px;background:#ffd166;color:#4a2400;font-weight:800;letter-spacing:.06em}
+.ticket p{display:flex;justify-content:space-between;gap:12px;margin:0;padding:4px 14px;font-size:13px}.ticket p span{flex:none;color:#7a4a14}.ticket p b{min-width:0;overflow-wrap:anywhere;text-align:right}
 .attachment{display:block;max-width:100%;height:auto;margin-top:8px;border-radius:10px}.attachment.payment-card{width:min(220px,100%);aspect-ratio:560/640;object-fit:contain}.attachment.qr-fallback{width:150px;height:150px}
 .attachment-audio{display:block;width:240px;max-width:100%;height:40px;margin-top:6px}
 .attachment-link{display:block;color:var(--primary-2);overflow-wrap:anywhere}
@@ -81,4 +86,4 @@ function getExternal(){try{let id=localStorage.getItem('hostia_external');if(!id
 const vnd=(n:any)=>Number(n||0).toLocaleString('vi-VN')+' ₫';
 // Biên nhận đơn / đặt bàn trong chat (chỉ để xem, không phải form điền)
 function showOrder(o:any){const c=el('div','confirmed');c.append(el('h3','',`✓ Đã lên đơn ${o.code}`));for(const it of o.items||[])c.append(el('p','',`${it.qty} × ${it.name} — ${vnd(it.price*it.qty)}`));if(Number(o.delivery_fee))c.append(el('p','muted',`Phí giao hàng ${vnd(o.delivery_fee)}`));c.append(el('b','',`Tổng ${vnd(o.total)}`));if(o.fulfillment==='delivery'&&o.address)c.append(el('p','muted',`Giao tới ${o.address}`));scroll.append(c);scroll.scrollTop=scroll.scrollHeight;}
-function showBooking(bk:any){const c=el('div','confirmed'),t=new Date(bk.booked_at).toLocaleString('vi-VN',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});c.append(el('h3','',`✓ Đã giữ bàn ${bk.code}`),el('p','',`${t} · ${bk.party_size} người${bk.table_code?` · bàn ${bk.table_code}`:''}`));scroll.append(c);scroll.scrollTop=scroll.scrollHeight;}
+function showBooking(bk:any){const c=el('div','ticket'),top=el('div','ticket-top'),at=(o:any)=>new Date(bk.booked_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',...o});top.append(el('i','','✓'),el('b','','Đặt bàn thành công'),el('span','',bk.code));c.append(top);for(const [k,v] of [['🕒 Giờ đến',at({hour:'2-digit',minute:'2-digit'})],['📅 Ngày',at({weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'})],['👥 Số người',bk.party_size+' người'],['🪑 Bàn',[bk.table_code,bk.area].filter(Boolean).join(' · ')],['👤 Khách',bk.guest_name],['📞 Điện thoại',bk.guest_phone]])if(v){const r=el('p','');r.append(el('span','',k),el('b','',v));c.append(r);}scroll.append(c);scroll.scrollTop=scroll.scrollHeight;}

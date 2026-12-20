@@ -155,9 +155,10 @@ export async function updateBooking(propertyId:string,id:string,b:any){
  const before=(await query<any>('select status from public.table_bookings where id=$1 and property_id=$2',[id,propertyId])).rows[0];
  const r=(await query<any>(`update public.table_bookings set status=coalesce($3,status),notes=case when $4::boolean then $5 else notes end where id=$1 and property_id=$2 returning *`,[id,propertyId,b.status||null,b.notes!==undefined,b.notes??null])).rows[0];
  if(!r)throw new FnbError('Không tìm thấy đặt bàn.',404);
- // Khách đã đến / huỷ → bỏ ghim; khách đến thì ghi chú nội bộ (khách không thấy).
+ // Khách đã đến / huỷ → bỏ ghim và ghi chú nội bộ (khách không thấy).
  if(before.status!==r.status&&(r.status==='seated'||r.status==='cancelled'))await pinConversation(r.conversation_id,false);
  if(before.status!==r.status&&r.status==='seated')await staffNote(r.conversation_id,`✅ Khách đã đến — đặt bàn ${r.code}, ${r.party_size} người.`);
+ if(before.status!==r.status&&r.status==='cancelled')await staffNote(r.conversation_id,`❌ Khách huỷ đặt bàn — ${r.code}, ${r.party_size} người.`);
  const t=r.table_id?(await query<any>('select code from public.dining_tables where id=$1',[r.table_id])).rows[0]:null;
  const out=bookingPayload({...r,table_code:t?.code});broadcast('booking.updated',out);return out;
 }

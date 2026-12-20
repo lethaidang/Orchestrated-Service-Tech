@@ -21,7 +21,7 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   await expect(checkTables(P,d,'23:30',2)).rejects.toThrow(/giờ mở cửa/);
  });
 
- it('đặt bàn tự ghim hội thoại; khách đến → bỏ ghim + ghi chú nội bộ khách không thấy; huỷ → bỏ ghim',async()=>{
+ it('đặt bàn tự ghim hội thoại; khách đến → bỏ ghim + ghi chú nội bộ khách không thấy; huỷ → bỏ ghim + ghi chú',async()=>{
   const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'pin-'+crypto.randomUUID()])).rows[0].id;
   const pinned=async()=>(await query<any>('select is_pinned from public.conversations where id=$1',[c])).rows[0].is_pinned;
   const count=async()=>(await query<any>('select count(*)::int n from public.messages where conversation_id=$1',[c])).rows[0].n;
@@ -36,7 +36,10 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   const b2=await bookTable(P,{conversation_id:c,date:tomorrow(),time:'13:00',party_size:2,guest_name:'Lan',guest_phone:'0901234567'});
   expect(await pinned()).toBe(true);
   await updateBooking(P,b2.id,{status:'cancelled'});
-  expect(await pinned()).toBe(false);expect(await count()).toBe(1);
+  await updateBooking(P,b2.id,{status:'cancelled'}); // bấm lại không ghi trùng
+  expect(await pinned()).toBe(false);expect(await count()).toBe(2);
+  const last=(await query<any>('select role,direction,content from public.messages where conversation_id=$1 order by id desc limit 1',[c])).rows[0];
+  expect(last).toMatchObject({role:'note',direction:'in'});expect(last.content).toContain('Khách huỷ đặt bàn — '+b2.code); // direction 'in' → API khách không trả về
  });
 
  it('đơn giao hàng: giá lấy từ thực đơn, cộng phí ship, bắt buộc địa chỉ; shipper trước khi "đang giao"',async()=>{
