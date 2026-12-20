@@ -66,6 +66,7 @@ export async function processInbound(event:NormalizedInbound){
   const action=result.action||context.actionFromTools||{type:'NONE'};
   let replyText=result.content; // AI tự hỏi thông tin còn thiếu theo lời dặn (chỉ khi khách đã quyết định đặt)
   if(!String(replyText||'').trim())replyText=(await mockAgent(event.text,context)).content;
+  replyText=String(replyText).replace(/\*\*(.+?)\*\*/g,'$1'); // Zalo / Messenger không hiểu chữ đậm **…**
   const outbound=await sendOutbound(conversation.conversation,replyText,'ai',null);
   await keepPromise(event.propertyId,conversation.conversation.id,event.text,replyText);
   return {...conversation,aiReply:outbound,action};

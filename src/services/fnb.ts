@@ -94,7 +94,7 @@ async function staffNote(conversationId:string|null,content:string){
 }
 
 // Món: ưu tiên menu_item_id, nếu không có thì khớp tên (không dấu); giá lấy từ thực đơn
-async function priceItems(propertyId:string,items:any[]){
+export async function priceItems(propertyId:string,items:any[]){
  if(!Array.isArray(items)||!items.length)throw new FnbError('Đơn cần ít nhất một món.');
  const menu=await getMenu(propertyId);const out:any[]=[];
  for(const it of items){

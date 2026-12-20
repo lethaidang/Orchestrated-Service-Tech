@@ -15,7 +15,7 @@ afterAll(async()=>{await app.close();await closeDb();});
 describe('conversation summary and language detection',()=>{
  it('defaults to Vietnamese for ASCII typed Vietnamese and needs clear English evidence',()=>{
   expect(isClearlyEnglish('toi muon dat phong hom nay')).toBe(false);
-  expect(isClearlyEnglish('yes')).toBe(false);
+  expect(isClearlyEnglish('yes')).toBe(false);expect(isClearlyEnglish('cho minh 2 pho bo to, toi nay can ban')).toBe(false);expect(isClearlyEnglish('How much is the pho?')).toBe(true);
   expect(isClearlyEnglish('Hello, I am looking for a room')).toBe(true);
   expect(detectGuestLanguage('안녕하세요')).toBe('ko');expect(detectGuestLanguage('你好')).toBe('zh');expect(detectGuestLanguage('こんにちは')).toBe('ja');expect(detectGuestLanguage('Hello, I need a room')).toBe('en');expect(detectGuestLanguage('Xin chào, tôi cần phòng')).toBe('vi');
  });
