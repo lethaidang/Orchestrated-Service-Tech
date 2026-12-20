@@ -1,7 +1,6 @@
 import {randomUUID,createHash} from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
 import {query} from '../db.js';
+import {removeStored,saveFile} from './file-store.js';
 import {broadcast} from '../channels/events.js';
 
 // Accompanying guests (#2..#N). Guest #1 is the booker kept in guest_profiles.
@@ -42,9 +41,8 @@ export async function storeCompanionImage({propertyId,conversationId,idx,side,mi
   if(!data.length||data.length>8*1024*1024)throw Object.assign(new Error('Image must be up to 8 MB'),{statusCode:413});
   await ensureRow(conversationId,propertyId,idx);
   const old=(await query<any>('select * from public.guest_companions where conversation_id=$1 and idx=$2',[conversationId,idx])).rows[0];
-  const id=randomUUID(),dir=path.join(process.cwd(),'.data','private',propertyId);await fs.mkdir(dir,{recursive:true});
-  const file=path.join(dir,id);await fs.writeFile(file,data,{flag:'wx'});
-  await query('insert into public.private_files(id,property_id,conversation_id,kind,mime,bytes,storage_path,sha256) values($1,$2,$3,$4,$5,$6,$7,$8)',[id,propertyId,conversationId,side==='front'?'companion_front':'companion_back',type,data.length,file,createHash('sha256').update(data).digest('hex')]);
+  const id=randomUUID(),{storage,bytes}=await saveFile('private/'+propertyId,id,data);
+  await query('insert into public.private_files(id,property_id,conversation_id,kind,mime,bytes,storage_path,sha256,data) values($1,$2,$3,$4,$5,$6,$7,$8,$9)',[id,propertyId,conversationId,side==='front'?'companion_front':'companion_back',type,data.length,storage,createHash('sha256').update(data).digest('hex'),bytes]);
   const col=side==='front'?'id_front_file_id':'id_back_file_id';
   await query(`update public.guest_companions set ${col}=$1,updated_at=now() where conversation_id=$2 and idx=$3`,[id,conversationId,idx]);
   if(old?.[col])await removeFile(old[col],propertyId);
@@ -63,5 +61,5 @@ export async function deleteCompanionImage(conversationId:string,propertyId:stri
 
 async function removeFile(fileId:string,propertyId:string){
   const f=(await query<any>('delete from public.private_files where id=$1 and property_id=$2 returning storage_path',[fileId,propertyId])).rows[0];
-  if(f)await fs.rm(f.storage_path,{force:true});
+  if(f)await removeStored(f.storage_path);
 }

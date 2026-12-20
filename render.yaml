@@ -1,0 +1,19 @@
+# Render đọc file này để tự cài và chạy web (New → Blueprint). Hướng dẫn: docs/DUA-LEN-MANG.md
+services:
+  - type: web
+    name: chatos
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: STAFF_TOKEN # mã đăng nhập nhân viên: Render tự tạo, xem trong mục Environment
+        generateValue: true
+      - key: DATABASE_URL # chuỗi "Session pooler" của Supabase
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

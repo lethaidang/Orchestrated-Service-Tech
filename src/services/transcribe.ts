@@ -1,4 +1,4 @@
-import fs from 'node:fs/promises';
+import {readFileRow} from './file-store.js';
 import {query} from '../db.js';
 import {broadcast} from '../channels/events.js';
 import {findMedia} from './media.js';
@@ -26,7 +26,7 @@ export async function transcribeAudio(data:Buffer,mime:string,name:string):Promi
 const isAudio=(a:any)=>a&&(a.type==='audio'||/^audio\//.test(String(a.mime||'')));
 async function audioBytes(a:any):Promise<{data:Buffer;mime:string;name:string}|null>{
  const url=String(a.url||a.payload?.url||'');
- if(url.startsWith('/media/')){const m=await findMedia(url.split('/').pop()||'');if(!m)return null;return {data:await fs.readFile(m.storage_path),mime:m.mime,name:m.original_filename||'voice.webm'};}
+ if(url.startsWith('/media/')){const m=await findMedia(url.split('/').pop()||'');if(!m)return null;return {data:await readFileRow(m),mime:m.mime,name:m.original_filename||'voice.webm'};}
  if(/^https:\/\//i.test(url)){const safe=await assertSafeExternalUrl(url).catch(()=>null);if(!safe)return null; // chặn localhost / mạng nội bộ
   const r=await fetch(safe,{redirect:'error',signal:AbortSignal.timeout(30_000)});if(!r.ok)return null;const data=Buffer.from(await r.arrayBuffer());if(data.length>25*1024*1024)return null;const mime=(r.headers.get('content-type')||'audio/mpeg').split(';')[0];return {data,mime,name:'voice.'+(mime.split('/')[1]||'mp3')};}
  return null;

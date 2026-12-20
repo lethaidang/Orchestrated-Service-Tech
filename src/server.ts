@@ -13,6 +13,7 @@ import {registerFnbRoutes} from './routes/fnb.js';
 import fs from 'node:fs/promises';
 import {findMedia} from './services/media.js';
 import {safeEqual} from './utils/security.js';
+import {readFileRow} from './services/file-store.js';
 
 export async function buildApp(options:{property?:any;initialize?:boolean;logger?:boolean}={}):Promise<FastifyInstance>{
   if(options.initialize!==false)await initDb();
@@ -38,7 +39,7 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
   app.get('/widget.js',async(_req,reply)=>reply.type('text/javascript; charset=utf-8').send(await readFile(path.join(publicRoot,'widget.js'))));
   app.get('/brand/:name',async(req:any,reply)=>{const name=path.basename(String((req.params as any).name||''));const filename=path.join(publicRoot,'brand',name);try{const body=await fs.readFile(filename);const mime=name.endsWith('.svg')?'image/svg+xml':name.endsWith('.png')?'image/png':'application/octet-stream';return reply.type(mime).send(body);}catch{return reply.code(404).send({error:'Not found'});}});
   app.get('/flags/:name',async(req:any,reply)=>{const name=path.basename(String((req.params as any).name||''));if(!/^([a-z]{2})\.svg$/.test(name))return reply.code(404).send({error:'Not found'});try{const body=await fs.readFile(path.join(publicRoot,'flags',name));return reply.type('image/svg+xml').header('cache-control','public, max-age=86400').send(body);}catch{return reply.code(404).send({error:'Not found'});}});
-  app.get('/media/:name',async(req:any,reply)=>{const media=await findMedia(String(req.params.name||''));if(!media)return reply.code(404).send({error:'Not found'});try{const ascii=String(media.original_filename).replace(/[^\x20-\x7E]/g,'_').replace(/["\\]/g,'_');const disposition=/^(image|audio)\//.test(media.mime)||media.mime==='application/pdf'?'inline':'attachment';return reply.header('cache-control','private').header('x-content-type-options','nosniff').header('content-disposition',`${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(media.original_filename)}`).type(media.mime).send(await fs.readFile(media.storage_path));}catch{return reply.code(404).send({error:'Not found'});}});
+  app.get('/media/:name',async(req:any,reply)=>{const media=await findMedia(String(req.params.name||''));if(!media)return reply.code(404).send({error:'Not found'});try{const ascii=String(media.original_filename).replace(/[^\x20-\x7E]/g,'_').replace(/["\\]/g,'_');const disposition=/^(image|audio)\//.test(media.mime)||media.mime==='application/pdf'?'inline':'attachment';return reply.header('cache-control','private').header('x-content-type-options','nosniff').header('content-disposition',`${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(media.original_filename)}`).type(media.mime).send(await readFileRow(media));}catch{return reply.code(404).send({error:'Not found'});}});
   const property=options.property||(await query<any>(`select id,name,slug,address,timezone,currency,check_in_time,check_out_time,hold_minutes,max_discount_pct,public_api_key from public.properties where slug='hostia-demo-homestay'`)).rows[0];
   if(!property)throw new Error('Demo property missing');
   if(process.env.NODE_ENV!=='production'){
@@ -100,6 +101,7 @@ function chatosAttrs(){
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
   if(process.argv.includes('--production'))process.env.NODE_ENV='production'; // npm start: luôn là bản chính thức
   try{process.loadEnvFile();}catch{/* chưa có file .env → chạy không có khoá AI */}
+  if(!process.env.PUBLIC_BASE_URL&&process.env.RENDER_EXTERNAL_URL)process.env.PUBLIC_BASE_URL=process.env.RENDER_EXTERNAL_URL; // Render tự cho biết địa chỉ web
   await initDb();
   const app=await buildApp({initialize:false,logger:true});
   setInterval(()=>void query('select public.expire_holds()').catch(error=>app.log.error(error)),30_000).unref();
