@@ -1,7 +1,7 @@
 # Render đọc file này để tự cài và chạy web (New → Blueprint). Hướng dẫn: docs/DUA-LEN-MANG.md
 services:
   - type: web
-    name: chatos
+    name: yourshearth
     runtime: node
     plan: free
     region: singapore
