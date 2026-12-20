@@ -16,7 +16,7 @@
 | L9 | ~~Code mới chỉ nằm trên máy này~~ | ✅ **Đã xong 20/12:** nhánh `chatos-cap-nhat-12-2026` đã đẩy lên GitHub. | Gộp vào `main` khi chủ dự án duyệt. |
 | L11 | **Khung chat web không còn chống gửi dồn dập** (bỏ giới hạn 4 giây ngày 20/12 theo yêu cầu) | Người phá có thể gửi hàng loạt tin, mỗi tin gọi AI nên tốn phí. | Trước khi đưa web lên mạng: thêm giới hạn rộng, vd. 30 tin/phút mỗi khách và giới hạn theo IP. |
 | L12 | Thu hồi / sửa tin chỉ có tác dụng với khung chat web | Tin đã gửi qua Messenger, Instagram, Zalo, Telegram vẫn còn bên khách; hai mục bị khoá và ghi lý do. | Tìm hiểu từng kênh có cho thu hồi / sửa qua API không rồi mới làm. |
-| L13 | Logo `public/brand/chatos-logo.png` vẫn in chữ "ChatOST" | Sai tên thương hiệu trên thanh trên. | Cần file logo mới. |
+| L13 | Icon tab `public/brand/chatos-logo.png` vẫn in chữ "ChatOST" | Sai tên thương hiệu trên tab trình duyệt (thanh trên đã thay logo mới 20/12). | Đổi icon tab sang biểu tượng mới. |
 
 ## ✅ Đã xong
 

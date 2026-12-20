@@ -57,17 +57,20 @@
       width: auto;
       animation: logo-arrive .48s ease-out both;
     }
+    .site-header .main-logo { flex: none; height: 56px; filter: drop-shadow(0 0 4px rgba(255, 209, 120, .5)); }
     .site-title { display: grid; line-height: 1.2; }
-    .site-title strong { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+    .site-title strong { display: none; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
     .site-title span { color: #d3e9f8; font-size: 12.5px; }
     .site-badge {
       display: inline-flex; align-items: center; gap: 7px;
       margin-left: auto; padding: 6px 12px;
       border: 1px solid rgba(255, 255, 255, .18); border-radius: 99px;
-      background: rgba(255, 255, 255, .08); color: #e0f0fd;
+      background: rgba(16, 58, 130, .78); color: #fff;
       font-size: 12.5px; font-weight: 600; white-space: nowrap;
     }
     .site-badge i { width: 8px; height: 8px; border-radius: 50%; background: #3ba33a; box-shadow: 0 0 0 3px rgba(59, 163, 58, .22); }
+    .site-header .partner-logo { flex: none; height: 44px; filter: drop-shadow(0 1px 3px rgba(8, 30, 80, .55)); }
+    @media (max-width: 900px) { .site-header .partner-logo { width: 37px; height: 36px; object-fit: cover; object-position: left; } } /* màn nhỏ: chỉ biểu tượng */
     @keyframes logo-arrive {
       from { opacity: 0; transform: translateY(7px); }
       to { opacity: 1; transform: translateY(0); }
@@ -86,8 +89,9 @@
     .sky-cloud::before, .sky-cloud::after { content: ""; position: absolute; bottom: 8px; border-radius: 50%; background: inherit; }
     .sky-cloud::before { left: 24px; width: 58px; height: 58px; }
     .sky-cloud::after { left: 72px; width: 76px; height: 76px; }
-    .sky-cloud.one { right: 5%; bottom: 10px; transform: scale(.85); opacity: .72; }
-    .sky-cloud.two { left: 23%; top: 8px; transform: scale(.58); opacity: .48; }
+    .sky-cloud.one { right: 36%; bottom: 10px; transform: scale(.85); opacity: .72; }
+    .sky-cloud.two { left: 32%; top: 8px; transform: scale(.58); opacity: .48; }
+    @media (min-width: 601px) and (max-width: 1000px) { .sky-cloud.one { right: 4%; } .sky-cloud.two { display: none; } } /* không để mây nằm sau chữ */
     @media (max-width: 600px) {
       .sky-sun { right: -34px; width: 94px; height: 94px; }
       .sky-cloud.one { right: -40px; transform: scale(.62); }
@@ -107,6 +111,8 @@
     @media (max-width: 600px) {
       .site-header { height: 56px; gap: 10px; padding: 6px 12px; }
       .site-header img { height: 42px; }
+      .site-header .main-logo { width: 41px; height: 45px; object-fit: cover; object-position: left; } /* màn nhỏ: biểu tượng + chữ ChatOS thường */
+      .site-title strong { display: block; }
       .site-title span { display: none; }
       .site-badge { padding: 5px 10px; font-size: 12px; }
       main { padding: 8px; }
@@ -125,9 +131,10 @@
 <body>
   <header class="site-header">
     <div class="sky-decor" aria-hidden="true"><span class="sky-sun"></span><span class="sky-cloud one"></span><span class="sky-cloud two"></span></div>
-    <img src="/brand/chatos-logo.png" alt="ChatOS" width="277" height="240">
+    <img class="main-logo" src="/brand/chatos-yours-hearth.png" alt="ChatOS by Yours Hearth" width="568" height="224">
     <div class="site-title"><strong>ChatOS</strong><span>Messenger · Instagram · Zalo · Web</span></div>
     <span class="site-badge"><i aria-hidden="true"></i>Trợ lý AI · Trực tuyến</span>
+    <img class="partner-logo" src="/brand/yours-hearth.png" alt="Yours Hearth" width="694" height="160">
   </header>
 
   <main>

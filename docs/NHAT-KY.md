@@ -20,6 +20,12 @@ Tất cả nằm trên nhánh `chatos-cap-nhat-12-2026`, đã đẩy lên GitHub
 
 Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Việc còn mở: `docs/VIEC-CAN-LAM.md`.
 
+### Logo mới trên thanh đầu trang
+- Góc trái: logo "ChatOS by Yours Hearth" thay logo cũ in sai chữ "ChatOST". Góc phải: logo Yours Hearth. Cả hai nền trong suốt; màn hình nhỏ chỉ hiện biểu tượng.
+- Nhãn "Trợ lý AI · Trực tuyến" có nền xanh đậm cho dễ đọc; dời mây khỏi chữ.
+- Còn lại: icon trên tab trình duyệt vẫn là `chatos-logo.png` cũ.
+- File: `index.html`, `public/brand/chatos-yours-hearth.png`, `public/brand/yours-hearth.png`.
+
 ### Voice, đính tệp và nút Tích hợp màu cam
 - Icon nét mảnh mới cho đính tệp và voice. Khi ghi âm có thanh riêng: huỷ, đồng hồ, sóng âm theo micro thật, gửi. Tin thoại có trình phát mới, tua được.
 - Sửa lỗi: tệp chọn cho khách này không còn gửi nhầm sang khách khác (mỗi hội thoại một khay); Enter hai lần không gửi trùng; gửi voice lỗi thì giữ bản ghi để gửi lại; micro không bị bật mãi khi bấm hai lần; tin mới tới không ngắt tin thoại đang nghe.
