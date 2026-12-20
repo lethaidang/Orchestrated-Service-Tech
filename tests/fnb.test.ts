@@ -65,7 +65,7 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   const {executeTool}=await import('../src/services/agent.js');
   const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'dup-'+crypto.randomUUID()])).rows[0].id;
   const ctx={property:{id:P},conversation_id:c};
-  const args={fulfillment:'delivery',items:[{name:'Phở bò tái',qty:2}],guest_name:'An',guest_phone:'0911',address:'5 Hai Bà Trưng'};
+  const args={fulfillment:'takeaway',items:[{name:'Phở bò tái',qty:2}],guest_name:'An',guest_phone:'0911'};
   const a:any=await executeTool('create_order',args,ctx),b:any=await executeTool('create_order',{...args,items:[{name:'pho bo tai',qty:2}]},ctx);
   expect(b.code).toBe(a.code);expect(b.already_created).toBe(true);
   const other:any=await executeTool('create_order',{...args,items:[{name:'Phở bò tái',qty:3}]},ctx);expect(other.code).not.toBe(a.code);

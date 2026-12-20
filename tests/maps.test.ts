@@ -36,7 +36,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect((await app.inject({url:'/api/v1/inbox/maps/quote?place_id=osm:abc',headers:H})).statusCode).toBe(400);
  });
 
- it('AI lên đơn giao hàng: phí ship do server tính theo km — AI không tự đặt phí / nguồn đơn; AI dự phòng trả lời cách tính phí ship',async()=>{
+ it('AI không tự lên đơn giao hàng, chỉ báo nhân viên; vẫn báo được phí ship theo km; AI dự phòng trả lời cách tính phí ship',async()=>{
   globalThis.fetch=vi.fn(async(url:any)=>{const u=String(url);const ok=(j:any)=>new Response(JSON.stringify(j),{status:200,headers:{'content-type':'application/json'}});
    if(u.includes('photon.komoot.io'))return ok({features:[{properties:{countrycode:'VN',housenumber:'25',street:'Nguyễn Thị Minh Khai',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.698,10.783]}}]});
    if(u.includes('router.project-osrm.org'))return ok({code:'Ok',routes:[{distance:3200,duration:540}]});
@@ -46,10 +46,14 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   const ctx={property:{id:'10000000-0000-4000-8000-000000000001',name:'ChatOS Bistro'},conversation_id:id};
   const q=await executeTool('quote_delivery',{address:'25 Nguyễn Thị Minh Khai, Q1'},ctx);
   expect(q).toMatchObject({km:3.2,delivery_fee:22000});
-  // AI cố gửi kèm phí 1đ + nguồn "staff" → bị bỏ qua, server dùng phí theo km
-  const o=await executeTool('create_order',{fulfillment:'delivery',items:[{name:'Phở bò tái',qty:1}],guest_name:'Tâm',guest_phone:'0938444555',address:'25 Nguyễn Thị Minh Khai, Q1',delivery_fee:1,source:'staff'},ctx);
-  expect(o).toMatchObject({delivery_fee:22000,delivery_km:3.2,total:65000+22000});
-  expect((await query<any>('select source from public.orders where id=$1',[o.id])).rows[0].source).toBe('ai_chat');
+  const o=await executeTool('create_order',{fulfillment:'delivery',items:[{name:'Phở bò tái',qty:1}],guest_name:'Tâm',guest_phone:'0938444555',address:'25 Nguyễn Thị Minh Khai, Q1'},ctx);
+  expect(o).toMatchObject({created:false,staff_notified:true});
+  expect((await query<any>('select 1 from public.orders where conversation_id=$1',[id])).rows).toHaveLength(0);
+  expect((await query<any>('select needs_staff_reason r from public.conversations where id=$1',[id])).rows[0].r).toBe('Khách đặt giao tận nơi: 1 Phở bò tái · 25 Nguyễn Thị Minh Khai, Q1 · Tâm · 0938444555');
+  // đơn mang về AI vẫn lên được; phí / nguồn đơn AI gửi kèm bị bỏ qua
+  const t=await executeTool('create_order',{fulfillment:'takeaway',items:[{name:'Phở bò tái',qty:1}],guest_name:'Tâm',guest_phone:'0938444555',delivery_fee:1,source:'staff'},ctx);
+  expect(t).toMatchObject({delivery_fee:0,total:65000});
+  expect((await query<any>('select source from public.orders where id=$1',[t.id])).rows[0].source).toBe('ai_chat');
   const a=await mockAgent('Ship tới Quận 7 bao nhiêu tiền vậy shop?',ctx);
   expect(JSON.stringify(a)).toContain('16.000đ cho 2 km đầu, mỗi km tiếp theo 5.000đ');
   expect(JSON.stringify(a)).not.toContain('Phở bò tái'); // không gửi cả thực đơn

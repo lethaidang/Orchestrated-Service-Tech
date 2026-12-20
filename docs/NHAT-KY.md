@@ -6,6 +6,12 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 21/12/2026
 
+### Tab Giao hàng chỉ còn ô tìm địa chỉ
+- Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa. Nút "✓ Khách đã nhận món" chuyển sang cuối tab Món (đơn khách tự lấy).
+
+### AI không tự lên đơn giao tận nơi
+- Theo chủ dự án: khách chốt đơn giao thì AI gắn cờ "Cần nhân viên" kèm món, địa chỉ, tên, SĐT và báo khách chờ xác nhận. Nhân viên tự lên đơn. Đơn mang về AI vẫn lên được; khách hỏi phí ship AI vẫn trả lời.
+
 ### Chạy miễn phí trên Render + Supabase
 - Thêm `render.yaml`. Khi dùng Postgres, ảnh / tệp / tin thoại nằm trong DB (migration `0030_files_in_db.sql`), nên web ngủ không mất. Chạy trên máy vẫn lưu trong `.data`.
 - Sửa các chỗ không chạy được với Supabase: quyền `auth.*`, số thứ tự tin trả về dạng chữ, mã hoá đường truyền, web sập khi DB ngắt kết nối. Bật RLS cho mọi bảng.

@@ -1448,6 +1448,11 @@
       // cuối khung
       const acts = el('div', 'co-box-actions co-order-foot');
       if (open) {
+        if (o.fulfillment !== 'delivery') { // khách tự lấy → đóng đơn ở đây; đơn giao thì bấm "Đã giao xong" ở tab Giao hàng
+          const taken = btn('✓ Khách đã nhận món');
+          taken.addEventListener('click', () => act(taken, (id) => patchOrder(id, o, { status: 'completed' }), 'Đơn đã hoàn tất.'));
+          acts.append(taken);
+        }
         const cancel = btn('✖ Huỷ đơn');
         // huỷ đơn → khung "Đặt món ăn" và "Đặt shipper" trở về như lúc chưa điền
         cancel.addEventListener('click', () => { if (confirm('Huỷ đơn ' + o.code + '?')) act(cancel, async (id) => { await patchOrder(id, o, { status: 'cancelled' }); const dd = data(id); Object.assign(dd, { order: null, cart: [], dShip: null }); }, 'Đã huỷ đơn ' + o.code + '.'); });
@@ -1509,8 +1514,8 @@
     function drawShip(d) {
       const o = d.order; shipBox.replaceChildren();
       const done = o && o.status === 'completed';
-      shipChip.textContent = !o ? 'Chưa có đơn' : o.status === 'cancelled' ? 'Đơn đã huỷ' : done ? (o.fulfillment === 'delivery' ? 'Đã giao' : 'Khách đã nhận') : o.fulfillment !== 'delivery' ? 'Chưa có địa chỉ giao' : o.status === 'delivering' ? 'Đang giao' : o.shipper_name ? 'Đã có shipper' : 'Chưa đặt shipper';
-      shipChip.className = 'co-chip-status ' + (!o || o.status === 'cancelled' ? 'none' : done ? 'accepted' : 'sent');
+      shipChip.textContent = !o ? 'Chưa có đơn' : o.status === 'cancelled' ? 'Đơn đã huỷ' : done ? (o.fulfillment === 'delivery' ? 'Đã giao' : 'Khách đã nhận') : o.fulfillment !== 'delivery' ? 'Chưa chọn địa chỉ' : o.status === 'delivering' ? 'Đang giao' : o.shipper_name ? 'Đã có shipper' : 'Chưa đặt shipper';
+      shipChip.className = 'co-chip-status ' + (!o || o.status === 'cancelled' || (!done && o.fulfillment !== 'delivery') ? 'none' : done ? 'accepted' : 'sent');
       if (!o) {
         // chưa lên đơn: chỉ chọn địa chỉ giao (km, phí ship). Shipper đặt sau, khi đơn đã có — không dính tới phần Lên món.
         shipChip.textContent = d.dShip ? 'Đã chọn địa chỉ' : 'Chưa chọn địa chỉ'; shipChip.className = 'co-chip-status ' + (d.dShip ? 'sent' : 'none');
@@ -1583,13 +1588,11 @@
       const going = o.status === 'delivering';
       const finish = (text, ok) => { const b = btn(text, going ? 'primary' : ''); b.addEventListener('click', () => act(b, (id) => patchOrder(id, o, { status: 'completed' }), ok)); return b; };
       if (o.fulfillment !== 'delivery') {
-        // đơn chưa có địa chỉ giao: chọn địa chỉ ở đây thì đơn có phí ship theo km và đặt được shipper
-        // (tab này không hiện chữ mang về / giao tận nơi — việc hỏi khách là của AI trong đoạn chat)
-        box.append(el('p', 'co-fnb-hint', 'Đơn ' + o.code + ' chưa có địa chỉ giao. Tìm & chọn địa chỉ để tính tiền ship và đặt shipper.'));
+        // nhân viên tự tìm địa chỉ giao: chỉ có ô tìm, không nhắc theo đơn (chọn xong mới có phí ship + shipper)
         box.append(addressPicker('🔍 Tìm địa chỉ giao hàng…', o.payment_status === 'paid', async (qt, id) => {
           await patchOrder(id, o, { fulfillment: 'delivery', address: qt.address, delivery_fee: qt.fee, delivery_km: qt.km }); quotes.set(o.id, qt);
         }, '🛵 Đã thêm địa chỉ giao — tiền ship tính theo km.'));
-        const acts = el('div', 'co-box-actions'); acts.append(finish('✓ Khách đã nhận món', 'Đơn đã hoàn tất.')); box.append(acts); return;
+        return;
       }
       box.append(deliveryMap(o));
       const feeRow = el('div', 'co-fnb-row co-fee'); const fee = input({ type: 'number', min: 0, max: 1000000, step: 1000, value: o.delivery_fee, className: 'co-input co-fee-input' }); fee.setAttribute('aria-label', 'Tiền ship');

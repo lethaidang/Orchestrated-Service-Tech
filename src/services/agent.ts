@@ -47,12 +47,10 @@ export const toolDefs=[
  {name:'get_menu',description:'Thực đơn hiện có của quán: danh mục, tên món, mô tả, giá (VND).',input_schema:{type:'object',properties:{}}},
  {name:'check_tables',description:'Kiểm tra bàn trống cho ngày/giờ/số người (giờ Việt Nam).',input_schema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'},time:{type:'string',description:'HH:MM 24h'},party_size:{type:'integer'},area:{type:'string'}},required:['date','time','party_size']}},
  {name:'book_table',description:'Giữ bàn sau khi khách xác nhận. Chọn bàn trống nhỏ nhất đủ chỗ.',input_schema:{type:'object',properties:{date:{type:'string'},time:{type:'string'},party_size:{type:'integer'},area:{type:'string'},guest_name:{type:'string'},guest_phone:{type:'string'},notes:{type:'string'}},required:['date','time','party_size','guest_name','guest_phone']}},
- {name:'quote_delivery',description:'Tính phí ship cho đơn giao tận nơi: đưa địa chỉ khách → quãng đường (km) từ quán + phí ship. Gọi trước khi đọc lại tổng tiền đơn giao hàng; dùng đúng phí trả về.',input_schema:{type:'object',properties:{address:{type:'string',description:'Địa chỉ giao hàng khách đưa'}},required:['address']}},
- {name:'create_order',description:'Lên đơn món sau khi khách xác nhận. Giá do server tính từ thực đơn; đơn giao hàng server tự cộng phí ship theo km (giống quote_delivery).',input_schema:{type:'object',properties:{fulfillment:{type:'string',enum:['takeaway','delivery','dine_in']},items:{type:'array',items:{type:'object',properties:{name:{type:'string'},qty:{type:'integer'},note:{type:'string'}},required:['name','qty']}},guest_name:{type:'string'},guest_phone:{type:'string'},address:{type:'string'},date:{type:'string',description:'YYYY-MM-DD (nếu khách hẹn giờ)'},time:{type:'string',description:'HH:MM'},notes:{type:'string'}},required:['fulfillment','items','guest_name','guest_phone']}},
+ {name:'quote_delivery',description:'Tính phí ship cho đơn giao tận nơi: đưa địa chỉ khách → quãng đường (km) từ quán + phí ship. Gọi khi khách hỏi phí ship; dùng đúng phí trả về.',input_schema:{type:'object',properties:{address:{type:'string',description:'Địa chỉ giao hàng khách đưa'}},required:['address']}},
+ {name:'create_order',description:'Lên đơn món sau khi khách xác nhận. Giá do server tính từ thực đơn. Đơn giao tận nơi (delivery): chỉ báo nhân viên lên đơn, không tạo đơn.',input_schema:{type:'object',properties:{fulfillment:{type:'string',enum:['takeaway','delivery','dine_in']},items:{type:'array',items:{type:'object',properties:{name:{type:'string'},qty:{type:'integer'},note:{type:'string'}},required:['name','qty']}},guest_name:{type:'string'},guest_phone:{type:'string'},address:{type:'string'},date:{type:'string',description:'YYYY-MM-DD (nếu khách hẹn giờ)'},time:{type:'string',description:'HH:MM'},notes:{type:'string'}},required:['fulfillment','items','guest_name','guest_phone']}},
  {name:'handoff_to_human',description:'Chuyển cuộc hội thoại cho nhân viên quán.',input_schema:{type:'object',properties:{reason:{type:'string'},summary:{type:'string'},guest_phone:{type:'string'}},required:['reason','summary']}}
 ];
-// Phí ship AI vừa tính cho từng cuộc chat (quote_delivery) — create_order dùng lại nếu cùng địa chỉ
-const shipQuotes=new Map<string,{key:string;fee:number;km:number}>();
 // Chống AI tạo trùng: cùng cuộc chat, trong 60 phút, cùng món + số lượng + hình thức → trả lại đơn cũ (nhân viên lên đơn tay thì không chặn).
 const plainName=(s:any)=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase().trim();
 async function sameOrder(conversationId:string,args:any){
@@ -78,19 +76,18 @@ export async function executeTool(name:string,args:any,ctx:any){
   else if(name==='book_table')result=await sameBooking(ctx.conversation_id,args)||await bookTable(ctx.property.id,{...args,conversation_id:ctx.conversation_id,source:'ai_chat'});
   else if(name==='quote_delivery'){
    const q=await quoteAddress(String(args.address||'')).catch(()=>null);
-   if(q)shipQuotes.set(ctx.conversation_id,{key:plainName(args.address),fee:q.fee,km:q.km});
    result=q?{address:args.address,matched_on_map:q.matched,km:q.km,delivery_fee:q.fee}:{error:'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.'};
   }
+  else if(name==='create_order'&&args?.fulfillment==='delivery'){
+   // Quy tắc chủ quán: giao hàng do nhân viên tự tìm địa chỉ và lên đơn — AI chỉ báo nhân viên, không tạo đơn
+   const items=(Array.isArray(args.items)?args.items:[]).map((x:any)=>(x?.qty??1)+' '+x?.name).join(', ');
+   await flagStaff(ctx.conversation_id,'Khách đặt giao tận nơi: '+[items,args.address,args.guest_name,args.guest_phone].filter(Boolean).join(' · '));
+   result={created:false,staff_notified:true,notice:'No order was created. Tell the guest briefly that staff will confirm the delivery order and the total shortly. Do not state a total or an order code.'};
+  }
   else if(name==='create_order'){
-   // phí ship do SERVER tính theo km (không lấy từ AI); AI không tự đặt nguồn đơn / phí
+   // AI không tự đặt nguồn đơn / phí
    const {delivery_fee:_f,delivery_km:_k,source:_s,...safe}=args||{};
-   let trusted={};
-   if(safe.fulfillment==='delivery'&&safe.address){
-    const c=shipQuotes.get(ctx.conversation_id);
-    const q=c&&c.key===plainName(safe.address)?c:await quoteAddress(String(safe.address)).catch(()=>null);
-    if(q)trusted={delivery_fee:q.fee,delivery_km:q.km};
-   }
-   result=await sameOrder(ctx.conversation_id,safe)||await createOrder(ctx.property.id,{...safe,conversation_id:ctx.conversation_id,source:'ai_chat'},trusted);
+   result=await sameOrder(ctx.conversation_id,safe)||await createOrder(ctx.property.id,{...safe,conversation_id:ctx.conversation_id,source:'ai_chat'});
   }
   else if(name==='handoff_to_human'&&args.reason==='missing_info'){
    // Thiếu dữ liệu: ghi câu hỏi cho chủ nhà trả lời một lần; AI vẫn tiếp tục trực hội thoại (giống nhân viên dự phòng).
@@ -183,7 +180,7 @@ export async function mockAgent(message:string,ctx:any){
 export async function shopFacts(propertyId:string){
  const s=(await query<any>("select name,address,to_char(open_time,'HH24:MI') o,to_char(close_time,'HH24:MI') c from public.properties where id=$1",[propertyId])).rows[0];if(!s)return '';
  return `
-SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. For a DELIVERY order call quote_delivery with the guest's address and use exactly the returned delivery_fee when reading back the total; if it fails, say staff will confirm the shipping fee.`;
+SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.`;
 }
 export async function providerAgent(message:string,ctx:any){
  const defs=toolDefs.map(({name,description,input_schema})=>({name,description,parameters:input_schema}));
@@ -198,4 +195,4 @@ export async function providerAgent(message:string,ctx:any){
  if(geminiKey){try{const {GoogleGenAI}=await import('@google/genai');const client=new GoogleGenAI({apiKey:geminiKey});let contents:any[]=(await chatHistory(ctx,message)).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));for(let i=0;i<5;i++){const r=await client.models.generateContent({model:process.env.LLM_MODEL||'gemini-3.5-flash-lite',contents,config:{systemInstruction:prompt,tools:[{functionDeclarations:defs as any}]}});const calls=r.functionCalls||[];if(!calls.length)return {content:r.text||'',action:ctx.actionFromTools};const parts=[];for(const call of calls){const result=await executeTool(call.name||'',call.args||{},ctx);ctx.actionFromTools=actionFor(call.name||'',result);parts.push({functionResponse:{name:call.name,response:{result}}});}contents=[...contents,{role:'model',parts:r.candidates?.[0]?.content?.parts||[]},{role:'user',parts}];}throw new Error('Agent reached tool call limit');}catch(error){console.error('Gemini provider unavailable, using fallback',error);return mockAgent(message,ctx);}}
  return mockAgent(message,ctx);
 }
-function actionFor(name:string,result:any){if(name==='get_menu')return {type:'MENU',data:result};if(name==='check_tables')return {type:'TABLES',data:result};if(name==='book_table')return {type:'BOOKING',data:result};if(name==='create_order')return {type:'ORDER',data:result};if(name==='handoff_to_human'&&!result?.noted)return {type:'HANDOFF',data:result};return {type:'NONE'};}
+function actionFor(name:string,result:any){if(name==='get_menu')return {type:'MENU',data:result};if(name==='check_tables')return {type:'TABLES',data:result};if(name==='book_table')return {type:'BOOKING',data:result};if(name==='create_order'&&!result?.staff_notified)return {type:'ORDER',data:result};if(name==='handoff_to_human'&&!result?.noted)return {type:'HANDOFF',data:result};return {type:'NONE'};}
