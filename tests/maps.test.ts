@@ -82,7 +82,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect((await app.inject({method:'PATCH',url:`/api/v1/inbox/orders/${o.id}`,headers:H,payload:{address:'9 Hàm Nghi'}})).json().delivery_km).toBeNull();
   // nhân viên lên đơn kèm tiền ship theo km đã chọn trên bản đồ
   const o2=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:1}],guest_name:'Lan',guest_phone:'0901234567',address:'142 Lê Lợi, Q1',delivery_fee:28000,delivery_km:4.3}})).json();
-  expect(o2).toMatchObject({delivery_fee:28000,delivery_km:4.3,total:o2.subtotal+28000});
+  expect(o2).toMatchObject({delivery_fee:28000,delivery_km:4.3,total:o2.subtotal});
   expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:1}],guest_name:'Lan',guest_phone:'0901234567',address:'x',delivery_fee:-5}})).statusCode).toBe(400);
  });
 

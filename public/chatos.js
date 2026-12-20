@@ -1351,7 +1351,7 @@
     // Bill QR thanh toán (mẫu Giáng Sinh) tạo sẵn ngay khi lên đơn: server trả QR + số liệu + danh sách kiểm tra,
     // panel vẽ ảnh bill để nhân viên xem trước; "Gửi khách" gửi đúng ảnh này. Tên/địa chỉ khách đổi → vẽ lại.
     const billCache = new Map();
-    const billKey = (o) => [o.id, o.total, o.delivery_fee, data().name || ''].join('|');
+    const billKey = (o) => [o.id, o.total, data().name || ''].join('|');
     function billCard(o) {
       const key = billKey(o), box = el('div', 'co-bill-card');
       if (!billCache.has(key)) {
@@ -1407,11 +1407,10 @@
       // 2) người chuyển (tên khách)
       patch(B.infoSx, B.name[0], B.name[1], B.name[2], B.name[3]);
       rich([[(q.bill.customer || '—').toUpperCase(), true]], B.textX, B.nameY, 19, 600, B.ink);
-      // 3) chi tiết đơn: chỉ món + phí phát sinh (tiền ship), không in địa chỉ
+      // 3) chi tiết đơn: chỉ món — không in địa chỉ, không tính tiền ship
       patch(B.infoSx, B.detail[0], B.detail[1], B.detail[2], B.detail[3]);
       const dishes = q.bill.items.map((x) => x.qty + ' ' + x.name).join(', '), mw = 620;
       rich([['- Món: ', false], [vnd(q.bill.subtotal), true], [' (' + dishes + ')', false]], B.textX, B.lines[0], 17.5, mw, B.ink);
-      rich([['- Phí phát sinh: ', false], [vnd(q.bill.delivery_fee), true]], B.textX, B.lines[1], 17.5, mw, B.ink);
       // 4) tổng thanh toán + nội dung chuyển khoản (2 cột nền: nửa trên / nửa dưới, tránh góc bo của khung vàng)
       for (const [sx, y0, h] of B.totSx) patch(sx, B.tot[0], y0, B.tot[1], h);
       rich([['TỔNG THANH TOÁN: ' + vnd(q.amount), true]], B.totX, B.totY[0], 25, 430, B.red, 'center');
@@ -1448,11 +1447,6 @@
       // cuối khung
       const acts = el('div', 'co-box-actions co-order-foot');
       if (open) {
-        if (o.fulfillment !== 'delivery') { // khách tự lấy → đóng đơn ở đây; đơn giao thì bấm "Đã giao xong" ở tab Giao hàng
-          const taken = btn('✓ Khách đã nhận món');
-          taken.addEventListener('click', () => act(taken, (id) => patchOrder(id, o, { status: 'completed' }), 'Đơn đã hoàn tất.'));
-          acts.append(taken);
-        }
         const cancel = btn('✖ Huỷ đơn');
         // huỷ đơn → khung "Đặt món ăn" và "Đặt shipper" trở về như lúc chưa điền
         cancel.addEventListener('click', () => { if (confirm('Huỷ đơn ' + o.code + '?')) act(cancel, async (id) => { await patchOrder(id, o, { status: 'cancelled' }); const dd = data(id); Object.assign(dd, { order: null, cart: [], dShip: null }); }, 'Đã huỷ đơn ' + o.code + '.'); });
@@ -1463,7 +1457,7 @@
       acts.append(fresh); orderBox.append(acts);
     }
     // Lên món: nhóm món → lưới món (＋/−) → giỏ hàng → tổng tiền món & Lên đơn. Chỉ lên món — không có hình thức nhận / giao hàng
-    // (đã chọn địa chỉ ở tab Giao hàng thì đơn là Giao tận nơi, cộng phí ship vào bill; chưa chọn thì là Mang về).
+    // (đã chọn địa chỉ ở tab Giao hàng thì đơn là Giao tận nơi; chưa chọn thì là Mang về). Bill QR chỉ tính tiền món.
     function drawCart(d, box) {
       const setQty = (m, n) => {
         const have = d.cart.find((x) => x.menu_item_id === m.id), q = Math.max(0, Math.min(99, n));
@@ -1519,7 +1513,7 @@
       if (!o) {
         // chưa lên đơn: chỉ chọn địa chỉ giao (km, phí ship). Shipper đặt sau, khi đơn đã có — không dính tới phần Lên món.
         shipChip.textContent = d.dShip ? 'Đã chọn địa chỉ' : 'Chưa chọn địa chỉ'; shipChip.className = 'co-chip-status ' + (d.dShip ? 'sent' : 'none');
-        shipBox.append(addressPicker('🔍 Tìm địa chỉ giao hàng…', false, async (qt, id) => { const dd = data(id); dd.dShip = { address: qt.address, km: qt.km, minutes: qt.minutes, fee: qt.fee }; }, '📍 Đã chọn địa chỉ giao — tiền ship tính theo km.'));
+        shipBox.append(addressPicker('🔍 Tìm địa chỉ giao hàng…', async (qt, id) => { const dd = data(id); dd.dShip = { address: qt.address, km: qt.km, minutes: qt.minutes, fee: qt.fee }; }, '📍 Đã chọn địa chỉ giao — tiền ship tính theo km.'));
         if (d.dShip) shipBox.append(shipTable(d.dShip.address, d.dShip.km, d.dShip.minutes, d.dShip.fee)); // chưa chọn địa chỉ → ẩn thẻ
         shipBox.append(el('p', 'co-fnb-hint', 'Đặt shipper sau khi đơn đã lên.'));
         return;
@@ -1531,9 +1525,9 @@
     // Tìm địa chỉ giao hàng (OpenStreetMap): gõ ≥ 3 chữ → gợi ý (chỉ Việt Nam) → chọn → tính km từ quán + tiền ship kiểu Grab.
     // Chỉ dùng ở khung "Đặt shipper giao hàng" (chọn địa chỉ trước khi lên đơn, hoặc đổi địa chỉ của đơn đã lên).
     const quotes = new Map(); // order id → báo giá vừa chọn (để hiện số phút)
-    function addressPicker(placeholder, locked, onPick, okText) {
+    function addressPicker(placeholder, onPick, okText) {
       const wrap = el('div', 'co-map-picker');
-      const search = input({ type: 'search', placeholder, className: 'co-input co-map-search' }); search.disabled = locked;
+      const search = input({ type: 'search', placeholder, className: 'co-input co-map-search' });
       const list = el('ul', 'co-map-suggest'); list.hidden = true;
       let timer = null, seq = 0;
       search.addEventListener('input', () => {
@@ -1576,32 +1570,31 @@
       return card;
     }
     function deliveryMap(o) {
-      const wrap = el('div', 'co-map'), locked = o.payment_status === 'paid';
-      wrap.append(addressPicker(locked ? 'Đơn đã thanh toán — không đổi địa chỉ / tiền ship' : '🔍 Tìm / đổi địa chỉ giao hàng…', locked, async (qt, id) => {
+      const wrap = el('div', 'co-map');
+      wrap.append(addressPicker('🔍 Tìm / đổi địa chỉ giao hàng…', async (qt, id) => {
         await patchOrder(id, o, { address: qt.address, delivery_fee: qt.fee, delivery_km: qt.km }); quotes.set(o.id, qt);
       }, '📍 Đã cập nhật địa chỉ giao — tiền ship tính theo số km.'));
       if (o.address) { const qt = quotes.get(o.id); wrap.append(shipTable(o.address, o.delivery_km, qt && qt.address === o.address ? qt.minutes : null, o.delivery_fee)); }
       return wrap;
     }
-    // mang về / ăn tại quán → khách nhận là xong; giao tận nơi → quán tự đặt shipper (lấy tại quán → giao tới khách)
+    // quán tự đặt shipper (lấy tại quán → giao tới khách). Tiền ship khách trả riêng cho shipper, không nằm trong bill QR.
     function drawDelivery(o, box) {
-      const going = o.status === 'delivering';
+      const going = o.status === 'delivering', bill = o.subtotal + o.delivery_fee, cod = Math.max(0, o.payment_status === 'paid' ? bill - o.total : bill);
       const finish = (text, ok) => { const b = btn(text, going ? 'primary' : ''); b.addEventListener('click', () => act(b, (id) => patchOrder(id, o, { status: 'completed' }), ok)); return b; };
       if (o.fulfillment !== 'delivery') {
         // nhân viên tự tìm địa chỉ giao: chỉ có ô tìm, không nhắc theo đơn (chọn xong mới có phí ship + shipper)
-        box.append(addressPicker('🔍 Tìm địa chỉ giao hàng…', o.payment_status === 'paid', async (qt, id) => {
+        box.append(addressPicker('🔍 Tìm địa chỉ giao hàng…', async (qt, id) => {
           await patchOrder(id, o, { fulfillment: 'delivery', address: qt.address, delivery_fee: qt.fee, delivery_km: qt.km }); quotes.set(o.id, qt);
         }, '🛵 Đã thêm địa chỉ giao — tiền ship tính theo km.'));
         return;
       }
       box.append(deliveryMap(o));
       const feeRow = el('div', 'co-fnb-row co-fee'); const fee = input({ type: 'number', min: 0, max: 1000000, step: 1000, value: o.delivery_fee, className: 'co-input co-fee-input' }); fee.setAttribute('aria-label', 'Tiền ship');
-      fee.disabled = o.payment_status === 'paid';
       const saveFee = () => { const v = Math.max(0, Math.round(Number(fee.value) || 0)); if (v === Number(o.delivery_fee)) return; act(fee, (id) => patchOrder(id, o, { delivery_fee: v }), 'Đã cập nhật tiền ship.'); };
       fee.addEventListener('change', saveFee); fee.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); fee.blur(); } });
       const feeWrap = el('span', 'co-fee-wrap'); feeWrap.append(fee, el('em', null, '₫'));
       feeRow.append(el('span', null, 'Chỉnh tiền ship (nếu cần)'), feeWrap);
-      box.append(feeRow, line('Shipper thu của khách', o.payment_status === 'paid' ? '0 ₫ (đã chuyển khoản)' : money(o.total), 'cod'));
+      box.append(feeRow, line('Shipper thu của khách', money(cod) + (o.payment_status === 'paid' ? ' (món đã trả)' : ' (món + ship)'), 'cod'));
       const sName = input({ type: 'text', value: o.shipper_name || '', placeholder: 'Tên shipper' });
       const sPhone = input({ type: 'tel', value: o.shipper_phone || '', placeholder: 'SĐT shipper' });
       const pair = el('div', 'co-fnb-pair'); pair.append(sName, sPhone); box.append(pair);
@@ -1618,7 +1611,7 @@
       if (o.address) {
         const copyBtn = btn('⧉ Chép cho shipper');
         copyBtn.addEventListener('click', async () => {
-          const text = [`Đơn ${o.code}`, `Lấy tại: ${shopInfo.name || ''} - ${shopInfo.address || ''}`, `Giao tới: ${o.address}`, `Khách: ${[o.guest_name, o.guest_phone].filter(Boolean).join(' - ')}`, ...o.items.map((x) => `${x.qty} x ${x.name}`), `Tiền món: ${money(o.subtotal)}`, `Tiền ship: ${money(o.delivery_fee)}`, `Tổng đơn: ${money(o.total)}`, `Thu của khách: ${o.payment_status === 'paid' ? '0 ₫ (đã chuyển khoản)' : money(o.total)}`].join('\n');
+          const text = [`Đơn ${o.code}`, `Lấy tại: ${shopInfo.name || ''} - ${shopInfo.address || ''}`, `Giao tới: ${o.address}`, `Khách: ${[o.guest_name, o.guest_phone].filter(Boolean).join(' - ')}`, ...o.items.map((x) => `${x.qty} x ${x.name}`), `Tiền món: ${money(o.subtotal)}`, `Tiền ship: ${money(o.delivery_fee)}`, `Thu của khách: ${money(cod)}${o.payment_status === 'paid' ? ' (tiền món đã chuyển khoản)' : ' (món + ship)'}`].join('\n');
           try { await navigator.clipboard.writeText(text); say('Đã chép thông tin giao hàng — dán gửi cho shipper.'); } catch { say('Không chép được, hãy chép tay.', true); }
         });
         acts.append(copyBtn);

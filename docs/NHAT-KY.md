@@ -7,7 +7,11 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ## 21/12/2026
 
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
-- Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa. Nút "✓ Khách đã nhận món" chuyển sang cuối tab Món (đơn khách tự lấy).
+- Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
+
+### Bill QR chỉ tính tiền món, tiền ship riêng
+- Theo chủ dự án: QR và tổng thanh toán chỉ gồm tiền món, không địa chỉ, không phí ship. Tiền ship shipper thu riêng (đơn đã trả tiền món thì shipper chỉ thu ship).
+- Đơn đã thanh toán vẫn tìm / đổi được địa chỉ giao để đặt shipper. Bỏ hẳn nút "✓ Khách đã nhận món". Đơn cũ chưa gửi QR được tính lại (`0031_total_food_only.sql`).
 
 ### AI không tự lên đơn giao tận nơi
 - Theo chủ dự án: khách chốt đơn giao thì AI gắn cờ "Cần nhân viên" kèm món, địa chỉ, tên, SĐT và báo khách chờ xác nhận. Nhân viên tự lên đơn. Đơn mang về AI vẫn lên được; khách hỏi phí ship AI vẫn trả lời.

@@ -70,10 +70,11 @@ describe('ChatOS inbox routes',()=>{
   const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'bill-'+crypto.randomUUID()])).rows[0].id;
   const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
   const o=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:2}],guest_name:'Minh Anh',guest_phone:'0901234567',address:'142 Lê Lợi, Quận 1'}})).json();
-  await app.inject({method:'PUT',url:`/api/v1/inbox/conversations/${id}/profile`,headers:H,payload:{full_name:'Nguyễn Minh Anh',address:'9 Hai Bà Trưng, Quận 3'}}); // AI/nhân viên sửa tên sau khi lên đơn; địa chỉ khách khác địa chỉ giao → bill vẫn dùng địa chỉ giao của đơn
+  await app.inject({method:'PUT',url:`/api/v1/inbox/conversations/${id}/profile`,headers:H,payload:{full_name:'Nguyễn Minh Anh',address:'9 Hai Bà Trưng, Quận 3'}}); // AI/nhân viên sửa tên sau khi lên đơn
   const q=(await app.inject({url:`/api/v1/inbox/orders/${o.id}/qr`,headers:H})).json();
   expect(q.bank).toMatchObject({account:'525662611',holder:'LÊ THÁI ĐĂNG'});
-  expect(q.bill).toMatchObject({customer:'Nguyễn Minh Anh',fulfillment:'delivery',subtotal:o.subtotal,delivery_fee:o.delivery_fee,total:o.total});
+  expect(q.bill).toMatchObject({customer:'Nguyễn Minh Anh',fulfillment:'delivery',subtotal:o.subtotal,total:o.subtotal});expect(q.amount).toBe(o.subtotal); // QR chỉ thu tiền món, ship riêng
+  expect(JSON.stringify(q.checks)).not.toMatch(/ship|Giao tới/);
   expect(q.bill.address).toBeUndefined(); // bill QR không in địa chỉ
   expect(q.description).toBe('NGUYEN MINH ANH '+o.code.replace(/-/g,''));
   expect(q.ready).toBe(true);expect(q.checks.every((c:any)=>c.ok)).toBe(true);

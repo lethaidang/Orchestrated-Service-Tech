@@ -121,7 +121,7 @@ export async function createOrder(propertyId:string,b:any,trusted:{delivery_fee?
  const km=trusted.delivery_km!=null&&Number(trusted.delivery_km)>=0&&Number(trusted.delivery_km)<=1000?Number(trusted.delivery_km):null;
  const subtotal=items.reduce((a,x)=>a+x.price*x.qty,0),fee=fulfillment==='delivery'?(staffFee??Number(s.delivery_fee)):0;
  const r=(await query<any>(`insert into public.orders(property_id,conversation_id,code,fulfillment,items,subtotal,delivery_fee,total,guest_name,guest_phone,address,wanted_at,notes,source,delivery_km)
-   values($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,[propertyId,b.conversation_id||null,makeCode('DON'),fulfillment,JSON.stringify(items),subtotal,fee,subtotal+fee,String(b.guest_name).trim(),String(b.guest_phone).trim(),fulfillment==='delivery'?String(b.address).trim():(b.address||null),wanted?wanted.toISOString():null,b.notes||null,b.source||'ai_chat',fulfillment==='delivery'?km:null])).rows[0];
+   values($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning *`,[propertyId,b.conversation_id||null,makeCode('DON'),fulfillment,JSON.stringify(items),subtotal,fee,subtotal,String(b.guest_name).trim(),String(b.guest_phone).trim(),fulfillment==='delivery'?String(b.address).trim():(b.address||null),wanted?wanted.toISOString():null,b.notes||null,b.source||'ai_chat',fulfillment==='delivery'?km:null])).rows[0];
  const out=orderPayload(r);broadcast('order.updated',out);return out;
 }
 
@@ -138,7 +138,8 @@ export async function updateOrder(propertyId:string,id:string,b:any){
  if((next.status==='delivering')&&fulfillment==='delivery'&&!(next.shipper_name!==undefined?next.shipper_name:old.shipper_name))throw new FnbError('Chọn shipper trước khi chuyển sang "Đang giao".');
  const subtotal=items.reduce((a:number,x:any)=>a+Number(x.price)*Number(x.qty),0),fee=fulfillment==='delivery'?Number(b.delivery_fee!==undefined?b.delivery_fee:old.fulfillment==='delivery'?old.delivery_fee:s.delivery_fee):0;
  if(b.delivery_fee!==undefined&&!(Number.isInteger(Number(b.delivery_fee))&&Number(b.delivery_fee)>=0&&Number(b.delivery_fee)<=1000000))throw new FnbError('Tiền ship phải từ 0 đến 1.000.000 ₫.');
- if(old.payment_status==='paid'&&subtotal+fee!==Number(old.total))throw new FnbError('Đơn đã thanh toán, không đổi được tổng tiền.',409);
+ // total = tiền món (bill QR); tiền ship trả riêng cho shipper nên đổi được cả khi đơn đã thanh toán
+ if(old.payment_status==='paid'&&subtotal!==Number(old.subtotal))throw new FnbError('Đơn đã thanh toán, không đổi được tổng tiền.',409);
  // số km (chọn trên bản đồ); đổi địa chỉ mà không kèm km → xoá km cũ cho khỏi sai
  const km=b.delivery_km===undefined||b.delivery_km===null?null:Number(b.delivery_km);
  if(km!==null&&!(km>=0&&km<=1000))throw new FnbError('Quãng đường không hợp lệ.');
@@ -146,7 +147,7 @@ export async function updateOrder(propertyId:string,id:string,b:any){
    shipper_name=case when $7::boolean then $8 else shipper_name end,shipper_phone=case when $9::boolean then $10 else shipper_phone end,
    notes=case when $11::boolean then $12 else notes end,items=$13::jsonb,subtotal=$14,delivery_fee=$15,total=$16,
    delivery_km=case when $17::boolean then $18::numeric else delivery_km end,updated_at=now()
-   where id=$1 and property_id=$2 returning *`,[id,propertyId,next.status||null,fulfillment,'address' in next,next.address??null,'shipper_name' in next,next.shipper_name??null,'shipper_phone' in next,next.shipper_phone??null,'notes' in next,next.notes??null,JSON.stringify(items),subtotal,fee,subtotal+fee,b.delivery_km!==undefined||'address' in next,km])).rows[0];
+   where id=$1 and property_id=$2 returning *`,[id,propertyId,next.status||null,fulfillment,'address' in next,next.address??null,'shipper_name' in next,next.shipper_name??null,'shipper_phone' in next,next.shipper_phone??null,'notes' in next,next.notes??null,JSON.stringify(items),subtotal,fee,old.payment_status==='paid'?Number(old.total):subtotal,b.delivery_km!==undefined||'address' in next,km])).rows[0];
  const out=orderPayload(r);broadcast('order.updated',out);return out;
 }
 
@@ -176,21 +177,20 @@ export async function orderQr(propertyId:string,id:string){
  const o=(await query<any>('select o.*,gp.full_name profile_name from public.orders o left join public.guest_profiles gp on gp.conversation_id=o.conversation_id where o.id=$1 and o.property_id=$2',[id,propertyId])).rows[0];if(!o)throw new FnbError('Không tìm thấy đơn.',404);
  const s=await shop(propertyId);
  if(!s.bank_bin||!s.bank_account)throw new FnbError('Chưa cấu hình tài khoản ngân hàng của quán.',409);
- const customer=String(o.profile_name||o.guest_name||'').trim(),address=String(o.address||'').trim(); // địa chỉ giao của đơn, không lấy địa chỉ trong Thông tin khách
- const items=(o.items||[]) as any[],subtotal=Number(o.subtotal),fee=Number(o.delivery_fee),total=Number(o.total);
+ const customer=String(o.profile_name||o.guest_name||'').trim();
+ const items=(o.items||[]) as any[],subtotal=Number(o.subtotal),total=Number(o.total);
  const description=transferNote(customer,o.code);
  const qr=await vietQrDataUrl({bin:s.bank_bin,account:s.bank_account,amount:total,addInfo:description,holder:s.bank_account_name||s.name});
  // Kiểm tra lại bill trước khi gửi khách
- const sumItems=items.reduce((t,x)=>t+Number(x.price)*Number(x.qty),0),delivery=o.fulfillment==='delivery';
+ const sumItems=items.reduce((t,x)=>t+Number(x.price)*Number(x.qty),0);
  const money=(n:number)=>n.toLocaleString('vi-VN')+' ₫';
  const checks=[
   {ok:!!customer,text:customer?`Tên khách: ${customer}`:'Chưa có tên khách — bấm ✦ Tích hợp hoặc nhập ở Thông tin khách'},
   {ok:sumItems===subtotal,text:`Tổng món: ${money(subtotal)}`+(sumItems===subtotal?'':` (cộng lại được ${money(sumItems)})`)},
-  ...(delivery?[{ok:fee>0,text:fee>0?`Tiền ship: ${money(fee)}`:'Tiền ship đang là 0 ₫'},{ok:!!address,text:address?`Giao tới: ${address}`:'Chưa có địa chỉ giao'}]:[]),
-  {ok:subtotal+fee===total,text:`Tổng thanh toán: ${money(total)}`+(subtotal+fee===total?'':` (món + ship = ${money(subtotal+fee)})`)},
+  {ok:subtotal===total,text:`Tổng thanh toán: ${money(total)}`+(subtotal===total?'':` (tiền món là ${money(subtotal)})`)},
  ];
  return {order_id:o.id,code:o.code,amount:total,description,qr_data_url:qr,bank:{name:s.bank_name,account:s.bank_account,holder:s.bank_account_name},
-  bill:{shop:s.name,customer,fulfillment:o.fulfillment,items:items.map(x=>({name:x.name,qty:Number(x.qty),price:Number(x.price)})),subtotal,delivery_fee:fee,total}, // bill QR không in địa chỉ
+  bill:{shop:s.name,customer,fulfillment:o.fulfillment,items:items.map(x=>({name:x.name,qty:Number(x.qty),price:Number(x.price)})),subtotal,total}, // bill QR chỉ có tiền món: không in địa chỉ, không tính tiền ship
   checks,ready:checks.every(c=>c.ok)};
 }
 export async function markOrder(propertyId:string,id:string,field:'qr_sent'|'paid'){

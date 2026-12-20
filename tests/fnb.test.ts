@@ -42,18 +42,20 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   expect(last).toMatchObject({role:'note',direction:'in'});expect(last.content).toContain('Khách huỷ đặt bàn — '+b2.code); // direction 'in' → API khách không trả về
  });
 
- it('đơn giao hàng: giá lấy từ thực đơn, cộng phí ship, bắt buộc địa chỉ; shipper trước khi "đang giao"',async()=>{
+ it('đơn giao hàng: giá lấy từ thực đơn, bill chỉ tính tiền món (ship riêng), bắt buộc địa chỉ; shipper trước khi "đang giao"',async()=>{
   await expect(createOrder(P,{fulfillment:'delivery',guest_name:'An',guest_phone:'0911',items:[{name:'Phở bò tái',qty:1}]})).rejects.toThrow(/địa chỉ/);
   await expect(createOrder(P,{guest_name:'An',guest_phone:'0911',items:[{name:'Pizza hải sản',qty:1}]})).rejects.toThrow(/thực đơn/);
   const o=await createOrder(P,{conversation_id:conv,fulfillment:'delivery',guest_name:'An',guest_phone:'0911222333',address:'5 Hai Bà Trưng, Đà Lạt',items:[{name:'pho bo tai',qty:2,price:1},{name:'Cà phê sữa đá',qty:1}]});
-  expect(o.subtotal).toBe(65000*2+35000);expect(o.delivery_fee).toBe(16000);expect(o.total).toBe(o.subtotal+16000);
+  expect(o.subtotal).toBe(65000*2+35000);expect(o.delivery_fee).toBe(16000);expect(o.total).toBe(o.subtotal);
   await expect(updateOrder(P,o.id,{status:'delivering'})).rejects.toThrow(/shipper/);
   const u=await updateOrder(P,o.id,{shipper_name:'Tuấn',shipper_phone:'0988',status:'delivering'});
   expect(u).toMatchObject({status:'delivering',shipper_name:'Tuấn'});
-  const fee=await updateOrder(P,o.id,{delivery_fee:25000});expect(fee.delivery_fee).toBe(25000);expect(fee.total).toBe(o.subtotal+25000);
+  const fee=await updateOrder(P,o.id,{delivery_fee:25000});expect(fee.delivery_fee).toBe(25000);expect(fee.total).toBe(o.subtotal);
   await expect(updateOrder(P,o.id,{delivery_fee:-1})).rejects.toThrow(/Tiền ship/);
   expect((await markOrder(P,o.id,'paid')).payment_status).toBe('paid');
-  await expect(updateOrder(P,o.id,{delivery_fee:30000})).rejects.toThrow(/đã thanh toán/);
+  // đã trả tiền món: vẫn đổi được địa chỉ / tiền ship, không đổi được món
+  expect(await updateOrder(P,o.id,{address:'9 Hàm Nghi',delivery_fee:30000})).toMatchObject({address:'9 Hàm Nghi',delivery_fee:30000,total:o.subtotal});
+  await expect(updateOrder(P,o.id,{items:[{name:'Phở bò tái',qty:1}]})).rejects.toThrow(/đã thanh toán/);
   const last=await latestForConversation(conv);expect(last.order?.code).toBe(o.code);expect(last.booking?.table_code).toBe('P01');
  });
 
