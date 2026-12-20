@@ -43,9 +43,9 @@ export async function registerInboxRoutes(app:FastifyInstance,property:any){
  app.delete('/api/v1/inbox/quick-replies/:id',async(req:any,reply)=>{if(!guard(req,reply))return;const r=await query<any>('delete from public.quick_replies where id=$1 and property_id=$2 returning id',[Number(req.params.id)||0,property.id]);if(!r.rows[0])return reply.code(404).send({error:'Quick reply not found'});return {deleted:true};});
  app.post('/api/v1/inbox/conversations/:id/analyze',async(req:any,reply)=>{
   if(!guard(req,reply))return;const c=(await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});
-  const summary=await integrateConversation(c.id,property.id);await markIntegrated(c.id,property.id);const profile=await getProfile(c.id);
-  // Tích hợp chỉ điền Thông tin khách + tóm tắt; lên món và shipper nhân viên làm tay, không liên quan AI.
-  return {summary,profile:profile?profilePayload(profile):null};
+  const {summary,cart}=await integrateConversation(c.id,property.id);await markIntegrated(c.id,property.id);const profile=await getProfile(c.id);
+  // Tích hợp điền Thông tin khách, tóm tắt và giỏ món; lên đơn, gửi QR và giao hàng vẫn do nhân viên bấm.
+  return {summary,profile:profile?profilePayload(profile):null,cart};
  });
  app.get('/api/v1/inbox/conversations/:id/summary',async(req:any,reply)=>{
   if(!guard(req,reply))return;const c=(await query<any>('select id from public.conversations where id=$1 and property_id=$2',[req.params.id,property.id])).rows[0];if(!c)return reply.code(404).send({error:'Conversation not found'});const summary=await getSummary(c.id);return summary||reply.code(404).send({error:'Summary not found'});

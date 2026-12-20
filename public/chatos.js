@@ -1733,8 +1733,12 @@
         data(id).integrated = true;
         if (r.summary) data(id).summary = r.summary;
         await loadProfile(id);
-        // Tích hợp chỉ điền Thông tin khách (kể cả địa chỉ khách đưa) + tóm tắt. Lên món và shipper nhân viên làm tay.
-        say('Đã tích hợp: thông tin khách đã được cập nhật.');
+        // Tích hợp điền Thông tin khách, tóm tắt và chọn sẵn món vào giỏ. Lên đơn, gửi QR, giao hàng nhân viên tự bấm.
+        // Chỉ điền khi giỏ trống hoặc giỏ vẫn y như AI chọn lần trước — không ghi đè món nhân viên đã chọn.
+        const dd = data(id), cart = r.cart || [], mine = dd.cart.length && JSON.stringify(dd.cart) !== dd.aiCart;
+        const filled = cart.length && !dd.order && !mine;
+        if (filled) { dd.cart = cart; dd.aiCart = JSON.stringify(cart); if (id === currentId) render(); else saveCart(id, dd); }
+        say(filled ? 'Đã tích hợp: thông tin khách và ' + cart.reduce((s, x) => s + x.qty, 0) + ' phần món trong giỏ. Kiểm tra lại ở tab Món rồi lên đơn.' : 'Đã tích hợp: thông tin khách đã được cập nhật.');
       } catch (e) {
         say(e.message === 'Not Found' ? 'AI tóm tắt chưa sẵn sàng trên máy chủ, thử lại sau.' : 'Tích hợp chưa thành công: ' + e.message, true);
       } finally {

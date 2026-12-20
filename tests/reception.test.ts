@@ -28,17 +28,26 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B',()=>{
   const flag=async(id:string)=>(await query<any>('select needs_staff_at,needs_staff_reason from public.conversations where id=$1',[id])).rows[0];
   expect((await flag(hi.conversation_id)).needs_staff_at).toBeNull(); // lời chào: không làm phiền nhân viên
   const odd=await say('Hôm qua mình để quên cái áo khoác ở quán');
-  expect(odd.ai_reply).toBeNull(); // AI không biết trả lời → không nhắn gì cho khách, chỉ gắn cờ
+  expect(odd.ai_reply.content).toMatch(/nhờ nhân viên quán/); // luôn trả lời khách, không đoán, và gắn cờ
   const f=await flag(odd.conversation_id);expect(f.needs_staff_at).not.toBeNull();expect(f.needs_staff_reason).toContain('áo khoác');
   const list=(await app.inject({url:'/api/v1/inbox/conversations',headers:H})).json().find((c:any)=>c.id===odd.conversation_id);expect(list.needs_staff_reason).toContain('áo khoác');
   await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+odd.conversation_id+'/messages',headers:H,payload:{text:'Dạ quán giữ áo giúp anh/chị rồi ạ.'}});
   expect((await flag(odd.conversation_id)).needs_staff_at).toBeNull();
  });
- it('AI chưa biết → im lặng + cờ; nhân viên tự gõ trả lời → AI học, lần sau khách khác hỏi thì AI trả lời đúng như nhân viên',async()=>{
+ it('AI hứa báo nhân viên, khách dị ứng / khiếu nại → phải có cờ; chuyện thường thì không',async()=>{
+  const {staffFlagFor}=await import('../src/channels/pipeline.js');
+  expect(staffFlagFor('Quán có chỗ đậu ô tô không?','Dạ câu này để em hỏi lại quán cho chắc rồi báo anh/chị ngay nha 😊')).toBe('unknown');
+  expect(staffFlagFor('Is there parking?','Let me check with the shop and get back to you soon!')).toBe('unknown');
+  expect(staffFlagFor('Mình dị ứng đậu phộng','Dạ vâng ạ')).toBe('care');
+  expect(staffFlagFor('Đồ ăn hôm qua nguội ngắt, tệ quá','Dạ em xin lỗi ạ')).toBe('care');
+  expect(staffFlagFor('Cho anh gặp quản lý','Dạ em nhờ nhân viên liên hệ anh ngay ạ')).toBe('care');
+  for(const [g,r] of [['Phở bò bao nhiêu?','Dạ phở bò tái 65.000đ ạ 🍜'],['Em là người hay robot?','Dạ em là trợ lý AI của quán ạ 😄'],['Quán mở mấy giờ?','Dạ quán mở 07:00–22:00 mỗi ngày ạ 😊'],['Ngon quá em ơi','Dạ em cảm ơn anh/chị ạ 🥰']])expect(staffFlagFor(g,r)).toBeNull();
+ });
+ it('AI chưa biết → nói sẽ hỏi lại quán + cờ; nhân viên tự gõ trả lời → AI học, lần sau khách khác hỏi thì AI trả lời đúng như nhân viên',async()=>{
   const H={'x-staff-token':'demo-staff'};
   const ask=async(text:string,uid:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text,external_user_id:uid}})).json();
   const first=await ask('Quán có chỗ đậu xe ô tô không?','sim-learn-a-'+crypto.randomUUID());
-  expect(first.ai_reply).toBeNull();
+  expect(first.ai_reply.content).toMatch(/hỏi lại quán/);
   const list=(await app.inject({url:'/api/v1/inbox/conversations',headers:H})).json().find((c:any)=>c.id===first.conversation_id);
   expect(list.needs_staff_reason).toMatch(/^AI chưa trả lời được/);
   await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+first.conversation_id+'/messages',headers:H,payload:{text:'Dạ quán có bãi đậu ô tô miễn phí ngay trước cửa ạ.'}});

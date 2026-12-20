@@ -9,6 +9,12 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### AI vui vẻ, luôn trả lời khách
+- Theo chủ dự án (thay cho quy tắc "không biết → im lặng"): AI đáp mọi tin nhắn bằng giọng vui vẻ. Chuyện ngoài lề thì tự đáp ngắn; câu về quán mà chưa có dữ liệu thì nói sẽ hỏi lại quán và gắn cờ "Cần nhân viên". Khách khiếu nại, dị ứng thì nhẹ nhàng, không đùa. Vẫn không bịa, không giảm giá.
+
+### ✦ Tích hợp chọn sẵn món vào giỏ
+- Theo chủ dự án (thay cho quy tắc "lên món làm tay"): bấm ✦ Tích hợp, AI đọc chat và điền giỏ ở tab Món. Không ghi đè món nhân viên đã chọn, không chọn lại món đã lên đơn. Lên đơn, gửi QR, địa chỉ giao và shipper vẫn do nhân viên làm.
+
 ### Bill QR chỉ tính tiền món, tiền ship riêng
 - Theo chủ dự án: QR và tổng thanh toán chỉ gồm tiền món, không địa chỉ, không phí ship. Tiền ship shipper thu riêng (đơn đã trả tiền món thì shipper chỉ thu ship).
 - Đơn đã thanh toán vẫn tìm / đổi được địa chỉ giao để đặt shipper. Bỏ hẳn nút "✓ Khách đã nhận món". Đơn cũ chưa gửi QR được tính lại (`0031_total_food_only.sql`).

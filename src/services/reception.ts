@@ -16,10 +16,10 @@ const low=(s:string)=>s.charAt(0).toLowerCase()+s.slice(1);
 
 type Ctx={property:any;services?:any[];conversation_id?:string|null};
 
-export async function loadHistory(id?:string|null):Promise<Turn[]>{
+export async function loadHistory(id?:string|null,since?:Date|null):Promise<Turn[]>{
  if(!id)return [];
  // tin nhắn thoại đã chép lời (transcript) được đọc như lời khách / lễ tân đã nhắn
- const rows=(await query<any>("select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,tool_name,tool_payload from public.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and recalled_at is null and delivery_status is distinct from 'draft' order by created_at,id",[id])).rows;
+ const rows=(await query<any>("select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,tool_name,tool_payload from public.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and recalled_at is null and delivery_status is distinct from 'draft' and ($2::timestamptz is null or created_at>$2) order by created_at,id",[id,since||null])).rows;
  return rows.slice(-60).map((r:any)=>({...r,content:String(r.content||''),tool_payload:typeof r.tool_payload==='string'?safeJson(r.tool_payload):r.tool_payload}));
 }
 const safeJson=(s:string)=>{try{return JSON.parse(s);}catch{return null;}};

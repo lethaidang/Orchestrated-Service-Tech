@@ -94,8 +94,8 @@ export async function executeTool(name:string,args:any,ctx:any){
    const guest=(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by created_at desc,id desc limit 1",[ctx.conversation_id])).rows[0]?.content||String(args.summary||'');
    await recordOpenQuestion(ctx.property.id,ctx.conversation_id,guest,ownerTopicOf(guest));
    await flagStaff(ctx.conversation_id,'AI chưa trả lời được: '+String(guest).slice(0,120));
-   ctx.silent=true; // AI không nhắn gì cho khách; nhân viên thấy cờ "Cần nhân viên" và tự trả lời
-   result={noted:true,notice:'Staff will answer this guest directly. Do not write anything to the guest.'};
+   // Nhân viên thấy cờ "Cần nhân viên" để trả lời; AI vẫn nhắn khách một câu vui vẻ, không đoán
+   result={noted:true,notice:'Staff have been notified. Now tell the guest warmly, in one short sentence and in their language, that you are checking this with the shop and will reply soon. Do not guess the answer.'};
   }
   else if(name==='handoff_to_human'){
    await query("update public.conversations set mode='human' where id=$1",[ctx.conversation_id]);
@@ -133,9 +133,9 @@ export async function mockAgent(message:string,ctx:any){
  if(/(gap|noi chuyen voi|goi|can|chuyen|cho gap|ket noi)\s+(voi\s+)?(nhan vien|le tan|nguoi that|quan ly|chu quan)|khieu nai|talk to (a |the )?(human|person|staff|someone|manager)|real person|complain/.test(f)){await executeTool('handoff_to_human',{reason:'guest_requested',summary:message},ctx);return done('Dạ em đã báo nhân viên quán rồi ạ 🙏 Anh/chị chờ một chút, nhân viên sẽ nhắn trực tiếp ngay nhé.',{type:'HANDOFF'});}
  const tell=async(reason:string,reply:string)=>{await flagStaff(ctx?.conversation_id,reason+': '+message.slice(0,120));return done(reply);};
  // chào / cảm ơn / xác nhận ngắn: đáp lại tự nhiên, không đọc thực đơn
- if(/^\s*(xin chao|chao|hi|hello|alo|hey|ad oi|shop oi|quan oi|em oi|ban oi)\b[\s!.,a-z]*$/.test(f)&&f.length<30)return done('Dạ em chào anh/chị ạ! Anh/chị cần em hỗ trợ gì ạ?');
- if(/\b(cam on|thank|thanks|tks|cmon)\b/.test(f)&&f.length<40)return done('Dạ không có gì ạ, anh/chị cần thêm gì cứ nhắn em nhé!');
- if(/^\s*(ok|oke|okay|vang|da|u|uh|duoc|dong y|chot|yes)[\s!.a-z]*$/.test(f)&&f.length<20)return tell('Khách đồng ý / xác nhận','Dạ vâng ạ, nhân viên quán sẽ xác nhận lại với anh/chị ngay.');
+ if(/^\s*(xin chao|chao|hi|hello|alo|hey|ad oi|shop oi|quan oi|em oi|ban oi)\b[\s!.,a-z]*$/.test(f)&&f.length<30)return done('Dạ em chào anh/chị ạ 👋 Hôm nay anh/chị muốn ăn gì để em phục vụ nè?');
+ if(/\b(cam on|thank|thanks|tks|cmon)\b/.test(f)&&f.length<40)return done('Dạ không có gì ạ, được giúp anh/chị là em vui rồi 😊 Cần gì cứ nhắn em nhé!');
+ if(/^\s*(ok|oke|okay|vang|da|u|uh|duoc|dong y|chot|yes)[\s!.a-z]*$/.test(f)&&f.length<20)return tell('Khách đồng ý / xác nhận','Dạ vâng ạ 😊 Nhân viên quán sẽ xác nhận lại với anh/chị ngay.');
  const hasTimeOrPeople=/\b\d{1,2}\s*(h|gio|g)\b|\d{1,2}:\d{2}|\b\d{1,2}\s*(nguoi|khach)\b|toi nay|trua nay|ngay mai|\bmai\b|thu [2-7]|chu nhat|\d{1,2}\/\d{1,2}/.test(f);
  if(/dat ban|giu ban|book (a )?table|reservation|con ban|bao nhieu nguoi|may nguoi/.test(f))return hasTimeOrPeople?tell('Khách muốn đặt bàn','Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ kiểm tra bàn và xác nhận với anh/chị ngay.'):done('Dạ anh/chị cho em xin ngày, giờ đến và số người để em giữ bàn ạ.');
  // Hỏi phí ship → trả lời cách tính theo km (không gửi cả thực đơn), xin địa chỉ để nhân viên báo phí chính xác.
@@ -171,10 +171,10 @@ export async function mockAgent(message:string,ctx:any){
  if(topic!=='khac'||/\?|\b(khong|ko|k|hong)\s*(a|em|vay|ha|nhi)?\s*$/.test(f)){
   const known=topic!=='khac'?await ownerAnswer(shop.id,topic):null;if(known)return done(known);
   await recordOpenQuestion(shop.id,ctx?.conversation_id,message,topic);
-  if(ctx)ctx.silent=true;return tell('AI chưa trả lời được',''); // im lặng, chờ nhân viên
+  return tell('AI chưa trả lời được','Dạ câu này để em hỏi lại quán cho chắc rồi báo anh/chị ngay nha 😊');
  }
  // không hiểu ý khách → không trả lời lạc đề, báo nhân viên
- if(ctx)ctx.silent=true;return tell('AI chưa trả lời được',''); // không hiểu ý khách → im lặng, chờ nhân viên
+ return tell('AI chưa trả lời được','Dạ em nhận được tin của anh/chị rồi ạ, em nhờ nhân viên quán xem và trả lời mình ngay nha!');
 }
 // Thông tin quán đã kiểm chứng đưa vào lời dặn AI — AI chỉ được nói đúng các thông tin này (trước đây thiếu nên AI từng bịa địa chỉ).
 export async function shopFacts(propertyId:string){
@@ -188,7 +188,7 @@ export async function providerAgent(message:string,ctx:any){
  const words=(message.match(/[\p{L}\p{N}]{4,}/gu)||[]).slice(0,5).map((w:string)=>'%'+w+'%');
  const kb=(await query<any>('select content from public.kb_chunks where property_id=$1 and (source=$2 or content ilike any($3::text[])) order by id desc limit 5',[ctx.property.id,'owner_answer:'+ownerTopicOf(message),words])).rows;
  const language=ctx.conversation_id?await guestLanguage(ctx.conversation_id):'vi';
- const prompt=systemPrompt(ctx.property)+await shopFacts(ctx.property.id)+`\nReply in the guest's language (${language}); preserve all property rules and use only verified facts.`+(kb.length?'\nAnswers the shop staff/owner gave to earlier guest questions — reuse these facts and the way staff replied, only when relevant; do not infer beyond them:\n'+kb.map((x:any)=>x.content).join('\n'):'');
+ const prompt=systemPrompt(ctx.property)+await shopFacts(ctx.property.id)+`\nReply in the language of the guest's latest message (our guess: ${language}; if the message itself is clearly in another language, use that one — the Vietnamese examples only show the tone); preserve all property rules and use only verified facts.`+(kb.length?'\nAnswers the shop staff/owner gave to earlier guest questions — reuse these facts and the way staff replied, only when relevant; do not infer beyond them:\n'+kb.map((x:any)=>x.content).join('\n'):'');
  if(process.env.ANTHROPIC_API_KEY){const {default:Anthropic}=await import('@anthropic-ai/sdk');const client=new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY});let msgs:any[]=await chatHistory(ctx,message);for(let i=0;i<5;i++){const r=await client.messages.create({model:process.env.LLM_MODEL||'claude-haiku-5-5',max_tokens:900,system:prompt,messages:msgs,tools:toolDefs as any});const blocks=r.content as any[];const calls=blocks.filter((x:any)=>x.type==='tool_use');if(!calls.length)return {content:blocks.filter((x:any)=>x.type==='text').map((x:any)=>x.text).join(''),action:ctx.actionFromTools};msgs=[...msgs,{role:'assistant',content:blocks}];const results=[];for(const c of calls){const result=await executeTool(c.name,c.input,ctx);ctx.actionFromTools=actionFor(c.name,result);results.push({type:'tool_result',tool_use_id:c.id,content:JSON.stringify(result)});}msgs=[...msgs,{role:'user',content:results}];}throw new Error('Agent reached tool call limit');}
  if(process.env.OPENAI_API_KEY){const {default:OpenAI}=await import('openai');const client=new OpenAI({apiKey:process.env.OPENAI_API_KEY});let msgs:any[]=[{role:'system',content:prompt},...await chatHistory(ctx,message)];for(let i=0;i<5;i++){const r=await client.chat.completions.create({model:process.env.LLM_MODEL||'gpt-4o-mini',messages:msgs,tools:defs.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}})) as any});const m=r.choices[0].message;const calls=(m.tool_calls||[]) as any[];if(!calls.length)return {content:m.content||'',action:ctx.actionFromTools};msgs.push(m as any);for(const call of calls){const result=await executeTool(call.function.name,JSON.parse(call.function.arguments),ctx);ctx.actionFromTools=actionFor(call.function.name,result);msgs.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});}}throw new Error('Agent reached tool call limit');}
  const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;

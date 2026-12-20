@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {query,transaction} from '../db.js';
-import {providerAgent,mockAgent} from '../services/agent.js';
+import {providerAgent,mockAgent,flagStaff} from '../services/agent.js';
 import {MetaAdapter} from './meta.js';
 import {ZaloAdapter} from './zalo.js';
 import {WebAdapter} from './web.js';
@@ -9,8 +9,9 @@ import {mergeProfile,ensureProfile,guestLanguage} from '../services/profile.js';
 import {refreshSummary} from '../services/summary.js';
 import {transcribePending} from '../services/transcribe.js';
 import {extractFromChat,COUNTRY_CODES,fold} from '../services/extract.js';
-import {loadHistory,ownerTopicOf} from '../services/reception.js';
+import {loadHistory,ownerTopicOf,recordOpenQuestion} from '../services/reception.js';
 import {inferDates,aiSection} from '../services/agent.js';
+import {getMenu,orderDraftFromText,type OrderDraft} from '../services/fnb.js';
 import {findPhone} from '../services/profile.js';
 import {detectGuestLanguage} from '../services/profile.js';
 import {translateMessageInBackground} from '../services/translation.js';
@@ -18,6 +19,22 @@ import type {ChannelAccount,ChannelAdapter,ChannelName,NormalizedInbound} from '
 
 const adapters:Record<ChannelName,ChannelAdapter>={messenger:new MetaAdapter('messenger'),instagram:new MetaAdapter('instagram'),zalo:new ZaloAdapter(),web:new WebAdapter(),telegram:new WebAdapter('telegram')};
 export const STAFF_PAUSE_MINUTES=10;
+
+// AI hứa "để em hỏi lại quán" / "nhân viên sẽ liên hệ" mà quên gọi công cụ báo nhân viên → tự gắn cờ, để lời hứa với khách luôn có người lo.
+// Khách nói dị ứng / khiếu nại cũng luôn gắn cờ.
+export function staffFlagFor(guest:string,reply:string):'unknown'|'care'|null{
+ const g=fold(guest),r=fold(reply);
+ if(/di ung|khieu nai|ngo doc|dau bung|tieu chay|hoan tien|that vong|\b(te|do|chan) (qua|that|lam|vay)\b|nguoi ngat|\bthiu\b|allerg|complain|refund|food poison|terrible|awful/.test(g))return 'care';
+ if(/(hoi|kiem tra|xac nhan) lai (voi |thong tin |giup )*(quan|nhan vien|bep|chu quan|quan ly)|(hoi|kiem tra) (quan|bep|nhan vien) |check(ing)? (this |that |it )?with (the |our )?(shop|staff|kitchen|owner|team|restaurant)/.test(r+' '))return 'unknown';
+ if(/(bao|chuyen|nho|nhan)[^.!?]{0,40}(nhan vien|quan ly)|(nhan vien|quan ly|quan) (quan )?(se|ho tro|lien he)|(staff|manager|team) (will|shortly)/.test(r))return 'care';
+ return null;
+}
+async function keepPromise(propertyId:string,conversationId:string,guest:string,reply:string){
+ const kind=staffFlagFor(guest,reply);if(!kind)return;
+ if((await query<any>('select 1 from public.conversations where id=$1 and needs_staff_at is not null',[conversationId])).rows[0])return; // đã có cờ
+ if(kind==='unknown')await recordOpenQuestion(propertyId,conversationId,guest,ownerTopicOf(guest));
+ await flagStaff(conversationId,(kind==='unknown'?'AI chưa trả lời được: ':'Khách cần nhân viên: ')+guest.slice(0,120));
+}
 
 export async function processInbound(event:NormalizedInbound){
  const conversation=await transaction(async run=>{
@@ -47,12 +64,12 @@ export async function processInbound(event:NormalizedInbound){
    const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;
   const result=await (process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||geminiKey?providerAgent:mockAgent)(event.text,context);
   const action=result.action||context.actionFromTools||{type:'NONE'};
-  if(context.silent)return {...conversation,aiReply:null,action:{type:'NONE'}}; // AI không biết trả lời → không nhắn khách, chờ nhân viên
   let replyText=result.content; // AI tự hỏi thông tin còn thiếu theo lời dặn (chỉ khi khách đã quyết định đặt)
   if(!String(replyText||'').trim())replyText=(await mockAgent(event.text,context)).content;
   const outbound=await sendOutbound(conversation.conversation,replyText,'ai',null);
+  await keepPromise(event.propertyId,conversation.conversation.id,event.text,replyText);
   return {...conversation,aiReply:outbound,action};
- }catch(error:any){console.error('Inbox AI reply failed',error);try{const fctx:any={property,conversation_id:conversation.conversation.id};const fallback=await mockAgent(event.text,fctx);if(fctx.silent)return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};const content=fallback.content||'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';const outbound=await sendOutbound(conversation.conversation,content,'ai',null);return {...conversation,aiReply:outbound,action:fallback.action||{type:'NONE'},error:error.message};}catch{return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};}}
+ }catch(error:any){console.error('Inbox AI reply failed',error);try{const fctx:any={property,conversation_id:conversation.conversation.id};const fallback=await mockAgent(event.text,fctx);const content=fallback.content||'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';const outbound=await sendOutbound(conversation.conversation,content,'ai',null);return {...conversation,aiReply:outbound,action:fallback.action||{type:'NONE'},error:error.message};}catch{return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};}}
 }
 
 export async function sendStaffAttachment(conversation:any,media:any,caption:string){
@@ -189,12 +206,36 @@ Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc khôn
   return out;}catch{return {};}
 }
 
+// "Tích hợp": món khách muốn đặt → điền sẵn giỏ ở tab Món. Không tạo đơn, không đụng địa chỉ giao / tiền ship.
+// Chỉ đọc tin nhắn sau đơn gần nhất để món đã lên đơn không bị chọn lại.
+async function draftCart(conversationId:string,propertyId:string):Promise<OrderDraft['items']>{
+ const last=(await query<any>("select max(created_at) t from public.orders where conversation_id=$1 and status<>'cancelled'",[conversationId])).rows[0]?.t;
+ const history=(await loadHistory(conversationId,last)).filter(t=>t.role!=='tool'),menu=await getMenu(propertyId);
+ if(!history.some(t=>t.role==='guest')||!menu.length)return [];
+ const system=`Bạn đọc đoạn chat giữa khách và quán ăn, lấy MÓN KHÁCH MUỐN ĐẶT. Chỉ trả JSON: {"items":[{"name":…,"qty":…}]}.
+- name: chép đúng nguyên tên trong THỰC ĐƠN dưới đây (khách gõ tắt, sai chính tả hay bằng tiếng nước ngoài thì chọn món khớp rõ ràng). Món không có trong thực đơn, hoặc khớp nhiều món mà khách chưa nói rõ, thì bỏ qua.
+- qty: số lượng sau cùng khách muốn (thêm, bớt, đổi đều tính theo ý cuối); khách gọi món mà không nói số thì là 1.
+- Khách chỉ hỏi giá, hỏi món, hoặc đã bỏ món thì KHÔNG lấy. Không có món nào thì {"items":[]}. Tuyệt đối không đoán.
+THỰC ĐƠN:
+`+menu.map((m:any)=>'- '+m.name).join('\n');
+ const p=hasModelKey()?await askModelJson(system,chatTranscript(history)):null;
+ if(Array.isArray(p?.items)){
+  const out:OrderDraft['items']=[];
+  for(const x of p.items){const m=menu.find((m:any)=>fold(m.name)===fold(String(x?.name||''))),qty=Number(x?.qty);
+   if(m&&Number.isInteger(qty)&&qty>0&&qty<=99&&!out.some(o=>o.menu_item_id===m.id))out.push({menu_item_id:m.id,name:m.name,price:m.price,qty});}
+  return out;
+ }
+ // chưa có khoá AI / AI bận → theo quy tắc, bỏ câu chỉ hỏi giá hoặc hỏi món
+ const said=history.filter(t=>t.role==='guest'&&!/bao nhieu/.test(fold(t.content))&&!(/\?\s*$/.test(t.content)&&!/\d/.test(t.content))).map(t=>t.content).join('\n');
+ return orderDraftFromText(said,menu).items;
+}
+
 // "Tích hợp": đọc lại cả đoạn chat, điền panel (không ghi đè phần nhân viên đã gõ) và làm mới tóm tắt.
 export async function integrateConversation(conversationId:string,propertyId:string){
  await ensureProfile(conversationId,propertyId);
  await transcribePending(conversationId); // nghe tin nhắn thoại trước để AI điền được thông tin khách nói
- const found:any=await chatFacts(conversationId,propertyId);
+ const [found,cart]:[any,OrderDraft['items']]=await Promise.all([chatFacts(conversationId,propertyId),draftCart(conversationId,propertyId)]);
  if(Object.keys(found).length)await mergeProfile(conversationId,propertyId,found,'ai');
- return refreshSummary(conversationId);
+ return {summary:await refreshSummary(conversationId),cart};
 }
 

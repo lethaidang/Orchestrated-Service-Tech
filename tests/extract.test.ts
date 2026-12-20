@@ -110,7 +110,7 @@ describe('Tích hợp fills the F&B panel from a real chat',()=>{
   }finally{vi.unstubAllGlobals();delete process.env.OPENAI_API_KEY;delete process.env.OPENAI_BASE_URL;}
  });
 
- it('AI hỏi lần lượt: món → mang về hay giao tận nơi → địa chỉ → báo nhân viên; Tích hợp chỉ điền Thông tin khách (có địa chỉ), không điền giỏ / giao hàng, không tạo đơn',async()=>{
+ it('AI hỏi lần lượt: món → mang về hay giao tận nơi → địa chỉ → báo nhân viên; Tích hợp điền Thông tin khách + giỏ món, không điền giao hàng, không tạo đơn',async()=>{
   const uid='sim-draft-'+crypto.randomUUID(),H={'x-staff-token':'demo-staff'};
   const say=async(text:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text,external_user_id:uid}})).json();
   const a=await say('Cho mình 2 phở bò tái với 1 cơm gà xối mỡ'),id=a.conversation_id;
@@ -119,8 +119,25 @@ describe('Tích hợp fills the F&B panel from a real chat',()=>{
   expect((await say('45 Lê Thánh Tôn, Bến Nghé, Q1')).ai_reply.content).toMatch(/Nhân viên quán sẽ xác nhận đơn/);
   const r=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:H,payload:{}})).json();
   expect(r.profile.address).toBe('45 Lê Thánh Tôn, Bến Nghé, Q1'); // địa chỉ khách đưa → Thông tin khách
-  expect(r.draft_order).toBeUndefined(); // lên món + shipper nhân viên làm tay, không liên quan AI
+  expect(r.cart.map((x:any)=>[x.name,x.qty]).sort()).toEqual([['Cơm gà xối mỡ',1],['Phở bò tái',2]]);
   expect((await query<any>('select count(*)::int n from public.orders where conversation_id=$1',[id])).rows[0].n).toBe(0);
+  // món đã lên đơn rồi thì bấm Tích hợp lại không chọn lại; chỉ lấy món khách gọi thêm, không lấy món chỉ hỏi giá
+  await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{items:r.cart.map(({menu_item_id,qty}:any)=>({menu_item_id,qty})),guest_name:'An',guest_phone:'0901234567'}});
+  const cart=async()=>(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:H,payload:{}})).json().cart.map((x:any)=>[x.name,x.qty]);
+  expect(await cart()).toEqual([]);
+  await say('Bánh flan caramel bao nhiêu vậy?');await say('cho thêm 1 phở bò tái');
+  expect(await cart()).toEqual([['Phở bò tái',1]]);
+ });
+
+ it('có khoá AI: giỏ lấy món AI đọc được, bỏ món không có trong thực đơn và số lượng sai',async()=>{
+  const uid='sim-cart-'+crypto.randomUUID(),H={'x-staff-token':'demo-staff'};
+  const id=(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text:'2 pho tai nha',external_user_id:uid}})).json().conversation_id;
+  const items=[{name:'phở bò tái',qty:2},{name:'Pizza hải sản',qty:1},{name:'Bánh flan caramel',qty:0}];
+  vi.stubGlobal('fetch',vi.fn(async(_u:any,init:any)=>String(init?.body||'').includes('MÓN KHÁCH MUỐN ĐẶT')?new Response(JSON.stringify({choices:[{message:{content:JSON.stringify({items})}}]}),{status:200}):new Response('{}',{status:500})));
+  process.env.OPENAI_API_KEY='test-key';process.env.OPENAI_BASE_URL='http://ai.test/v1';
+  try{const r=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:H,payload:{}})).json();
+   expect(r.cart.map((x:any)=>[x.name,x.qty,x.price])).toEqual([['Phở bò tái',2,65000]]);
+  }finally{vi.unstubAllGlobals();delete process.env.OPENAI_API_KEY;delete process.env.OPENAI_BASE_URL;}
  });
 });
 

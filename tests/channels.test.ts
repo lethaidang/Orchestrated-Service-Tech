@@ -60,7 +60,7 @@ describe('Zalo and inbox pipeline',()=>{
   const again=(await simulate('web','Another guest','Cho em hỏi có wifi không?','owner-q2-'+crypto.randomUUID())).json();
   expect(again.ai_reply.content).toContain('wifi miễn phí tốc độ cao');
   const pool=(await simulate('web','Another guest','Có hồ bơi không?','owner-q3-'+crypto.randomUUID())).json(); // chủ đề khác → không dùng câu wifi
-  expect(pool.ai_reply).toBeNull(); // chủ đề AI chưa biết → AI im lặng, chờ nhân viên
+  expect(pool.ai_reply.content).toMatch(/hỏi lại quán/); // chủ đề AI chưa biết → nói sẽ hỏi lại, không đoán
   const toGuest=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${open[0].id}/send`,headers:staff});
   expect(toGuest.statusCode).toBe(201);expect(toGuest.json().content).toContain('wifi miễn phí');
  });
