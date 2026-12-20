@@ -109,7 +109,7 @@ describe('Zalo and inbox pipeline',()=>{
   expect((await app.inject({url:'/api/v1/inbox/conversations'})).statusCode).toBe(401);
   const streamPromise=app.inject({url:'/api/v1/inbox/stream?once=1',headers:staff});await new Promise(r=>setTimeout(r,20));const sim=await simulate('web','SSE Guest','Hello','sse-user');expect(sim.statusCode).toBe(200);const stream=await streamPromise;expect(stream.body).toContain('event: message.created');expect(sim.json().ai_reply).toBeTruthy();
   const row=(await app.inject({url:'/api/v1/inbox/conversations?channel=web&status=ai',headers:staff})).json().find((x:any)=>x.external_user_id==='sse-user');await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${row.id}/takeover`,headers:staff});const human=await simulate('web','SSE Guest','Another question','sse-user');expect(human.json().ai_reply).toBeNull();
-  const old=process.env.NODE_ENV;process.env.NODE_ENV='production';const production=await buildApp({initialize:false,property});const denied=await production.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel:'web',text:'no'}});expect(denied.statusCode).toBe(404);await production.close();process.env.NODE_ENV=old;
+  const old=process.env.NODE_ENV;process.env.NODE_ENV='production';process.env.STAFF_TOKEN='ma-rieng';const production=await buildApp({initialize:false,property});const denied=await production.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel:'web',text:'no'}});expect(denied.statusCode).toBe(404);await production.close();process.env.NODE_ENV=old;process.env.STAFF_TOKEN='demo-staff';
  });
  // chạy cuối file: xoá toàn bộ hộp thư
  it('dev reset (F5) clears every chat and its orders, then restores the 5 sample chats',async()=>{

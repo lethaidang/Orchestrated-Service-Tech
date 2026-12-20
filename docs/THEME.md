@@ -10,7 +10,7 @@
 | Màu nền trang, thanh đầu trang, font | `index.html` (khối `:root`, thẻ `theme-color`) |
 | Màu khung chat của khách (widget) | `src/widget.ts` (biến `colors`) |
 | Widget đã build, **không sửa tay** | `public/widget.js` |
-| Logo, icon tab | `public/brand/chatos-logo.png` |
+| Logo, icon tab | `public/brand/chatos-yours-hearth.png`, `public/brand/chatos-icon.png` |
 | Mẫu bill Giáng Sinh (864×1152) | `public/brand/bill-christmas.png` |
 | Toạ độ chữ và QR trên bill | `public/chatos.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
@@ -70,4 +70,4 @@ Làm đủ các bước ở mục 3, xong thì ghi vào mục 5.
 
 | Theme | Màu chính | Nút | Nền | Ảnh | Trạng thái |
 |---|---|---|---|---|---|
-| Trời xanh – lá xanh | `#1a4fae` | `#3ba33a` | `#eaf5fd` | `chatos-logo.png`, `bill-christmas.png` | Đang dùng |
+| Trời xanh – lá xanh | `#1a4fae` | `#3ba33a` | `#eaf5fd` | `chatos-yours-hearth.png`, `bill-christmas.png` | Đang dùng |

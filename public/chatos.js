@@ -1145,9 +1145,12 @@
     const BOOK_ST = { booked: 'Đã giữ bàn', seated: 'Khách đã đến', completed: 'Hoàn tất', cancelled: 'Đã huỷ', no_show: 'Khách không đến' };
     const options = (sel, map, value) => { sel.replaceChildren(...Object.entries(map).map(([v, t]) => { const o = el('option', null, t); o.value = v; return o; })); sel.value = value; };
     let menu = [];
-    api('/api/v1/inbox/menu').then((rows) => { menu = Array.isArray(rows) ? rows : []; render(); }).catch(() => {});
     let shopInfo = {}; // tên + địa chỉ quán: điểm lấy hàng của shipper
-    api('/api/v1/inbox/shop').then((s) => { shopInfo = s || {}; render(); }).catch(() => {});
+    // gọi từ start(): bản chính thức chỉ có mã nhân viên sau khi đăng nhập
+    function loadShop() {
+      api('/api/v1/inbox/menu').then((rows) => { menu = Array.isArray(rows) ? rows : []; render(); }).catch(() => {});
+      api('/api/v1/inbox/shop').then((s) => { shopInfo = s || {}; render(); }).catch(() => {});
+    }
 
     const orderBox = el('div', 'co-fnb');
     const bookBox = el('div', 'co-fnb');
@@ -1810,7 +1813,7 @@
     // The old /suggest "insights" were the same hard-coded values for every guest, so they are no longer shown;
     // the summary card now comes from /summary, /analyze and the 'summary.updated' event.
     function setInsights() { /* intentionally ignored */ }
-    return { panel, handle, show, forget, onEvent, setInsights };
+    return { panel, handle, show, forget, onEvent, setInsights, loadShop };
   }
 
   // Bản chạy thử: F5 / mở lại trang = làm lại demo — 5 chat mẫu ban đầu, panel trợ lý AI và khung đặt món trống.
@@ -1820,7 +1823,7 @@
     try { for (const k of Object.keys(localStorage)) if (k.startsWith('chatos.cart.') || k === 'hostia_conversation' || k === 'hostia_external') localStorage.removeItem(k); } catch { /* bộ nhớ trình duyệt bị chặn */ }
     if (state.token) resetDemo = api('/api/v1/inbox/dev/reset', { method: 'POST', body: '{}' }).catch(() => {});
   }
-  async function start() { renderList(); await resetDemo; resetDemo = null; loadList(); connect(); }
+  async function start() { renderList(); await resetDemo; resetDemo = null; info.loadShop(); loadList(); connect(); }
   if (state.token) start(); else showLogin();
   // Desktop opens on the booking assistant; phones start on the list.
   if (window.matchMedia('(min-width: 761px)').matches) root.classList.add('open');

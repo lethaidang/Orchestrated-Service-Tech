@@ -3,6 +3,16 @@ import {timingSafeEqual} from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 
+// Giới hạn số lần trong một khoảng thời gian cho mỗi khoá (mã khách, IP). Trả false khi vượt mức.
+export function rateLimiter(max:number,windowMs:number){
+ const hits=new Map<string,{n:number;until:number}>();
+ return (key:string,now=Date.now())=>{
+  if(hits.size>5000)for(const [k,v] of hits)if(v.until<=now)hits.delete(k);
+  const h=hits.get(key);if(!h||h.until<=now){hits.set(key,{n:1,until:now+windowMs});return true;}
+  return ++h.n<=max;
+ };
+}
+
 // So sánh token/khoá không lộ độ dài khớp qua thời gian phản hồi.
 export function safeEqual(a:unknown,b:unknown):boolean{
  if(typeof a!=='string'||typeof b!=='string')return false;

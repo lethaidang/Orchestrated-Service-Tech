@@ -6,7 +6,8 @@ Hộp thư hợp nhất cho quán F&B: khách nhắn qua Messenger / Instagram /
 
 ```bash
 npm install
-npm run dev            # http://localhost:3000, mở /inbox
+npm run dev            # http://localhost:3000, mở /inbox (bản thử: tải lại trang là xoá chat)
+npm start              # bản chính thức, cần STAFF_TOKEN riêng; xem docs/DUA-LEN-MANG.md
 npx tsc --noEmit -p .  # kiểm tra kiểu
 npm test               # test, chạy lần lượt từng file
 ```

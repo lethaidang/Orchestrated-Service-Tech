@@ -6,6 +6,12 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 21/12/2026
 
+### Chuẩn bị đưa web lên mạng
+- Thêm `npm start`: luôn chạy bản chính thức, từ chối mã `demo-staff`. Hướng dẫn: `docs/DUA-LEN-MANG.md`.
+- Sửa lỗi thực đơn trống ngay sau lần đăng nhập đầu tiên.
+- Giới hạn gửi tin của khách: 30 tin/phút mỗi khách, 120 tin/phút mỗi IP.
+- Cập nhật thư viện có lỗ hổng (`@fastify/static` 11, `cross-spawn`). Icon tab dùng biểu tượng mới.
+
 ### Sửa câu trả lời mẫu
 - Bấm câu mẫu giờ đưa nội dung vào ô soạn tin, con trỏ nằm sẵn để sửa rồi tự gửi. Trước đó bấm không có gì xảy ra vì panel có hàm trùng tên với ô soạn tin.
 - Đã thử trên Chrome cỡ máy tính và điện thoại; 85/85 test qua.

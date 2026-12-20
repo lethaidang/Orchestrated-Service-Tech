@@ -16,8 +16,9 @@ import {safeEqual} from './utils/security.js';
 
 export async function buildApp(options:{property?:any;initialize?:boolean;logger?:boolean}={}):Promise<FastifyInstance>{
   if(options.initialize!==false)await initDb();
-  if(process.env.NODE_ENV==='production'&&!process.env.STAFF_TOKEN)throw new Error('STAFF_TOKEN is required in production');
-  const app=Fastify({logger:options.logger??false});
+  if(process.env.NODE_ENV==='production'&&(!process.env.STAFF_TOKEN||process.env.STAFF_TOKEN==='demo-staff'))throw new Error('STAFF_TOKEN is required in production (đặt mã riêng, không dùng demo-staff)');
+  // Trên hosting, web đứng sau 1 lớp proxy → lấy IP thật của khách từ lớp đó (dùng cho giới hạn gửi tin)
+  const app=Fastify({logger:options.logger??false,trustProxy:process.env.NODE_ENV==='production'?(_ip:string,hop:number)=>hop===0:false});
   // Mã/ID sai định dạng (vd. "abc" thay vì UUID) → Postgres báo 22P02 → trả 400 thay vì lỗi máy chủ 500.
   app.setErrorHandler((error:any,_req,reply)=>{if(error?.code==='22P02')return reply.code(400).send({error:'Mã không hợp lệ.'});throw error;});
   app.addContentTypeParser(['image/jpeg','image/png','image/webp','image/gif','application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','audio/webm','audio/ogg','audio/mp4','audio/mpeg'],{parseAs:'buffer',bodyLimit:20*1024*1024},(_req,body,done)=>done(null,body));
@@ -97,6 +98,7 @@ function chatosAttrs(){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
+  if(process.argv.includes('--production'))process.env.NODE_ENV='production'; // npm start: luôn là bản chính thức
   try{process.loadEnvFile();}catch{/* chưa có file .env → chạy không có khoá AI */}
   await initDb();
   const app=await buildApp({initialize:false,logger:true});
