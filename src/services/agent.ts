@@ -1,4 +1,4 @@
-import {expandShort,fold,titleFor} from './extract.js';
+import {expandShort,fold,titleFor,learnShort} from './extract.js';
 import {query} from '../db.js';
 import {guestLanguage,detectGuestLanguage} from './profile.js';
 import {translateToLanguage} from './translation.js';
@@ -74,6 +74,30 @@ export function validPhone(phone:any){
  return raw.startsWith('+')&&!d.startsWith('84')&&d.length>=8&&d.length<=15;
 }
 // "mai 7h" — 7 giờ sáng và 7 giờ tối đều trong giờ mở cửa, khách chưa nói buổi → nhắc AI hỏi lại, không tự chọn tối
+// Khách hỏi đơn / bàn của mình tới đâu, đã nhận tiền chưa, đặt mấy giờ
+export const asksOwnStatus=(plain:string)=>/\b(don|ban|mon|order)\b[^.?!]{0,25}\b(toi dau|sao roi|the nao roi|xong chua|chua|may gio|luc nao|bao gio|o dau)\b|\b(tra tien|thanh toan|chuyen khoan|nhan tien)\b[^.?!]{0,15}\b(chua|roi)\b|\b(don|ban)\s+(cua\s+)?(minh|em|anh|chi|tui|tao)\b|\b(don|ban)\s*-\s*[a-z0-9]{6}\b/.test(plain);
+// Đơn / bàn của khách trong cuộc chat này, kèm nghĩa trạng thái bằng tiếng Việt (để AI không hiểu sai "confirmed" là "đang làm")
+const ORDER_VI:Record<string,string>={confirmed:'quán đã nhận đơn, bếp CHƯA làm (KHÔNG được nói đang chuẩn bị / đang làm)',preparing:'bếp đang làm',ready:'món đã xong, chờ lấy / chờ giao',delivering:'shipper đang giao',completed:'đã hoàn tất',cancelled:'đã huỷ'};
+const PAY_VI:Record<string,string>={unpaid:'chưa thanh toán, nhân viên sẽ gửi mã VietQR',qr_sent:'đã gửi mã VietQR, quán chưa nhận được tiền',paid:'quán đã nhận tiền'};
+const BOOK_VI:Record<string,string>={booked:'đã giữ bàn',seated:'khách đã vào bàn',completed:'đã xong',cancelled:'đã huỷ',no_show:'khách không đến'};
+export async function myOrders(conversationId:string){
+ const orders=(await query<any>("select code,status,payment_status,fulfillment,total,items,to_char(created_at at time zone 'Asia/Ho_Chi_Minh','DD/MM HH24:MI') created from public.orders where conversation_id=$1 order by created_at desc limit 3",[conversationId])).rows
+  .map((o:any)=>({code:o.code,status:ORDER_VI[o.status]||o.status,payment:PAY_VI[o.payment_status]||o.payment_status,fulfillment:o.fulfillment,total:Number(o.total),items:(o.items||[]).map((i:any)=>i.qty+' '+i.name).join(', '),created:o.created}));
+ const bookings=(await query<any>("select code,status,party_size,to_char(booked_at at time zone 'Asia/Ho_Chi_Minh','DD/MM/YYYY HH24:MI') at,guest_name from public.table_bookings where conversation_id=$1 order by created_at desc limit 3",[conversationId])).rows.map((b:any)=>({...b,status:BOOK_VI[b.status]||b.status}));
+ return {orders,bookings,note:orders.length||bookings.length?'Trạng thái thật. Giờ giao cụ thể chưa có thì nói sẽ hỏi nhân viên.':'Khách chưa có đơn / bàn nào trong cuộc chat này: hỏi khách mã đơn.'};
+}
+// AI nói đơn "đang làm / đang giao / đã nhận tiền" trái với hệ thống → thay bằng câu báo đúng trạng thái (chỉ khi khách hỏi đơn của mình)
+export async function fixStatusClaims(guest:string,reply:string,conversationId:string){
+ if(!asksOwnStatus(expandShort(guest)))return reply;
+ const raw=(await query<any>('select code,status,payment_status from public.orders where conversation_id=$1 order by created_at desc limit 1',[conversationId])).rows[0];if(!raw)return reply;
+ const r=fold(reply);
+ const wrong=(/dang (chuan bi|lam|nau|che bien)/.test(r)&&raw.status!=='preparing')||(/dang giao|tren duong giao|shipper dang/.test(r)&&raw.status!=='delivering')
+  ||(/(da|vua) (nhan|nhan duoc) (tien|thanh toan|chuyen khoan)|da thanh toan( thanh cong| roi|\b)/.test(r)&&!/chua thanh toan/.test(r)&&raw.payment_status!=='paid');
+ if(!wrong)return reply;
+ const st:Record<string,string>={confirmed:'quán đã nhận đơn, bếp sẽ làm ngay',preparing:'bếp đang làm món',ready:'món đã xong',delivering:'shipper đang giao',completed:'đơn đã hoàn tất',cancelled:'đơn đã huỷ'};
+ const pay:Record<string,string>={unpaid:'đơn chưa thanh toán, nhân viên sẽ gửi mã VietQR cho anh/chị ngay',qr_sent:'quán đã gửi mã VietQR, chưa nhận được tiền ạ',paid:'quán đã nhận tiền rồi ạ'};
+ return `Dạ đơn ${raw.code}: ${st[raw.status]||raw.status}, ${pay[raw.payment_status]||raw.payment_status} 😊`;
+}
 export function ambiguousHour(plain:string,recent:string,property:any){
  const m=/\b(\d{1,2}) gio\b/.exec(plain);if(!m)return '';
  const h=Number(m[1]);if(h<1||h>11)return '';
@@ -82,7 +106,14 @@ export function ambiguousHour(plain:string,recent:string,property:any){
  const open=hm(property?.open_time,7),close=hm(property?.close_time,22);
  return h>=open&&h+12<close+1?`\n(Ghi chú cho AI, khách không thấy: khách nói "${h} giờ" nhưng chưa rõ sáng hay tối — cả ${h}:00 và ${h+12}:00 đều trong giờ mở cửa. Hỏi lại "${h} giờ sáng hay ${h} giờ tối ạ?" trước khi kiểm tra / giữ bàn.)`:'';
 }
+// Nạp chữ viết tắt quán đã học (mỗi phút đọc lại một lần)
+let learnedAt=0;
+async function loadLearned(propertyId:string){
+ if(Date.now()-learnedAt<60_000)return;learnedAt=Date.now();
+ for(const r of (await query<any>('select term,meaning from public.ai_shorthand where property_id=$1 order by id desc limit 500',[propertyId])).rows)learnShort(r.term,r.meaning);
+}
 async function chatHistory(ctx:any,message:string){
+ if(ctx?.property?.id)await loadLearned(ctx.property.id).catch(()=>{});
  const {loadHistory}=await import('./reception.js');
  const turns=(await loadHistory(ctx?.conversation_id)).filter(t=>(t.role==='guest'||t.role==='ai'||t.role==='staff')&&t.content.trim()).slice(-20).map(t=>({role:t.role==='guest'?'user':'assistant',content:t.content}));
  if(turns.length&&turns.at(-1)!.role==='user'&&turns.at(-1)!.content.trim()===message.trim())turns.pop();
@@ -92,6 +123,8 @@ async function chatHistory(ctx:any,message:string){
  const dishes=ctx?.property?.id?menuMatches(plain,await getMenu(ctx.property.id)):[];
  if(dishes.length)hint+=`\n(Ghi chú cho AI, khách không thấy: thực đơn ĐANG CÓ món khớp với tin khách: ${dishes.map((m:any)=>m.name+' '+m.price.toLocaleString('vi-VN')+'đ').join('; ')})`;
  hint+=await addressHint(ctx,[...turns.filter(t=>t.role==='user').map(t=>t.content),message]);
+ // khách hỏi đơn / bàn của mình → code tra sẵn trạng thái thật đưa cho AI (AI hay quên gọi my_orders rồi đoán "đang chuẩn bị")
+ if(asksOwnStatus(plain)&&ctx?.conversation_id)hint+='\n(Ghi chú cho AI, khách không thấy: TRẠNG THÁI THẬT trong hệ thống, chỉ trả lời theo đây, không thêm "đang chuẩn bị" / "đang giao" / "đã nhận tiền" nếu ở đây không ghi: '+JSON.stringify(await myOrders(ctx.conversation_id))+')';
  hint+=ambiguousHour(plain,[...turns.slice(-4).map(t=>t.content)].map(expandShort).join(' '),ctx?.property);
  const out:{role:string;content:string}[]=[];for(const m of [...turns,{role:'user',content:message+hint}]){const last=out.at(-1);if(last&&last.role===m.role)last.content+='\n'+m.content;else out.push({...m});}
  while(out[0]?.role==='assistant')out.shift();
@@ -100,6 +133,8 @@ async function chatHistory(ctx:any,message:string){
 export const guestQuestions={vi:{full_name:'Dạ để em giữ phòng, anh/chị cho em xin họ và tên người nhận phòng ạ?',phone:'Anh/chị cho em xin số điện thoại để tiện liên hệ khi nhận phòng ạ.',country:'Anh/chị mang quốc tịch nào ạ? Em hỏi để chuẩn bị đúng giấy tờ khai báo tạm trú.',id_type:'Anh/chị sẽ dùng căn cước công dân hay hộ chiếu khi nhận phòng ạ?',consent:'Dạ ảnh CCCD/hộ chiếu chỉ là tùy chọn, anh/chị không cần gửi nếu chưa thuận tiện ạ. Khi nhận phòng, anh/chị mang giấy tờ gốc theo quy định lưu trú nếu có.',cccd:'Nếu anh/chị thuận tiện, em có thể nhận ảnh mặt trước và mặt sau căn cước; anh/chị không nhất thiết gửi ngay ạ.',passport:'Nếu anh/chị thuận tiện, em có thể nhận ảnh trang thông tin hộ chiếu; anh/chị không nhất thiết gửi ngay ạ.',agreement:'Em gửi anh/chị bản thỏa thuận lưu trú: {{agreement_link}} — anh/chị đọc và bấm "Đồng ý" giúp em ạ.',deposit:'Em gửi mã QR đặt cọc {{deposit_amount}} (nội dung: {{payment_description}}); phòng được giữ ngay khi bên em nhận cọc ạ.',fixed:'Dạ giá món của quán là giá niêm yết, hiện chưa có chương trình giảm giá, mong anh/chị thông cảm ạ.'},en:{full_name:'To hold the room, may I have the full name of the guest checking in?',phone:'Could you share a phone number we can reach you on for check-in?',country:'What is your nationality? This helps us prepare the residence registration.',id_type:'Will you check in with a national ID card or a passport?',consent:'For check-in and residence registration we need a photo of your ID; it is used only for this and deleted after 30 days. Do you agree?',cccd:'Please send clear photos of the front and back of your ID card.',passport:'Please send a clear photo of your passport’s information page (the one with your photo).',agreement:'Here is your stay agreement: {{agreement_link}} — please read it and press “Agree”.',deposit:'Here is the deposit QR for {{deposit_amount}} (reference: {{payment_description}}); your room is secured as soon as we receive it.',fixed:'Our prices are fixed for all bookings at the moment — thank you for understanding.'}};
 Object.assign(guestQuestions,{ko:{full_name:'예약을 위해 체크인하실 분의 성함을 알려주시겠어요?',phone:'체크인 안내를 위해 연락 가능한 전화번호를 알려주시겠어요?',country:'어느 나라 국적이신가요? 체류 등록 준비에 필요합니다.',id_type:'체크인 시 주민등록증과 여권 중 어떤 신분증을 사용하시나요?',consent:'체크인 및 체류 등록을 위해 신분증 사진이 필요합니다. 이 용도로만 사용하고 30일 후 삭제합니다. 동의하시나요?',cccd:'신분증 앞면과 뒷면을 선명하게 촬영해 보내 주세요.',passport:'사진이 있는 여권 정보 페이지를 선명하게 촬영해 보내 주세요.',agreement:'숙박 약관입니다: {{agreement_link}}. 읽어 보신 뒤 “동의”를 눌러 주세요.',deposit:'보증금 QR 코드입니다: {{deposit_amount}} (입금 메모: {{payment_description}}). 보증금이 확인되면 객실이 확정됩니다.',fixed:'모든 예약에 동일한 고정 요금이 적용됩니다. 양해해 주셔서 감사합니다.'},zh:{full_name:'为了为您保留房间，请告知入住人的姓名。',phone:'请提供一个方便入住时联系您的电话号码。',country:'请问您的国籍是什么？我们需要准备住宿登记。',id_type:'入住时您会使用身份证还是护照？',consent:'办理入住和住宿登记需要您的证件照片。照片仅用于此手续，并将在30天后删除。您同意吗？',cccd:'请发送身份证正反面清晰照片。',passport:'请发送护照资料页（带照片的一页）的清晰照片。',agreement:'这是住宿协议：{{agreement_link}}。请阅读后点击“同意”。',deposit:'这是押金二维码：{{deposit_amount}}（备注：{{payment_description}}）。收到押金后将为您保留房间。',fixed:'目前所有预订均采用固定价格，感谢您的理解。'}});
 export const toolDefs=[
+ {name:'learn_shorthand',description:'Lưu một chữ viết tắt / viết sai / tiếng lóng MỚI của khách mà bạn hiểu chắc chắn nghĩa (vd. "hok" = "không", "nhìu" = "nhiều", "cf" = "cà phê"), để lần sau hiểu ngay. Không lưu chữ bình thường, không lưu khi chưa chắc.',input_schema:{type:'object',properties:{term:{type:'string',description:'Chữ khách viết, đúng như khách gõ, 1 từ'},meaning:{type:'string',description:'Nghĩa tiếng Việt có dấu'}},required:['term','meaning']}},
+ {name:'my_orders',description:'Tra đơn món và bàn đã đặt của khách TRONG cuộc chat này (mã, trạng thái, giờ, tiền, đã thanh toán chưa). Gọi khi khách hỏi đơn/bàn của mình tới đâu, mấy giờ, đã nhận tiền chưa. Không đoán trạng thái.',input_schema:{type:'object',properties:{}}},
  {name:'update_guest_profile',description:'Note guest details the guest stated (staff integrate them into the panel).',input_schema:{type:'object',properties:{full_name:{type:'string'},phone:{type:'string'},country:{type:'string'},address:{type:'string'}}}},
  {name:'get_menu',description:'Thực đơn hiện có của quán: danh mục, tên món, mô tả, giá (VND).',input_schema:{type:'object',properties:{}}},
  {name:'check_tables',description:'Kiểm tra bàn trống cho ngày/giờ/số người (giờ Việt Nam).',input_schema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'},time:{type:'string',description:'HH:MM 24h'},party_size:{type:'integer'},area:{type:'string'}},required:['date','time','party_size']}},
@@ -153,6 +188,14 @@ export async function executeTool(name:string,args:any,ctx:any){
   let result:any,ask:any=null;
   // owner rule: the panel is filled only when staff press "Tích hợp"; the AI just notes what it learned
   if(name==='update_guest_profile')result={noted:true,saved:false,fields:args};
+  else if(name==='learn_shorthand'){
+   const term=String(args?.term||'').trim().toLowerCase(),meaning=String(args?.meaning||'').trim();
+   if(!/^[\p{L}\d]{1,15}$/u.test(term)||!meaning||meaning.length>60||fold(term)===fold(meaning))result={error:'Chỉ lưu 1 chữ viết tắt (tối đa 15 ký tự) kèm nghĩa ngắn.'};
+   else{const guest=(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by id desc limit 1",[ctx.conversation_id])).rows[0]?.content||'';
+    if(!fold(guest).split(/[^a-z0-9]+/).includes(fold(term)))result={error:'Chữ này không có trong tin khách vừa gửi, không lưu.'};
+    else{await query('insert into public.ai_shorthand(property_id,term,meaning,example) values($1,$2,$3,$4) on conflict(property_id,term) do update set meaning=excluded.meaning,example=excluded.example',[ctx.property.id,term,meaning,guest.slice(0,200)]);learnShort(term,meaning);result={saved:true,term,meaning};}}
+  }
+  else if(name==='my_orders')result=await myOrders(ctx.conversation_id);
   else if((name==='book_table'||name==='create_order')&&args?.guest_phone&&!validPhone(args.guest_phone))result={error:`Số điện thoại "${args.guest_phone}" chưa đúng (số Việt Nam có 10 chữ số, bắt đầu bằng 0, hoặc +84). Chưa giữ bàn / lên đơn: xin khách gửi lại số điện thoại, không đọc lại số sai.`};
   else if(name==='get_menu')result=await getMenu(ctx.property.id);
   else if(name==='check_tables')result=await checkTables(ctx.property.id,args.date,args.time,Number(args.party_size),args.area||undefined);
@@ -230,6 +273,7 @@ export function inferDates(text:string){
 function date(d:Date){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 // Dự phòng khi không có khoá AI / AI lỗi: trả lời theo quy tắc đơn giản (không tự lên đơn).
 export async function mockAgent(message:string,ctx:any){
+ if(ctx?.property?.id)await loadLearned(ctx.property.id).catch(()=>{}); // chữ viết tắt quán đã học
  const f=expandShort(message); // hiểu cả khi khách viết tắt / không dấu / gõ dư chữ ("ko dc", "bn tien", "okkk")
  const lang=ctx?.conversation_id?await guestLanguage(ctx.conversation_id):detectGuestLanguage(message);
  const done=async(content:string,action:any={type:'NONE'})=>{if(lang!=='vi'&&(process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||process.env.GEMINI_API_KEY)){try{content=await translateToLanguage(content,lang)||content;}catch{}}return {content,action,handled:true};};

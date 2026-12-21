@@ -64,6 +64,9 @@ describe('ChatOS guest profile and payments',()=>{
   expect(ambiguousHour(expandShort('mai 3h chiều'),'',shop)).toBe('');
   expect(ambiguousHour(expandShort('mai 3h'),'',shop)).toBe(''); // 3 giờ sáng quán đóng → rõ là chiều
   expect(ambiguousHour(expandShort('mai 11h'),'',shop)).toBe(''); // 23 giờ quán đã đóng → rõ là trưa
+  const {asksOwnStatus}=await import('../src/services/agent.js');
+  for(const t of ['đơn của mình tới đâu rồi shop, trả tiền chưa','ủa bàn mình đặt mấy giờ vậy em','DON-M5W7UG sao rồi','chuyển khoản rồi nhận tiền chưa shop'])expect(asksOwnStatus(expandShort(t)),t).toBe(true);
+  for(const t of ['cho 1 phở bò mang về','đặt bàn tối mai 7h 2 người','quán mở cửa mấy giờ'])expect(asksOwnStatus(expandShort(t)),t).toBe(false);
   const {guestSaysYes}=await import('../src/services/agent.js');
   for(const t of ['ok','okkk chốt nha','đúng rồi chốt giúp anh','oke','xác nhận','dc','yes please','네','好的','ừ'])expect(guestSaysYes(t),t).toBe(true);
   for(const t of ['tên Khánh','0905666777','thôi khỏi','đổi sang 8h được ko','chưa, để mình xem lại','Hùng 0977888999'])expect(guestSaysYes(t),t).toBe(false);

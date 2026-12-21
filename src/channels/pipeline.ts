@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {query,transaction} from '../db.js';
-import {providerAgent,mockAgent,flagStaff} from '../services/agent.js';
+import {providerAgent,mockAgent,flagStaff,fixStatusClaims} from '../services/agent.js';
 import {MetaAdapter} from './meta.js';
 import {ZaloAdapter} from './zalo.js';
 import {WebAdapter} from './web.js';
@@ -71,6 +71,7 @@ export async function replyAsAi(conv:any,text:string,propertyId:string):Promise<
   let replyText=result.content; // AI tự hỏi thông tin còn thiếu theo lời dặn (chỉ khi khách đã quyết định đặt)
   if(!String(replyText||'').trim())replyText=(await mockAgent(text,context)).content;
   replyText=String(replyText).replace(/\*\*(.+?)\*\*/g,'$1'); // Zalo / Messenger không hiểu chữ đậm **…**
+  replyText=await fixStatusClaims(text,replyText,conv.id); // không để AI nói sai trạng thái đơn
   const outbound=await sendOutbound(conv,replyText,'ai',null);
   await keepPromise(propertyId,conv.id,text,replyText);
   return {aiReply:outbound,action};

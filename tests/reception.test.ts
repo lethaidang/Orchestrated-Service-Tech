@@ -43,6 +43,27 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B',()=>{
   expect(staffFlagFor('Cho anh gặp quản lý','Dạ em nhờ nhân viên liên hệ anh ngay ạ')).toBe('care');
   for(const [g,r] of [['Phở bò bao nhiêu?','Dạ phở bò tái 65.000đ ạ 🍜'],['Em là người hay robot?','Dạ em là trợ lý AI của quán ạ 😄'],['Quán mở mấy giờ?','Dạ quán mở 07:00–22:00 mỗi ngày ạ 😊'],['Ngon quá em ơi','Dạ em cảm ơn anh/chị ạ 🥰']])expect(staffFlagFor(g,r)).toBeNull();
  });
+ it('AI tự học chữ viết tắt mới (lưu DB, lần sau hiểu ngay) và tự tra đơn / bàn của khách',async()=>{
+  const {executeTool}=await import('../src/services/agent.js');const {expandShort}=await import('../src/services/extract.js');
+  const H={'x-staff-token':'demo-staff'},uid='sim-learn-'+crypto.randomUUID();
+  const id=(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text:'cho e 2 phần pho bo nhoa',external_user_id:uid}})).json().conversation_id;
+  const property=(await query<any>('select p.* from public.properties p join public.conversations c on c.property_id=p.id where c.id=$1',[id])).rows[0];const ctx={property,conversation_id:id};
+  expect(await executeTool('learn_shorthand',{term:'nhoa',meaning:'nha'},ctx)).toMatchObject({saved:true});
+  expect(expandShort('ok nhoa')).toBe('ok nha');
+  expect((await query<any>('select meaning from public.ai_shorthand where term=$1',['nhoa'])).rows[0].meaning).toBe('nha');
+  expect(await executeTool('learn_shorthand',{term:'xyz',meaning:'gì đó'},ctx)).toMatchObject({error:expect.any(String)}); // không có trong tin khách → không lưu bừa
+  expect(await executeTool('learn_shorthand',{term:'pho bo',meaning:'phở bò'},ctx)).toMatchObject({error:expect.any(String)}); // chỉ 1 chữ
+  expect(await executeTool('my_orders',{},ctx)).toMatchObject({orders:[],bookings:[]});
+  const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
+  await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+id+'/orders',headers:H,payload:{fulfillment:'takeaway',items:[{menu_item_id:menu[0].id,qty:2}],guest_name:'An',guest_phone:'0911222333'}});
+  const mine:any=await executeTool('my_orders',{},ctx);
+  expect(mine.orders[0]).toMatchObject({status:expect.stringContaining('bếp CHƯA làm'),payment:expect.stringContaining('chưa thanh toán'),fulfillment:'takeaway',items:'2 '+menu[0].name});expect(mine.orders[0].code).toMatch(/^DON-/);
+  const {fixStatusClaims}=await import('../src/services/agent.js');
+  const fixed=await fixStatusClaims('đơn của mình tới đâu rồi','Dạ đơn của anh bếp đang chuẩn bị ạ',id);
+  expect(fixed).toContain('bếp sẽ làm ngay');expect(fixed).toContain('chưa thanh toán');
+  expect(await fixStatusClaims('đơn của mình tới đâu rồi','Dạ quán đã nhận đơn, chưa thanh toán ạ',id)).toBe('Dạ quán đã nhận đơn, chưa thanh toán ạ');
+  expect(await fixStatusClaims('cho thêm 1 phở','Dạ bếp đang chuẩn bị',id)).toBe('Dạ bếp đang chuẩn bị');
+ });
  it('nhân viên can thiệp → AI tạm dừng; bấm "AI trả lời tiếp" → AI trả lời ngay tin khách đang chờ và các tin sau',async()=>{
   const uid='sim-resume-'+crypto.randomUUID(),H={'x-staff-token':'demo-staff'};
   const say=async(text:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text,external_user_id:uid}})).json();
