@@ -1,8 +1,8 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {closeDb,initDb,query} from '../src/db.js';
 import {buildApp} from '../src/server.js';
-import {assertSafeExternalUrl,isIsoDate,rateLimiter,safeEqual} from '../src/utils/security.js';
-import {vnTime} from '../src/services/fnb.js';
+import {assertSafeExternalUrl,isIsoDate,rateLimiter,safeEqual} from '../src/shared/security.js';
+import {vnTime} from '../src/svc/shop/index.js';
 
 let app:any;
 const H={'x-staff-token':'demo-staff'};
@@ -20,7 +20,7 @@ describe('bảo mật: đầu vào và token',()=>{
  it('giới hạn gửi tin: vượt mức bị chặn, hết thời gian thì gửi lại được, khách khác không bị ảnh hưởng',async()=>{
   const ok=rateLimiter(2,1000);
   expect([ok('a',0),ok('a',1),ok('a',2),ok('b',2),ok('a',1000)]).toEqual([true,true,false,true,true]);
-  const key=(await query<any>('select public_api_key from public.properties limit 1')).rows[0].public_api_key;
+  const key=(await query<any>('select public_api_key from svc_shop.properties limit 1')).rows[0].public_api_key;
   const send=()=>app.inject({method:'POST',url:'/api/v1/chat/message',headers:{'x-hostia-key':key},payload:{external_user_id:'spam-1',message:'hi'}});
   const codes:number[]=[];for(let i=0;i<31;i++)codes.push((await send()).statusCode);
   expect(codes.slice(0,30).every(c=>c===200)).toBe(true);expect(codes[30]).toBe(429);

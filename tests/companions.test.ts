@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {missingCompanions,type Companion} from '../src/services/companions.js';
+import {missingCompanions,type Companion} from '../src/svc/customer/companions.js';
 
 describe('accompanying guests ID photos', () => {
   it('requires both CCCD sides or the passport page for every extra guest', () => {

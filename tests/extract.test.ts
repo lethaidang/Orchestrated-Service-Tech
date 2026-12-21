@@ -2,10 +2,10 @@ import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 import type {FastifyInstance} from 'fastify';
 import {buildApp} from '../src/server.js';
 import {closeDb,initDb,query} from '../src/db.js';
-import {extractFromChat,findCountry} from '../src/services/extract.js';
-import {inferDates} from '../src/services/agent.js';
-import {orderDraftFromText,wantedFulfillment} from '../src/services/fnb.js';
-import {findAddress,findHomeAddress} from '../src/channels/pipeline.js';
+import {extractFromChat,findCountry} from '../src/svc/ai/extract.js';
+import {inferDates} from '../src/svc/ai/agent.js';
+import {orderDraftFromText,wantedFulfillment} from '../src/svc/order/index.js';
+import {findAddress,findHomeAddress} from '../src/svc/inbox/pipeline.js';
 
 const rooms=[{room_type_id:'r-doi',name:'Phòng Đôi Tiêu Chuẩn',max_adults:2,tags:['đôi','tiêu chuẩn','ban công']},{room_type_id:'r-gd',name:'Phòng Gia Đình view đồi',max_adults:4,tags:['gia đình','view đồi','rộng']},{room_type_id:'r-bg',name:'Bungalow có bồn tắm',max_adults:2,tags:['bungalow','bồn tắm','riêng tư']}];
 const g=(content:string)=>({role:'guest',content}),ai=(content:string)=>({role:'ai',content});
@@ -34,7 +34,7 @@ describe('chat extraction for the Tích hợp panel',()=>{
 });
 
 let app:FastifyInstance;let property:any;const keys=['OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY'];let saved:(string|undefined)[]=[];
-beforeAll(async()=>{saved=keys.map(k=>process.env[k]);keys.forEach(k=>delete process.env[k]);await initDb({memory:true});property=(await query<any>("select * from public.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
+beforeAll(async()=>{saved=keys.map(k=>process.env[k]);keys.forEach(k=>delete process.env[k]);await initDb({memory:true});property=(await query<any>("select * from svc_shop.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
 afterAll(async()=>{keys.forEach((k,i)=>{if(saved[i]!==undefined)process.env[k]=saved[i];});await app.close();await closeDb();});
 const future=(days:number)=>{const d=new Date();d.setDate(d.getDate()+days);return {dm:`${d.getDate()}/${d.getMonth()+1}`,iso:`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};};
 
@@ -120,7 +120,7 @@ describe('Tích hợp fills the F&B panel from a real chat',()=>{
   const r=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:H,payload:{}})).json();
   expect(r.profile.address).toBe('45 Lê Thánh Tôn, Bến Nghé, Q1'); // địa chỉ khách đưa → Thông tin khách
   expect(r.cart.map((x:any)=>[x.name,x.qty]).sort()).toEqual([['Cơm gà xối mỡ',1],['Phở bò tái',2]]);
-  expect((await query<any>('select count(*)::int n from public.orders where conversation_id=$1',[id])).rows[0].n).toBe(0);
+  expect((await query<any>('select count(*)::int n from svc_order.orders where conversation_id=$1',[id])).rows[0].n).toBe(0);
   // món đã lên đơn rồi thì bấm Tích hợp lại không chọn lại; chỉ lấy món khách gọi thêm, không lấy món chỉ hỏi giá
   await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{items:r.cart.map(({menu_item_id,qty}:any)=>({menu_item_id,qty})),guest_name:'An',guest_phone:'0901234567'}});
   const cart=async()=>(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/analyze`,headers:H,payload:{}})).json().cart.map((x:any)=>[x.name,x.qty]);

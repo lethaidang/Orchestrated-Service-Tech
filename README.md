@@ -19,9 +19,10 @@ Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thậ
 | Đường dẫn | Nội dung |
 |---|---|
 | `src/server.ts` | Khởi tạo Fastify, phục vụ file tĩnh |
-| `src/routes/` | HTTP API (`inbox`, `fnb`, `integration`, `channels` = webhook, `api` = widget) |
-| `src/channels/` | Adapter từng kênh + `pipeline.ts` (nhận tin → AI → gửi trả) |
-| `src/services/` | Logic: AI agent, đơn hàng/đặt bàn, hồ sơ khách, dịch, tóm tắt… |
+| `src/svc/<service>/` | Micro-service (auth, shop, order, payment, shipping, booking, inbox, customer, channel, ai): logic + API `routes.ts` + cổng `index.ts`. Xem [docs/MICROSERVICES.md](docs/MICROSERVICES.md) |
+| `src/gateway/` | API gộp dữ liệu nhiều service (không đọc database) |
+| `src/shared/` | Dùng chung: bảo mật, lỗi, sự kiện trực tiếp, kho file |
+| `src/legacy/` | Phần bản khách sạn cũ (phòng, đặt phòng, payOS) |
 | `supabase/migrations/` | Schema DB (PGlite khi dev, Postgres khi `DATABASE_URL`) |
 | `public/` | Giao diện inbox (`chatos.js/.css`), widget, cờ, logo |
 | `tests/` | Vitest |

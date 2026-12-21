@@ -2,11 +2,11 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {FastifyInstance} from 'fastify';
 import {buildApp} from '../src/server.js';
 import {closeDb,initDb,query} from '../src/db.js';
-import {inferDates} from '../src/services/agent.js';
-import {matchRoom} from '../src/services/extract.js';
+import {inferDates} from '../src/svc/ai/agent.js';
+import {matchRoom} from '../src/svc/ai/extract.js';
 
 let app:FastifyInstance;const keys=['OPENAI_API_KEY','ANTHROPIC_API_KEY','GEMINI_API_KEY'];let saved:(string|undefined)[]=[];
-beforeAll(async()=>{saved=keys.map(k=>process.env[k]);keys.forEach(k=>delete process.env[k]);await initDb({memory:true});const property=(await query<any>("select * from public.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
+beforeAll(async()=>{saved=keys.map(k=>process.env[k]);keys.forEach(k=>delete process.env[k]);await initDb({memory:true});const property=(await query<any>("select * from svc_shop.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
 afterAll(async()=>{keys.forEach((k,i)=>{if(saved[i]!==undefined)process.env[k]=saved[i];});await app.close();await closeDb();});
 const chat=()=>{const uid='logic-'+crypto.randomUUID();return async(text:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:{'x-staff-token':'demo-staff'},payload:{channel:'messenger',sender_name:'Khách',text,external_user_id:uid}})).json();};
 const ask=async(text:string)=>(await chat()(text)).ai_reply.content as string;

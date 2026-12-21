@@ -2,14 +2,14 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {FastifyInstance} from 'fastify';
 import {buildApp} from '../src/server.js';
 import {closeDb,initDb,query} from '../src/db.js';
-import {metaSignature} from '../src/channels/meta.js';
-import {zaloSignature,verifyZaloSignature} from '../src/channels/zalo.js';
-import {providerAgent} from '../src/services/agent.js';
+import {metaSignature} from '../src/svc/channel/meta.js';
+import {zaloSignature,verifyZaloSignature} from '../src/svc/channel/zalo.js';
+import {providerAgent} from '../src/svc/ai/agent.js';
 
 let app:FastifyInstance;let property:any;const staff={'x-staff-token':'demo-staff'};
-async function account(channel:string,id:string,secret:string){return (await query<any>(`insert into public.channel_accounts(property_id,channel,external_account_id,display_name,app_secret,verify_token) values($1,$2,$3,$4,$5,$6) returning id`,[property.id,channel,id,id,secret,'verify-'+id])).rows[0].id;}
+async function account(channel:string,id:string,secret:string){return (await query<any>(`insert into svc_channel.channel_accounts(property_id,channel,external_account_id,display_name,app_secret,verify_token) values($1,$2,$3,$4,$5,$6) returning id`,[property.id,channel,id,id,secret,'verify-'+id])).rows[0].id;}
 async function simulate(channel:string,name:string,text:string,external?:string){return app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:staff,payload:{channel,sender_name:name,text,external_user_id:external}});}
-beforeAll(async()=>{process.env.NODE_ENV='test';process.env.STAFF_TOKEN='demo-staff';delete process.env.ANTHROPIC_API_KEY;delete process.env.OPENAI_API_KEY;delete process.env.GEMINI_API_KEY;await initDb({memory:true});property=(await query<any>("select * from public.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
+beforeAll(async()=>{process.env.NODE_ENV='test';process.env.STAFF_TOKEN='demo-staff';delete process.env.ANTHROPIC_API_KEY;delete process.env.OPENAI_API_KEY;delete process.env.GEMINI_API_KEY;await initDb({memory:true});property=(await query<any>("select * from svc_shop.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
 afterAll(async()=>{await app.close();await closeDb();});
 
 describe('Meta webhooks',()=>{
@@ -21,14 +21,14 @@ describe('Meta webhooks',()=>{
   const invalid=await app.inject({method:'POST',url:'/api/v1/webhooks/meta',headers:{'content-type':'application/json','x-hub-signature-256':'sha256='+('0'.repeat(64))},payload:JSON.stringify(messagePayload('page','page-m','bad','ignored'))});expect(invalid.statusCode).toBe(401);
   const mp=messagePayload('page','page-m','mid-page','Tôi muốn đặt phòng');const first=await send(mp,'secret-m');expect(first.statusCode).toBe(200);const duplicate=await send(mp,'secret-m');expect(duplicate.json().processed).toBe(1);
   const ip=messagePayload('instagram','ig-a','mid-ig','Phòng vườn còn không?');expect((await send(ip,'secret-i')).statusCode).toBe(200);
-  const count=await query<any>("select count(*)::int n from public.messages where external_message_id in ('mid-page','mid-ig')");expect(count.rows[0].n).toBe(2);expect(page).toBeTruthy();expect(ig).toBeTruthy();
+  const count=await query<any>("select count(*)::int n from svc_inbox.messages where external_message_id in ('mid-page','mid-ig')");expect(count.rows[0].n).toBe(2);expect(page).toBeTruthy();expect(ig).toBeTruthy();
  });
 });
 
 describe('Zalo and inbox pipeline',()=>{
  it('nút ⋯: lễ tân tự tạo, xem và xoá câu trả lời mẫu; AI không còn tạo nháp',async()=>{
   const ext='quick-'+crypto.randomUUID();const id=(await simulate('web','Quick Demo','Xin chào',ext)).json().conversation_id;
-  const out=(await query<any>("select count(*)::int n from public.messages where conversation_id=$1 and direction='out'",[id])).rows[0].n;
+  const out=(await query<any>("select count(*)::int n from svc_inbox.messages where conversation_id=$1 and direction='out'",[id])).rows[0].n;
   expect((await app.inject({method:'POST',url:'/api/v1/inbox/quick-replies',headers:staff,payload:{title:'Wifi',text:'   '}})).statusCode).toBe(400);
   const created=await app.inject({method:'POST',url:'/api/v1/inbox/quick-replies',headers:staff,payload:{title:'Wifi',text:'Dạ mật khẩu wifi dán ở quầy lễ tân ạ.'}});
   expect(created.statusCode).toBe(201);expect(created.json()).toMatchObject({title:'Wifi',text:'Dạ mật khẩu wifi dán ở quầy lễ tân ạ.'});
@@ -36,17 +36,17 @@ describe('Zalo and inbox pipeline',()=>{
   expect((await app.inject({url:'/api/v1/inbox/quick-replies',headers:staff})).json().some((q:any)=>q.id===created.json().id)).toBe(true);
   expect((await app.inject({method:'DELETE',url:`/api/v1/inbox/quick-replies/${created.json().id}`,headers:staff,payload:{}})).json().deleted).toBe(true);
   expect((await app.inject({url:'/api/v1/inbox/quick-replies',headers:staff})).json().some((q:any)=>q.id===created.json().id)).toBe(false);
-  expect((await query<any>("select count(*)::int n from public.messages where conversation_id=$1 and direction='out'",[id])).rows[0].n).toBe(out);
-  expect((await query<any>("select count(*)::int n from public.messages where delivery_status='draft'")).rows[0].n).toBe(0);
+  expect((await query<any>("select count(*)::int n from svc_inbox.messages where conversation_id=$1 and direction='out'",[id])).rows[0].n).toBe(out);
+  expect((await query<any>("select count(*)::int n from svc_inbox.messages where delivery_status='draft'")).rows[0].n).toBe(0);
  });
  it('lễ tân nhắn khi AI đang trả lời: gửi được, AI tạm dừng, lễ tân thôi nhắn thì AI tự trả lời lại',async()=>{
   const ext='staff-ai-'+crypto.randomUUID();const id=(await simulate('web','Staff AI mode','Xin chào',ext)).json().conversation_id;
-  await query("update public.conversations set mode='human' where id=$1",[id]); // vd. AI đã chuyển lễ tân vì khách khiếu nại
+  await query("update svc_inbox.conversations set mode='human' where id=$1",[id]); // vd. AI đã chuyển lễ tân vì khách khiếu nại
   const sent=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text:'Chào anh, em là lễ tân ạ.'}});
   expect(sent.statusCode).toBe(201);expect(sent.json().delivery_status).toBe('sent');
-  expect((await query<any>('select mode from public.conversations where id=$1',[id])).rows[0].mode).toBe('ai');
+  expect((await query<any>('select mode from svc_inbox.conversations where id=$1',[id])).rows[0].mode).toBe('ai');
   expect((await simulate('web','Staff AI mode','Giá phòng bao nhiêu?',ext)).json().ai_reply).toBeNull(); // lễ tân vừa nhắn → AI im
-  await query("update public.messages set created_at=now()-interval '11 minutes' where conversation_id=$1 and role='staff'",[id]);
+  await query("update svc_inbox.messages set created_at=now()-interval '11 minutes' where conversation_id=$1 and role='staff'",[id]);
   expect((await simulate('web','Staff AI mode','Giá món bao nhiêu?',ext)).json().ai_reply.content).toMatch(/thực đơn/i);
  });
  it('câu "kiểm tra lại với chủ nhà" tạo câu hỏi mở; chủ nhà trả lời xong thì AI dùng lại đúng chủ đề',async()=>{
@@ -56,7 +56,7 @@ describe('Zalo and inbox pipeline',()=>{
   expect(open).toHaveLength(1);expect(open[0]).toMatchObject({topic:'amen:wifi',question:'Có wifi không ạ?'});
   const saved=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${open[0].id}/answer`,headers:staff,payload:{answer:'Dạ có wifi miễn phí tốc độ cao ở tất cả các phòng ạ.'}});
   expect(saved.json().status).toBe('answered');
-  expect((await query<any>("select embedding from public.kb_chunks where source='owner_answer:amen:wifi'")).rows[0].embedding).toBeNull();
+  expect((await query<any>("select embedding from svc_ai.kb_chunks where source='owner_answer:amen:wifi'")).rows[0].embedding).toBeNull();
   const again=(await simulate('web','Another guest','Cho em hỏi có wifi không?','owner-q2-'+crypto.randomUUID())).json();
   expect(again.ai_reply.content).toContain('wifi miễn phí tốc độ cao');
   const pool=(await simulate('web','Another guest','Có hồ bơi không?','owner-q3-'+crypto.randomUUID())).json(); // chủ đề khác → không dùng câu wifi
@@ -70,11 +70,11 @@ describe('Zalo and inbox pipeline',()=>{
   globalThis.fetch=(async(_input:any,init:any)=>{lastBody=JSON.parse(init.body);const content=step++===0?[{type:'tool_use',id:'tool-1',name:'handoff_to_human',input:{reason:'missing_info',summary:'Guest asks about scuba.'}}]:[{type:'text',text:'I will check with the owner.'}];return new Response(JSON.stringify({id:'msg-'+step,type:'message',role:'assistant',model:'test',content,stop_reason:step===1?'tool_use':'end_turn'}),{status:200,headers:{'content-type':'application/json'}});}) as typeof fetch;
   try {
    await providerAgent('Does the property offer scuba?',{property,conversation_id:id});
-   expect((await query<any>('select mode from public.conversations where id=$1',[id])).rows[0].mode).toBe('ai');
-   expect((await query<any>("select question,topic from public.open_questions where conversation_id=$1 and status='open'",[id])).rows[0]).toMatchObject({question:'Does the property offer scuba?',topic:'khac'});
-   const saved=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${(await query<any>("select id from public.open_questions where conversation_id=$1 and status='open'",[id])).rows[0].id}/answer`,headers:staff,payload:{answer:'Chủ nhà xác nhận có tour lặn scuba.'}});
+   expect((await query<any>('select mode from svc_inbox.conversations where id=$1',[id])).rows[0].mode).toBe('ai');
+   expect((await query<any>("select question,topic from svc_ai.open_questions where conversation_id=$1 and status='open'",[id])).rows[0]).toMatchObject({question:'Does the property offer scuba?',topic:'khac'});
+   const saved=await app.inject({method:'POST',url:`/api/v1/inbox/open-questions/${(await query<any>("select id from svc_ai.open_questions where conversation_id=$1 and status='open'",[id])).rows[0].id}/answer`,headers:staff,payload:{answer:'Chủ nhà xác nhận có tour lặn scuba.'}});
    expect(saved.statusCode).toBe(200);
-   expect((await query<any>("select content from public.kb_chunks where property_id=$1 and source='owner_answer:khac'",[property.id])).rows[0].content).toContain('Chủ nhà xác nhận có tour lặn scuba.');
+   expect((await query<any>("select content from svc_ai.kb_chunks where property_id=$1 and source='owner_answer:khac'",[property.id])).rows[0].content).toContain('Chủ nhà xác nhận có tour lặn scuba.');
    await providerAgent('Does the property offer scuba?',{property,conversation_id:id});
    expect(lastBody.system).toContain('Chủ nhà xác nhận có tour lặn scuba.');
   } finally {globalThis.fetch=oldFetch;if(oldKey===undefined)delete process.env.ANTHROPIC_API_KEY;else process.env.ANTHROPIC_API_KEY=oldKey;}
@@ -84,7 +84,7 @@ describe('Zalo and inbox pipeline',()=>{
   const secret='z-secret',raw=JSON.stringify({oa_id:'oa-1',app_id:'123',timestamp:'123456',event_name:'user_send_text',sender:{id:'zu-1',name:'Zalo guest'},message:{msg_id:'z-mid',text:'Còn phòng không?'}});
   const accountRow:any={id:'z-id',property_id:property.id,channel:'zalo',external_account_id:'oa-1',display_name:'Zalo',access_token:null,app_secret:secret,verify_token:null,status:'active'};
   const signature=zaloSignature('123',raw,'123456',secret);expect(verifyZaloSignature({'x-zevent-signature':signature},{app_id:'123',timestamp:'123456'},raw,accountRow)).toBe(true);expect(verifyZaloSignature({'x-zevent-signature':'bad'},{app_id:'123',timestamp:'123456'},raw,accountRow)).toBe(false);
-  const res=await app.inject({method:'POST',url:'/api/v1/webhooks/zalo',headers:{'content-type':'application/json','x-zevent-signature':signature},payload:raw});expect(res.statusCode).toBe(200);expect(res.json().processed).toBe(1);expect((await query<any>("select count(*)::int n from public.messages where external_message_id='z-mid'")).rows[0].n).toBe(1);
+  const res=await app.inject({method:'POST',url:'/api/v1/webhooks/zalo',headers:{'content-type':'application/json','x-zevent-signature':signature},payload:raw});expect(res.statusCode).toBe(200);expect(res.json().processed).toBe(1);expect((await query<any>("select count(*)::int n from svc_inbox.messages where external_message_id='z-mid'")).rows[0].n).toBe(1);
  });
  it('simulates Messenger, Instagram and Zalo inbound, lists unread chats, replies, and takes over/releases',async()=>{
   for(const [channel,name] of [['messenger','Mess Demo'],['instagram','Insta Demo'],['zalo','Zalo Demo']] as const){const res=await simulate(channel,name,`Xin chào từ ${channel}`);expect(res.statusCode).toBe(200);}
@@ -114,11 +114,11 @@ describe('Zalo and inbox pipeline',()=>{
  // chạy cuối file: xoá toàn bộ hộp thư
  it('dev reset (F5) clears every chat and its orders, then restores the 5 sample chats',async()=>{
   const sim=(await simulate('web','Reset Guest','Cho mình 1 phở','reset-user')).json();
-  await query("insert into public.orders(property_id,conversation_id,code,fulfillment,items,subtotal,total) values($1,$2,'DON-RESET1','takeaway','[]',0,0)",[property.id,sim.conversation_id]);
+  await query("insert into svc_order.orders(property_id,conversation_id,code,fulfillment,items,subtotal,total) values($1,$2,'DON-RESET1','takeaway','[]',0,0)",[property.id,sim.conversation_id]);
   expect((await app.inject({method:'POST',url:'/api/v1/inbox/dev/reset'})).statusCode).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/inbox/dev/reset',headers:staff,payload:{}})).statusCode).toBe(200);
-  const rows=(await query<any>('select external_user_id from public.conversations where property_id=$1 order by external_user_id',[property.id])).rows.map((r:any)=>r.external_user_id);
+  const rows=(await query<any>('select external_user_id from svc_inbox.conversations where property_id=$1 order by external_user_id',[property.id])).rows.map((r:any)=>r.external_user_id);
   expect(rows).toEqual(['demo-fnb-delivery','demo-fnb-foreign','demo-fnb-hours','demo-fnb-table','demo-fnb-takeaway']);
-  expect((await query<any>("select 1 from public.orders where code='DON-RESET1'")).rows).toHaveLength(0);
+  expect((await query<any>("select 1 from svc_order.orders where code='DON-RESET1'")).rows).toHaveLength(0);
  });
 });

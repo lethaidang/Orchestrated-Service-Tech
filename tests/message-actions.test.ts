@@ -2,19 +2,19 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {FastifyInstance} from 'fastify';
 import {buildApp} from '../src/server.js';
 import {closeDb,initDb,query} from '../src/db.js';
-import {inboxEvents} from '../src/channels/events.js';
-import {loadHistory as transcript} from '../src/services/reception.js';
+import {inboxEvents} from '../src/shared/events.js';
+import {loadHistory as transcript} from '../src/svc/ai/reception.js';
 
 let app:FastifyInstance;let property:any;
 const staff={'x-staff-token':'demo-staff'};
 const call=(method:any,url:string,payload?:any,headers:any=staff)=>app.inject({method,url,headers,...(payload?{payload}:{})});
-beforeAll(async()=>{await initDb({memory:true});property=(await query<any>("select * from public.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
+beforeAll(async()=>{await initDb({memory:true});property=(await query<any>("select * from svc_shop.properties where slug='hostia-demo-homestay'")).rows[0];app=await buildApp({initialize:false,property});});
 afterAll(async()=>{await app.close();await closeDb();});
 
-async function conversation(channel='web',account:string|null=null){const external='act-'+crypto.randomUUID();return {external,id:(await query<any>('insert into public.conversations(property_id,channel,external_user_id,channel_account_id) values($1,$2,$3,$4) returning id',[property.id,channel,external,account])).rows[0].id};}
+async function conversation(channel='web',account:string|null=null){const external='act-'+crypto.randomUUID();return {external,id:(await query<any>('insert into svc_inbox.conversations(property_id,channel,external_user_id,channel_account_id) values($1,$2,$3,$4) returning id',[property.id,channel,external,account])).rows[0].id};}
 const send=async(id:string,text:string)=>(await call('POST',`/api/v1/inbox/conversations/${id}/messages`,{text})).json();
 const list=async(id:string)=>(await call('GET',`/api/v1/inbox/conversations/${id}/messages`)).json();
-const preview=async(id:string)=>(await query<any>('select last_message_preview p from public.conversations where id=$1',[id])).rows[0].p;
+const preview=async(id:string)=>(await query<any>('select last_message_preview p from svc_inbox.conversations where id=$1',[id])).rows[0].p;
 const guestPoll=async(c:any,after:any,changed='')=>(await call('GET',`/api/v1/chat/messages?conversation_id=${c.id}&external_user_id=${c.external}&after=${after}&changed_after=${encodeURIComponent(changed)}`,undefined,{'x-hostia-key':property.public_api_key})).json();
 
 describe('menu ⋯ của tin nhắn',()=>{
@@ -50,22 +50,22 @@ describe('menu ⋯ của tin nhắn',()=>{
   expect((await call('DELETE',`/api/v1/inbox/messages/${b.id}`)).statusCode).toBe(404);
  });
  it('không đổi được tin của khách, tin có tệp, tin đã sang kênh ngoài; cần đăng nhập',async()=>{
-  const c=await conversation(),g=(await query<any>("insert into public.messages(conversation_id,role,content,direction) values($1,'guest','hi','in') returning id",[c.id])).rows[0].id;
+  const c=await conversation(),g=(await query<any>("insert into svc_inbox.messages(conversation_id,role,content,direction) values($1,'guest','hi','in') returning id",[c.id])).rows[0].id;
   expect((await call('POST',`/api/v1/inbox/messages/${g}/recall`)).statusCode).toBe(409);
   expect((await call('DELETE',`/api/v1/inbox/messages/${g}`)).statusCode).toBe(200);
-  const f=(await query<any>(`insert into public.messages(conversation_id,role,content,direction,attachments) values($1,'staff','','out','[{"type":"file","name":"a.pdf"}]'::jsonb) returning id`,[c.id])).rows[0].id;
+  const f=(await query<any>(`insert into svc_inbox.messages(conversation_id,role,content,direction,attachments) values($1,'staff','','out','[{"type":"file","name":"a.pdf"}]'::jsonb) returning id`,[c.id])).rows[0].id;
   expect((await call('PATCH',`/api/v1/inbox/messages/${f}`,{text:'x'})).statusCode).toBe(409);
-  const account=(await query<any>("insert into public.channel_accounts(property_id,channel,external_account_id,display_name,status) values($1,'zalo',$2,'OA','active') returning id",[property.id,crypto.randomUUID()])).rows[0].id;
-  const z=await conversation('zalo',account),m=(await query<any>("insert into public.messages(conversation_id,role,content,direction) values($1,'staff','chào','out') returning id",[z.id])).rows[0].id;
+  const account=(await query<any>("insert into svc_channel.channel_accounts(property_id,channel,external_account_id,display_name,status) values($1,'zalo',$2,'OA','active') returning id",[property.id,crypto.randomUUID()])).rows[0].id;
+  const z=await conversation('zalo',account),m=(await query<any>("insert into svc_inbox.messages(conversation_id,role,content,direction) values($1,'staff','chào','out') returning id",[z.id])).rows[0].id;
   const r=await call('POST',`/api/v1/inbox/messages/${m}/recall`);expect(r.statusCode).toBe(409);expect(r.json().error).toContain('zalo');
   expect((await call('DELETE',`/api/v1/inbox/messages/${m}`)).statusCode).toBe(200);
   expect((await call('POST',`/api/v1/inbox/messages/${f}/recall`,undefined,{})).statusCode).toBe(401);
   expect((await call('POST','/api/v1/inbox/messages/abc/recall')).statusCode).toBe(400);
  });
  it('câu AI đã học từ tin nhắn đổi theo khi sửa và mất khi thu hồi',async()=>{
-  const c=await conversation();await query("insert into public.messages(conversation_id,role,content,direction) values($1,'guest','Có chỗ cho mèo không?','in')",[c.id]);
-  await query("update public.conversations set needs_staff_at=now(),needs_staff_reason='AI chưa trả lời được: mèo' where id=$1",[c.id]);
-  const m=await send(c.id,'Dạ không ạ');const kb=async()=>(await query<any>('select content from public.kb_chunks where source_message_id=$1',[m.id])).rows.map((x:any)=>x.content);
+  const c=await conversation();await query("insert into svc_inbox.messages(conversation_id,role,content,direction) values($1,'guest','Có chỗ cho mèo không?','in')",[c.id]);
+  await query("update svc_inbox.conversations set needs_staff_at=now(),needs_staff_reason='AI chưa trả lời được: mèo' where id=$1",[c.id]);
+  const m=await send(c.id,'Dạ không ạ');const kb=async()=>(await query<any>('select content from svc_ai.kb_chunks where source_message_id=$1',[m.id])).rows.map((x:any)=>x.content);
   expect((await kb())[0]).toMatch(/mèo không\?\nDạ không ạ$/);
   await call('PATCH',`/api/v1/inbox/messages/${m.id}`,{text:'Dạ có ạ'});expect((await kb())[0]).toMatch(/mèo không\?\nDạ có ạ$/);
   await call('POST',`/api/v1/inbox/messages/${m.id}/recall`);expect(await kb()).toEqual([]);

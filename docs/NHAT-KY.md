@@ -4,6 +4,18 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ---
 
+## 22/12/2026
+
+### Chia ChatOS thành micro-service, mỗi service một database riêng
+- 10 service trong `src/svc/`: auth, shop, order, payment, shipping, booking, inbox, customer, channel, ai. Mỗi service tự giữ logic, API (`routes.ts`) và cổng `index.ts`; service khác chỉ được gọi qua cổng này.
+- Database: mỗi service một schema riêng (`svc_order`, `svc_booking`…), migration 0036 chuyển bảng về đúng service. Bản khách sạn cũ giữ ở `public` (`src/legacy/`).
+- Bỏ hết truy vấn chéo: ví dụ payment hỏi order và customer thay vì join bảng; danh sách chat lấy hội thoại ở inbox rồi hỏi theo lô đơn / đặt bàn / hồ sơ khách.
+- Gateway (`src/server.ts` + `src/gateway/`) không đọc database, chỉ định tuyến và gộp dữ liệu.
+- Test `tests/boundaries.test.ts` khoá ranh giới (service đọc bảng của service khác → test báo lỗi). Tài liệu: `docs/MICROSERVICES.md`.
+- Giai đoạn 2 (tách hẳn ra server / database riêng) đã có lộ trình trong tài liệu; chưa làm vì tốn thêm tiền máy chủ.
+
+---
+
 ## 21/12/2026
 
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ

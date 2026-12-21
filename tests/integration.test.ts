@@ -1,10 +1,10 @@
 import {describe,it,expect} from 'vitest';
-import {extractProfile,normalizePhone} from '../src/services/profile.js';
-import {crc16ccitt,buildVietQrPayload} from '../src/services/vietqr.js';
-import {escapeHtml,renderAgreement} from '../src/templates/agreement.js';
-import {mockAgent,guestQuestions} from '../src/services/agent.js';
-import {legalAgreement} from '../src/templates/legal.js';
-import {depositAmount,depositReference} from '../src/services/payments.js';
+import {extractProfile,normalizePhone} from '../src/svc/customer/profile.js';
+import {crc16ccitt,buildVietQrPayload} from '../src/svc/payment/vietqr.js';
+import {escapeHtml,renderAgreement} from '../src/legacy/agreement.js';
+import {mockAgent,guestQuestions} from '../src/svc/ai/agent.js';
+import {legalAgreement} from '../src/legacy/legal.js';
+import {depositAmount,depositReference} from '../src/legacy/payments.js';
 
 describe('ChatOS guest profile and payments',()=>{
  it('extracts names, international and Vietnamese phones, countries and ID type',()=>{
@@ -33,7 +33,7 @@ describe('ChatOS guest profile and payments',()=>{
   for(const ask of ['Giảm 20% được không quán','10% được không shop','Bớt cho mình 20k nha','bớt giá chút đi quán'])expect((await mockAgent(ask,{})).content,ask).toBe(guestQuestions.vi.fixed);
  });
  it('khách viết tắt / không dấu / gõ dư chữ: hiểu như viết đủ',async()=>{
-  const {expandShort}=await import('../src/services/extract.js');
+  const {expandShort}=await import('../src/svc/ai/extract.js');
   expect(expandShort('ko dc j z')).toBe('khong duoc gi vay');
   expect(expandShort('Phở bò bn tiền vậy shop')).toBe('pho bo bao nhieu tien vay shop');
   expect(expandShort('bn ơi cho mik hỏi')).toBe('ban oi cho minh hoi');
@@ -43,14 +43,14 @@ describe('ChatOS guest profile and payments',()=>{
   for(const ask of ['bớt 20k đc ko','giam gia dc hok shop'])expect((await mockAgent(ask,{})).content,ask).toBe(guestQuestions.vi.fixed);
   expect((await mockAgent('tks nhìu nha',{})).content).toContain('không có gì');
   expect((await mockAgent('quán mở cửa mấy h',{property:{open_time:'07:00:00',close_time:'22:00:00'}})).content).toMatch(/07:00/);
-  const {menuMatches}=await import('../src/services/agent.js');const menu=[{name:'Cà phê sữa đá',price:35000},{name:'Phở bò tái',price:65000},{name:'Gỏi cuốn tôm thịt (3 cuốn)',price:45000},{name:'Trà đào cam sả',price:45000}];
+  const {menuMatches}=await import('../src/svc/ai/agent.js');const menu=[{name:'Cà phê sữa đá',price:35000},{name:'Phở bò tái',price:65000},{name:'Gỏi cuốn tôm thịt (3 cuốn)',price:45000},{name:'Trà đào cam sả',price:45000}];
   expect(menuMatches(expandShort('cho mik 2 cf sua da'),menu).map((m:any)=>m.name)).toEqual(['Cà phê sữa đá']);
   expect(menuMatches(expandShort('pho bo bn tien'),menu).map((m:any)=>m.name)).toEqual(['Phở bò tái']);
   expect(menuMatches(expandShort('goi cuon 2 phan'),menu).map((m:any)=>m.name)).toEqual(['Gỏi cuốn tôm thịt (3 cuốn)']);
   expect(menuMatches(expandShort('tra sua co ko'),menu)).toEqual([]); // không có trà sữa → không bịa món
  });
  it('xưng hô theo tên (ý chủ quán): rõ nam → anh, rõ nữ → chị, không rõ → anh/chị',async()=>{
-  const {titleFor}=await import('../src/services/extract.js');const {nameNextToPhone}=await import('../src/services/agent.js');
+  const {titleFor}=await import('../src/svc/ai/extract.js');const {nameNextToPhone}=await import('../src/svc/ai/agent.js');
   for(const [n,t] of [['tuấn','anh'],['tuan','anh'],['Lê Thái Đăng','anh'],['Trần Văn Anh','anh'],['Lan','chị'],['Hoàng Yến','chị'],['Nguyễn Thị Minh','chị'],['Dũng','anh'],
    ['Minh',null],['Linh',null],['Hà',null],['Đức Anh',null],['dung',null] /* Dũng hay Dung */,['Khách',null]] as const)expect(titleFor(n),n).toBe(t);
   expect(nameNextToPhone('tuấn 0987654321')).toBe('tuấn');
@@ -58,22 +58,22 @@ describe('ChatOS guest profile and payments',()=>{
   expect(nameNextToPhone('tên mình là Hương, sđt 0909111222 nha')).toBe('Hương');
   expect(nameNextToPhone('cho 2 phở bò')).toBe('');
   expect(nameNextToPhone('tên Khánh')).toBe('Khánh');
-  const {ambiguousHour}=await import('../src/services/agent.js');const {expandShort}=await import('../src/services/extract.js');const shop={open_time:'07:00:00',close_time:'22:00:00'};
+  const {ambiguousHour}=await import('../src/svc/ai/agent.js');const {expandShort}=await import('../src/svc/ai/extract.js');const shop={open_time:'07:00:00',close_time:'22:00:00'};
   expect(ambiguousHour(expandShort('mai 7h còn bàn 2 ng ko'),'',shop)).toContain('7 giờ sáng hay 7 giờ tối');
   expect(ambiguousHour(expandShort('tối nay 7h còn bàn ko'),'',shop)).toBe('');
   expect(ambiguousHour(expandShort('mai 3h chiều'),'',shop)).toBe('');
   expect(ambiguousHour(expandShort('mai 3h'),'',shop)).toBe(''); // 3 giờ sáng quán đóng → rõ là chiều
   expect(ambiguousHour(expandShort('mai 11h'),'',shop)).toBe(''); // 23 giờ quán đã đóng → rõ là trưa
-  const {asksOwnStatus}=await import('../src/services/agent.js');
+  const {asksOwnStatus}=await import('../src/svc/ai/agent.js');
   for(const t of ['đơn của mình tới đâu rồi shop, trả tiền chưa','ủa bàn mình đặt mấy giờ vậy em','DON-M5W7UG sao rồi','chuyển khoản rồi nhận tiền chưa shop'])expect(asksOwnStatus(expandShort(t)),t).toBe(true);
   for(const t of ['cho 1 phở bò mang về','đặt bàn tối mai 7h 2 người','quán mở cửa mấy giờ'])expect(asksOwnStatus(expandShort(t)),t).toBe(false);
-  const {guestSaysYes}=await import('../src/services/agent.js');
+  const {guestSaysYes}=await import('../src/svc/ai/agent.js');
   for(const t of ['ok','okkk chốt nha','đúng rồi chốt giúp anh','oke','xác nhận','dc','yes please','네','好的','ừ'])expect(guestSaysYes(t),t).toBe(true);
   for(const t of ['tên Khánh','0905666777','thôi khỏi','đổi sang 8h được ko','chưa, để mình xem lại','Hùng 0977888999'])expect(guestSaysYes(t),t).toBe(false);
-  const {validPhone}=await import('../src/services/agent.js');
+  const {validPhone}=await import('../src/svc/ai/agent.js');
   for(const p of ['0912345678','0912 345 678','0912.345.678','+84912345678','84912345678','+1 415 555 2671'])expect(validPhone(p),p).toBe(true);
   for(const p of ['09123','091234567','09123456789','+8491234','12345678',''])expect(validPhone(p),p).toBe(false);
-  const {selfTitle}=await import('../src/services/agent.js');
+  const {selfTitle}=await import('../src/svc/ai/agent.js');
   expect(selfTitle(['a muốn đặt bàn tối nay 8h cho 2 ng','Lan 0911222333'])).toBe('anh');
   expect(selfTitle(['c lấy 2 phần phở nha'])).toBe('chị');
   expect(selfTitle(['ok chị chốt nha'])).toBe('chị');
@@ -81,7 +81,7 @@ describe('ChatOS guest profile and payments',()=>{
   expect(selfTitle(['cho 1 cà phê sữa đá'])).toBeNull();
  });
  it('Gemini quá tải (503) → hỏi lại rồi hỏi mẫu dự phòng, không vội dùng câu soạn sẵn; lỗi khác thì thôi luôn',async()=>{
-  const {geminiGenerate}=await import('../src/services/agent.js');const asked:string[]=[];const busy=Object.assign(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand."}}'),{status:503});
+  const {geminiGenerate}=await import('../src/svc/ai/agent.js');const asked:string[]=[];const busy=Object.assign(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand."}}'),{status:503});
   const client=(fail:number,err:any=busy)=>({models:{generateContent:async(r:any)=>{asked.push(r.model);if(asked.length<=fail)throw err;return {text:'ok '+r.model};}}});
   const now=async()=>{};
   expect((await geminiGenerate(client(2),{contents:[]},now)).text).toBe('ok gemini-3.1-flash-lite');expect(asked).toEqual(['gemini-3.5-flash-lite','gemini-3.5-flash-lite','gemini-3.1-flash-lite']);

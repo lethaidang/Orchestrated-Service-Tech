@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {parsePaymentCard} from '../src/services/payment-card.js';
+import {parsePaymentCard} from '../src/svc/payment/payment-card.js';
 
 const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from('demo')]);
 describe('payment card image validation',()=>{

@@ -1,7 +1,7 @@
 import {afterAll,afterEach,beforeAll,describe,expect,it,vi} from 'vitest';
 import {closeDb,initDb,query} from '../src/db.js';
 import {buildApp} from '../src/server.js';
-import {grabShipFee} from '../src/services/maps.js';
+import {grabShipFee} from '../src/svc/shipping/maps.js';
 
 let app:any;const H={'x-staff-token':'demo-staff'};const realFetch=globalThis.fetch;
 beforeAll(async()=>{await initDb({memory:true});app=await buildApp({initialize:false} as any);});
@@ -41,26 +41,26 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
    if(u.includes('photon.komoot.io'))return ok({features:[{properties:{countrycode:'VN',housenumber:'25',street:'Nguyễn Thị Minh Khai',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.698,10.783]}}]});
    if(u.includes('router.project-osrm.org'))return ok({code:'Ok',routes:[{distance:3200,duration:540}]});
    return new Response('{}',{status:404});}) as any;
-  const {executeTool,mockAgent}=await import('../src/services/agent.js');
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values('10000000-0000-4000-8000-000000000001','web',$1) returning id",['ai-ship-'+crypto.randomUUID()])).rows[0].id;
+  const {executeTool,mockAgent}=await import('../src/svc/ai/agent.js');
+  const id=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values('10000000-0000-4000-8000-000000000001','web',$1) returning id",['ai-ship-'+crypto.randomUUID()])).rows[0].id;
   const ctx={property:{id:'10000000-0000-4000-8000-000000000001',name:'ChatOS Bistro'},conversation_id:id};
   const q=await executeTool('quote_delivery',{address:'25 Nguyễn Thị Minh Khai, Q1'},ctx);
   expect(q).toMatchObject({km:3.2,delivery_fee:22000});
   const o=await executeTool('create_order',{fulfillment:'delivery',items:[{name:'Phở bò tái',qty:1}],guest_name:'Tâm',guest_phone:'0938444555',address:'25 Nguyễn Thị Minh Khai, Q1'},ctx);
   expect(o).toMatchObject({created:false,staff_notified:true});
-  expect((await query<any>('select 1 from public.orders where conversation_id=$1',[id])).rows).toHaveLength(0);
-  expect((await query<any>('select needs_staff_reason r from public.conversations where id=$1',[id])).rows[0].r).toBe('Khách đặt giao tận nơi: 1 Phở bò tái · 25 Nguyễn Thị Minh Khai, Q1 · Tâm · 0938444555');
+  expect((await query<any>('select 1 from svc_order.orders where conversation_id=$1',[id])).rows).toHaveLength(0);
+  expect((await query<any>('select needs_staff_reason r from svc_inbox.conversations where id=$1',[id])).rows[0].r).toBe('Khách đặt giao tận nơi: 1 Phở bò tái · 25 Nguyễn Thị Minh Khai, Q1 · Tâm · 0938444555');
   // đơn mang về AI vẫn lên được; phí / nguồn đơn AI gửi kèm bị bỏ qua
   const t=await executeTool('create_order',{fulfillment:'takeaway',items:[{name:'Phở bò tái',qty:1}],guest_name:'Tâm',guest_phone:'0938444555',delivery_fee:1,source:'staff'},ctx);
   expect(t).toMatchObject({delivery_fee:0,total:65000});
-  expect((await query<any>('select source from public.orders where id=$1',[t.id])).rows[0].source).toBe('ai_chat');
+  expect((await query<any>('select source from svc_order.orders where id=$1',[t.id])).rows[0].source).toBe('ai_chat');
   const a=await mockAgent('Ship tới Quận 7 bao nhiêu tiền vậy shop?',ctx);
   expect(JSON.stringify(a)).toContain('16.000đ cho 2 km đầu, mỗi km tiếp theo 5.000đ');
   expect(JSON.stringify(a)).not.toContain('Phở bò tái'); // không gửi cả thực đơn
  });
 
  it('có GOOGLE_MAPS_API_KEY → gợi ý + km theo Google (xe máy); khoá lỗi → quay về OpenStreetMap',async()=>{
-  const {suggestPlaces,deliveryQuote}=await import('../src/services/maps.js');
+  const {suggestPlaces,deliveryQuote}=await import('../src/svc/shipping/maps.js');
   process.env.GOOGLE_MAPS_API_KEY='k-test';const calls:any[]=[];let broken=false;
   globalThis.fetch=vi.fn(async(url:any,o:any)=>{const u=String(url);calls.push({u,o});const ok=(j:any)=>new Response(JSON.stringify(j),{status:200});
    if(u.includes('places:autocomplete'))return broken?new Response('{}',{status:403}):ok({suggestions:[{placePrediction:{placeId:'ChIJ142',text:{text:'142 Lê Lợi, Bến Thành, Quận 1, Hồ Chí Minh'},structuredFormat:{mainText:{text:'142 Lê Lợi'},secondaryText:{text:'Bến Thành, Quận 1, Hồ Chí Minh'}}}}]});
@@ -96,7 +96,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect((await ask('/api/v1/inbox/maps/suggest',{q:'Chợ Bến Thành',fetched:{[need[0]!]:null,[need[1]!]:null}})).json()).toMatchObject({error:expect.stringContaining('Bản đồ')}); // trình duyệt cũng không lấy được → báo lỗi, không lặp mãi
  });
  it('Photon chặn máy chủ (403) → thử lại rồi tìm bằng Nominatim',async()=>{
-  const {suggestPlaces}=await import('../src/services/maps.js');const hosts:string[]=[];
+  const {suggestPlaces}=await import('../src/svc/shipping/maps.js');const hosts:string[]=[];
   globalThis.fetch=vi.fn(async(url:any)=>{const u=new URL(String(url));hosts.push(u.host);
    if(u.host==='photon.komoot.io')return new Response('{}',{status:403});
    return new Response(JSON.stringify([{lat:'10.7553',lon:'106.6741',name:'Gia Bảo',address:{house_number:'383',road:'Nguyễn Trãi',suburb:'Phường An Đông',city:'Thành phố Hồ Chí Minh'}}]),{status:200});}) as any;
@@ -105,7 +105,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect(s[0]).toMatchObject({place_id:'osm:10.7553,106.6741',main:'383 Nguyễn Trãi',secondary:'Gia Bảo, Phường An Đông, Thành phố Hồ Chí Minh'});
  });
  it('miễn phí mà chính xác: dán link Google Maps / toạ độ → đúng vị trí ghim; số nhà chưa có → ước lượng giữa 2 số cùng dãy',async()=>{
-  const {suggestPlaces,coordsIn}=await import('../src/services/maps.js');
+  const {suggestPlaces,coordsIn}=await import('../src/svc/shipping/maps.js');
   expect(coordsIn('https://www.google.com/maps/place/X/@10.77,106.69,17z/data=!4m6!3m5!8m2!3d10.772542!4d106.698021')).toEqual({lat:10.772542,lon:106.698021}); // lấy điểm ghim, không lấy tâm khung nhìn
   expect(coordsIn('https://maps.google.com/?q=10.7553,106.6741')).toEqual({lat:10.7553,lon:106.6741});
   expect(coordsIn('10.7553, 106.6741')).toEqual({lat:10.7553,lon:106.6741});
@@ -123,12 +123,12 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect(s[0].secondary).toContain('số 375 và 391');
  });
  it('chỉ có quận / phường → chưa đủ tính phí ship; có số nhà / toà nhà thì được',async()=>{
-  const {vagueAddress}=await import('../src/services/maps.js');
+  const {vagueAddress}=await import('../src/svc/shipping/maps.js');
   for(const t of ['q7','Quận 7','ship qua q7 dc hok','Quận Bình Thạnh','Thủ Đức','phường Bến Thành, quận 1','TP HCM'])expect(vagueAddress(t),t).toBe(true);
   for(const t of ['142 Lê Lợi, Quận 1','25 Lê Thánh Tôn Q1','Landmark 81','chung cư Sunrise City quận 7','Bệnh viện Chợ Rẫy'])expect(vagueAddress(t),t).toBe(false);
  });
  it('gõ số nhà + tên đường mà bản đồ không có số nhà → gợi ý đầu là đúng chữ đã gõ; bỏ gợi ý sai tên đường',async()=>{
-  const {suggestPlaces,splitAddress}=await import('../src/services/maps.js');
+  const {suggestPlaces,splitAddress}=await import('../src/svc/shipping/maps.js');
   expect(splitAddress('142 Lê Lợi Bến Thành')).toMatchObject({number:'142',street:'Lê Lợi Bến Thành'});
   expect(splitAddress('12/3 Trần Hưng Đạo, Q5')).toEqual({number:'12/3',street:'Trần Hưng Đạo'});
   expect(splitAddress('142 le loi quan 1')).toEqual({number:'142',street:'le loi'});
@@ -148,14 +148,14 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
     return ok({features:[q==='25 Lê Thánh Tôn'?{properties:{countrycode:'VN',housenumber:'25',street:'Lê Thánh Tôn',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.70,10.777]}}:{properties:{countrycode:'VN',housenumber:'25',street:'Đường Lê Duẩn',city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[106.699,10.781]}}]});}
    if(u.includes('router.project-osrm.org'))return ok({code:'Ok',routes:[{distance:2500,duration:300}]});
    return new Response('{}',{status:404});}) as any;
-  const {quoteAddress}=await import('../src/services/maps.js');
+  const {quoteAddress}=await import('../src/svc/shipping/maps.js');
   expect(await quoteAddress('25 Lê Thánh Tôn, Bến Nghé, Quận 1')).toMatchObject({km:2.5,matched:expect.stringMatching(/^25 Lê Thánh Tôn/)});
   expect(asked).toEqual(['25 Lê Thánh Tôn, Bến Nghé, Quận 1','Lê Thánh Tôn, Bến Nghé, Quận 1','25 Lê Thánh Tôn','Lê Thánh Tôn']); // AI không lấy vị trí gần đúng
   expect(await quoteAddress('99 Hai Bà Trưng, Quận 1')).toBeNull(); // chỉ có "Lê Duẩn" → không đoán
  });
 
  it('đơn lưu số km; đổi địa chỉ tay mà không kèm km thì xoá km cũ',async()=>{
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values('10000000-0000-4000-8000-000000000001','web',$1) returning id",['km-'+crypto.randomUUID()])).rows[0].id;
+  const id=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values('10000000-0000-4000-8000-000000000001','web',$1) returning id",['km-'+crypto.randomUUID()])).rows[0].id;
   const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
   const o=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:1}],guest_name:'Lan',guest_phone:'0901234567',address:'1 Lê Lợi'}})).json();
   const a=(await app.inject({method:'PATCH',url:`/api/v1/inbox/orders/${o.id}`,headers:H,payload:{address:'142 Lê Lợi, Q1',delivery_fee:28000,delivery_km:4.3}})).json();

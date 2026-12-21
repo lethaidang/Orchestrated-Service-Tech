@@ -1,8 +1,23 @@
 # Thiết kế cơ sở dữ liệu ChatOS (ERD)
 
-Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 34 migration trong `supabase/migrations/` (đến `0034_staff_accounts.sql`, ngày 21/12/2026).
+Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 36 migration trong `supabase/migrations/` (đến `0036_service_schemas.sql`, ngày 21/12/2026).
 
-- **Hệ quản trị:** PostgreSQL (Supabase trên web thật; PGlite khi chạy trên máy), schema `public`.
+- **Hệ quản trị:** PostgreSQL (Supabase trên web thật; PGlite khi chạy trên máy).
+- **Mỗi micro-service một schema riêng** (migration `0036_service_schemas.sql`, xem [MICROSERVICES.md](MICROSERVICES.md)). Service chỉ đọc ghi schema của mình:
+
+| Schema | Service | Bảng |
+|---|---|---|
+| `svc_auth` | auth | staff_users, staff_sessions |
+| `svc_shop` | shop | properties, menu_items |
+| `svc_order` | order | orders |
+| `svc_booking` | booking | dining_tables, table_bookings |
+| `svc_inbox` | inbox | conversations, messages, conversation_summaries, quick_replies, media_files |
+| `svc_customer` | customer | guest_profiles, guest_companions, private_files |
+| `svc_channel` | channel | channel_accounts |
+| `svc_ai` | ai | kb_chunks, open_questions, ai_shorthand, review_pairs |
+| `public` | bản khách sạn cũ | room_types, rooms, reservations, payments… |
+
+Sơ đồ bên dưới ghi tên bảng không kèm schema; khoá ngoại chéo schema vẫn giữ ở giai đoạn 1.
 - **Đổi cấu trúc:** chỉ bằng migration mới `00NN_ten.sql`, thêm tên vào danh sách trong `src/db.ts`. Không sửa migration đã chạy.
 - **Quy ước:** khoá chính `id uuid` (dữ liệu nghiệp vụ) hoặc `id bigint identity` (dữ liệu nhiều dòng như tin nhắn); tiền `bigint` theo đồng; giờ `timestamptz`; mọi bảng nghiệp vụ có `property_id` (một quán = một property).
 

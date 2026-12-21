@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {aiKnowledge,aiSection,systemPrompt} from '../src/services/agent.js';
+import {aiKnowledge,aiSection,systemPrompt} from '../src/svc/ai/agent.js';
 
 describe('docs/AI-HOC.md',()=>{
  it('feeds the AI prompt: rules kept, owner notes and empty sections stripped',()=>{

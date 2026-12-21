@@ -2,15 +2,15 @@ import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import type {FastifyInstance} from 'fastify';
 import {buildApp} from '../src/server.js';
 import {closeDb,initDb,query} from '../src/db.js';
-import {inboxEvents} from '../src/channels/events.js';
+import {inboxEvents} from '../src/shared/events.js';
 import fs from 'node:fs/promises';
-import {findMedia} from '../src/services/media.js';
+import {findMedia} from '../src/svc/inbox/media.js';
 import {createHash} from 'node:crypto';
 
 let app:FastifyInstance;let property:any;
 const auth={'x-hostia-key':''};
 async function post(url:string,payload:any){return app.inject({method:'POST',url,headers:{...auth},payload});}
-beforeAll(async()=>{await initDb({memory:true});property=(await query<any>("select id,name,slug,address,timezone,currency,check_in_time,check_out_time,hold_minutes,max_discount_pct,public_api_key from public.properties where slug='hostia-demo-homestay'")).rows[0];auth['x-hostia-key']=property.public_api_key;app=await buildApp({initialize:false,property});});
+beforeAll(async()=>{await initDb({memory:true});property=(await query<any>("select id,name,slug,address,timezone,currency,check_in_time,check_out_time,hold_minutes,max_discount_pct,public_api_key from svc_shop.properties where slug='hostia-demo-homestay'")).rows[0];auth['x-hostia-key']=property.public_api_key;app=await buildApp({initialize:false,property});});
 afterAll(async()=>{await app.close();await closeDb();});
 
 describe('ChatOS inbox routes',()=>{
@@ -20,15 +20,15 @@ describe('ChatOS inbox routes',()=>{
   const guestResults=[];
   for(const message of guestMessages){const result=await post('/api/v1/chat/message',{external_user_id:guest,message});expect(result.statusCode).toBe(200);guestResults.push(result.json());}
   expect(new Set(guestResults.map(result=>result.conversation_id)).size).toBe(1);
-  expect((await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by id",[guestResults[0].conversation_id])).rows.map(row=>row.content)).toEqual(guestMessages);
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-continuous-'+crypto.randomUUID()])).rows[0].id;
+  expect((await query<any>("select content from svc_inbox.messages where conversation_id=$1 and role='guest' order by id",[guestResults[0].conversation_id])).rows.map(row=>row.content)).toEqual(guestMessages);
+  const id=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-continuous-'+crypto.randomUUID()])).rows[0].id;
   const staff={'x-staff-token':'demo-staff'};
   const staffMessages=['Chào anh/chị','Tin gửi nhanh','Tin thứ ba'];
   for(const text of staffMessages){const result=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/messages`,headers:staff,payload:{text}});expect(result.statusCode).toBe(201);}
-  expect((await query<any>("select content from public.messages where conversation_id=$1 and role='staff' order by id",[id])).rows.map(row=>row.content)).toEqual(staffMessages);
+  expect((await query<any>("select content from svc_inbox.messages where conversation_id=$1 and role='staff' order by id",[id])).rows.map(row=>row.content)).toEqual(staffMessages);
  });
  it('authenticates and delivers staff attachments intact with private media headers',async()=>{
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-media-'+crypto.randomUUID()])).rows[0].id;const raw=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from('original-image-bytes')]);
+  const id=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'staff-media-'+crypto.randomUUID()])).rows[0].id;const raw=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from('original-image-bytes')]);
   expect((await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/attachments?filename=test.png&caption=hello`,headers:{'content-type':'image/png'},payload:raw})).statusCode).toBe(401);
   const uploaded=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/attachments?filename=test.png&caption=hello`,headers:{'x-staff-token':'demo-staff','content-type':'image/png'},payload:raw});expect(uploaded.statusCode,uploaded.body).toBe(201);const msg=uploaded.json();expect(msg).toMatchObject({role:'staff',content:'hello',attachments:[{type:'image',name:'test.png',mime:'image/png',size:raw.length}]});
   const mediaUrl=msg.attachments[0].url,mediaResp=await app.inject({method:'GET',url:mediaUrl});expect(mediaResp.statusCode).toBe(200);expect(Buffer.from(mediaResp.rawPayload)).toEqual(raw);expect(mediaResp.headers['x-content-type-options']).toBe('nosniff');expect(mediaResp.headers['content-disposition']).toContain('inline');const row=await findMedia(mediaUrl.split('/').at(-1));expect(row).toBeTruthy();expect(createHash('sha256').update(await fs.readFile(row.storage_path)).digest('hex')).toBe(createHash('sha256').update(raw).digest('hex'));
@@ -39,10 +39,10 @@ describe('ChatOS inbox routes',()=>{
    const played=await app.inject({method:'GET',url:r.json().attachments[0].url});expect(played.statusCode).toBe(200);expect(played.headers['content-type']).toContain(mime);expect(played.headers['content-disposition']).toContain('inline');expect(Buffer.from(played.rawPayload)).toEqual(voice);}
   const bad=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/attachments?filename=bad.txt`,headers:{'x-staff-token':'demo-staff','content-type':'text/plain'},payload:'bad'});expect(bad.statusCode).toBe(415);
   const large=await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/attachments?filename=large.pdf`,headers:{'x-staff-token':'demo-staff','content-type':'application/pdf'},payload:Buffer.alloc(20*1024*1024+1)});expect(large.statusCode).toBe(413);
-  for(const f of (await query<any>('select token,storage_path from public.media_files where conversation_id=$1',[id])).rows){await fs.rm(f.storage_path,{force:true});await query('delete from public.media_files where token=$1',[f.token]);}
+  for(const f of (await query<any>('select token,storage_path from svc_inbox.media_files where conversation_id=$1',[id])).rows){await fs.rm(f.storage_path,{force:true});await query('delete from svc_inbox.media_files where token=$1',[f.token]);}
  });
  it('lưu hồ sơ khách (có địa chỉ), phát sự kiện và giữ giá trị nhân viên đã nhập',async()=>{
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'zalo',$2) returning id",[property.id,'profile-'+crypto.randomUUID()])).rows[0].id,H={'x-staff-token':'demo-staff'};
+  const id=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'zalo',$2) returning id",[property.id,'profile-'+crypto.randomUUID()])).rows[0].id,H={'x-staff-token':'demo-staff'};
   const ev=new Promise<any>(r=>{const f=(e:any)=>{if(e.name==='profile.updated'&&e.data.conversation_id===id){inboxEvents.off('event',f);r(e.data);}};inboxEvents.on('event',f);});
   const put=await app.inject({method:'PUT',url:'/api/v1/inbox/conversations/'+id+'/profile',headers:H,payload:{full_name:'Lan',phone:'0912345678',country:'VN',address:'12 Trần Phú, Đà Lạt'}});
   expect(put.statusCode).toBe(200);expect(put.json()).toMatchObject({full_name:'Lan',phone:'+84912345678',address:'12 Trần Phú, Đà Lạt'});
@@ -53,11 +53,11 @@ describe('ChatOS inbox routes',()=>{
  });
  it('Đã nhận tiền → nhắn khách đã nhận tiền, đang lên món — đúng 1 lần; QR tạo sẵn trước khi gửi',async()=>{
   const H={'x-staff-token':'demo-staff'};
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'paid-'+crypto.randomUUID()])).rows[0].id;
+  const id=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'paid-'+crypto.randomUUID()])).rows[0].id;
   const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
   const o=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'takeaway',items:[{menu_item_id:menu[0].id,qty:2}],guest_name:'Lan',guest_phone:'0901234567'}})).json();
   const qr=await app.inject({url:`/api/v1/inbox/orders/${o.id}/qr`,headers:H});expect(qr.statusCode).toBe(200);expect(qr.json().qr_data_url).toMatch(/^data:image\//);
-  const sent=async()=>(await query<any>("select content from public.messages where conversation_id=$1 and role='staff' and content like '%đã nhận được khoản thanh toán%'",[id])).rows;
+  const sent=async()=>(await query<any>("select content from svc_inbox.messages where conversation_id=$1 and role='staff' and content like '%đã nhận được khoản thanh toán%'",[id])).rows;
   expect(await sent()).toHaveLength(0);
   const paid=await app.inject({method:'POST',url:`/api/v1/inbox/orders/${o.id}/paid`,headers:H,payload:{}});
   expect(paid.statusCode).toBe(200);expect(paid.json().payment_status).toBe('paid');
@@ -67,7 +67,7 @@ describe('ChatOS inbox routes',()=>{
  });
  it('bill QR: tên khách lấy từ Thông tin khách, kiểm tra số liệu, gửi ảnh kèm caption và đánh dấu đã gửi QR',async()=>{
   const H={'x-staff-token':'demo-staff'};
-  const id=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'bill-'+crypto.randomUUID()])).rows[0].id;
+  const id=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[property.id,'bill-'+crypto.randomUUID()])).rows[0].id;
   const menu=(await app.inject({url:'/api/v1/inbox/menu',headers:H})).json();
   const o=(await app.inject({method:'POST',url:`/api/v1/inbox/conversations/${id}/orders`,headers:H,payload:{fulfillment:'delivery',items:[{menu_item_id:menu[0].id,qty:2}],guest_name:'Minh Anh',guest_phone:'0901234567',address:'142 Lê Lợi, Quận 1'}})).json();
   await app.inject({method:'PUT',url:`/api/v1/inbox/conversations/${id}/profile`,headers:H,payload:{full_name:'Nguyễn Minh Anh',address:'9 Hai Bà Trưng, Quận 3'}}); // AI/nhân viên sửa tên sau khi lên đơn

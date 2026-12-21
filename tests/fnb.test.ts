@@ -1,12 +1,16 @@
 import {afterAll,beforeAll,describe,expect,it} from 'vitest';
 import {closeDb,initDb,query} from '../src/db.js';
-import {getMenu,checkTables,bookTable,updateBooking,createOrder,updateOrder,markOrder,latestForConversation,FnbError} from '../src/services/fnb.js';
+import {FnbError} from '../src/shared/errors.js';
+import {getMenu} from '../src/svc/shop/index.js';
+import {checkTables,bookTable,updateBooking} from '../src/svc/booking/index.js';
+import {createOrder,updateOrder,markOrder} from '../src/svc/order/index.js';
+import {latestForConversation} from '../src/gateway/fnb.js';
 
 const P='10000000-0000-4000-8000-000000000001';
 // ngày mai theo giờ Việt Nam (luôn ở tương lai, trong giờ mở cửa 07:00–22:00)
 const tomorrow=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(Date.now()+86400000));
 let conv='';
-beforeAll(async()=>{await initDb({memory:true});conv=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'fnb-'+crypto.randomUUID()])).rows[0].id;});
+beforeAll(async()=>{await initDb({memory:true});conv=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'fnb-'+crypto.randomUUID()])).rows[0].id;});
 afterAll(async()=>{await closeDb();});
 
 describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
@@ -22,14 +26,14 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
  });
 
  it('đặt bàn tự ghim hội thoại; khách đến → bỏ ghim + ghi chú nội bộ khách không thấy; huỷ → bỏ ghim + ghi chú',async()=>{
-  const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'pin-'+crypto.randomUUID()])).rows[0].id;
-  const pinned=async()=>(await query<any>('select is_pinned from public.conversations where id=$1',[c])).rows[0].is_pinned;
-  const count=async()=>(await query<any>('select count(*)::int n from public.messages where conversation_id=$1',[c])).rows[0].n;
+  const c=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'pin-'+crypto.randomUUID()])).rows[0].id;
+  const pinned=async()=>(await query<any>('select is_pinned from svc_inbox.conversations where id=$1',[c])).rows[0].is_pinned;
+  const count=async()=>(await query<any>('select count(*)::int n from svc_inbox.messages where conversation_id=$1',[c])).rows[0].n;
   const b=await bookTable(P,{conversation_id:c,date:tomorrow(),time:'12:00',party_size:2,guest_name:'Lan',guest_phone:'0901234567'});
   expect(await pinned()).toBe(true);
   await updateBooking(P,b.id,{status:'seated'});
   expect(await pinned()).toBe(false);
-  const notes=(await query<any>('select role,direction,content from public.messages where conversation_id=$1',[c])).rows;
+  const notes=(await query<any>('select role,direction,content from svc_inbox.messages where conversation_id=$1',[c])).rows;
   expect(notes).toHaveLength(1);expect(notes[0]).toMatchObject({role:'note',direction:'in'});expect(notes[0].content).toContain('Khách đã đến');
   await updateBooking(P,b.id,{status:'seated'}); // bấm lại không ghi trùng
   expect(await count()).toBe(1);
@@ -38,7 +42,7 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   await updateBooking(P,b2.id,{status:'cancelled'});
   await updateBooking(P,b2.id,{status:'cancelled'}); // bấm lại không ghi trùng
   expect(await pinned()).toBe(false);expect(await count()).toBe(2);
-  const last=(await query<any>('select role,direction,content from public.messages where conversation_id=$1 order by id desc limit 1',[c])).rows[0];
+  const last=(await query<any>('select role,direction,content from svc_inbox.messages where conversation_id=$1 order by id desc limit 1',[c])).rows[0];
   expect(last).toMatchObject({role:'note',direction:'in'});expect(last.content).toContain('Khách huỷ đặt bàn — '+b2.code); // direction 'in' → API khách không trả về
  });
 
@@ -64,8 +68,8 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   const t=await updateOrder(P,o.id,{fulfillment:'takeaway'});expect(t.delivery_fee).toBe(0);expect(t.total).toBe(25000);
  });
  it('AI không lên đơn / giữ bàn trùng khi khách nhắn "chốt" lần nữa',async()=>{
-  const {executeTool}=await import('../src/services/agent.js');
-  const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'dup-'+crypto.randomUUID()])).rows[0].id;
+  const {executeTool}=await import('../src/svc/ai/agent.js');
+  const c=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'dup-'+crypto.randomUUID()])).rows[0].id;
   const ctx={property:{id:P},conversation_id:c};
   const args={fulfillment:'takeaway',items:[{name:'Phở bò tái',qty:2}],guest_name:'An',guest_phone:'0911222333'};
   const a:any=await executeTool('create_order',args,ctx),b:any=await executeTool('create_order',{...args,items:[{name:'pho bo tai',qty:2}]},ctx);
@@ -76,16 +80,16 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   const x:any=await executeTool('book_table',bk,ctx),y:any=await executeTool('book_table',bk,ctx);expect(y.code).toBe(x.code);
  });
  it('AI chỉ giữ bàn / lên đơn khi khách đã xác nhận; đặt bàn kèm món thì món thành đơn tại quán; lỗi trả về cho AI đọc',async()=>{
-  const {executeTool}=await import('../src/services/agent.js');
-  const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'cf-'+crypto.randomUUID()])).rows[0].id;
-  const say=(role:string,t:string)=>query('insert into public.messages(conversation_id,role,content) values($1,$2,$3)',[c,role,t]);
+  const {executeTool}=await import('../src/svc/ai/agent.js');
+  const c=(await query<any>("insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'cf-'+crypto.randomUUID()])).rows[0].id;
+  const say=(role:string,t:string)=>query('insert into svc_inbox.messages(conversation_id,role,content) values($1,$2,$3)',[c,role,t]);
   const ctx={property:{id:P},conversation_id:c,mustConfirm:true};
   const bk={date:tomorrow(),time:'15:00',party_size:2,guest_name:'Minh',guest_phone:'0987654321',items:[{name:'Cơm gà xối mỡ',qty:2}]};
   await say('guest','Đặt bàn 15h mai 2 người kèm 2 cơm gà, Minh 0987654321');
   expect(await executeTool('book_table',bk,ctx)).toMatchObject({need_confirmation:true});
   expect(await executeTool('book_table',{...bk,items:[{name:'Pizza hải sản',qty:1}]},ctx)).toMatchObject({error:expect.stringMatching(/thực đơn/)});
   expect(await executeTool('book_table',{...bk,time:'23:30'},ctx)).toMatchObject({error:expect.stringMatching(/mở cửa/)});
-  expect((await query<any>('select 1 from public.table_bookings where conversation_id=$1',[c])).rows).toHaveLength(0);
+  expect((await query<any>('select 1 from svc_booking.table_bookings where conversation_id=$1',[c])).rows).toHaveLength(0);
   await say('ai','Dạ bàn 2 người 15h mai, anh/chị xác nhận giúp em nha?');await say('guest','ok em');
   const done:any=await executeTool('book_table',bk,ctx);expect(done.code).toMatch(/^BAN-/);expect(done.preorder).toMatchObject({items:[{name:'Cơm gà xối mỡ',qty:2}],total:118000});
   await executeTool('book_table',bk,ctx); // gọi lại: không trùng
@@ -93,7 +97,7 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   const od={fulfillment:'takeaway',items:[{name:'Phở bò tái',qty:2}],guest_name:'Minh',guest_phone:'0987654321'};
   await say('ai','Dạ tổng 195.000đ, anh/chị xác nhận nhé?');await say('guest','ok');
   expect(await executeTool('create_order',od,ctx)).toMatchObject({need_confirmation:true,total_vnd:130000});
-  expect((await query<any>("select fulfillment from public.orders where conversation_id=$1",[c])).rows).toEqual([{fulfillment:'dine_in'}]);
+  expect((await query<any>("select fulfillment from svc_order.orders where conversation_id=$1",[c])).rows).toEqual([{fulfillment:'dine_in'}]);
  });
 });
 

@@ -16,7 +16,7 @@
 | Tên quán, địa chỉ, giờ mở cửa | ✅ | DB, bảng `properties` |
 | Thực đơn + giá | ✅ 10 món | DB `menu_items`, tra bằng công cụ `get_menu` |
 | Bàn trống | ✅ 7 bàn | DB `dining_tables`, công cụ `check_tables` |
-| Phí ship theo km | ✅ 16.000đ cho 2 km đầu + 5.000đ/km | `SHIP_PRICE` trong `src/services/maps.ts`, công cụ `quote_delivery` |
+| Phí ship theo km | ✅ 16.000đ cho 2 km đầu + 5.000đ/km | `SHIP_PRICE` trong `src/svc/shipping/maps.ts`, công cụ `quote_delivery` |
 | Câu chủ quán đã dạy | ❌ **0 câu** | DB `kb_chunks` |
 | Quy tắc thêm, thông tin thêm, câu hỏi thường gặp do chủ quán ghi | ❌ **còn trống** | 3 mục cuối của `docs/AI-HOC.md` |
 | Giảm giá / khuyến mãi | ✅ biết là **không có** | Quy tắc: không giảm giá |
@@ -110,7 +110,7 @@ Khi AI gặp câu không có dữ liệu, câu đó vào mục **"❓ Câu cần
 
 ## 7. AI dự phòng (khi Gemini lỗi / báo bận)
 
-Trả lời theo luật cố định trong `src/services/reception.ts`, không đọc `AI-HOC.md`:
+Trả lời theo luật cố định trong `src/svc/ai/reception.ts`, không đọc `AI-HOC.md`:
 
 | Khách hỏi | AI dự phòng |
 |---|---|
@@ -144,6 +144,6 @@ Trả lời theo luật cố định trong `src/services/reception.ts`, không �
 | Quy tắc, cách nói chuyện, thông tin thêm (wifi, gửi xe…), câu hỏi thường gặp | **`docs/AI-HOC.md`**, sửa là có hiệu lực ngay |
 | Món, giá, mô tả | DB `menu_items` |
 | Tên, địa chỉ, giờ mở cửa, tài khoản ngân hàng | DB `properties` |
-| Cách tính phí ship | `SHIP_PRICE` trong `src/services/maps.ts` |
+| Cách tính phí ship | `SHIP_PRICE` trong `src/svc/shipping/maps.ts` |
 | Câu trả lời riêng cho câu khách hỏi | Trả lời trong mục **"Câu cần chủ nhà trả lời"** trên inbox |
-| Câu trả lời của AI dự phòng | `src/services/reception.ts` (code) |
+| Câu trả lời của AI dự phòng | `src/svc/ai/reception.ts` (code) |

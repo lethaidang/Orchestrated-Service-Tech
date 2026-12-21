@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {findPhone,extractProfile} from '../src/services/profile.js';
+import {findPhone,extractProfile} from '../src/svc/customer/profile.js';
 
 describe('phone extraction', () => {
   it('reads Vietnamese and international numbers', () => {

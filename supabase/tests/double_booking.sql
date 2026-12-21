@@ -1,6 +1,6 @@
 -- Run after 0001_init.sql. Raises an error if any expected behavior fails.
 begin;
-insert into public.properties (id,name,slug,address) values
+insert into svc_shop.properties (id,name,slug,address) values
  ('90000000-0000-4000-8000-000000000001','Test Property','test-double-booking','Test address');
 insert into public.room_types (id,property_id,name,max_adults,base_price) values
  ('90000000-0000-4000-8000-000000000002','90000000-0000-4000-8000-000000000001','Test Room',2,100000);
