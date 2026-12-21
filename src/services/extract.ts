@@ -6,6 +6,24 @@ import {findPhone} from './profile.js';
 
 export const fold=(s:any)=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').replace(/[đĐ]/g,'d').toLowerCase();
 
+// Khách viết tắt / không dấu / gõ dư chữ ("ko dc j", "bn tiền", "okkk", "mún đặt bàn") → chữ đầy đủ không dấu,
+// để bộ trả lời theo luật và các bộ dò (khiếu nại, giảm giá…) hiểu như khách viết đủ. AI thật đọc bảng tương tự trong docs/AI-HOC.md.
+const SHORT:Record<string,string>={ko:'khong',k:'khong',kh:'khong',kg:'khong',hok:'khong',hong:'khong',hem:'khong',hk:'khong',khg:'khong',
+ dc:'duoc',dk:'duoc',dx:'duoc',j:'gi',gj:'gi',z:'vay',v:'vay',zay:'vay',dzay:'vay',r:'roi',rui:'roi',
+ mik:'minh',mk:'minh',mjk:'minh',mjnh:'minh',mn:'moi nguoi',ng:'nguoi',cj:'chi',bn:'ban',
+ nhiu:'nhieu',bnhieu:'bao nhieu',bnh:'bao nhieu',bnhiu:'bao nhieu',baonhieu:'bao nhieu',
+ sdt:'so dien thoai',dt:'dien thoai',ntn:'nhu the nao',trc:'truoc',vs:'voi',cx:'cung',cg:'cung',lm:'lam',bt:'biet',
+ mun:'muon',mog:'mong',dag:'dang',dg:'dang',wa:'qua',qa:'qua',thik:'thich',iu:'yeu',ns:'noi',ak:'a',ah:'a',
+ oki:'ok',oke:'ok',okie:'ok',okela:'ok',oce:'ok',okay:'ok',uk:'u',um:'u',tks:'cam on',thks:'cam on',thanks:'cam on',thank:'cam on',camon:'cam on',cmon:'cam on',
+ hnay:'hom nay',hn:'hom nay',hqua:'hom qua',bh:'bay gio',bjo:'bay gio',bgio:'bay gio',tnay:'toi nay',tn:'toi nay',
+ sip:'ship',sjp:'ship',cf:'ca phe',cafe:'ca phe',caphe:'ca phe',cfe:'ca phe',ts:'tra sua',trasua:'tra sua',st:'sinh to',sto:'sinh to',ck:'chuyen khoan',stk:'so tai khoan'};
+export function expandShort(text:any){
+ return fold(text).replace(/([a-z])\1{2,}/g,'$1') // "okkkk", "đượccc", "nhaaa" → 1 chữ
+  .replace(/\bbn\s+(?=tien|k\b|nghin|ngan|ng\b|cai|phan|suat|ly|dia|to|km|nguoi)/g,'bao nhieu ') // "bn tiền" = bao nhiêu, "bn ơi" = bạn
+  .replace(/\bmay\s+h\b/g,'may gio').replace(/\b(\d{1,2})\s*h\s*(\d{2})?\b/g,(_m,h,mm)=>h+' gio'+(mm?' '+mm:''))
+  .replace(/(?<![a-z0-9])[a-z]+(?![a-z0-9])/g,w=>SHORT[w]??w).replace(/\s+/g,' ').trim(); // chỉ thay cả từ: "20k" giữ nguyên
+}
+
 // Dấu hiệu trong câu AI/lễ tân đã nói, dùng để biết cuộc trò chuyện đang ở bước nào.
 export const MARK={offer:/có muốn em đặt (xe đón|dịch vụ này)|would you like me to book (the pickup|this service)/i,pickupAsk:/giờ hạ cánh|landing time/i,pickupNoted:/lễ tân bên em sẽ xác nhận xe|will confirm the car/i,askName:/họ (và )?tên|xin (?:\S+ )?tên|full name|your name/i,askPhone:/số điện thoại|phone number/i,askCountry:/quốc tịch|người Việt Nam hay|nationality/i,bookingDone:/sẽ gửi mã QR đặt cọc|send you the deposit QR/i,askDates:/ngày (nào|ở|nhận)|mấy người|bao nhiêu (người|khách)|which dates|how many guests/i,roomList:/ưng phòng nào|chọn phòng|bên em còn|which room would you like/i};
 

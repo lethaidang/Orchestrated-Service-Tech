@@ -8,7 +8,7 @@ import {broadcast} from './events.js';
 import {mergeProfile,ensureProfile,guestLanguage} from '../services/profile.js';
 import {refreshSummary} from '../services/summary.js';
 import {transcribePending} from '../services/transcribe.js';
-import {extractFromChat,COUNTRY_CODES,fold} from '../services/extract.js';
+import {extractFromChat,COUNTRY_CODES,fold,expandShort} from '../services/extract.js';
 import {loadHistory,ownerTopicOf,recordOpenQuestion} from '../services/reception.js';
 import {inferDates,aiSection} from '../services/agent.js';
 import {getMenu,orderDraftFromText,type OrderDraft} from '../services/fnb.js';
@@ -23,7 +23,7 @@ export const STAFF_PAUSE_MINUTES=10;
 // AI hứa "để em hỏi lại quán" / "nhân viên sẽ liên hệ" mà quên gọi công cụ báo nhân viên → tự gắn cờ, để lời hứa với khách luôn có người lo.
 // Khách nói dị ứng / khiếu nại cũng luôn gắn cờ.
 export function staffFlagFor(guest:string,reply:string):'unknown'|'care'|null{
- const g=fold(guest),r=fold(reply);
+ const g=expandShort(guest),r=fold(reply);
  if(/di ung|khieu nai|ngo doc|dau bung|tieu chay|hoan tien|that vong|\b(te|do|chan) (qua|that|lam|vay)\b|nguoi ngat|\bthiu\b|allerg|complain|refund|food poison|terrible|awful/.test(g))return 'care';
  if(/(hoi|kiem tra|xac nhan) lai (voi |thong tin |giup )*(quan|nhan vien|bep|chu quan|quan ly)|(hoi|kiem tra) (quan|bep|nhan vien) |check(ing)? (this |that |it )?with (the |our )?(shop|staff|kitchen|owner|team|restaurant)/.test(r+' '))return 'unknown';
  if(/(bao|chuyen|nho|nhan)[^.!?]{0,40}(nhan vien|quan ly)|(nhan vien|quan ly|quan) (quan )?(se|ho tro|lien he)|(staff|manager|team) (will|shortly)/.test(r))return 'care';

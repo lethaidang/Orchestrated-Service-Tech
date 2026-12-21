@@ -1,3 +1,4 @@
+import {expandShort,fold} from './extract.js';
 import {query} from '../db.js';
 import {guestLanguage,detectGuestLanguage} from './profile.js';
 import {translateToLanguage} from './translation.js';
@@ -32,11 +33,21 @@ export function aiSection(heading:string){
 }
 const todayVN=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
 // Lịch sử hội thoại gửi kèm cho mô hình (để AI nhớ khách đã nói gì), gộp các lượt liền nhau cùng vai.
+// Món khớp chữ khách (đã giải viết tắt): đủ mọi chữ của tên món, hoặc ≥ 2 chữ và ≥ nửa tên món ("pho bo" → Phở bò tái)
+export function menuMatches(plain:string,menu:any[]){
+ const said=new Set(plain.split(/[^a-z0-9]+/));
+ return menu.filter((m:any)=>{const w=fold(String(m.name).replace(/\(.*?\)/g,'')).split(/[^a-z0-9]+/).filter(Boolean);const hit=w.filter(x=>said.has(x)).length;return w.length>0&&(hit===w.length||(hit>=2&&hit*2>=w.length));}).slice(0,5);
+}
 async function chatHistory(ctx:any,message:string){
  const {loadHistory}=await import('./reception.js');
  const turns=(await loadHistory(ctx?.conversation_id)).filter(t=>(t.role==='guest'||t.role==='ai'||t.role==='staff')&&t.content.trim()).slice(-20).map(t=>({role:t.role==='guest'?'user':'assistant',content:t.content}));
  if(turns.length&&turns.at(-1)!.role==='user'&&turns.at(-1)!.content.trim()===message.trim())turns.pop();
- const out:{role:string;content:string}[]=[];for(const m of [...turns,{role:'user',content:message}]){const last=out.at(-1);if(last&&last.role===m.role)last.content+='\n'+m.content;else out.push({...m});}
+ // khách viết tắt / không dấu → gửi kèm bản đã giải nghĩa để AI khỏi đoán ("cf sua da" = cà phê sữa đá)
+ const plain=expandShort(message);let hint=plain!==fold(message).replace(/([a-z])\1{2,}/g,'$1').replace(/\s+/g,' ').trim()?`\n(Ghi chú cho AI, khách không thấy: khách viết tắt / không dấu, đọc là "${plain}")`:'';
+ // món trong thực đơn khớp chữ khách viết → nói rõ cho AI, để AI không bảo "quán không có" món đang bán
+ const dishes=ctx?.property?.id?menuMatches(plain,await getMenu(ctx.property.id)):[];
+ if(dishes.length)hint+=`\n(Ghi chú cho AI, khách không thấy: thực đơn ĐANG CÓ món khớp với tin khách: ${dishes.map((m:any)=>m.name+' '+m.price.toLocaleString('vi-VN')+'đ').join('; ')})`;
+ const out:{role:string;content:string}[]=[];for(const m of [...turns,{role:'user',content:message+hint}]){const last=out.at(-1);if(last&&last.role===m.role)last.content+='\n'+m.content;else out.push({...m});}
  while(out[0]?.role==='assistant')out.shift();
  return out;
 }
@@ -163,7 +174,7 @@ export function inferDates(text:string){
 function date(d:Date){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 // Dự phòng khi không có khoá AI / AI lỗi: trả lời theo quy tắc đơn giản (không tự lên đơn).
 export async function mockAgent(message:string,ctx:any){
- const f=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase();
+ const f=expandShort(message); // hiểu cả khi khách viết tắt / không dấu / gõ dư chữ ("ko dc", "bn tien", "okkk")
  const lang=ctx?.conversation_id?await guestLanguage(ctx.conversation_id):detectGuestLanguage(message);
  const done=async(content:string,action:any={type:'NONE'})=>{if(lang!=='vi'&&(process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||process.env.GEMINI_API_KEY)){try{content=await translateToLanguage(content,lang)||content;}catch{}}return {content,action,handled:true};};
  // xin giảm giá, kể cả "giảm 20%", "10% được không", "bớt 20k", "bớt giá"
