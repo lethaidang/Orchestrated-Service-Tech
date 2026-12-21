@@ -9,6 +9,9 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### Trình duyệt luôn lấy bản giao diện mới
+- Trang, `chatos.js`, `chatos.css`, `widget.js` gửi `cache-control: no-cache`: trước đây trình duyệt có thể giữ file cũ nên sửa xong trên web mà máy nhân viên vẫn chạy bản cũ.
+
 ### Bản đồ chặn máy chủ Render → trình duyệt lấy giúp
 - Photon và Nominatim chặn máy chủ Render nên trên web thật vẫn báo "Bản đồ đang bận". Giờ máy chủ báo lại link chưa lấy được, trình duyệt của nhân viên (mạng quán không bị chặn) lấy giúp rồi gửi lại (`withBrowserHelp`, POST `/maps/suggest` và `/maps/quote`).
 

@@ -76,6 +76,9 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
    broken=true;expect((await suggestPlaces('Chợ Bến Thành'))[0].place_id).toMatch(/^osm:/);
   }finally{delete process.env.GOOGLE_MAPS_API_KEY;}
  });
+ it('trang + chatos.js/css gửi cache-control: no-cache → sửa xong, tải lại là có bản mới',async()=>{
+  for(const u of ['/','/chatos.js','/chatos.css'])expect((await app.inject({url:u})).headers['cache-control']).toBe('no-cache');
+ });
  it('bản đồ chặn máy chủ → báo link cần lấy; trình duyệt gửi dữ liệu lấy giúp → máy chủ tìm + tính km như thường',async()=>{
   globalThis.fetch=vi.fn(async()=>new Response('',{status:403})) as any; // máy chủ bị chặn hết
   const ask=async(url:string,payload:any)=>app.inject({method:'POST',url,headers:H,payload});

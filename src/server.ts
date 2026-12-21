@@ -34,9 +34,9 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
   const sourceRoot=path.dirname(fileURLToPath(import.meta.url));
   const publicRoot=path.resolve(sourceRoot,'../public');
   await app.register(stat,{root:publicRoot,prefix:'/public/',decorateReply:false});
-  app.get('/chatos.css',async(_req,reply)=>reply.type('text/css; charset=utf-8').send(await readFile(path.join(publicRoot,'chatos.css'))));
-  app.get('/chatos.js',async(_req,reply)=>reply.type('text/javascript; charset=utf-8').send(await readFile(path.join(publicRoot,'chatos.js'))));
-  app.get('/widget.js',async(_req,reply)=>reply.type('text/javascript; charset=utf-8').send(await readFile(path.join(publicRoot,'widget.js'))));
+  app.get('/chatos.css',async(_req,reply)=>reply.header('cache-control','no-cache').type('text/css; charset=utf-8').send(await readFile(path.join(publicRoot,'chatos.css'))));
+  app.get('/chatos.js',async(_req,reply)=>reply.header('cache-control','no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(publicRoot,'chatos.js'))));
+  app.get('/widget.js',async(_req,reply)=>reply.header('cache-control','no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(publicRoot,'widget.js'))));
   app.get('/brand/:name',async(req:any,reply)=>{const name=path.basename(String((req.params as any).name||''));const filename=path.join(publicRoot,'brand',name);try{const body=await fs.readFile(filename);const mime=name.endsWith('.svg')?'image/svg+xml':name.endsWith('.png')?'image/png':'application/octet-stream';return reply.type(mime).send(body);}catch{return reply.code(404).send({error:'Not found'});}});
   app.get('/flags/:name',async(req:any,reply)=>{const name=path.basename(String((req.params as any).name||''));if(!/^([a-z]{2})\.svg$/.test(name))return reply.code(404).send({error:'Not found'});try{const body=await fs.readFile(path.join(publicRoot,'flags',name));return reply.type('image/svg+xml').header('cache-control','public, max-age=86400').send(body);}catch{return reply.code(404).send({error:'Not found'});}});
   app.get('/media/:name',async(req:any,reply)=>{const media=await findMedia(String(req.params.name||''));if(!media)return reply.code(404).send({error:'Not found'});try{const ascii=String(media.original_filename).replace(/[^\x20-\x7E]/g,'_').replace(/["\\]/g,'_');const disposition=/^(image|audio)\//.test(media.mime)||media.mime==='application/pdf'?'inline':'attachment';return reply.header('cache-control','private').header('x-content-type-options','nosniff').header('content-disposition',`${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(media.original_filename)}`).type(media.mime).send(await readFileRow(media));}catch{return reply.code(404).send({error:'Not found'});}});
@@ -47,7 +47,7 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
     // Bản chạy thử: mỗi lần tải lại trang (F5) ChatOS gọi API này để làm lại demo từ đầu.
     app.post('/api/v1/inbox/dev/reset',async(req:any,reply)=>{if(!safeEqual(req.headers['x-staff-token'],process.env.STAFF_TOKEN||'demo-staff'))return reply.code(401).send({error:'Unauthorized'});await resetInbox(property.id);return {ok:true};});
   }
-  app.get('/',async(_request,reply)=>reply.type('text/html').send(await indexPage(property.public_api_key)));
+  app.get('/',async(_request,reply)=>reply.header('cache-control','no-cache').type('text/html').send(await indexPage(property.public_api_key)));
   app.get('/inbox',async(_request,reply)=>reply.redirect('/'));
   await registerApiRoutes(app,property);
   await registerInboxRoutes(app,property);
