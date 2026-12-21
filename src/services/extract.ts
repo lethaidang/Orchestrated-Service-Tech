@@ -16,7 +16,7 @@ const SHORT:Record<string,string>={ko:'khong',k:'khong',kh:'khong',kg:'khong',ho
  mun:'muon',mog:'mong',dag:'dang',dg:'dang',wa:'qua',qa:'qua',thik:'thich',iu:'yeu',ns:'noi',ak:'a',ah:'a',
  oki:'ok',oke:'ok',okie:'ok',okela:'ok',oce:'ok',okay:'ok',uk:'u',um:'u',tks:'cam on',thks:'cam on',thanks:'cam on',thank:'cam on',camon:'cam on',cmon:'cam on',
  hnay:'hom nay',hn:'hom nay',hqua:'hom qua',bh:'bay gio',bjo:'bay gio',bgio:'bay gio',tnay:'toi nay',tn:'toi nay',
- sip:'ship',sjp:'ship',cf:'ca phe',cafe:'ca phe',caphe:'ca phe',cfe:'ca phe',ts:'tra sua',trasua:'tra sua',st:'sinh to',sto:'sinh to',ck:'chuyen khoan',stk:'so tai khoan'};
+ thui:'thoi',thoy:'thoi',nka:'nha',nhak:'nha',lem:'lam',mih:'minh',mag:'mang',kb:'khong biet',kbt:'khong biet',bik:'biet',bjk:'biet',hum:'hom',dzui:'vui',zui:'vui',sip:'ship',sjp:'ship',cf:'ca phe',cafe:'ca phe',caphe:'ca phe',cfe:'ca phe',ts:'tra sua',trasua:'tra sua',st:'sinh to',sto:'sinh to',ck:'chuyen khoan',stk:'so tai khoan'};
 // Xưng hô theo tên (ý chủ quán): tên rõ nam → "anh", rõ nữ → "chị"; tên dùng cho cả hai (Minh, Anh, Linh, Hà…) hoặc lạ → null (gọi "anh/chị").
 // "Văn" ở tên lót → nam, "Thị" → nữ. Tên gọi = chữ cuối.
 const MALE='Tuấn Hùng Dũng Cường Huy Khoa Khang Phúc Long Nam Quân Đức Thắng Trung Hiếu Hoàng Sơn Tùng Vinh Việt Đạt Duy Hưng Kiên Lâm Lộc Luân Nhân Phong Quang Tài Thịnh Toàn Trí Vũ Khải Hào Tín Trọng Chiến Công Định Hậu Thuận Vương Bách Cảnh Chính Danh Hiển Huân Khiêm Kiệt Lực Lượng Mạnh Nghĩa Nhật Phát Quốc Quý Sang Sĩ Tấn Thông Thức Tiến Trường Tường Huỳnh Hải Bảo Hoà Hòa Thái Toản Tú Đông Nguyên Khôi Phước Lợi Đăng Hiệp Phú Thiện Tâm_'.split(' ');

@@ -9,6 +9,12 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### AI tự học chữ viết tắt mới + tự tra đơn / bàn của khách
+- Công cụ `learn_shorthand`: gặp chữ viết tắt / viết sai mới mà hiểu chắc (vd. "kb" = không biết, "zìa" = về), AI lưu vào bảng `ai_shorthand` (migration 0033); từ đó cả AI lẫn bộ trả lời dự phòng hiểu ngay. Chỉ lưu chữ có thật trong tin khách vừa gửi, 1 chữ, nghĩa ngắn.
+- Công cụ `my_orders`: khách hỏi đơn / bàn của mình → tra trạng thái thật. Code tra sẵn và đưa cho AI; AI nói "đang làm / đang giao / đã nhận tiền" trái hệ thống thì `fixStatusClaims` thay bằng câu đúng.
+- Thêm chữ lóng có sẵn: thui, nka, lém, mih, mag, kb, bik, hum, dzui….
+- `/version` báo thêm AI đang dùng (gemini / none) và mã lỗi AI gần nhất, để tìm lỗi trên web thật.
+
 ### Tập AI trả lời khách (thử thật ~60 tình huống với Gemini) + xưng anh/chị theo tên
 - Xưng hô theo tên (ý chủ quán): tên rõ nam → "anh" (Tuấn, Hùng, có "Văn"), rõ nữ → "chị" (Lan, Hương, có "Thị"), tên dùng cho cả hai (Minh, Anh, Linh, Hà, Khánh…) → "anh/chị". Khách tự xưng ("a muốn…", "c lấy…") thì theo khách. Tên lấy từ hồ sơ / tin "tên + SĐT" / "tên X" / tên Zalo (`titleFor`, `selfTitle`, `nameNextToPhone`).
 - Chỉ lên đơn / giữ bàn khi tin cuối của khách là lời đồng ý thật (`guestSaysYes`): trước đây khách chỉ gửi thêm tên sau khi AI đọc lại đơn là AI lên đơn luôn.
