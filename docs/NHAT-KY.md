@@ -9,6 +9,9 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### Sửa lỗi "Bản đồ đang bận" trên web thật
+- Photon (dịch vụ tìm địa chỉ miễn phí) hay chặn máy chủ dùng chung như Render. Giờ lỗi thì thử lại 1 lần rồi tìm bằng Nominatim (cũng OpenStreetMap); nhật ký Render ghi rõ dịch vụ nào lỗi, mã gì.
+
 ### Bản đồ Google cho phần giao hàng
 - Có `GOOGLE_MAPS_API_KEY` (bật Places API (New) + Routes API) thì ô tìm địa chỉ dùng Google: đúng số nhà như app Grab, km tính theo đường xe máy. Không có khoá hoặc khoá lỗi thì tự quay về OpenStreetMap.
 

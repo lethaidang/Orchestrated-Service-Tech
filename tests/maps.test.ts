@@ -76,6 +76,15 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
    broken=true;expect((await suggestPlaces('Chợ Bến Thành'))[0].place_id).toMatch(/^osm:/);
   }finally{delete process.env.GOOGLE_MAPS_API_KEY;}
  });
+ it('Photon chặn máy chủ (403) → thử lại rồi tìm bằng Nominatim',async()=>{
+  const {suggestPlaces}=await import('../src/services/maps.js');const hosts:string[]=[];
+  globalThis.fetch=vi.fn(async(url:any)=>{const u=new URL(String(url));hosts.push(u.host);
+   if(u.host==='photon.komoot.io')return new Response('{}',{status:403});
+   return new Response(JSON.stringify([{lat:'10.7553',lon:'106.6741',name:'Gia Bảo',address:{house_number:'383',road:'Nguyễn Trãi',suburb:'Phường An Đông',city:'Thành phố Hồ Chí Minh'}}]),{status:200});}) as any;
+  const s=await suggestPlaces('Gia Bảo Nguyễn Trãi');
+  expect(hosts).toEqual(['photon.komoot.io','photon.komoot.io','nominatim.openstreetmap.org']);
+  expect(s[0]).toMatchObject({place_id:'osm:10.7553,106.6741',main:'383 Nguyễn Trãi',secondary:'Gia Bảo, Phường An Đông, Thành phố Hồ Chí Minh'});
+ });
  it('gõ số nhà + tên đường mà bản đồ không có số nhà → gợi ý đầu là đúng chữ đã gõ; bỏ gợi ý sai tên đường',async()=>{
   const {suggestPlaces,splitAddress}=await import('../src/services/maps.js');
   expect(splitAddress('142 Lê Lợi Bến Thành')).toMatchObject({number:'142',street:'Lê Lợi Bến Thành'});

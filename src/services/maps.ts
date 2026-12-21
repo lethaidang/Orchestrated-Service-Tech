@@ -18,14 +18,19 @@ export function grabShipFee(km:number){
 
 async function osmJson(url:string){
  const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(10_000)}).catch(()=>null);
- if(!r||!r.ok)throw new FnbError('Bản đồ đang bận, thử lại sau ít giây.',502);
+ if(!r||!r.ok){console.error('Bản đồ lỗi',new URL(url).host,r?r.status:'không kết nối được');throw new FnbError('Bản đồ đang bận, thử lại sau ít giây.',502);}
  return r.json() as any;
 }
-
+// Photon hay chặn / giới hạn máy chủ dùng chung (vd. Render) → thử lại 1 lần rồi chuyển sang Nominatim (cũng dữ liệu OpenStreetMap)
+async function osmPlaces(q:string):Promise<{p:any;lat:number;lon:number}[]>{
+ const url='https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:'10',lat:String(SHOP_COORD.lat),lon:String(SHOP_COORD.lon)});
+ const j=await osmJson(url).catch(()=>new Promise(ok=>setTimeout(ok,400)).then(()=>osmJson(url))).catch(()=>null);
+ if(j)return (j.features||[]).filter((f:any)=>f.properties?.countrycode==='VN').map((f:any)=>({p:f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
+ const n=await osmJson('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',addressdetails:'1',countrycodes:'vn',limit:'10',viewbox:'106.35,11.15,107.05,10.35'}));
+ return (n||[]).map((x:any)=>{const a=x.address||{};return {lat:Number(x.lat),lon:Number(x.lon),p:{housenumber:a.house_number,street:a.road,name:x.name||undefined,locality:a.suburb||a.quarter,district:a.city_district,city:a.city||a.state}};});
+}
 async function photon(q:string){
- const j=await osmJson('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:'10',lat:String(SHOP_COORD.lat),lon:String(SHOP_COORD.lon)}));
- return (j.features||[]).filter((f:any)=>f.properties?.countrycode==='VN').map((f:any)=>{
-  const p=f.properties,[lon,lat]=f.geometry.coordinates;
+ return (await osmPlaces(q)).map(({p,lat,lon})=>{
   const main=[p.housenumber,p.street].filter(Boolean).join(' ')||p.name||'';
   const secondary=[p.housenumber||p.street?p.name:null,p.locality,p.district,p.city].filter((x:any)=>x&&x!==main).join(', ');
   return {place_id:`osm:${lat},${lon}`,main,secondary,address:[main,secondary,'Việt Nam'].filter(Boolean).join(', '),p,lat,lon};
