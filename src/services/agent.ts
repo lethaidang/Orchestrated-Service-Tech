@@ -1,11 +1,11 @@
-import {expandShort,fold} from './extract.js';
+import {expandShort,fold,titleFor} from './extract.js';
 import {query} from '../db.js';
 import {guestLanguage,detectGuestLanguage} from './profile.js';
 import {translateToLanguage} from './translation.js';
 import {recordOpenQuestion,ownerTopicOf,ownerAnswer} from './reception.js';
 import {FnbError,priceItems,getMenu,checkTables,bookTable,createOrder,orderPayload,bookingPayload,orderDraftFromText,wantedFulfillment} from './fnb.js';
 import {broadcast} from '../channels/events.js';
-import {quoteAddress,shipRuleText} from './maps.js';
+import {quoteAddress,shipRuleText,vagueAddress} from './maps.js';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -38,6 +38,39 @@ export function menuMatches(plain:string,menu:any[]){
  const said=new Set(plain.split(/[^a-z0-9]+/));
  return menu.filter((m:any)=>{const w=fold(String(m.name).replace(/\(.*?\)/g,'')).split(/[^a-z0-9]+/).filter(Boolean);const hit=w.filter(x=>said.has(x)).length;return w.length>0&&(hit===w.length||(hit>=2&&hit*2>=w.length));}).slice(0,5);
 }
+// Tên khách gõ kèm số điện thoại ("tuấn 0987654321", "0932915390 - Lê Thái Đăng") → phần chữ là tên
+export function nameNextToPhone(text:string){
+ if(!/(?:\+?84|0)\d(?:[\s.\-]?\d){7,9}/.test(text))return '';
+ const filler=new Set('ten sdt so dt dien thoai la cua minh em anh chi da nha nhe a ok oke ho va goi lien he nhan ban dat giup voi nguoi'.split(' ')); // chữ thừa quanh tên (so sánh không dấu)
+ const rest=text.replace(/(?:\+?84|0)\d(?:[\s.\-]?\d){7,9}/g,' ').replace(/[^\p{L}\s]/gu,' ').trim().split(/\s+/).filter(w=>w&&!filler.has(fold(w)));
+ return rest.length>=1&&rest.length<=4?rest.join(' '):'';
+}
+// Khách tự xưng: "a muốn đặt bàn", "anh hỏi chút", "c lấy 2 phần", "chị đặt bàn" → anh / chị (tin gần nhất thắng)
+export function selfTitle(texts:string[]):'anh'|'chị'|null{
+ const verb='muon|can|hoi|dat|lay|goi|xin|book|thich|an|uong|toi|den|ghe|di|o|la|chot|dong y|nhan|tinh|cho|co|khong|da|vua|se|dang|nho|ship|order|oder';
+ const re=new RegExp('(?:^|[.!?,;\\n]\\s*|\\b(?:thi|nhung|vay|roi|ok|oke|da)\\s+)(a|anh|c|chi|chij)\\s+(?:'+verb+')\\b');
+ for(const t of [...texts].reverse()){const m=re.exec(fold(t));if(m)return m[1]==='a'||m[1]==='anh'?'anh':'chị';}
+ return null;
+}
+// Xưng hô theo tên khách (ý chủ quán): tên rõ nam → anh, rõ nữ → chị, không rõ → anh/chị. Khách tự xưng thì theo khách.
+async function addressHint(ctx:any,guestTexts:string[]){
+ if(!ctx?.conversation_id)return '';
+ const row=(await query<any>('select gp.full_name,c.guest_display_name from public.conversations c left join public.guest_profiles gp on gp.conversation_id=c.id where c.id=$1',[ctx.conversation_id])).rows[0]||{};
+ const typed=[...guestTexts].reverse().map(nameNextToPhone).find(Boolean);
+ let name=String(row.full_name||typed||row.guest_display_name||'').trim();if(/^(khách|guest|user)/i.test(name))name='';
+ if(!name&&!selfTitle(guestTexts))return '';
+ const self=selfTitle(guestTexts); // khách tự xưng "a muốn…" / "chị hỏi…" → theo khách, hơn cả tên
+ if(self)return `\n(Ghi chú cho AI, khách không thấy: khách tự xưng là "${self}" → gọi khách là "${self}"${name?' '+name.split(/\s+/).at(-1):''}, xưng "em", dù tên là gì)`;
+ const t=titleFor(name),call=name.split(/\s+/).at(-1)!.replace(/^\p{L}/u,(c:string)=>c.toUpperCase());
+ return t?`\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" → gọi khách là "${t} ${call}" hoặc "${t}", xưng "em"; nếu khách tự xưng khác thì theo cách khách xưng)`
+  :`\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" không rõ nam hay nữ → gọi "anh/chị ${call}")`;
+}
+// SĐT Việt Nam: 0 + 9 số (di động / bàn), hoặc +84 / 84 + 9 số; số nước ngoài có "+" thì 8–15 số
+export function validPhone(phone:any){
+ const raw=String(phone||'').trim(),d=raw.replace(/\D/g,'');
+ if(/^0\d{9}$/.test(d)||/^84\d{9}$/.test(d))return true;
+ return raw.startsWith('+')&&!d.startsWith('84')&&d.length>=8&&d.length<=15;
+}
 async function chatHistory(ctx:any,message:string){
  const {loadHistory}=await import('./reception.js');
  const turns=(await loadHistory(ctx?.conversation_id)).filter(t=>(t.role==='guest'||t.role==='ai'||t.role==='staff')&&t.content.trim()).slice(-20).map(t=>({role:t.role==='guest'?'user':'assistant',content:t.content}));
@@ -47,6 +80,7 @@ async function chatHistory(ctx:any,message:string){
  // món trong thực đơn khớp chữ khách viết → nói rõ cho AI, để AI không bảo "quán không có" món đang bán
  const dishes=ctx?.property?.id?menuMatches(plain,await getMenu(ctx.property.id)):[];
  if(dishes.length)hint+=`\n(Ghi chú cho AI, khách không thấy: thực đơn ĐANG CÓ món khớp với tin khách: ${dishes.map((m:any)=>m.name+' '+m.price.toLocaleString('vi-VN')+'đ').join('; ')})`;
+ hint+=await addressHint(ctx,[...turns.filter(t=>t.role==='user').map(t=>t.content),message]);
  const out:{role:string;content:string}[]=[];for(const m of [...turns,{role:'user',content:message+hint}]){const last=out.at(-1);if(last&&last.role===m.role)last.content+='\n'+m.content;else out.push({...m});}
  while(out[0]?.role==='assistant')out.shift();
  return out;
@@ -99,6 +133,7 @@ export async function executeTool(name:string,args:any,ctx:any){
   let result:any,ask:any=null;
   // owner rule: the panel is filled only when staff press "Tích hợp"; the AI just notes what it learned
   if(name==='update_guest_profile')result={noted:true,saved:false,fields:args};
+  else if((name==='book_table'||name==='create_order')&&args?.guest_phone&&!validPhone(args.guest_phone))result={error:`Số điện thoại "${args.guest_phone}" chưa đúng (số Việt Nam có 10 chữ số, bắt đầu bằng 0, hoặc +84). Chưa giữ bàn / lên đơn: xin khách gửi lại số điện thoại, không đọc lại số sai.`};
   else if(name==='get_menu')result=await getMenu(ctx.property.id);
   else if(name==='check_tables')result=await checkTables(ctx.property.id,args.date,args.time,Number(args.party_size),args.area||undefined);
   else if(name==='book_table'){
@@ -117,8 +152,9 @@ export async function executeTool(name:string,args:any,ctx:any){
    }
   }
   else if(name==='quote_delivery'){
-   const q=await quoteAddress(String(args.address||'')).catch(()=>null);
-   result=q?{address:args.address,matched_on_map:q.matched,km:q.km,delivery_fee:q.fee}:{error:'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.'};
+   const vague=vagueAddress(String(args.address||''));
+   const q=vague?null:await quoteAddress(String(args.address||'')).catch(()=>null);
+   result=vague?{error:'Địa chỉ chỉ có quận / phường, chưa tính được phí ship. KHÔNG báo phí ước lượng; xin khách số nhà + tên đường (hoặc tên toà nhà).'}:q?{address:args.address,matched_on_map:q.matched,km:q.km,delivery_fee:q.fee}:{error:'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.'};
   }
   else if(name==='create_order'&&ctx.mustConfirm&&!await sameOrder(ctx.property.id,ctx.conversation_id,args)&&(ask=await needConfirm(ctx,args)))result=ask;
   else if(name==='create_order'&&args?.fulfillment==='delivery'){
@@ -142,7 +178,7 @@ export async function executeTool(name:string,args:any,ctx:any){
    await recordOpenQuestion(ctx.property.id,ctx.conversation_id,guest,ownerTopicOf(guest));
    await flagStaff(ctx.conversation_id,'AI chưa trả lời được: '+String(guest).slice(0,120));
    // Nhân viên thấy cờ "Cần nhân viên" để trả lời; AI vẫn nhắn khách một câu vui vẻ, không đoán
-   result={noted:true,notice:'Staff have been notified. Now tell the guest warmly, in one short sentence and in their language, that you are checking this with the shop and will reply soon. Do not guess the answer.'};
+   result={noted:true,notice:'Staff have been notified. Now tell the guest warmly, in one short sentence and in their language, that you are checking this with the shop and will reply soon. Name what they asked about (e.g. "Dạ quán có mở Tết không thì em hỏi lại quán rồi báo anh/chị ngay nha") and vary the wording; do not repeat the same sentence you used earlier. Do not guess the answer.'};
   }
   else if(name==='handoff_to_human'){
    await query("update public.conversations set mode='human' where id=$1",[ctx.conversation_id]);
@@ -229,7 +265,7 @@ export async function mockAgent(message:string,ctx:any){
 export async function shopFacts(propertyId:string){
  const s=(await query<any>("select name,address,to_char(open_time,'HH24:MI') o,to_char(close_time,'HH24:MI') c from public.properties where id=$1",[propertyId])).rows[0];if(!s)return '';
  return `
-SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.`;
+SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; map link: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address).replace(/%20/g,'+')} (when the guest asks the way, give the address and this link; never describe routes or landmarks yourself); opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.`;
 }
 export async function providerAgent(message:string,ctx:any){
  ctx.mustConfirm=true;
@@ -244,7 +280,16 @@ export async function providerAgent(message:string,ctx:any){
  if(process.env.ANTHROPIC_API_KEY){const {default:Anthropic}=await import('@anthropic-ai/sdk');const client=new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY});let msgs:any[]=await chatHistory(ctx,message);for(let i=0;i<5;i++){const r=await client.messages.create({model:process.env.LLM_MODEL||'claude-haiku-5-5',max_tokens:900,system:prompt,messages:msgs,tools:toolDefs as any});const blocks=r.content as any[];const calls=blocks.filter((x:any)=>x.type==='tool_use');if(!calls.length)return {content:blocks.filter((x:any)=>x.type==='text').map((x:any)=>x.text).join(''),action:ctx.actionFromTools};msgs=[...msgs,{role:'assistant',content:blocks}];const results=[];for(const c of calls){const result=await executeTool(c.name,c.input,ctx);ctx.actionFromTools=actionFor(c.name,result);results.push({type:'tool_result',tool_use_id:c.id,content:JSON.stringify(result)});}msgs=[...msgs,{role:'user',content:results}];}throw new Error('Agent reached tool call limit');}
  if(process.env.OPENAI_API_KEY){const {default:OpenAI}=await import('openai');const client=new OpenAI({apiKey:process.env.OPENAI_API_KEY});let msgs:any[]=[{role:'system',content:prompt},...await chatHistory(ctx,message)];for(let i=0;i<5;i++){const r=await client.chat.completions.create({model:process.env.LLM_MODEL||'gpt-4o-mini',messages:msgs,tools:defs.map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.parameters}})) as any});const m=r.choices[0].message;const calls=(m.tool_calls||[]) as any[];if(!calls.length)return {content:m.content||'',action:ctx.actionFromTools};msgs.push(m as any);for(const call of calls){const result=await executeTool(call.function.name,JSON.parse(call.function.arguments),ctx);ctx.actionFromTools=actionFor(call.function.name,result);msgs.push({role:'tool',tool_call_id:call.id,content:JSON.stringify(result)});}}throw new Error('Agent reached tool call limit');}
  const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;
- if(geminiKey){try{const {GoogleGenAI}=await import('@google/genai');const client=new GoogleGenAI({apiKey:geminiKey});let contents:any[]=(await chatHistory(ctx,message)).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));for(let i=0;i<5;i++){const r=await client.models.generateContent({model:process.env.LLM_MODEL||'gemini-3.5-flash-lite',contents,config:{systemInstruction:prompt,tools:[{functionDeclarations:defs as any}]}});const calls=r.functionCalls||[];if(!calls.length)return {content:r.text||'',action:ctx.actionFromTools};const parts=[];for(const call of calls){const result=await executeTool(call.name||'',call.args||{},ctx);ctx.actionFromTools=actionFor(call.name||'',result);parts.push({functionResponse:{name:call.name,response:{result}}});}contents=[...contents,{role:'model',parts:r.candidates?.[0]?.content?.parts||[]},{role:'user',parts}];}throw new Error('Agent reached tool call limit');}catch(error){console.error('Gemini provider unavailable, using fallback',error);return mockAgent(message,ctx);}}
+ if(geminiKey){try{const {GoogleGenAI}=await import('@google/genai');const client=new GoogleGenAI({apiKey:geminiKey});let contents:any[]=(await chatHistory(ctx,message)).map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]}));for(let i=0;i<5;i++){const r=await geminiGenerate(client,{contents,config:{systemInstruction:prompt,tools:[{functionDeclarations:defs as any}]}});const calls=r.functionCalls||[];if(!calls.length)return {content:r.text||'',action:ctx.actionFromTools};const parts=[];for(const call of calls){const result=await executeTool(call.name||'',call.args||{},ctx);ctx.actionFromTools=actionFor(call.name||'',result);parts.push({functionResponse:{name:call.name,response:{result}}});}contents=[...contents,{role:'model',parts:r.candidates?.[0]?.content?.parts||[]},{role:'user',parts}];}throw new Error('Agent reached tool call limit');}catch(error){console.error('Gemini provider unavailable, using fallback',error);return mockAgent(message,ctx);}}
  return mockAgent(message,ctx);
+}
+// Gemini quá tải (503 "high demand") / hết lượt tạm thời (429) → chờ 1,5 giây hỏi lại, rồi hỏi mẫu dự phòng, sau cùng mới dùng câu soạn sẵn
+// (câu soạn sẵn không hiểu ngữ cảnh: khách vừa gửi tên + SĐT đặt bàn lại bị hỏi "muốn đặt món nào").
+export const geminiBusy=(e:any)=>/\b(429|500|503)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded|high demand/i.test(String(e?.status??'')+' '+String(e?.message??e));
+export async function geminiGenerate(client:any,req:any,wait=(ms:number)=>new Promise(ok=>setTimeout(ok,ms))){
+ const main=process.env.LLM_MODEL||'gemini-3.5-flash-lite',backup=process.env.LLM_BACKUP_MODEL||'gemini-3.1-flash-lite';
+ const tries:[string,number][]=[[main,0],[main,1500],[backup,500]];let last:any;
+ for(const [model,ms] of tries){if(ms)await wait(ms);try{return await client.models.generateContent({...req,model});}catch(e){last=e;if(!geminiBusy(e))throw e;console.error('Gemini bận, thử lại',model,String((e as any)?.status??''));}}
+ throw last;
 }
 function actionFor(name:string,result:any){if(result?.error||result?.need_confirmation)return {type:'NONE'};if(name==='get_menu')return {type:'MENU',data:result};if(name==='check_tables')return {type:'TABLES',data:result};if(name==='book_table')return {type:'BOOKING',data:result};if(name==='create_order'&&!result?.staff_notified)return {type:'ORDER',data:result};if(name==='handoff_to_human'&&!result?.noted)return {type:'HANDOFF',data:result};return {type:'NONE'};}

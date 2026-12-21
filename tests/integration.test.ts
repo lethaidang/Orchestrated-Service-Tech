@@ -49,5 +49,32 @@ describe('ChatOS guest profile and payments',()=>{
   expect(menuMatches(expandShort('goi cuon 2 phan'),menu).map((m:any)=>m.name)).toEqual(['Gỏi cuốn tôm thịt (3 cuốn)']);
   expect(menuMatches(expandShort('tra sua co ko'),menu)).toEqual([]); // không có trà sữa → không bịa món
  });
+ it('xưng hô theo tên (ý chủ quán): rõ nam → anh, rõ nữ → chị, không rõ → anh/chị',async()=>{
+  const {titleFor}=await import('../src/services/extract.js');const {nameNextToPhone}=await import('../src/services/agent.js');
+  for(const [n,t] of [['tuấn','anh'],['tuan','anh'],['Lê Thái Đăng','anh'],['Trần Văn Anh','anh'],['Lan','chị'],['Hoàng Yến','chị'],['Nguyễn Thị Minh','chị'],['Dũng','anh'],
+   ['Minh',null],['Linh',null],['Hà',null],['Đức Anh',null],['dung',null] /* Dũng hay Dung */,['Khách',null]] as const)expect(titleFor(n),n).toBe(t);
+  expect(nameNextToPhone('tuấn 0987654321')).toBe('tuấn');
+  expect(nameNextToPhone('0932.915.390 - Lê Thái Đăng')).toBe('Lê Thái Đăng');
+  expect(nameNextToPhone('tên mình là Hương, sđt 0909111222 nha')).toBe('Hương');
+  expect(nameNextToPhone('cho 2 phở bò')).toBe('');
+  const {validPhone}=await import('../src/services/agent.js');
+  for(const p of ['0912345678','0912 345 678','0912.345.678','+84912345678','84912345678','+1 415 555 2671'])expect(validPhone(p),p).toBe(true);
+  for(const p of ['09123','091234567','09123456789','+8491234','12345678',''])expect(validPhone(p),p).toBe(false);
+  const {selfTitle}=await import('../src/services/agent.js');
+  expect(selfTitle(['a muốn đặt bàn tối nay 8h cho 2 ng','Lan 0911222333'])).toBe('anh');
+  expect(selfTitle(['c lấy 2 phần phở nha'])).toBe('chị');
+  expect(selfTitle(['ok chị chốt nha'])).toBe('chị');
+  expect(selfTitle(['anh ơi cho em hỏi','a ơi'])).toBeNull(); // khách gọi AI là anh, không phải tự xưng
+  expect(selfTitle(['cho 1 cà phê sữa đá'])).toBeNull();
+ });
+ it('Gemini quá tải (503) → hỏi lại rồi hỏi mẫu dự phòng, không vội dùng câu soạn sẵn; lỗi khác thì thôi luôn',async()=>{
+  const {geminiGenerate}=await import('../src/services/agent.js');const asked:string[]=[];const busy=Object.assign(new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand."}}'),{status:503});
+  const client=(fail:number,err:any=busy)=>({models:{generateContent:async(r:any)=>{asked.push(r.model);if(asked.length<=fail)throw err;return {text:'ok '+r.model};}}});
+  const now=async()=>{};
+  expect((await geminiGenerate(client(2),{contents:[]},now)).text).toBe('ok gemini-3.1-flash-lite');expect(asked).toEqual(['gemini-3.5-flash-lite','gemini-3.5-flash-lite','gemini-3.1-flash-lite']);
+  asked.length=0;expect((await geminiGenerate(client(1),{contents:[]},now)).text).toBe('ok gemini-3.5-flash-lite');
+  asked.length=0;await expect(geminiGenerate(client(3),{contents:[]},now)).rejects.toThrow('high demand');expect(asked).toHaveLength(3);
+  asked.length=0;await expect(geminiGenerate(client(1,Object.assign(new Error('API key not valid'),{status:400})),{contents:[]},now)).rejects.toThrow('API key');expect(asked).toHaveLength(1);
+ });
  it('does not render or create a guest agreement without owner legal template',async()=>{expect(await legalAgreement({},'token')).toBeNull();});
 });

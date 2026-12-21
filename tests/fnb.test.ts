@@ -67,12 +67,12 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper',()=>{
   const {executeTool}=await import('../src/services/agent.js');
   const c=(await query<any>("insert into public.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",[P,'dup-'+crypto.randomUUID()])).rows[0].id;
   const ctx={property:{id:P},conversation_id:c};
-  const args={fulfillment:'takeaway',items:[{name:'Phở bò tái',qty:2}],guest_name:'An',guest_phone:'0911'};
+  const args={fulfillment:'takeaway',items:[{name:'Phở bò tái',qty:2}],guest_name:'An',guest_phone:'0911222333'};
   const a:any=await executeTool('create_order',args,ctx),b:any=await executeTool('create_order',{...args,items:[{name:'pho bo tai',qty:2}]},ctx);
   expect(b.code).toBe(a.code);expect(b.already_created).toBe(true);
   const other:any=await executeTool('create_order',{...args,items:[{name:'Phở bò tái',qty:3}]},ctx);expect(other.code).not.toBe(a.code);
   const flan:any=await executeTool('create_order',{...args,items:[{name:'bánh flan',qty:1}]},ctx),flan2:any=await executeTool('create_order',{...args,items:[{name:'Bánh flan caramel',qty:1}]},ctx);expect(flan2.code).toBe(flan.code); // gọi tắt tên món vẫn là một đơn
-  const d=tomorrow(),bk={date:d,time:'12:00',party_size:2,guest_name:'An',guest_phone:'0911'};
+  const d=tomorrow(),bk={date:d,time:'12:00',party_size:2,guest_name:'An',guest_phone:'0911222333'};
   const x:any=await executeTool('book_table',bk,ctx),y:any=await executeTool('book_table',bk,ctx);expect(y.code).toBe(x.code);
  });
  it('AI chỉ giữ bàn / lên đơn khi khách đã xác nhận; đặt bàn kèm món thì món thành đơn tại quán; lỗi trả về cho AI đọc',async()=>{

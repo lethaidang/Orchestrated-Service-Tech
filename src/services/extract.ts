@@ -17,6 +17,19 @@ const SHORT:Record<string,string>={ko:'khong',k:'khong',kh:'khong',kg:'khong',ho
  oki:'ok',oke:'ok',okie:'ok',okela:'ok',oce:'ok',okay:'ok',uk:'u',um:'u',tks:'cam on',thks:'cam on',thanks:'cam on',thank:'cam on',camon:'cam on',cmon:'cam on',
  hnay:'hom nay',hn:'hom nay',hqua:'hom qua',bh:'bay gio',bjo:'bay gio',bgio:'bay gio',tnay:'toi nay',tn:'toi nay',
  sip:'ship',sjp:'ship',cf:'ca phe',cafe:'ca phe',caphe:'ca phe',cfe:'ca phe',ts:'tra sua',trasua:'tra sua',st:'sinh to',sto:'sinh to',ck:'chuyen khoan',stk:'so tai khoan'};
+// Xưng hô theo tên (ý chủ quán): tên rõ nam → "anh", rõ nữ → "chị"; tên dùng cho cả hai (Minh, Anh, Linh, Hà…) hoặc lạ → null (gọi "anh/chị").
+// "Văn" ở tên lót → nam, "Thị" → nữ. Tên gọi = chữ cuối.
+const MALE='Tuấn Hùng Dũng Cường Huy Khoa Khang Phúc Long Nam Quân Đức Thắng Trung Hiếu Hoàng Sơn Tùng Vinh Việt Đạt Duy Hưng Kiên Lâm Lộc Luân Nhân Phong Quang Tài Thịnh Toàn Trí Vũ Khải Hào Tín Trọng Chiến Công Định Hậu Thuận Vương Bách Cảnh Chính Danh Hiển Huân Khiêm Kiệt Lực Lượng Mạnh Nghĩa Nhật Phát Quốc Quý Sang Sĩ Tấn Thông Thức Tiến Trường Tường Huỳnh Hải Bảo Hoà Hòa Thái Toản Tú Đông Nguyên Khôi Phước Lợi Đăng Hiệp Phú Thiện Tâm_'.split(' ');
+const FEMALE='Lan Hoa Hương Hằng Hạnh Huyền Mai My Nga Nhung Oanh Quỳnh Thảo Thu Thủy Thuỷ Trang Trinh Tuyết Uyên Vân Vy Yến Loan Liên Dung Diệp Giao Hiền Hồng Kiều Lệ Ly Nhi Nhàn Như Phượng Thơm Thắm Thương Tiên Trâm Ngân Hân Diễm Duyên Đào Hảo Cúc Huệ Khuê Lụa Miên Nguyệt Nhiên Nương Sen Xuyến Thùy Thuỳ Ngọc Diệu Hà_'.split(' ');
+// "_" ở cuối = tên dùng cho cả hai giới, không đoán (Tâm, Hà)
+const norm=(x:string)=>x.normalize('NFC').toLowerCase();
+const EXACT=new Map<string,'anh'|'chị'>();for(const n of MALE)if(!n.endsWith('_'))EXACT.set(norm(n),'anh');for(const n of FEMALE)if(!n.endsWith('_'))EXACT.set(norm(n),'chị');
+const LOOSE=new Map<string,'anh'|'chị'|null>();for(const [n,t] of EXACT){const k=fold(n);LOOSE.set(k,LOOSE.has(k)&&LOOSE.get(k)!==t?null:t);} // không dấu: "dung" = Dũng hay Dung → không đoán
+export function titleFor(name:any):'anh'|'chị'|null{
+ const w=norm(String(name||'')).replace(/[^\p{L}\s]/gu,' ').split(/\s+/).filter(Boolean);if(!w.length||w.length>5)return null;
+ const mid=w.slice(1,-1).map(fold);if(w.length>=3&&mid.includes('thi'))return 'chị';if(w.length>=3&&mid.includes('van'))return 'anh';
+ const last=w.at(-1)!;return last===fold(last)?LOOSE.get(last)??null:EXACT.get(last)??null; // không dấu → chỉ đoán khi không trùng tên giới kia
+}
 export function expandShort(text:any){
  return fold(text).replace(/([a-z])\1{2,}/g,'$1') // "okkkk", "đượccc", "nhaaa" → 1 chữ
   .replace(/\bbn\s+(?=tien|k\b|nghin|ngan|ng\b|cai|phan|suat|ly|dia|to|km|nguoi)/g,'bao nhieu ') // "bn tiền" = bao nhiêu, "bn ơi" = bạn

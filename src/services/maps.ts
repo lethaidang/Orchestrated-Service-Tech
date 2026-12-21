@@ -144,6 +144,13 @@ export async function deliveryQuote(placeId:string,address:string){
 // Cách tính phí ship bằng lời (cho AI và gợi ý trả lời nhân viên)
 export const shipRuleText=()=>`phí ship tính theo km đường đi từ quán: ${SHIP_PRICE.baseFee.toLocaleString('vi-VN')}đ cho ${SHIP_PRICE.baseKm} km đầu, mỗi km tiếp theo ${SHIP_PRICE.perKm.toLocaleString('vi-VN')}đ`;
 
+// Chỉ có quận / phường / thành phố ("q7", "Quận Bình Thạnh", "Thủ Đức") → chưa đủ để tính phí ship (một quận dài cả chục km)
+const AREAS='binh thanh|phu nhuan|go vap|tan binh|tan phu|thu duc|binh tan|nha be|cu chi|hoc mon|binh chanh|can gio|thu thiem|sai gon|saigon|ho chi minh|hcm|tphcm|sg|viet nam|vietnam|vn';
+export function vagueAddress(text:string){
+ const rest=fold(text).replace(/\b(quan|q|phuong|p|huyen|thanh pho|tp|district|ward|city|thi xa|xa)\b\.?\s*(\d+|[a-z]+(\s+[a-z]+)?)?/g,' ')
+  .replace(new RegExp('\\b('+AREAS+')\\b','g'),' ').replace(/\b(ship|giao|toi|qua|den|o|tai|khu vuc|gan|ben|duoc|khong|ko|k|dc|hok|bao nhieu|phi|nhieu|nha|nhe|a|ad|shop|minh|em)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+ return rest.length<3;
+}
 // AI: địa chỉ khách viết bằng chữ → địa điểm khớp nhất trên bản đồ → km + phí ship (null nếu không tìm được)
 export async function quoteAddress(text:string){
  // chỉ nhận gợi ý có tên đường / tên địa điểm khớp chữ khách viết (vd. "02 Hải Triều" ≠ "2 Hàm Nghi"); không khớp → null, không đoán

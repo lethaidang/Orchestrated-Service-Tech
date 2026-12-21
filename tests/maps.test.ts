@@ -121,6 +121,11 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect(s[0]).toMatchObject({main:'383 Nguyễn Trãi',place_id:'osm:10.754,106.674'}); // 375 → 391 (bỏ 384 khác dãy): 383 ở giữa
   expect(s[0].secondary).toContain('số 375 và 391');
  });
+ it('chỉ có quận / phường → chưa đủ tính phí ship; có số nhà / toà nhà thì được',async()=>{
+  const {vagueAddress}=await import('../src/services/maps.js');
+  for(const t of ['q7','Quận 7','ship qua q7 dc hok','Quận Bình Thạnh','Thủ Đức','phường Bến Thành, quận 1','TP HCM'])expect(vagueAddress(t),t).toBe(true);
+  for(const t of ['142 Lê Lợi, Quận 1','25 Lê Thánh Tôn Q1','Landmark 81','chung cư Sunrise City quận 7','Bệnh viện Chợ Rẫy'])expect(vagueAddress(t),t).toBe(false);
+ });
  it('gõ số nhà + tên đường mà bản đồ không có số nhà → gợi ý đầu là đúng chữ đã gõ; bỏ gợi ý sai tên đường',async()=>{
   const {suggestPlaces,splitAddress}=await import('../src/services/maps.js');
   expect(splitAddress('142 Lê Lợi Bến Thành')).toMatchObject({number:'142',street:'Lê Lợi Bến Thành'});
