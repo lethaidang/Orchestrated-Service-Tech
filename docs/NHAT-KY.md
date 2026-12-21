@@ -9,6 +9,14 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### Tập AI trả lời khách (thử thật ~60 tình huống với Gemini) + xưng anh/chị theo tên
+- Xưng hô theo tên (ý chủ quán): tên rõ nam → "anh" (Tuấn, Hùng, có "Văn"), rõ nữ → "chị" (Lan, Hương, có "Thị"), tên dùng cho cả hai (Minh, Anh, Linh, Hà, Khánh…) → "anh/chị". Khách tự xưng ("a muốn…", "c lấy…") thì theo khách. Tên lấy từ hồ sơ / tin "tên + SĐT" / "tên X" / tên Zalo (`titleFor`, `selfTitle`, `nameNextToPhone`).
+- Chỉ lên đơn / giữ bàn khi tin cuối của khách là lời đồng ý thật (`guestSaysYes`): trước đây khách chỉ gửi thêm tên sau khi AI đọc lại đơn là AI lên đơn luôn.
+- Chặn SĐT sai (`validPhone`: 10 số bắt đầu 0, hoặc +84), chặn báo phí ship cho cả quận (`vagueAddress`).
+- Giờ mơ hồ ("mai 7h") → AI hỏi sáng hay tối (`ambiguousHour`). Sửa lỗi đọc "7h còn" thành "7 giocon".
+- Gemini quá tải (503) → hỏi lại sau 1,5 giây rồi hỏi mẫu dự phòng gemini-3.1-flash-lite (`geminiGenerate`, đổi bằng LLM_BACKUP_MODEL) trước khi dùng câu soạn sẵn (câu soạn sẵn không hiểu ngữ cảnh).
+- Bài học thêm trong `docs/AI-HOC.md`: không khen vị / không gian quán, không bịa cách thanh toán / thời gian làm món, dị ứng nói rõ theo tên + mô tả món, hỏi đường thì gửi địa chỉ + link Google Maps, câu "hỏi lại quán" nhắc đúng điều khách hỏi.
+
 ### AI học cách trả lời khách + đọc chữ viết tắt
 - `docs/AI-HOC.md` thêm mục "Đọc tin khách viết tắt, không dấu, gõ sai" (bảng ko/dc/j/z/bn/mik/sđt/7h30/20k…, tên món không dấu, ví dụ) và "Mẫu trả lời khách" (gợi ý món, khách giục, khiếu nại, huỷ/đổi, xin giảm giá, chào tạm biệt). AI luôn trả lời có dấu, không bắt chước viết tắt.
 - Bộ trả lời theo luật (khi chưa có khoá AI) và bộ dò khiếu nại cũng hiểu chữ viết tắt (`expandShort` trong `src/services/extract.ts`).
