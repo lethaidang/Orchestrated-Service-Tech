@@ -9,6 +9,9 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### Bản đồ chặn máy chủ Render → trình duyệt lấy giúp
+- Photon và Nominatim chặn máy chủ Render nên trên web thật vẫn báo "Bản đồ đang bận". Giờ máy chủ báo lại link chưa lấy được, trình duyệt của nhân viên (mạng quán không bị chặn) lấy giúp rồi gửi lại (`withBrowserHelp`, POST `/maps/suggest` và `/maps/quote`).
+
 ### Tìm vị trí giao hàng chính xác mà vẫn miễn phí
 - Dán link Google Maps (kể cả link rút gọn maps.app.goo.gl khách gửi) hoặc toạ độ vào ô tìm → lấy đúng điểm ghim, km tính từ đó. Không cần khoá, không tốn tiền.
 - Gõ số nhà mà bản đồ chưa có → ước lượng vị trí giữa 2 số đã biết gần nhất cùng dãy chẵn/lẻ (vd. 375 và 391 → 383).

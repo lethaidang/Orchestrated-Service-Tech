@@ -2,6 +2,7 @@
 // tiền ship tính theo kiểu Grab. Dùng ở phần "Lên món" (khi chọn Giao tận nơi) và khung "Đặt shipper giao hàng".
 import {FnbError} from './fnb.js';
 import {fold} from './extract.js';
+import {AsyncLocalStorage} from 'node:async_hooks';
 
 // Toạ độ quán (Hẻm 212B Nguyễn Trãi, Cầu Ông Lãnh, Q1 — tra từ OpenStreetMap): điểm xuất phát khi tính đường.
 const SHOP_COORD={lat:10.7651858,lon:106.6871501};
@@ -16,17 +17,28 @@ export function grabShipFee(km:number){
  return Math.ceil((SHIP_PRICE.baseFee+extra)/1000)*1000;
 }
 
+// Bản đồ miễn phí hay chặn máy chủ dùng chung (Render) → máy chủ báo lại các link chưa lấy được, trình duyệt của nhân viên
+// tự lấy giúp (Photon / Nominatim / OSRM đều cho phép) rồi gửi lại; máy chủ chạy lại với dữ liệu đó.
+const BROWSER_HOSTS=['photon.komoot.io','nominatim.openstreetmap.org','router.project-osrm.org'];
+const helper=new AsyncLocalStorage<{fetched:Record<string,any>;need:Set<string>}>();
+export async function withBrowserHelp<T>(fetched:any,fn:()=>Promise<T>):Promise<T|{error:string;need:string[]}>{
+ const st={fetched:fetched&&typeof fetched==='object'?fetched:{},need:new Set<string>()};
+ try{return await helper.run(st,fn);}
+ catch(e){if(e instanceof FnbError&&e.statusCode===502&&st.need.size)return {error:e.message,need:[...st.need]};throw e;}
+}
 async function osmJson(url:string){
+ const st=helper.getStore();
+ if(st&&url in st.fetched){if(st.fetched[url]==null)throw new FnbError('Bản đồ đang bận, thử lại sau ít giây.',502);return st.fetched[url];}
  const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(10_000)}).catch(()=>null);
- if(!r||!r.ok){console.error('Bản đồ lỗi',new URL(url).host,r?r.status:'không kết nối được');throw new FnbError('Bản đồ đang bận, thử lại sau ít giây.',502);}
+ if(!r||!r.ok){console.error('Bản đồ lỗi',new URL(url).host,r?r.status:'không kết nối được');if(st&&BROWSER_HOSTS.includes(new URL(url).host))st.need.add(url);throw new FnbError('Bản đồ đang bận, thử lại sau ít giây.',502);}
  return r.json() as any;
 }
 // Photon hay chặn / giới hạn máy chủ dùng chung (vd. Render) → thử lại 1 lần rồi chuyển sang Nominatim (cũng dữ liệu OpenStreetMap)
 async function osmPlaces(q:string):Promise<{p:any;lat:number;lon:number}[]>{
- const url='https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:'10',lat:String(SHOP_COORD.lat),lon:String(SHOP_COORD.lon)});
+ const url='https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:'10',lat:String(SHOP_COORD.lat),lon:String(SHOP_COORD.lon),lang:'default'});
  const j=await osmJson(url).catch(()=>new Promise(ok=>setTimeout(ok,400)).then(()=>osmJson(url))).catch(()=>null);
  if(j)return (j.features||[]).filter((f:any)=>f.properties?.countrycode==='VN').map((f:any)=>({p:f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
- const n=await osmJson('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',addressdetails:'1',countrycodes:'vn',limit:'10',viewbox:'106.35,11.15,107.05,10.35'}));
+ const n=await osmJson('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',addressdetails:'1',countrycodes:'vn',limit:'10','accept-language':'vi',viewbox:'106.35,11.15,107.05,10.35'}));
  return (n||[]).map((x:any)=>{const a=x.address||{};return {lat:Number(x.lat),lon:Number(x.lon),p:{housenumber:a.house_number,street:a.road,name:x.name||undefined,locality:a.suburb||a.quarter,district:a.city_district,city:a.city||a.state}};});
 }
 async function photon(q:string){
@@ -79,7 +91,7 @@ async function expandLink(url:string){
 async function pinnedPlace(q:string){
  const link=/https?:\/\/\S+/.exec(q)?.[0];
  const c=coordsIn(link?await expandLink(link):q);if(!c)return link?[]:null;
- const r=await osmJson('https://nominatim.openstreetmap.org/reverse?'+new URLSearchParams({lat:String(c.lat),lon:String(c.lon),format:'jsonv2',zoom:'18'})).catch(()=>null);
+ const r=await osmJson('https://nominatim.openstreetmap.org/reverse?'+new URLSearchParams({lat:String(c.lat),lon:String(c.lon),format:'jsonv2',zoom:'18','accept-language':'vi'})).catch(()=>null);
  const name=String(r?.display_name||'').replace(/,\s*\d{5,6}(?=,)/,'').replace(/,\s*Việt Nam$/,'');
  return [{place_id:`osm:${c.lat},${c.lon}`,main:'📍 Vị trí chính xác (đã ghim)',secondary:name||`${c.lat}, ${c.lon}`,address:name?name+', Việt Nam':`${c.lat}, ${c.lon}`}];
 }

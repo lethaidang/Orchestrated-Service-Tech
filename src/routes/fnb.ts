@@ -6,7 +6,7 @@ import {query} from '../db.js';
 import {broadcast} from '../channels/events.js';
 import {sendOutbound,sendStaffAttachment} from '../channels/pipeline.js';
 import {storeMedia} from '../services/media.js';
-import {suggestPlaces,deliveryQuote,SHIP_PRICE} from '../services/maps.js';
+import {suggestPlaces,deliveryQuote,SHIP_PRICE,withBrowserHelp} from '../services/maps.js';
 
 export const BILL_CAPTION='Dạ em gửi anh/chị mã QR kèm theo bill ở bên dưới, anh/chị xem xét rồi thanh toán giúp em ạ.';
 // Tin nhắn gửi khách khi nhân viên bấm "Đã nhận tiền"
@@ -25,6 +25,10 @@ export async function registerFnbRoutes(app:FastifyInstance,property:any){
  // Bản đồ giao hàng (OpenStreetMap): gợi ý địa chỉ khách → quãng đường từ quán + tiền ship theo kiểu Grab
  app.get('/api/v1/inbox/maps/suggest',async(r:any,p)=>{if(!staff(r,p))return;return run(p,()=>suggestPlaces(String(r.query?.q||'')));});
  app.get('/api/v1/inbox/maps/quote',async(r:any,p)=>{if(!staff(r,p))return;return run(p,()=>deliveryQuote(String(r.query?.place_id||''),String(r.query?.address||'')));});
+ // bản đồ chặn máy chủ → trả {need:[link]} (mã 502); trình duyệt lấy giúp rồi gửi lại {fetched:{link:json}} qua POST
+ const helped=async(p:any,fetched:any,fn:()=>Promise<any>)=>run(p,async()=>{const out:any=await withBrowserHelp(fetched,fn);return out&&out.need?p.code(502).send(out):out;});
+ app.post('/api/v1/inbox/maps/suggest',async(r:any,p)=>{if(!staff(r,p))return;return helped(p,r.body?.fetched,()=>suggestPlaces(String(r.body?.q||'')));});
+ app.post('/api/v1/inbox/maps/quote',async(r:any,p)=>{if(!staff(r,p))return;return helped(p,r.body?.fetched,()=>deliveryQuote(String(r.body?.place_id||''),String(r.body?.address||'')));});
 
  // đơn + đặt bàn mới nhất của cuộc chat (panel hiện sau khi nhân viên bấm "Tích hợp")
  app.get('/api/v1/inbox/conversations/:id/fnb',async(r:any,p)=>{if(!staff(r,p))return;const c=await conv(r.params.id);if(!c)return p.code(404).send({error:'Conversation not found'});return latestForConversation(c.id);});

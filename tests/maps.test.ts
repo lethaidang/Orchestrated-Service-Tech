@@ -76,6 +76,21 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
    broken=true;expect((await suggestPlaces('Chợ Bến Thành'))[0].place_id).toMatch(/^osm:/);
   }finally{delete process.env.GOOGLE_MAPS_API_KEY;}
  });
+ it('bản đồ chặn máy chủ → báo link cần lấy; trình duyệt gửi dữ liệu lấy giúp → máy chủ tìm + tính km như thường',async()=>{
+  globalThis.fetch=vi.fn(async()=>new Response('',{status:403})) as any; // máy chủ bị chặn hết
+  const ask=async(url:string,payload:any)=>app.inject({method:'POST',url,headers:H,payload});
+  let r=await ask('/api/v1/inbox/maps/suggest',{q:'Chợ Bến Thành'});
+  expect(r.statusCode).toBe(502);const need=r.json().need as string[];
+  expect(need.map(u=>new URL(u).host)).toEqual(['photon.komoot.io','nominatim.openstreetmap.org']);
+  const fetched={[need[0]!]:{features:[{properties:{countrycode:'VN',name:'Chợ Bến Thành',street:'Lê Lợi',city:'Hồ Chí Minh'},geometry:{coordinates:[106.698,10.772]}}]},[need[1]!]:null};
+  r=await ask('/api/v1/inbox/maps/suggest',{q:'Chợ Bến Thành',fetched});
+  expect(r.statusCode).toBe(200);const s=r.json()[0];expect(s).toMatchObject({place_id:'osm:10.772,106.698',main:'Lê Lợi'});
+  r=await ask('/api/v1/inbox/maps/quote',{place_id:s.place_id,address:s.address});
+  const route=r.json().need[0];expect(new URL(route).host).toBe('router.project-osrm.org');
+  r=await ask('/api/v1/inbox/maps/quote',{place_id:s.place_id,address:s.address,fetched:{[route]:{routes:[{distance:2500,duration:420}]}}});
+  expect(r.json()).toMatchObject({km:2.5,minutes:7,fee:19000});
+  expect((await ask('/api/v1/inbox/maps/suggest',{q:'Chợ Bến Thành',fetched:{[need[0]!]:null,[need[1]!]:null}})).json()).toMatchObject({error:expect.stringContaining('Bản đồ')}); // trình duyệt cũng không lấy được → báo lỗi, không lặp mãi
+ });
  it('Photon chặn máy chủ (403) → thử lại rồi tìm bằng Nominatim',async()=>{
   const {suggestPlaces}=await import('../src/services/maps.js');const hosts:string[]=[];
   globalThis.fetch=vi.fn(async(url:any)=>{const u=new URL(String(url));hosts.push(u.host);

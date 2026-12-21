@@ -1532,7 +1532,7 @@
       if (!o) {
         // chưa lên đơn: chỉ chọn địa chỉ giao (km, phí ship). Shipper đặt sau, khi đơn đã có — không dính tới phần Lên món.
         shipChip.textContent = d.dShip ? 'Đã chọn địa chỉ' : 'Chưa chọn địa chỉ'; shipChip.className = 'co-chip-status ' + (d.dShip ? 'sent' : 'none');
-        shipBox.append(addressPicker('🔍 Gõ địa chỉ hoặc dán link Google Maps…', async (qt, id) => { const dd = data(id); dd.dShip = { address: qt.address, km: qt.km, minutes: qt.minutes, fee: qt.fee }; }, '📍 Đã chọn địa chỉ giao — tiền ship tính theo km.'));
+        shipBox.append(addressPicker('🔍 Địa chỉ hoặc link Google Maps…', async (qt, id) => { const dd = data(id); dd.dShip = { address: qt.address, km: qt.km, minutes: qt.minutes, fee: qt.fee }; }, '📍 Đã chọn địa chỉ giao — tiền ship tính theo km.'));
         if (d.dShip) shipBox.append(shipTable(d.dShip.address, d.dShip.km, d.dShip.minutes, d.dShip.fee)); // chưa chọn địa chỉ → ẩn thẻ
         shipBox.append(el('p', 'co-fnb-hint', 'Đặt shipper sau khi đơn đã lên.'));
         return;
@@ -1544,6 +1544,18 @@
     // Tìm địa chỉ giao hàng (OpenStreetMap): gõ ≥ 3 chữ → gợi ý (chỉ Việt Nam) → chọn → tính km từ quán + tiền ship kiểu Grab.
     // Chỉ dùng ở khung "Đặt shipper giao hàng" (chọn địa chỉ trước khi lên đơn, hoặc đổi địa chỉ của đơn đã lên).
     const quotes = new Map(); // order id → báo giá vừa chọn (để hiện số phút)
+    // Bản đồ miễn phí chặn máy chủ web → trình duyệt này lấy giúp các link máy chủ chưa lấy được rồi gửi lại (tối đa 3 lượt)
+    const MAP_HOSTS = ['photon.komoot.io', 'nominatim.openstreetmap.org', 'router.project-osrm.org'];
+    async function mapApi(path, params) {
+      const fetched = {};
+      for (let round = 0; ; round++) {
+        const r = await api(path, { method: 'POST', body: JSON.stringify({ ...params, fetched }) });
+        if (!r || !Array.isArray(r.need) || !r.need.length || round >= 3) return r;
+        await Promise.all(r.need.filter((u) => MAP_HOSTS.includes(new URL(u).host) && !(u in fetched)).map(async (u) => {
+          try { const res = await fetch(u, { signal: AbortSignal.timeout(10000) }); fetched[u] = res.ok ? await res.json() : null; } catch { fetched[u] = null; }
+        }));
+      }
+    }
     function addressPicker(placeholder, onPick, okText) {
       const wrap = el('div', 'co-map-picker');
       const search = input({ type: 'search', placeholder, className: 'co-input co-map-search' });
@@ -1555,14 +1567,14 @@
         timer = setTimeout(async () => {
           const my = ++seq;
           try {
-            const rows = await api('/api/v1/inbox/maps/suggest?' + new URLSearchParams({ q }));
+            const rows = await mapApi('/api/v1/inbox/maps/suggest', { q });
             if (my !== seq) return; list.replaceChildren();
             if (!Array.isArray(rows) || !rows.length) { list.append(el('li', 'empty', rows && rows.error ? rows.error : 'Không tìm thấy địa chỉ phù hợp')); list.hidden = false; return; }
             for (const s of rows) {
               const li = el('li'); li.append(el('strong', null, s.main), el('small', null, s.secondary)); li.tabIndex = 0;
               const pick = () => act(search, async (id) => {
                 list.hidden = true; say('Đang tính quãng đường…');
-                const qt = await api('/api/v1/inbox/maps/quote?' + new URLSearchParams({ place_id: s.place_id, address: s.address || '' }));
+                const qt = await mapApi('/api/v1/inbox/maps/quote', { place_id: s.place_id, address: s.address || '' });
                 if (!qt.address) throw new Error(qt.error || 'Không lấy được địa chỉ.');
                 await onPick(qt, id);
               }, okText);
@@ -1590,7 +1602,7 @@
     }
     function deliveryMap(o) {
       const wrap = el('div', 'co-map');
-      wrap.append(addressPicker('🔍 Đổi địa chỉ: gõ hoặc dán link Google Maps…', async (qt, id) => {
+      wrap.append(addressPicker('🔍 Đổi địa chỉ hoặc link Maps…', async (qt, id) => {
         await patchOrder(id, o, { address: qt.address, delivery_fee: qt.fee, delivery_km: qt.km }); quotes.set(o.id, qt);
       }, '📍 Đã cập nhật địa chỉ giao — tiền ship tính theo số km.'));
       if (o.address) { const qt = quotes.get(o.id); wrap.append(shipTable(o.address, o.delivery_km, qt && qt.address === o.address ? qt.minutes : null, o.delivery_fee)); }
@@ -1602,7 +1614,7 @@
       const finish = (text, ok) => { const b = btn(text, going ? 'primary' : ''); b.addEventListener('click', () => act(b, (id) => patchOrder(id, o, { status: 'completed' }), ok)); return b; };
       if (o.fulfillment !== 'delivery') {
         // nhân viên tự tìm địa chỉ giao: chỉ có ô tìm, không nhắc theo đơn (chọn xong mới có phí ship + shipper)
-        box.append(addressPicker('🔍 Gõ địa chỉ hoặc dán link Google Maps…', async (qt, id) => {
+        box.append(addressPicker('🔍 Địa chỉ hoặc link Google Maps…', async (qt, id) => {
           await patchOrder(id, o, { fulfillment: 'delivery', address: qt.address, delivery_fee: qt.fee, delivery_km: qt.km }); quotes.set(o.id, qt);
         }, '🛵 Đã thêm địa chỉ giao — tiền ship tính theo km.'));
         return;
