@@ -20,6 +20,7 @@ servers:
     description: Chạy trên máy (npm run dev)
 tags:
   - name: Hệ thống
+  - name: Đăng nhập
   - name: Widget khách
   - name: Cuộc chat
   - name: Tin nhắn
@@ -57,6 +58,68 @@ paths:
                   ai: { type: string, enum: [gemini, none], description: '"none" = chưa có khoá AI' }
                   last_error: { type: [string, 'null'] }
                   last_ok: { type: [string, 'null'], format: date-time }
+
+  /api/v1/auth/login:
+    post:
+      tags: [Đăng nhập]
+      operationId: login
+      summary: Nhân viên đăng nhập bằng email + mật khẩu
+      description: 'Trả mã phiên (hạn 30 ngày); gửi mã này trong header x-staff-token cho mọi API hộp thư. Giới hạn 10 lần / 15 phút mỗi IP, 5 lần / 15 phút mỗi email.'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  user: { $ref: '#/components/schemas/StaffUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/auth/me:
+    get:
+      tags: [Đăng nhập]
+      operationId: me
+      summary: Tài khoản đang đăng nhập
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: { $ref: '#/components/schemas/StaffUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Đăng nhập]
+      operationId: logout
+      summary: Đăng xuất (huỷ mã phiên)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, const: true }
 
   /api/v1/widget/config:
     get:
@@ -1211,7 +1274,7 @@ components:
       type: apiKey
       in: header
       name: x-staff-token
-      description: Mã nhân viên (biến STAFF_TOKEN trên server)
+      description: 'Mã phiên lấy từ POST /api/v1/auth/login (hoặc mã nội bộ STAFF_TOKEN của server)'
     widgetKey:
       type: apiKey
       in: header
@@ -1300,6 +1363,12 @@ components:
               processed: { type: integer }
 
   schemas:
+    StaffUser:
+      type: object
+      properties:
+        email: { type: string, format: email }
+        name: { type: string }
+
     Error:
       type: object
       required: [error]

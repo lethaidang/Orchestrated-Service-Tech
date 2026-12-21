@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu ChatOS (ERD)
 
-Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 33 migration trong `supabase/migrations/` (đến `0033_ai_shorthand.sql`, ngày 21/12/2026).
+Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 34 migration trong `supabase/migrations/` (đến `0034_staff_accounts.sql`, ngày 21/12/2026).
 
 - **Hệ quản trị:** PostgreSQL (Supabase trên web thật; PGlite khi chạy trên máy), schema `public`.
 - **Đổi cấu trúc:** chỉ bằng migration mới `00NN_ten.sql`, thêm tên vào danh sách trong `src/db.ts`. Không sửa migration đã chạy.
@@ -35,6 +35,7 @@ erDiagram
     messages ||--o{ messages : "trả lời"
     messages ||--o{ kb_chunks : "AI học từ"
     dining_tables ||--o{ table_bookings : "xếp vào"
+    staff_users ||--o{ staff_sessions : "phiên đăng nhập"
 
     properties {
         uuid id PK
@@ -193,6 +194,17 @@ erDiagram
         bigint byte_size
         bytea data
     }
+    staff_users {
+        uuid id PK
+        text email UK
+        text password_hash "scrypt"
+        text display_name
+    }
+    staff_sessions {
+        text token_hash PK "sha256"
+        uuid user_id FK
+        timestamptz expires_at
+    }
     review_pairs {
         bigint id PK
         uuid conversation_id FK
@@ -314,6 +326,12 @@ Cột in đậm là bắt buộc (`not null`). Xoá một quán (`properties`) t
 | area, guest_name, guest_phone, notes | text | |
 | **status** | text | `booked, seated, completed, cancelled, no_show` |
 | **source** | text | Như `orders.source` |
+
+### staff_users, staff_sessions: đăng nhập nhân viên
+| Bảng | Cột | Ghi chú |
+|---|---|---|
+| staff_users | **id** uuid, **email** (duy nhất), **password_hash**, display_name, created_at | Mật khẩu lưu dạng `scrypt$N$salt$hash`, không lưu mật khẩu gốc |
+| staff_sessions | **token_hash** (PK), **user_id** → staff_users, created_at, **expires_at** | Chỉ lưu sha256 của mã phiên; hạn 30 ngày; xoá tài khoản thì phiên bị xoá theo |
 
 ### Bảng phụ cho AI và nhân viên
 | Bảng | Cột chính | Dùng để |

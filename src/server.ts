@@ -5,6 +5,7 @@ import path from 'node:path';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {initDb, query, closeDb} from './db.js';
+import {registerAuthRoutes} from './routes/auth.js';
 import {registerApiRoutes} from './routes/api.js';
 import {registerInboxRoutes} from './routes/inbox.js';
 import {registerChannelRoutes} from './routes/channels.js';
@@ -50,6 +51,7 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
   app.get('/version',async()=>{const {aiHealth,aiProvider}=await import('./services/agent.js');return {commit:(process.env.RENDER_GIT_COMMIT||'local').slice(0,7),ai:aiProvider(),...aiHealth};}); // web thật đang chạy bản nào (Render tự gán RENDER_GIT_COMMIT)
   app.get('/',async(_request,reply)=>reply.header('cache-control','no-cache').type('text/html').send(await indexPage(property.public_api_key)));
   app.get('/inbox',async(_request,reply)=>reply.redirect('/'));
+  await registerAuthRoutes(app); // trước các route khác: phiên đăng nhập email được nhận ở mọi API hộp thư
   await registerApiRoutes(app,property);
   await registerInboxRoutes(app,property);
   await registerChannelRoutes(app);

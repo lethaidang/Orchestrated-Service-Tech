@@ -17,7 +17,7 @@
   const DEV = root.dataset.dev === '1';
 
   const state = {
-    token: root.dataset.staffToken || readSession('chatos.token') || '',
+    token: root.dataset.staffToken || readKeep('chatos.token') || '',
     filter: 'all',
     q: '',
     rows: [],
@@ -33,6 +33,9 @@
   // ---------- helpers ----------
   function readSession(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
   function writeSession(k, v) { try { sessionStorage.setItem(k, v); } catch { /* private mode */ } }
+  // phiên đăng nhập nhớ qua các lần mở trình duyệt (server tự hết hạn sau 30 ngày)
+  function readKeep(k) { try { return localStorage.getItem(k); } catch { return null; } }
+  function writeKeep(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } }
   function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   // Icon nét mảnh cùng một bộ, ăn theo màu chữ của nút
   const ICONS = {
@@ -79,7 +82,7 @@
   async function api(path, opts = {}) {
     // chỉ gửi content-type khi có nội dung: Fastify từ chối JSON rỗng (vd. DELETE không có body)
     const res = await fetch(path, { ...opts, headers: { ...(opts.body != null ? { 'content-type': 'application/json' } : {}), 'x-staff-token': state.token, ...(opts.headers || {}) } });
-    if (res.status === 401) { showLogin(); throw new Error('unauthorized'); }
+    if (res.status === 401) { if (!DEV) { state.token = ''; writeKeep('chatos.token', ''); } showLogin(); throw new Error('unauthorized'); }
     const body = await res.json().catch(() => ({}));
     if (!res.ok && res.status !== 502) throw new Error(body.error || res.statusText);
     return body;
@@ -144,7 +147,20 @@
   const me = el('div', 'co-me', 'LT');
   const meInfo = el('div', 'co-me-info'); meInfo.append(el('strong', null, 'Nhân viên'), el('small', null, 'Tài khoản nhân viên'));
   const live = el('span', 'co-live'); live.title = 'Trạng thái kết nối trực tiếp';
-  foot.append(me, meInfo, live);
+  const logoutBtn = el('button', 'co-logout', 'Đăng xuất'); logoutBtn.type = 'button'; logoutBtn.hidden = true;
+  logoutBtn.addEventListener('click', async () => {
+    try { await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'x-staff-token': state.token } }); } catch { /* mạng lỗi: vẫn xoá phiên ở máy */ }
+    state.token = ''; writeKeep('chatos.token', ''); location.reload();
+  });
+  foot.append(me, meInfo, live, logoutBtn);
+  // tài khoản đang đăng nhập (bản chạy thử dùng mã demo: giữ chữ "Nhân viên")
+  async function showMe() {
+    try {
+      const r = await fetch('/api/v1/auth/me', { headers: { 'x-staff-token': state.token } }); if (!r.ok) return;
+      const { user } = await r.json();
+      me.textContent = initials(user.name); meInfo.replaceChildren(el('strong', null, user.name), el('small', null, user.email)); logoutBtn.hidden = false;
+    } catch { /* giữ chữ mặc định */ }
+  }
   side.append(top, list, foot);
 
   const main = el('section', 'co-main');
@@ -863,12 +879,25 @@
     list.append(el('li', 'co-empty', 'Đăng nhập nhân viên để xem hộp thư ChatOS.'));
     conv.hidden = true; booking.hidden = false;
     if (root.querySelector('.co-login')) return;
-    const f = el('form', 'co-login');
-    const t = el('input'); t.type = 'password'; t.placeholder = 'Mã nhân viên'; t.setAttribute('aria-label', 'Mã nhân viên'); t.autocomplete = 'current-password';
-    const b = el('button', null, 'Đăng nhập nhân viên'); b.type = 'submit';
-    f.append(el('strong', null, 'ChatOS · Nhân viên'), t, b);
-    f.addEventListener('submit', (e) => { e.preventDefault(); state.token = t.value.trim(); writeSession('chatos.token', state.token); f.remove(); start(); });
-    side.append(f);
+    const f = el('form', 'co-login'); f.noValidate = true;
+    const mail = el('input'); mail.type = 'email'; mail.placeholder = 'Email'; mail.setAttribute('aria-label', 'Email'); mail.autocomplete = 'username'; mail.required = true;
+    const pass = el('input'); pass.type = 'password'; pass.placeholder = 'Mật khẩu'; pass.setAttribute('aria-label', 'Mật khẩu'); pass.autocomplete = 'current-password'; pass.required = true;
+    const err = el('p', 'co-login-err'); err.setAttribute('role', 'alert'); err.hidden = true;
+    const b = el('button', null, 'Đăng nhập'); b.type = 'submit';
+    f.append(el('strong', null, 'Đăng nhập ChatOS'), el('small', null, 'Dành cho nhân viên quán'), mail, pass, err, b);
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); err.hidden = true;
+      if (!mail.value.trim() || !pass.value) { err.textContent = 'Vui lòng nhập email và mật khẩu.'; err.hidden = false; return; }
+      b.disabled = true; b.textContent = 'Đang đăng nhập…';
+      try {
+        const res = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: mail.value.trim(), password: pass.value }) });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'Không đăng nhập được.');
+        state.token = body.token; writeKeep('chatos.token', state.token); wrap.remove(); start();
+      } catch (x) { err.textContent = x.message === 'Failed to fetch' ? 'Không kết nối được máy chủ, thử lại sau ít phút.' : x.message; err.hidden = false; pass.select(); }
+      finally { b.disabled = false; b.textContent = 'Đăng nhập'; }
+    });
+    const wrap = el('div', 'co-login-wrap'); wrap.append(f); root.append(wrap); mail.focus();
   }
 
   // ---------- events ----------
@@ -1883,7 +1912,7 @@
     try { for (const k of Object.keys(localStorage)) if (k.startsWith('chatos.cart.') || k === 'hostia_conversation' || k === 'hostia_external') localStorage.removeItem(k); } catch { /* bộ nhớ trình duyệt bị chặn */ }
     if (state.token) resetDemo = api('/api/v1/inbox/dev/reset', { method: 'POST', body: '{}' }).catch(() => {});
   }
-  async function start() { renderList(); await resetDemo; resetDemo = null; info.loadShop(); loadList(); connect(); }
+  async function start() { renderList(); await resetDemo; resetDemo = null; info.loadShop(); loadList(); connect(); showMe(); }
   if (state.token) start(); else showLogin();
   // Desktop opens on the booking assistant; phones start on the list.
   if (window.matchMedia('(min-width: 761px)').matches) root.classList.add('open');
