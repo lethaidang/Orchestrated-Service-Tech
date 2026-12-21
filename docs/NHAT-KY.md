@@ -9,6 +9,9 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### Bản đồ Google cho phần giao hàng
+- Có `GOOGLE_MAPS_API_KEY` (bật Places API (New) + Routes API) thì ô tìm địa chỉ dùng Google: đúng số nhà như app Grab, km tính theo đường xe máy. Không có khoá hoặc khoá lỗi thì tự quay về OpenStreetMap.
+
 ### Tìm địa chỉ giao hàng đúng hơn
 - OpenStreetMap thiếu phần lớn số nhà ở VN và chưa biết tên quận cũ (gõ "142 Lê Lợi" ra "125 Lê Lợi", "25 Lê Thánh Tôn" ra "25 Lê Duẩn"). Giờ gõ số nhà + tên đường thì gợi ý đầu là đúng chữ đã gõ, km tính gần đúng theo con đường đó; gợi ý sai tên đường bị bỏ (`suggestPlaces` trong `src/services/maps.ts`).
 

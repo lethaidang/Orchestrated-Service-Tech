@@ -59,6 +59,23 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect(JSON.stringify(a)).not.toContain('Phở bò tái'); // không gửi cả thực đơn
  });
 
+ it('có GOOGLE_MAPS_API_KEY → gợi ý + km theo Google (xe máy); khoá lỗi → quay về OpenStreetMap',async()=>{
+  const {suggestPlaces,deliveryQuote}=await import('../src/services/maps.js');
+  process.env.GOOGLE_MAPS_API_KEY='k-test';const calls:any[]=[];let broken=false;
+  globalThis.fetch=vi.fn(async(url:any,o:any)=>{const u=String(url);calls.push({u,o});const ok=(j:any)=>new Response(JSON.stringify(j),{status:200});
+   if(u.includes('places:autocomplete'))return broken?new Response('{}',{status:403}):ok({suggestions:[{placePrediction:{placeId:'ChIJ142',text:{text:'142 Lê Lợi, Bến Thành, Quận 1, Hồ Chí Minh'},structuredFormat:{mainText:{text:'142 Lê Lợi'},secondaryText:{text:'Bến Thành, Quận 1, Hồ Chí Minh'}}}}]});
+   if(u.includes('computeRoutes'))return ok({routes:[{distanceMeters:3050,duration:'540s'}]});
+   if(u.includes('photon'))return ok({features:[{properties:{countrycode:'VN',name:'Chợ Bến Thành',street:'Lê Lợi',city:'Hồ Chí Minh'},geometry:{coordinates:[106.698,10.772]}}]});
+   return new Response('{}',{status:404});}) as any;
+  try{
+   const s=await suggestPlaces('142 Lê Lợi');
+   expect(s).toEqual([{place_id:'g:ChIJ142',main:'142 Lê Lợi',secondary:'Bến Thành, Quận 1, Hồ Chí Minh',address:'142 Lê Lợi, Bến Thành, Quận 1, Hồ Chí Minh'}]);
+   expect(calls[0].o.headers['X-Goog-Api-Key']).toBe('k-test');
+   expect(await deliveryQuote(s[0].place_id,s[0].address)).toEqual({address:s[0].address,km:3.1,minutes:9,fee:22000});
+   const body=JSON.parse(calls[1].o.body);expect(body).toMatchObject({travelMode:'TWO_WHEELER',destination:{placeId:'ChIJ142'}});
+   broken=true;expect((await suggestPlaces('Chợ Bến Thành'))[0].place_id).toMatch(/^osm:/);
+  }finally{delete process.env.GOOGLE_MAPS_API_KEY;}
+ });
  it('gõ số nhà + tên đường mà bản đồ không có số nhà → gợi ý đầu là đúng chữ đã gõ; bỏ gợi ý sai tên đường',async()=>{
   const {suggestPlaces,splitAddress}=await import('../src/services/maps.js');
   expect(splitAddress('142 Lê Lợi Bến Thành')).toMatchObject({number:'142',street:'Lê Lợi Bến Thành'});

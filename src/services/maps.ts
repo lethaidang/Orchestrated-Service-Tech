@@ -42,8 +42,23 @@ export function splitAddress(text:string){
 // Gợi ý địa chỉ khi nhân viên gõ (chỉ Việt Nam, ưu tiên quanh quán).
 // OpenStreetMap thiếu phần lớn số nhà ở VN và chưa biết tên quận cũ → gõ "số nhà + tên đường" thì gợi ý đầu là ĐÚNG địa chỉ đã gõ,
 // vị trí lấy theo con đường đó (gần quán nhất) để tính km gần đúng; bỏ gợi ý sai tên đường (gõ Lê Thánh Tôn ra Lê Duẩn).
+// Có GOOGLE_MAPS_API_KEY → dùng Google Maps (có số nhà VN như app Grab: Places API (New) + Routes API); khoá lỗi → quay về OpenStreetMap.
+const gKey=()=>process.env.GOOGLE_MAPS_API_KEY||'';
+async function googleJson(url:string,body:any,fields?:string){
+ const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json','X-Goog-Api-Key':gKey(),...(fields?{'X-Goog-FieldMask':fields}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout(10_000)}).catch(()=>null);
+ if(!r||!r.ok){console.error('Google Maps lỗi',r?.status,await r?.text().catch(()=>''));throw new FnbError('Bản đồ đang bận, thử lại sau ít giây.',502);}
+ return r.json() as any;
+}
+async function googleSuggest(q:string){
+ const j=await googleJson('https://places.googleapis.com/v1/places:autocomplete',{input:q,includedRegionCodes:['vn'],languageCode:'vi',locationBias:{circle:{center:{latitude:SHOP_COORD.lat,longitude:SHOP_COORD.lon},radius:30000}}});
+ return (j.suggestions||[]).map((s:any)=>s.placePrediction).filter(Boolean).slice(0,6).map((p:any)=>{
+  const main=p.structuredFormat?.mainText?.text||p.text?.text||'',secondary=p.structuredFormat?.secondaryText?.text||'';
+  return {place_id:'g:'+p.placeId,main,secondary,address:p.text?.text||[main,secondary].filter(Boolean).join(', ')};
+ });
+}
 export async function suggestPlaces(input:string){
  const q=String(input||'').trim().slice(0,200);if(q.length<3)return [];
+ if(gKey()){try{return await googleSuggest(q);}catch{/* khoá sai / hết hạn mức → dùng OpenStreetMap bên dưới */}}
  const typed=splitAddress(q);
  if(!typed)return (await photon(q)).slice(0,6).map(out);
  const said=fold(q).split(/[\s,]+/),rest=q.split(',').slice(1).map(x=>x.trim()).join(', ');
@@ -59,6 +74,13 @@ export async function suggestPlaces(input:string){
 
 // Quãng đường (theo đường đi) từ quán tới điểm đã chọn + tiền ship
 export async function deliveryQuote(placeId:string,address:string){
+ if(String(placeId||'').startsWith('g:')){ // Google: đường đi xe máy từ quán tới địa điểm đã chọn
+  const route=async(travelMode:string)=>(await googleJson('https://routes.googleapis.com/directions/v2:computeRoutes',{origin:{location:{latLng:{latitude:SHOP_COORD.lat,longitude:SHOP_COORD.lon}}},destination:{placeId:placeId.slice(2)},travelMode},'routes.distanceMeters,routes.duration')).routes?.[0];
+  const r=await route('TWO_WHEELER').catch(()=>null)||await route('DRIVE');
+  if(!r?.distanceMeters)throw new FnbError('Không tìm được đường đi tới địa chỉ này.',422);
+  const km=Math.round(r.distanceMeters/100)/10;
+  return {address:String(address||'').trim().slice(0,300),km,minutes:Math.max(1,Math.round(parseInt(r.duration||'0')/60)),fee:grabShipFee(km)};
+ }
  const m=/^osm:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(String(placeId||''));if(!m)throw new FnbError('Địa điểm không hợp lệ.');
  const j=await osmJson(`https://router.project-osrm.org/route/v1/driving/${SHOP_COORD.lon},${SHOP_COORD.lat};${m[2]},${m[1]}?overview=false`);
  const r=j.routes?.[0];if(!r?.distance)throw new FnbError('Không tìm được đường đi tới địa chỉ này.',422);

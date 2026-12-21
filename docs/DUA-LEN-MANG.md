@@ -15,6 +15,7 @@ Render chạy web, Supabase giữ toàn bộ dữ liệu (chat, đơn, ảnh, ti
 3. Điền hai ô:
    - `DATABASE_URL`: chuỗi ở bước 1.
    - `GEMINI_API_KEY`: khoá AI trong file `.env` trên máy. Chưa có thì để trống, AI trả lời bằng câu soạn sẵn.
+   - `GOOGLE_MAPS_API_KEY` (không bắt buộc): khoá Google Maps để tìm đúng số nhà khi đặt shipper. Để trống thì dùng bản đồ miễn phí OpenStreetMap.
 4. Bấm **Apply**, chờ vài phút. Xong sẽ có địa chỉ dạng `https://yourshearth.onrender.com`.
 5. Mã đăng nhập nhân viên: mở dịch vụ **yourshearth → Environment → `STAFF_TOKEN`** (Render tự tạo).
 
