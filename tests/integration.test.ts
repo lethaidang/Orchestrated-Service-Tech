@@ -57,6 +57,16 @@ describe('ChatOS guest profile and payments',()=>{
   expect(nameNextToPhone('0932.915.390 - Lê Thái Đăng')).toBe('Lê Thái Đăng');
   expect(nameNextToPhone('tên mình là Hương, sđt 0909111222 nha')).toBe('Hương');
   expect(nameNextToPhone('cho 2 phở bò')).toBe('');
+  expect(nameNextToPhone('tên Khánh')).toBe('Khánh');
+  const {ambiguousHour}=await import('../src/services/agent.js');const {expandShort}=await import('../src/services/extract.js');const shop={open_time:'07:00:00',close_time:'22:00:00'};
+  expect(ambiguousHour(expandShort('mai 7h còn bàn 2 ng ko'),'',shop)).toContain('7 giờ sáng hay 7 giờ tối');
+  expect(ambiguousHour(expandShort('tối nay 7h còn bàn ko'),'',shop)).toBe('');
+  expect(ambiguousHour(expandShort('mai 3h chiều'),'',shop)).toBe('');
+  expect(ambiguousHour(expandShort('mai 3h'),'',shop)).toBe(''); // 3 giờ sáng quán đóng → rõ là chiều
+  expect(ambiguousHour(expandShort('mai 11h'),'',shop)).toBe(''); // 23 giờ quán đã đóng → rõ là trưa
+  const {guestSaysYes}=await import('../src/services/agent.js');
+  for(const t of ['ok','okkk chốt nha','đúng rồi chốt giúp anh','oke','xác nhận','dc','yes please','네','好的','ừ'])expect(guestSaysYes(t),t).toBe(true);
+  for(const t of ['tên Khánh','0905666777','thôi khỏi','đổi sang 8h được ko','chưa, để mình xem lại','Hùng 0977888999'])expect(guestSaysYes(t),t).toBe(false);
   const {validPhone}=await import('../src/services/agent.js');
   for(const p of ['0912345678','0912 345 678','0912.345.678','+84912345678','84912345678','+1 415 555 2671'])expect(validPhone(p),p).toBe(true);
   for(const p of ['09123','091234567','09123456789','+8491234','12345678',''])expect(validPhone(p),p).toBe(false);

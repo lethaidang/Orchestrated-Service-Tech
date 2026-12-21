@@ -40,6 +40,8 @@ export function menuMatches(plain:string,menu:any[]){
 }
 // Tên khách gõ kèm số điện thoại ("tuấn 0987654321", "0932915390 - Lê Thái Đăng") → phần chữ là tên
 export function nameNextToPhone(text:string){
+ const said=/(?:^|[\s,.])t[eê]n(?:\s+(?:m[iì]nh|em|anh|ch[iị]|t[oô]i|kh[aá]ch))?(?:\s+l[aà])?\s*[:\-]?\s+(\p{Lu}?\p{L}+(?:\s+\p{L}+){0,3})/u.exec(text); // "tên Khánh", "tên mình là Hương"
+ if(said&&!/(?:\+?84|0)\d(?:[\s.\-]?\d){7,9}/.test(text))return said[1]!.split(/\s+/).filter(w=>!/^(nha|nhé|nhe|ạ|a|đó|sđt|sdt|số)$/i.test(w)).join(' ');
  if(!/(?:\+?84|0)\d(?:[\s.\-]?\d){7,9}/.test(text))return '';
  const filler=new Set('ten sdt so dt dien thoai la cua minh em anh chi da nha nhe a ok oke ho va goi lien he nhan ban dat giup voi nguoi'.split(' ')); // chữ thừa quanh tên (so sánh không dấu)
  const rest=text.replace(/(?:\+?84|0)\d(?:[\s.\-]?\d){7,9}/g,' ').replace(/[^\p{L}\s]/gu,' ').trim().split(/\s+/).filter(w=>w&&!filler.has(fold(w)));
@@ -71,6 +73,15 @@ export function validPhone(phone:any){
  if(/^0\d{9}$/.test(d)||/^84\d{9}$/.test(d))return true;
  return raw.startsWith('+')&&!d.startsWith('84')&&d.length>=8&&d.length<=15;
 }
+// "mai 7h" — 7 giờ sáng và 7 giờ tối đều trong giờ mở cửa, khách chưa nói buổi → nhắc AI hỏi lại, không tự chọn tối
+export function ambiguousHour(plain:string,recent:string,property:any){
+ const m=/\b(\d{1,2}) gio\b/.exec(plain);if(!m)return '';
+ const h=Number(m[1]);if(h<1||h>11)return '';
+ if(/\b(sang|trua|chieu|toi|dem|khuya|am|pm|morning|evening|tonight)\b/.test(plain+' '+recent))return '';
+ const hm=(v:any,d:number)=>{const x=/^(\d{1,2})/.exec(String(v||''));return x?Number(x[1]):d;};
+ const open=hm(property?.open_time,7),close=hm(property?.close_time,22);
+ return h>=open&&h+12<close+1?`\n(Ghi chú cho AI, khách không thấy: khách nói "${h} giờ" nhưng chưa rõ sáng hay tối — cả ${h}:00 và ${h+12}:00 đều trong giờ mở cửa. Hỏi lại "${h} giờ sáng hay ${h} giờ tối ạ?" trước khi kiểm tra / giữ bàn.)`:'';
+}
 async function chatHistory(ctx:any,message:string){
  const {loadHistory}=await import('./reception.js');
  const turns=(await loadHistory(ctx?.conversation_id)).filter(t=>(t.role==='guest'||t.role==='ai'||t.role==='staff')&&t.content.trim()).slice(-20).map(t=>({role:t.role==='guest'?'user':'assistant',content:t.content}));
@@ -81,6 +92,7 @@ async function chatHistory(ctx:any,message:string){
  const dishes=ctx?.property?.id?menuMatches(plain,await getMenu(ctx.property.id)):[];
  if(dishes.length)hint+=`\n(Ghi chú cho AI, khách không thấy: thực đơn ĐANG CÓ món khớp với tin khách: ${dishes.map((m:any)=>m.name+' '+m.price.toLocaleString('vi-VN')+'đ').join('; ')})`;
  hint+=await addressHint(ctx,[...turns.filter(t=>t.role==='user').map(t=>t.content),message]);
+ hint+=ambiguousHour(plain,[...turns.slice(-4).map(t=>t.content)].map(expandShort).join(' '),ctx?.property);
  const out:{role:string;content:string}[]=[];for(const m of [...turns,{role:'user',content:message+hint}]){const last=out.at(-1);if(last&&last.role===m.role)last.content+='\n'+m.content;else out.push({...m});}
  while(out[0]?.role==='assistant')out.shift();
  return out;
@@ -112,7 +124,15 @@ async function sameBooking(conversationId:string,args:any){
 }
 // Giữ bàn / lên đơn chỉ khi khách đã xác nhận: lượt trước AI phải đọc lại và hỏi "xác nhận" (hoặc đã được nhắc hỏi rồi).
 // total: tổng tiền đúng của đơn — AI đọc sai tổng thì phải đọc lại cho khách.
+// Tin khách có phải lời đồng ý không ("ok chốt", "đúng rồi", "xác nhận", "yes", "네", "好的"…). "tên Khánh", "0905…", "đổi giờ" → không.
+export function guestSaysYes(text:string){
+ const t=expandShort(text);
+ if(/\b(khong|thoi|huy|doi|chua|sai|nham|cancel|no|not|wait|khoan|de (em|minh|anh|chi) (xem|suy nghi))\b/.test(t)&&!/\b(khong (sao|van de)|ok khong)\b/.test(t))return false;
+ return /\b(ok|chot|dung|xac nhan|dong y|duoc|u|uh|um|vang|da|yes|yep|yeah|confirm|confirmed|sure|chuan|len don|dat di|giu ban|lam di|correct|right|perfect|great|nhat tri)\b/.test(t)||/네|예|좋아요|확인|好的|好|是的|对|可以|確認|はい|お願いします/.test(text);
+}
 async function guestConfirmed(conversationId:string,total?:number){
+ const guest=(await query<any>("select content from public.messages where conversation_id=$1 and role='guest' order by id desc limit 1",[conversationId])).rows[0]?.content||'';
+ if(!guestSaysYes(guest))return false; // khách chỉ gửi thêm tên / SĐT / đổi ý → chưa phải đồng ý, đọc lại và hỏi xác nhận lần nữa
  const said=(await query<any>("select content from public.messages where conversation_id=$1 and role='ai' order by id desc limit 1",[conversationId])).rows[0]?.content||'';
  const prices=total===undefined?[]:(said.match(/\d{1,3}(?:[.,]\d{3})+/g)||[]).map((x:string)=>Number(x.replace(/\D/g,'')));
  if(prices.length&&!prices.includes(total))return false;

@@ -33,7 +33,7 @@ export function titleFor(name:any):'anh'|'chị'|null{
 export function expandShort(text:any){
  return fold(text).replace(/([a-z])\1{2,}/g,'$1') // "okkkk", "đượccc", "nhaaa" → 1 chữ
   .replace(/\bbn\s+(?=tien|k\b|nghin|ngan|ng\b|cai|phan|suat|ly|dia|to|km|nguoi)/g,'bao nhieu ') // "bn tiền" = bao nhiêu, "bn ơi" = bạn
-  .replace(/\bmay\s+h\b/g,'may gio').replace(/\b(\d{1,2})\s*h\s*(\d{2})?\b/g,(_m,h,mm)=>h+' gio'+(mm?' '+mm:''))
+  .replace(/\bmay\s+h\b/g,'may gio').replace(/\b(\d{1,2})\s*h(?:\s*(\d{2}))?\b/g,(_m,h,mm)=>h+' gio'+(mm?' '+mm:''))
   .replace(/(?<![a-z0-9])[a-z]+(?![a-z0-9])/g,w=>SHORT[w]??w).replace(/\s+/g,' ').trim(); // chỉ thay cả từ: "20k" giữ nguyên
 }
 
