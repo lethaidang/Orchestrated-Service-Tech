@@ -61,8 +61,42 @@ async function googleSuggest(q:string){
   return {place_id:'g:'+p.placeId,main,secondary,address:p.text?.text||[main,secondary].filter(Boolean).join(', ')};
  });
 }
+// Toạ độ trong link Google Maps / chuỗi "lat, lng" (khách gửi vị trí, nhân viên bấm Chia sẻ → dán). Link rút gọn thì mở ra để lấy link đầy đủ.
+export function coordsIn(text:string){
+ const t=decodeURIComponent(String(text||''));
+ const m=/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(t)||/[?&](?:q|query|ll|destination|daddr)=(?:loc:)?(-?\d+\.\d+),\s*(-?\d+\.\d+)/.exec(t)||/\/(?:place|search|dir\/[^/]*)\/(-?\d+\.\d+),\s*\+?(-?\d+\.\d+)/.exec(t)||/@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(t)||/^\s*(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})\s*$/.exec(t);
+ if(!m)return null;const lat=Number(m[1]),lon=Number(m[2]);
+ return lat>8&&lat<24&&lon>102&&lon<110?{lat,lon}:null; // chỉ nhận vị trí trong Việt Nam
+}
+async function expandLink(url:string){
+ for(let i=0;i<4&&/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.google\.|www\.google\.|google\.)/i.test(url)&&!coordsIn(url);i++){
+  const r=await fetch(url,{redirect:'manual',headers:UA,signal:AbortSignal.timeout(8_000)}).catch(()=>null);
+  const next=r?.headers.get('location');if(!next){const html=r&&r.status===200?await r.text().catch(()=>''):'';const c=/@(-?\d+\.\d+),(-?\d+\.\d+)|center=(-?\d+\.\d+)%2C(-?\d+\.\d+)/.exec(html);return c?`@${c[1]||c[3]},${c[2]||c[4]}`:url;}
+  url=new URL(next,url).toString();
+ }
+ return url;
+}
+async function pinnedPlace(q:string){
+ const link=/https?:\/\/\S+/.exec(q)?.[0];
+ const c=coordsIn(link?await expandLink(link):q);if(!c)return link?[]:null;
+ const r=await osmJson('https://nominatim.openstreetmap.org/reverse?'+new URLSearchParams({lat:String(c.lat),lon:String(c.lon),format:'jsonv2',zoom:'18'})).catch(()=>null);
+ const name=String(r?.display_name||'').replace(/,\s*\d{5,6}(?=,)/,'').replace(/,\s*Việt Nam$/,'');
+ return [{place_id:`osm:${c.lat},${c.lon}`,main:'📍 Vị trí chính xác (đã ghim)',secondary:name||`${c.lat}, ${c.lon}`,address:name?name+', Việt Nam':`${c.lat}, ${c.lon}`}];
+}
+// Số nhà OpenStreetMap không có → ước lượng giữa 2 số đã biết gần nhất cùng dãy chẵn/lẻ trên đường đó (vd. biết 375 và 391 → 383 ở giữa)
+const num=(s:string)=>/^\d+/.test(s||'')&&!s.includes('/')?parseInt(s):NaN;
+function between(n:number,known:any[]){
+ const side=known.filter((s:any)=>{const k=num(String(s.p.housenumber||''));return k>0&&k%2===n%2;}).map((s:any)=>({k:num(String(s.p.housenumber)),s}));
+ const lo=side.filter(x=>x.k<n).sort((a,b)=>b.k-a.k)[0],hi=side.filter(x=>x.k>n).sort((a,b)=>a.k-b.k)[0];
+ const far=(a:any,b:any)=>Math.hypot(a.lat-b.lat,a.lon-b.lon)>0.03; // > ~3 km: 2 đoạn đường trùng tên ở 2 quận → không nội suy
+ if(lo&&hi&&!far(lo.s,hi.s)){const t=(n-lo.k)/(hi.k-lo.k);return {lat:+(lo.s.lat+(hi.s.lat-lo.s.lat)*t).toFixed(7),lon:+(lo.s.lon+(hi.s.lon-lo.s.lon)*t).toFixed(7),from:`số ${lo.k} và ${hi.k}`};}
+ const one=[lo,hi].filter(Boolean).sort((a:any,b:any)=>Math.abs(a.k-n)-Math.abs(b.k-n))[0];
+ return one&&Math.abs(one.k-n)<=40?{lat:one.s.lat,lon:one.s.lon,from:`số ${one.k}`}:null;
+}
 export async function suggestPlaces(input:string){
- const q=String(input||'').trim().slice(0,200);if(q.length<3)return [];
+ const q=String(input||'').trim().slice(0,500);if(q.length<3)return [];
+ const pinned=await pinnedPlace(q);if(pinned)return pinned;
+ if(q.length>200)return [];
  if(gKey()){try{return await googleSuggest(q);}catch{/* khoá sai / hết hạn mức → dùng OpenStreetMap bên dưới */}}
  const typed=splitAddress(q);
  if(!typed)return (await photon(q)).slice(0,6).map(out);
@@ -73,6 +107,8 @@ export async function suggestPlaces(input:string){
  if(exact)return [exact,...onStreet.filter((s:any)=>s!==exact)].slice(0,6).map(out);
  const base=[...onStreet].sort((x:any,y:any)=>near(x)-near(y))[0];
  if(!base)return [];
+ const est=/^\d+$/.test(typed.number)?between(parseInt(typed.number),onStreet):null;
+ if(est)return [{approx:true,place_id:`osm:${est.lat},${est.lon}`,main:q,secondary:'Đúng địa chỉ bạn gõ · vị trí ước lượng theo '+est.from+' trên bản đồ',address:q},...onStreet.slice(0,5).map(out)];
  const where=[base.p.street||base.p.name,base.p.locality||base.p.district,base.p.city].filter(Boolean).join(', ');
  return [{approx:true,place_id:base.place_id,main:q,secondary:'Đúng địa chỉ bạn gõ · km tính gần đúng theo đường '+where,address:q},...onStreet.slice(0,5).map(out)];
 }

@@ -1532,7 +1532,7 @@
       if (!o) {
         // chưa lên đơn: chỉ chọn địa chỉ giao (km, phí ship). Shipper đặt sau, khi đơn đã có — không dính tới phần Lên món.
         shipChip.textContent = d.dShip ? 'Đã chọn địa chỉ' : 'Chưa chọn địa chỉ'; shipChip.className = 'co-chip-status ' + (d.dShip ? 'sent' : 'none');
-        shipBox.append(addressPicker('🔍 Tìm địa chỉ giao hàng…', async (qt, id) => { const dd = data(id); dd.dShip = { address: qt.address, km: qt.km, minutes: qt.minutes, fee: qt.fee }; }, '📍 Đã chọn địa chỉ giao — tiền ship tính theo km.'));
+        shipBox.append(addressPicker('🔍 Gõ địa chỉ hoặc dán link Google Maps…', async (qt, id) => { const dd = data(id); dd.dShip = { address: qt.address, km: qt.km, minutes: qt.minutes, fee: qt.fee }; }, '📍 Đã chọn địa chỉ giao — tiền ship tính theo km.'));
         if (d.dShip) shipBox.append(shipTable(d.dShip.address, d.dShip.km, d.dShip.minutes, d.dShip.fee)); // chưa chọn địa chỉ → ẩn thẻ
         shipBox.append(el('p', 'co-fnb-hint', 'Đặt shipper sau khi đơn đã lên.'));
         return;
@@ -1590,7 +1590,7 @@
     }
     function deliveryMap(o) {
       const wrap = el('div', 'co-map');
-      wrap.append(addressPicker('🔍 Tìm / đổi địa chỉ giao hàng…', async (qt, id) => {
+      wrap.append(addressPicker('🔍 Đổi địa chỉ: gõ hoặc dán link Google Maps…', async (qt, id) => {
         await patchOrder(id, o, { address: qt.address, delivery_fee: qt.fee, delivery_km: qt.km }); quotes.set(o.id, qt);
       }, '📍 Đã cập nhật địa chỉ giao — tiền ship tính theo số km.'));
       if (o.address) { const qt = quotes.get(o.id); wrap.append(shipTable(o.address, o.delivery_km, qt && qt.address === o.address ? qt.minutes : null, o.delivery_fee)); }
@@ -1602,7 +1602,7 @@
       const finish = (text, ok) => { const b = btn(text, going ? 'primary' : ''); b.addEventListener('click', () => act(b, (id) => patchOrder(id, o, { status: 'completed' }), ok)); return b; };
       if (o.fulfillment !== 'delivery') {
         // nhân viên tự tìm địa chỉ giao: chỉ có ô tìm, không nhắc theo đơn (chọn xong mới có phí ship + shipper)
-        box.append(addressPicker('🔍 Tìm địa chỉ giao hàng…', async (qt, id) => {
+        box.append(addressPicker('🔍 Gõ địa chỉ hoặc dán link Google Maps…', async (qt, id) => {
           await patchOrder(id, o, { fulfillment: 'delivery', address: qt.address, delivery_fee: qt.fee, delivery_km: qt.km }); quotes.set(o.id, qt);
         }, '🛵 Đã thêm địa chỉ giao — tiền ship tính theo km.'));
         return;

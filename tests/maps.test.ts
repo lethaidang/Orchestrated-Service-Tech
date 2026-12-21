@@ -85,6 +85,24 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect(hosts).toEqual(['photon.komoot.io','photon.komoot.io','nominatim.openstreetmap.org']);
   expect(s[0]).toMatchObject({place_id:'osm:10.7553,106.6741',main:'383 Nguyễn Trãi',secondary:'Gia Bảo, Phường An Đông, Thành phố Hồ Chí Minh'});
  });
+ it('miễn phí mà chính xác: dán link Google Maps / toạ độ → đúng vị trí ghim; số nhà chưa có → ước lượng giữa 2 số cùng dãy',async()=>{
+  const {suggestPlaces,coordsIn}=await import('../src/services/maps.js');
+  expect(coordsIn('https://www.google.com/maps/place/X/@10.77,106.69,17z/data=!4m6!3m5!8m2!3d10.772542!4d106.698021')).toEqual({lat:10.772542,lon:106.698021}); // lấy điểm ghim, không lấy tâm khung nhìn
+  expect(coordsIn('https://maps.google.com/?q=10.7553,106.6741')).toEqual({lat:10.7553,lon:106.6741});
+  expect(coordsIn('10.7553, 106.6741')).toEqual({lat:10.7553,lon:106.6741});
+  expect(coordsIn('48.85, 2.35')).toBeNull(); // ngoài Việt Nam
+  const seen:string[]=[];
+  globalThis.fetch=vi.fn(async(url:any)=>{const u=String(url);seen.push(u);const ok=(j:any)=>new Response(JSON.stringify(j),{status:200});
+   if(u.startsWith('https://maps.app.goo.gl/'))return new Response('',{status:302,headers:{location:'https://www.google.com/maps/place/Nha/data=!3d10.761!4d106.682'}});
+   if(u.includes('/reverse?'))return ok({display_name:'383, Nguyễn Trãi, Phường An Đông, Thành phố Hồ Chí Minh, 72721, Việt Nam'});
+   if(u.includes('photon'))return ok({features:[375,391,384].map((n,i)=>({properties:{countrycode:'VN',housenumber:String(n),street:'Nguyễn Trãi',city:'Hồ Chí Minh'},geometry:{coordinates:[106.670+i*0.008,10.750+i*0.008]}}))});
+   return new Response('{}',{status:404});}) as any;
+  const pin=await suggestPlaces('khách gửi nè https://maps.app.goo.gl/AbC123');
+  expect(pin).toEqual([{place_id:'osm:10.761,106.682',main:'📍 Vị trí chính xác (đã ghim)',secondary:'383, Nguyễn Trãi, Phường An Đông, Thành phố Hồ Chí Minh',address:'383, Nguyễn Trãi, Phường An Đông, Thành phố Hồ Chí Minh, Việt Nam'}]);
+  const s=await suggestPlaces('383 Nguyễn Trãi');
+  expect(s[0]).toMatchObject({main:'383 Nguyễn Trãi',place_id:'osm:10.754,106.674'}); // 375 → 391 (bỏ 384 khác dãy): 383 ở giữa
+  expect(s[0].secondary).toContain('số 375 và 391');
+ });
  it('gõ số nhà + tên đường mà bản đồ không có số nhà → gợi ý đầu là đúng chữ đã gõ; bỏ gợi ý sai tên đường',async()=>{
   const {suggestPlaces,splitAddress}=await import('../src/services/maps.js');
   expect(splitAddress('142 Lê Lợi Bến Thành')).toMatchObject({number:'142',street:'Lê Lợi Bến Thành'});
