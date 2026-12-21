@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#14233b">
+  <meta name="theme-color" content="#1a4fae">
   <title>ChatOS</title>
   <link rel="icon" href="/brand/chatos-icon.png" type="image/png">
   <!-- Be Vietnam Pro: font hiện đại, đủ dấu tiếng Việt; không tải được thì dùng font hệ thống -->
@@ -18,11 +18,11 @@
   <style>
     /* cùng bảng màu với public/chatos.css và src/widget.ts */
     :root {
-      --primary: #1f3b63;
-      --primary-2: #2a5592;
-      --accent: #2a5592;
-      --background: #f3f5f8;
-      --text: #1b2433;
+      --primary: #1a4fae;
+      --primary-2: #1e6fd0;
+      --accent: #3ba33a;
+      --background: #eaf5fd;
+      --text: #133a66;
       --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
@@ -57,20 +57,22 @@
       width: auto;
       animation: logo-arrive .48s ease-out both;
     }
-    .site-header .main-logo { flex: none; height: 56px; }
+    .site-header .main-logo { flex: none; height: 56px; filter: drop-shadow(0 0 4px rgba(255, 209, 120, .5)); }
     .site-title { display: grid; line-height: 1.2; }
     .site-title strong { display: none; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-    .site-title span { color: #aab6c8; font-size: 12.5px; letter-spacing: .01em; }
-    .site-header .partner-logo { flex: none; margin-left: auto; height: 44px; }
+    .site-title span { color: #d3e9f8; font-size: 12.5px; }
+    .site-header .partner-logo { flex: none; margin-left: auto; height: 44px; filter: drop-shadow(0 1px 3px rgba(8, 30, 80, .55)); }
     @media (max-width: 900px) { .site-header .partner-logo { width: 37px; height: 36px; object-fit: cover; object-position: left; } } /* màn nhỏ: chỉ biểu tượng */
     @keyframes logo-arrive {
       from { opacity: 0; transform: translateY(7px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Giao diện doanh nghiệp: thanh trên navy phẳng, nền xám trung tính, không hiệu ứng trang trí */
-    body { background: #f3f5f8; }
-    .site-header { border-bottom: 1px solid #0b1628; background: #14233b; box-shadow: none; }
+    /* trời xanh – địa cầu: thanh trên xanh coban sang xanh trời có vệt sáng, nền bầu trời có mây */
+    body { background: radial-gradient(70% 50% at 12% -5%, rgba(255, 255, 255, .55), transparent 60%), radial-gradient(60% 50% at 100% 100%, rgba(30, 111, 208, .12), transparent 60%), #e8f3fc; }
+    .site-header { position: relative; overflow: hidden; background: linear-gradient(115deg, #16408f 0%, #1a4fae 45%, #3d93db 100%); }
+    .site-header::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(110deg, transparent 0 90px, rgba(255, 255, 255, .07) 90px 130px, transparent 130px 260px); }
+    .site-header > * { position: relative; z-index: 1; }
 
     /* ChatOS app area */
     main {
