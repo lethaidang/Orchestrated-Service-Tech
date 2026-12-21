@@ -47,7 +47,7 @@ export async function buildApp(options:{property?:any;initialize?:boolean;logger
     // Bản chạy thử: mỗi lần tải lại trang (F5) ChatOS gọi API này để làm lại demo từ đầu.
     app.post('/api/v1/inbox/dev/reset',async(req:any,reply)=>{if(!safeEqual(req.headers['x-staff-token'],process.env.STAFF_TOKEN||'demo-staff'))return reply.code(401).send({error:'Unauthorized'});await resetInbox(property.id);return {ok:true};});
   }
-  app.get('/version',async()=>({commit:(process.env.RENDER_GIT_COMMIT||'local').slice(0,7)})); // web thật đang chạy bản nào (Render tự gán RENDER_GIT_COMMIT)
+  app.get('/version',async()=>{const {aiHealth,aiProvider}=await import('./services/agent.js');return {commit:(process.env.RENDER_GIT_COMMIT||'local').slice(0,7),ai:aiProvider(),...aiHealth};}); // web thật đang chạy bản nào (Render tự gán RENDER_GIT_COMMIT)
   app.get('/',async(_request,reply)=>reply.header('cache-control','no-cache').type('text/html').send(await indexPage(property.public_api_key)));
   app.get('/inbox',async(_request,reply)=>reply.redirect('/'));
   await registerApiRoutes(app,property);

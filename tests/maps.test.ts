@@ -76,7 +76,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
    broken=true;expect((await suggestPlaces('Chợ Bến Thành'))[0].place_id).toMatch(/^osm:/);
   }finally{delete process.env.GOOGLE_MAPS_API_KEY;}
  });
- it('/version cho biết bản đang chạy',async()=>{expect((await app.inject({url:'/version'})).json()).toEqual({commit:'local'});});
+ it('/version cho biết bản đang chạy',async()=>{expect((await app.inject({url:'/version'})).json()).toMatchObject({commit:'local',ai:expect.any(String),last_error:null});});
  it('trang + chatos.js/css gửi cache-control: no-cache → sửa xong, tải lại là có bản mới',async()=>{
   for(const u of ['/','/chatos.js','/chatos.css'])expect((await app.inject({url:u})).headers['cache-control']).toBe('no-cache');
  });
