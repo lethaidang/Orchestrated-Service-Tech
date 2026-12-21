@@ -26,7 +26,7 @@ Render chạy web, Supabase giữ toàn bộ dữ liệu (chat, đơn, ảnh, ti
 3. Gửi ảnh và tin thoại, tải lại trang: vẫn còn.
 
 ## Giới hạn của bản miễn phí
-- 15 phút không có ai vào thì web ngủ, người vào kế tiếp chờ khoảng 1 phút.
+- Render cho web ngủ sau 15 phút không có ai vào. Web tự gọi chính mình 10 phút một lần để khỏi ngủ (tắt bằng biến `KEEP_AWAKE=0`). Chỉ giữ **một** dịch vụ web, vì một web chạy suốt tháng dùng khoảng 744 trong 750 giờ miễn phí.
 - Supabase: 500 MB, gồm cả ảnh và tin thoại. 1 tuần không hoạt động thì bị tạm dừng, vào trang Supabase bật lại.
 - Chỉ chạy **một** máy chủ, không nhân nhiều bản.
 

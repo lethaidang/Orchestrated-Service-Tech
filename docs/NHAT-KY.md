@@ -9,6 +9,9 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### Web không ngủ trên Render miễn phí
+- Web tự gọi địa chỉ công khai của mình 10 phút một lần (`src/server.ts`), nên khách không phải chờ web thức dậy. Tắt bằng `KEEP_AWAKE=0`.
+
 ### AI làm nhân viên booking F&B
 - Thi thử bằng Gemini thật, sửa các lỗi lộ ra: tạo đơn trùng khi khách nói "chốt" (so món theo thực đơn), đặt bàn kèm món mà món không được lưu (`book_table` nhận `items`, tạo đơn ăn tại quán), giữ bàn / lên đơn khi khách chưa xác nhận (`guestConfirmed`), đoán giới tính theo tên.
 - Hết bàn, ngoài giờ, món không có: AI nhận được lý do để mời khách chọn lại. Đơn AI lên xong thì gắn cờ nhắc nhân viên gửi QR.

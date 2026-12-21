@@ -111,6 +111,10 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
   let closing=false;const shutdown=async(sig:string)=>{if(closing)return;closing=true;app.log.info(`${sig}: đóng server và DB…`);try{await app.close();await closeDb();}finally{process.exit(0);}};
   for(const sig of ['SIGINT','SIGTERM','SIGBREAK'] as const)process.on(sig,()=>void shutdown(sig));
   app.log.info(`OSTAI ${process.env.DATABASE_URL?'Postgres':'PGlite'} listening on ${port}`);
+  // Render bản miễn phí cho web ngủ sau 15 phút không ai vào → web tự gọi địa chỉ công khai của mình 10 phút một lần.
+  // Tắt bằng biến KEEP_AWAKE=0 (vd. khi đã lên gói trả tiền).
+  const self=process.env.RENDER_EXTERNAL_URL;
+  if(self&&process.env.KEEP_AWAKE!=='0')setInterval(()=>void fetch(self,{method:'HEAD',signal:AbortSignal.timeout(30_000)}).catch(()=>{}),10*60_000).unref();
   // bring every existing conversation up to the current rules (runs once, in the background)
   void import('./services/maintenance.js').then(m=>m.runBackfillOnce(msg=>app.log.info(msg))).catch(error=>app.log.error(error));
 }
