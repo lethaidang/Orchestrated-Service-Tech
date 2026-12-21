@@ -2,6 +2,8 @@
 
 Tài liệu mô tả mọi API của ChatOS: gọi ở đâu, gửi gì, nhận gì, lỗi nào. Viết từ code thật trong `src/routes/` (bản `26b26ef`, 21/12/2026).
 
+> Bản chuẩn **OpenAPI 3.1** (nhập vào Swagger UI, Postman, Redocly): [`docs/openapi.yaml`](openapi.yaml). Thiết kế cơ sở dữ liệu (ERD): [`docs/DATABASE.md`](DATABASE.md).
+
 - **Web thật:** `https://yourshearth.onrender.com`
 - **Chạy trên máy:** `http://localhost:3000` (`npm run dev`)
 - **Định dạng:** JSON (`content-type: application/json`), trừ chỗ ghi là gửi ảnh/tệp.
