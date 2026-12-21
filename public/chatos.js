@@ -1222,7 +1222,7 @@
       gChip.hidden = !isConv(currentId); // khung chat thử "Trợ lý AI": không đánh giá thiếu/đủ
       gChip.title = miss.length ? 'Thiếu: ' + miss.join(', ') + ' — bấm “✦ Tích hợp” để AI điền từ đoạn chat, hoặc nhập tay' : '';
     }
-    const orderSec = section('order', '🍜', 'Đặt món ăn', orderChip, orderBox, notesField); // ghi chú (ít cay, dị ứng…) nằm cạnh món
+    const orderSec = section('order', '🍜', 'Đặt món ăn', orderChip, notesField, orderBox); // ghi chú (ít cay, dị ứng…) nằm trên đầu, thấy trước khi lên món
     const shipChip = el('span', 'co-chip-status'), shipBox = el('div', 'co-fnb');
     const shipSec = section('ship', '🛵', 'Đặt shipper giao hàng', shipChip, shipBox);
     const bookSec = section('book', '🍽️', 'Đặt bàn', bookChip, bookBox);
@@ -1460,7 +1460,7 @@
       const o = d.order; orderBox.replaceChildren();
       orderChip.textContent = o ? ORDER_ST[o.status] || o.status : 'Chưa có đơn';
       orderChip.className = 'co-chip-status ' + (!o ? 'none' : o.status === 'cancelled' ? 'void' : o.status === 'completed' ? 'accepted' : 'sent');
-      if (!o) { drawCart(d, step(1, 'Lên món', 'now')); step(2, 'Thanh toán', 'todo'); return; }
+      if (!o) { const box = el('div', 'co-pick'); orderBox.append(box); drawCart(d, box); return; }
       const open = !['completed', 'cancelled'].includes(o.status), paid = o.payment_status === 'paid';
       // 1. món đã lên
       const b1 = step(1, 'Lên món', 'done', o.code);
@@ -1509,30 +1509,40 @@
       const chips = el('div', 'co-cat-chips');
       for (const c of ['', ...cats]) { const b = btn(c || 'Tất cả', 'chip' + ((d.menuCat || '') === c ? ' on' : '')); b.addEventListener('click', () => { d.menuCat = c; render(); }); chips.append(b); }
       // lưới món
-      const grid = el('div', 'co-dish-grid');
-      if (!menu.length) grid.append(el('p', 'co-fnb-hint', 'Đang tải thực đơn…'));
-      for (const m of menu) {
-        if (d.menuCat && (m.category || 'Món') !== d.menuCat) continue;
-        const q = (d.cart.find((x) => x.menu_item_id === m.id) || {}).qty || 0;
-        const card = el('div', 'co-dish-card' + (q ? ' picked' : ''));
-        card.append(el('span', 'co-dish-title', m.name), el('span', 'co-dish-price', money(m.price)));
-        const ctl = el('div', 'co-dish-qty');
-        if (q) { const minus = btn('−'); minus.setAttribute('aria-label', 'Bớt ' + m.name); minus.addEventListener('click', () => setQty(m, q - 1)); ctl.append(minus, el('b', null, String(q))); }
-        const plus = btn('＋', q ? '' : 'primary'); plus.setAttribute('aria-label', 'Thêm ' + m.name); plus.addEventListener('click', () => setQty(m, q + 1));
-        ctl.append(plus); card.append(ctl); grid.append(card);
-      }
-      box.append(chips, grid);
-      // giỏ hàng
+      // ô tìm món (giữ chữ đang gõ khi vẽ lại)
+      const find = el('input', 'co-input co-dish-find'); find.type = 'search'; find.placeholder = '🔍 Tìm món…'; find.value = d.menuFind || ''; find.setAttribute('aria-label', 'Tìm món');
+      const plain = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
+      const list = el('div', 'co-dish-list');
+      const drawList = () => {
+        list.replaceChildren(); const k = plain(find.value.trim());
+        if (!menu.length) { list.append(el('p', 'co-fnb-hint', 'Đang tải thực đơn…')); return; }
+        for (const m of menu) {
+          if (d.menuCat && (m.category || 'Món') !== d.menuCat) continue;
+          if (k && !plain(m.name).includes(k)) continue;
+          const q = (d.cart.find((x) => x.menu_item_id === m.id) || {}).qty || 0;
+          const row = el('div', 'co-dish-row' + (q ? ' picked' : ''));
+          const info = el('div', 'co-dish-info'); info.append(el('span', 'co-dish-title', m.name), el('span', 'co-dish-price', money(m.price)));
+          const ctl = el('div', 'co-dish-qty');
+          if (q) { const minus = btn('−'); minus.setAttribute('aria-label', 'Bớt ' + m.name); minus.addEventListener('click', () => setQty(m, q - 1)); ctl.append(minus, el('b', null, String(q))); }
+          const plus = btn('＋', 'primary'); plus.setAttribute('aria-label', 'Thêm ' + m.name); plus.addEventListener('click', () => setQty(m, q + 1));
+          ctl.append(plus); row.append(info, ctl); list.append(row);
+        }
+        if (!list.children.length) list.append(el('p', 'co-fnb-hint', 'Không có món nào khớp “' + find.value.trim() + '”.'));
+      };
+      find.addEventListener('input', () => { d.menuFind = find.value; drawList(); });
+      drawList();
+      box.append(el('div', 'co-pick-label', 'Chọn món'), find, chips, list);
+      // giỏ hàng: món đã chọn + tổng + nút lên đơn, gộp một khối ở cuối
       const n = d.cart.reduce((s, x) => s + x.qty, 0), sub = d.cart.reduce((s, x) => s + x.price * x.qty, 0);
-      const cart = el('div', 'co-cart');
-      cart.append(el('div', 'co-cart-head', n ? '🛒 Giỏ hàng · ' + n + ' phần' : '🛒 Giỏ hàng trống — bấm ＋ để thêm món'));
-      for (const it of d.cart) { const r = el('div', 'co-cart-row'); r.append(el('span', null, it.qty + ' × ' + it.name), el('b', null, money(it.price * it.qty))); cart.append(r); }
+      const cart = el('div', 'co-cart' + (n ? '' : ' empty'));
+      if (!n) cart.append(el('div', 'co-cart-head', '🛒 Chưa chọn món — bấm ＋ ở món khách gọi'));
+      else {
+        cart.append(el('div', 'co-cart-head', '🛒 Khách gọi · ' + n + ' phần'));
+        for (const it of d.cart) { const r = el('div', 'co-cart-row'); r.append(el('span', null, it.qty + ' × ' + it.name), el('b', null, money(it.price * it.qty))); cart.append(r); }
+        const t = el('div', 'co-cart-sum'); t.append(el('span', null, 'Tổng tiền món'), el('b', null, money(sub))); cart.append(t);
+      }
       box.append(cart);
-      // tổng tiền món & lên đơn
-      const total = el('div', 'co-cart-total');
-      total.append(line('Tổng tiền món', money(sub), 'total'));
-      box.append(total);
-      const make = btn('Lên đơn & tạo QR', 'primary co-make'); make.disabled = !n;
+      const make = btn(n ? 'Lên đơn & tạo QR · ' + money(sub) : 'Lên đơn & tạo QR', 'primary co-make'); make.disabled = !n;
       make.title = 'Tạo đơn và bill QR thanh toán; nhân viên xem lại rồi tự bấm gửi khách.';
       make.addEventListener('click', () => act(make, async (id) => {
         clearTimeout(saveTimer); await saveNow(id); // tên/SĐT/địa chỉ đang gõ dở cũng được dùng
@@ -1540,7 +1550,7 @@
         dd.order = await api(base(id) + '/orders', { method: 'POST', body: JSON.stringify({ fulfillment: pick ? 'delivery' : 'takeaway', items: dd.cart.map(({ menu_item_id, qty }) => ({ menu_item_id, qty })), guest_name: dd.name, guest_phone: dd.phone, ...(pick ? { address: dd.dShip.address, delivery_fee: dd.dShip.fee, delivery_km: dd.dShip.km } : {}) }) });
         dd.cart = []; dd.dShip = null;
       }, '✅ Đã lên đơn — kiểm tra bill QR rồi bấm “Gửi khách”.'));
-      box.append(make);
+      box.append(make, el('p', 'co-fnb-hint co-pick-next', 'Lên đơn xong: xem bill QR rồi bấm “Gửi khách”.'));
     }
     // Khung "Đặt shipper giao hàng"
     function drawShip(d) {
