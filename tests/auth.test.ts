@@ -31,6 +31,9 @@ describe('đăng nhập nhân viên bằng email + mật khẩu',()=>{
   expect((await app.inject({url:'/api/v1/inbox/conversations',headers:H})).statusCode).toBe(401);
   expect((await app.inject({url:'/api/v1/inbox/conversations',headers:{'x-staff-token':'x'.repeat(43)}})).statusCode).toBe(401);
  });
+ it('tên quán sau khi tạo CSDL mới là ChatOS Bistro (seed.sql không ghi đè tên cũ HostIA)',async()=>{
+  expect((await query<any>("select name from public.properties where id='10000000-0000-4000-8000-000000000001'")).rows[0].name).toBe('ChatOS Bistro');
+ });
  it('thử sai liên tục → bị chặn 429',async()=>{
   let last=0;for(let i=0;i<7;i++)last=(await login('chan@yourshearth.com','sai')).statusCode;
   expect(last).toBe(429);
