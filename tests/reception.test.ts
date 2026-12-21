@@ -43,6 +43,21 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B',()=>{
   expect(staffFlagFor('Cho anh gặp quản lý','Dạ em nhờ nhân viên liên hệ anh ngay ạ')).toBe('care');
   for(const [g,r] of [['Phở bò bao nhiêu?','Dạ phở bò tái 65.000đ ạ 🍜'],['Em là người hay robot?','Dạ em là trợ lý AI của quán ạ 😄'],['Quán mở mấy giờ?','Dạ quán mở 07:00–22:00 mỗi ngày ạ 😊'],['Ngon quá em ơi','Dạ em cảm ơn anh/chị ạ 🥰']])expect(staffFlagFor(g,r)).toBeNull();
  });
+ it('nhân viên can thiệp → AI tạm dừng; bấm "AI trả lời tiếp" → AI trả lời ngay tin khách đang chờ và các tin sau',async()=>{
+  const uid='sim-resume-'+crypto.randomUUID(),H={'x-staff-token':'demo-staff'};
+  const say=async(text:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text,external_user_id:uid}})).json();
+  const id=(await say('Chào em')).conversation_id;
+  await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+id+'/messages',headers:H,payload:{text:'Dạ chị chờ em chút nha'}});
+  expect((await say('Quán mở cửa mấy giờ?')).ai_reply).toBeNull(); // nhân viên vừa nhắn → AI im
+  const row=(await app.inject({url:'/api/v1/inbox/conversations',headers:H})).json().find((c:any)=>c.id===id);
+  expect(row.last_staff_at).toBeTruthy();expect(row.ai_resumed_at).toBeNull();
+  const r=(await app.inject({method:'POST',url:'/api/v1/inbox/conversations/'+id+'/handoff',headers:H,payload:{to:'ai'}})).json();
+  expect(r).toMatchObject({mode:'ai',handled_by:'ai'});expect(r.ai_resumed_at).toBeTruthy();
+  const ai=async()=>(await query<any>("select content from public.messages where conversation_id=$1 and role='ai' order by id",[id])).rows.map((m:any)=>m.content);
+  for(let i=0;i<50&&(await ai()).length<2;i++)await new Promise(ok=>setTimeout(ok,100));
+  expect((await ai()).at(-1)).toMatch(/07:00.*22:00/); // trả lời ngay câu khách đang chờ
+  expect((await say('Quán ở đâu vậy?')).ai_reply.content).toContain('Nguyễn Trãi'); // tin sau: AI trả lời bình thường
+ });
  it('AI chưa biết → nói sẽ hỏi lại quán + cờ; nhân viên tự gõ trả lời → AI học, lần sau khách khác hỏi thì AI trả lời đúng như nhân viên',async()=>{
   const H={'x-staff-token':'demo-staff'};
   const ask=async(text:string,uid:string)=>(await app.inject({method:'POST',url:'/api/v1/inbox/dev/simulate',headers:H,payload:{channel:'zalo',sender_name:'Khách',text,external_user_id:uid}})).json();

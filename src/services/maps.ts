@@ -22,16 +22,39 @@ async function osmJson(url:string){
  return r.json() as any;
 }
 
-// Gợi ý địa chỉ khi nhân viên gõ (chỉ Việt Nam, ưu tiên quanh quán)
-export async function suggestPlaces(input:string){
- const q=String(input||'').trim().slice(0,200);if(q.length<3)return [];
+async function photon(q:string){
  const j=await osmJson('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:'10',lat:String(SHOP_COORD.lat),lon:String(SHOP_COORD.lon)}));
- return (j.features||[]).filter((f:any)=>f.properties?.countrycode==='VN').slice(0,6).map((f:any)=>{
+ return (j.features||[]).filter((f:any)=>f.properties?.countrycode==='VN').map((f:any)=>{
   const p=f.properties,[lon,lat]=f.geometry.coordinates;
   const main=[p.housenumber,p.street].filter(Boolean).join(' ')||p.name||'';
   const secondary=[p.housenumber||p.street?p.name:null,p.locality,p.district,p.city].filter((x:any)=>x&&x!==main).join(', ');
-  return {place_id:`osm:${lat},${lon}`,main,secondary,address:[main,secondary,'Việt Nam'].filter(Boolean).join(', ')};
+  return {place_id:`osm:${lat},${lon}`,main,secondary,address:[main,secondary,'Việt Nam'].filter(Boolean).join(', '),p,lat,lon};
  });
+}
+const near=(s:any)=>Math.hypot(s.lat-SHOP_COORD.lat,(s.lon-SHOP_COORD.lon)*Math.cos(SHOP_COORD.lat*Math.PI/180));
+const out=({p:_p,lat:_a,lon:_o,...s}:any)=>s;
+// "142 Lê Lợi, Bến Thành" → số nhà "142", tên đường "Lê Lợi"; không bắt đầu bằng số nhà → null
+export function splitAddress(text:string){
+ const m=/^\s*(?:số\s*)?(\d+[a-z]?(?:\/\d+[a-z]?)*)\s+(?:(?:đường|duong|đ\.)\s+)?([^,]+)/iu.exec(text);if(!m)return null;
+ const street=m[2]!.replace(/\s+(?:p|q|phường|phuong|quận|quan)\.?\s*\d+.*$/iu,'').trim(); // "Lê Lợi quận 1" → "Lê Lợi"
+ return street.length>=2?{number:m[1]!.toLowerCase(),street}:null;
+}
+// Gợi ý địa chỉ khi nhân viên gõ (chỉ Việt Nam, ưu tiên quanh quán).
+// OpenStreetMap thiếu phần lớn số nhà ở VN và chưa biết tên quận cũ → gõ "số nhà + tên đường" thì gợi ý đầu là ĐÚNG địa chỉ đã gõ,
+// vị trí lấy theo con đường đó (gần quán nhất) để tính km gần đúng; bỏ gợi ý sai tên đường (gõ Lê Thánh Tôn ra Lê Duẩn).
+export async function suggestPlaces(input:string){
+ const q=String(input||'').trim().slice(0,200);if(q.length<3)return [];
+ const typed=splitAddress(q);
+ if(!typed)return (await photon(q)).slice(0,6).map(out);
+ const said=fold(q).split(/[\s,]+/),rest=q.split(',').slice(1).map(x=>x.trim()).join(', ');
+ const [a,b]=await Promise.all([photon(q),photon([typed.street,rest].filter(Boolean).join(', ')).catch(()=>[])]);
+ const seen=new Set<string>(),onStreet=[...a,...b].filter((s:any)=>{const st=fold(s.p.street||s.p.name||'').replace(/^(duong|hem \S+) /,'').split(/\s+/).filter(Boolean);const k=s.main+'|'+s.secondary;if(seen.has(k)||!st.length||!st.every(w=>said.includes(w)))return false;seen.add(k);return true;});
+ const exact=onStreet.find((s:any)=>String(s.p.housenumber||'').toLowerCase()===typed.number);
+ if(exact)return [exact,...onStreet.filter((s:any)=>s!==exact)].slice(0,6).map(out);
+ const base=[...onStreet].sort((x:any,y:any)=>near(x)-near(y))[0];
+ if(!base)return [];
+ const where=[base.p.street||base.p.name,base.p.locality||base.p.district,base.p.city].filter(Boolean).join(', ');
+ return [{approx:true,place_id:base.place_id,main:q,secondary:'Đúng địa chỉ bạn gõ · km tính gần đúng theo đường '+where,address:q},...onStreet.slice(0,5).map(out)];
 }
 
 // Quãng đường (theo đường đi) từ quán tới điểm đã chọn + tiền ship
@@ -50,7 +73,7 @@ export const shipRuleText=()=>`phí ship tính theo km đường đi từ quán:
 export async function quoteAddress(text:string){
  // chỉ nhận gợi ý có tên đường / tên địa điểm khớp chữ khách viết (vd. "02 Hải Triều" ≠ "2 Hàm Nghi"); không khớp → null, không đoán
  const said=fold(text),words=(s:string)=>fold(s).match(/[a-z]+/g)||[];
- const pick=async(q:string)=>(await suggestPlaces(q)).find((s:any)=>{const w=words(s.main);return w.length>0&&w.every(x=>said.includes(x));});
+ const pick=async(q:string)=>(await suggestPlaces(q)).find((s:any)=>{if(s.approx)return false;const w=words(s.main);return w.length>0&&w.every(x=>said.includes(x));});
  // bản đồ không biết tên phường/quận cũ ("Bến Nghé, Quận 1") → thử lại với phần "số nhà + tên đường" trước dấu phẩy đầu
  const street=text.split(',')[0]!.trim();
  const best=await pick(text)||(street!==text.trim()&&/\d+[a-z]?(?:\/\d+)*\s+\p{L}/u.test(street)?await pick(street):undefined);if(!best)return null;

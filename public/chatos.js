@@ -162,7 +162,10 @@
   const headName = el('strong');
   const lead = el('span', 'co-lead');
   headInfo.append(headName, lead);
-  head.append(back, headAvatarSlot, headInfo);
+  // AI tạm dừng khi nhân viên vừa nhắn (10 phút) hoặc chat đã chuyển hẳn cho nhân viên → nút gọi AI trả lời tiếp
+  const aiBack = el('button', 'co-ai-back', '🤖 AI trả lời tiếp'); aiBack.type = 'button'; aiBack.hidden = true;
+  aiBack.title = 'Nhân viên đang can thiệp nên AI tạm dừng. Bấm để AI trả lời khách tiếp (khách đang chờ thì AI trả lời ngay).';
+  head.append(back, headAvatarSlot, headInfo, aiBack);
   const res = el('div', 'co-res'); res.hidden = true;
   const msgs = el('div', 'co-msgs'); msgs.setAttribute('role', 'log'); msgs.setAttribute('aria-live', 'polite');
   const down = el('button', 'co-down', '⌄'); down.type = 'button'; down.hidden = true; down.setAttribute('aria-label', 'Xuống tin mới nhất');
@@ -237,7 +240,7 @@
       if (!res.ok) throw new Error(body.error || res.statusText || 'máy chủ báo lỗi');
       voiceOut.delete(convId);
       if (body && body.id) upsertMessage(body);
-      const c = state.rows.find((x) => x.id === convId); if (c && c.mode === 'human') { c.mode = 'ai'; renderHead(); renderList(); }
+      const c = state.rows.find((x) => x.id === convId); if (c) { c.last_staff_at = new Date().toISOString(); if (c.mode === 'human') c.mode = 'ai'; renderHead(); renderList(); }
     } catch (e) {
       v.error = e instanceof TypeError ? 'mất kết nối' : e.message;
       if (state.selected !== convId) say('Có tin nhắn thoại chưa gửi được, mở lại hội thoại đó để gửi.');
@@ -428,8 +431,24 @@
     } catch (e) { if (state.selected === id) { msgs.textContent = ''; msgs.append(el('div', 'co-placeholder', 'Không tải được tin nhắn.')); } }
     if (window.matchMedia('(min-width: 761px)').matches) input.focus({ preventScroll: true });
   }
+  const PAUSE_MS = 10 * 60 * 1000; let aiTimer = null;
+  function aiPausedFor(c) { // còn bao lâu AI tạm dừng (0 = AI đang trả lời)
+    if (c.mode === 'human') return Infinity;
+    if (!c.last_staff_at || c.qr_sent) return 0;
+    const staff = Date.parse(c.last_staff_at);
+    if (c.ai_resumed_at && Date.parse(c.ai_resumed_at) >= staff) return 0;
+    return Math.max(0, staff + PAUSE_MS - Date.now());
+  }
+  aiBack.addEventListener('click', async () => {
+    const c = current(); if (!c) return; aiBack.disabled = true;
+    try { Object.assign(c, await api('/api/v1/inbox/conversations/' + encodeURIComponent(c.id) + '/handoff', { method: 'POST', body: JSON.stringify({ to: 'ai' }) })); say('🤖 AI đã trả lời khách tiếp.'); renderHead(); renderList(); }
+    catch (e) { say('Chưa gọi được AI: ' + e.message); }
+    finally { aiBack.disabled = false; }
+  });
   function renderHead() {
     const c = current(); if (!c) return;
+    const wait = aiPausedFor(c); aiBack.hidden = !wait; clearTimeout(aiTimer);
+    if (wait && wait !== Infinity) aiTimer = setTimeout(() => { if (current() === c) renderHead(); }, wait + 500); // hết 10 phút → AI tự trả lời lại, ẩn nút
     headAvatarSlot.replaceChildren(avatar(c, 42));
     headName.textContent = displayName(c);
     const languageLabel = ({vi:'Tiếng Việt',en:'English',ko:'한국어',zh:'中文',ja:'日本語'})[c.guest_language] || 'Tiếng Việt';
@@ -723,7 +742,7 @@
       try {
         const m = await api('/api/v1/inbox/conversations/' + encodeURIComponent(c.id) + '/messages', { method: 'POST', body: JSON.stringify({ text: t }) });
         if (m && m.id) upsertMessage(m);
-        if (c.mode === 'human') { c.mode = 'ai'; renderHead(); renderList(); }
+        c.last_staff_at = new Date().toISOString(); if (c.mode === 'human') c.mode = 'ai'; renderHead(); renderList();
       } catch (e) { status.hidden = false; status.textContent = 'Gửi không thành công: ' + e.message; }
     });
   }
@@ -943,7 +962,7 @@
         sent += 1; dropFile(c.id, p); drawTray();
         if (body && body.id) upsertMessage(body);
       }
-      if (c.mode === 'human') { c.mode = 'ai'; renderHead(); renderList(); }
+      c.last_staff_at = new Date().toISOString(); if (c.mode === 'human') c.mode = 'ai'; renderHead(); renderList();
     } catch (e) {
       // giữ lời nhắn kèm để gửi lại: trả về ô nhập nếu còn ở hội thoại này, không thì giữ theo tệp
       if (text && sent === 0) { if (state.selected === c.id && !input.value) { input.value = text; items[0].caption = ''; } else items[0].caption = text; }

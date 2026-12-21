@@ -3,7 +3,7 @@ import {integrateConversation} from '../channels/pipeline.js';
 import type {FastifyInstance} from 'fastify';
 import {query} from '../db.js';
 import {inboxEvents,broadcast} from '../channels/events.js';
-import {mockInbound,sendOutbound,learnFromStaff,sendStaffAttachment} from '../channels/pipeline.js';
+import {mockInbound,sendOutbound,learnFromStaff,sendStaffAttachment,replyAsAi} from '../channels/pipeline.js';
 import {getSummary} from '../services/summary.js';
 import {getProfile,profilePayload,detectGuestLanguage,markIntegrated} from '../services/profile.js';
 import {MEDIA_TYPES,storeMedia} from '../services/media.js';
@@ -19,7 +19,7 @@ export async function registerInboxRoutes(app:FastifyInstance,property:any){
   if(q){values.push('%'+String(q).replace(/[%_]/g,'\\$&')+'%');clause+=' and (coalesce(c.guest_display_name,\'\') ilike $'+values.length+' or c.external_user_id ilike $'+values.length+' or coalesce(c.last_message_preview,\'\') ilike $'+values.length+' or coalesce(gp.full_name,\'\') ilike $'+values.length+' or coalesce(gp.phone,\'\') ilike $'+values.length+')';}
   if(cursor){values.push(cursor);clause+=' and c.last_message_at < $'+values.length+'::timestamptz';}
   values.push(50);
-  const sql='select c.id,c.channel,c.channel_account_id,c.external_user_id,c.guest_display_name,c.guest_avatar_url,c.mode,c.is_pinned,c.last_message_preview as preview,c.unread_count,c.last_read_at,c.last_message_at,c.created_at,c.needs_staff_at,c.needs_staff_reason,(select string_agg(g.content,\' \') from (select content from public.messages where conversation_id=c.id and role=\'guest\' order by created_at desc,id desc limit 8) g) guest_language_text,o.code as order_code,o.status as order_status,o.total as order_total,o.fulfillment as order_fulfillment,o.payment_status as order_payment,bk.code as booking_code,bk.status as booking_status,bk.booked_at as booking_at,bk.party_size as booking_party,gp.full_name as guest_full_name,gp.phone as guest_phone,gp.country as guest_country,(coalesce(gp.notes,\'\')<>\'\') as has_notes from public.conversations c left join public.guest_profiles gp on gp.conversation_id=c.id left join lateral (select code,status,total,fulfillment,payment_status from public.orders where conversation_id=c.id order by created_at desc limit 1) o on true left join lateral (select code,status,booked_at,party_size from public.table_bookings where conversation_id=c.id order by created_at desc limit 1) bk on true where '+clause+' order by c.is_pinned desc,c.last_message_at desc nulls last,c.id limit $'+values.length;
+  const sql='select c.id,c.channel,c.channel_account_id,c.external_user_id,c.guest_display_name,c.guest_avatar_url,c.mode,c.is_pinned,c.last_message_preview as preview,c.unread_count,c.last_read_at,c.last_message_at,c.created_at,c.needs_staff_at,c.needs_staff_reason,c.ai_resumed_at,(select max(created_at) from public.messages where conversation_id=c.id and role=\'staff\') last_staff_at,exists(select 1 from public.orders where conversation_id=c.id and qr_sent_at is not null) qr_sent,(select string_agg(g.content,\' \') from (select content from public.messages where conversation_id=c.id and role=\'guest\' order by created_at desc,id desc limit 8) g) guest_language_text,o.code as order_code,o.status as order_status,o.total as order_total,o.fulfillment as order_fulfillment,o.payment_status as order_payment,bk.code as booking_code,bk.status as booking_status,bk.booked_at as booking_at,bk.party_size as booking_party,gp.full_name as guest_full_name,gp.phone as guest_phone,gp.country as guest_country,(coalesce(gp.notes,\'\')<>\'\') as has_notes from public.conversations c left join public.guest_profiles gp on gp.conversation_id=c.id left join lateral (select code,status,total,fulfillment,payment_status from public.orders where conversation_id=c.id order by created_at desc limit 1) o on true left join lateral (select code,status,booked_at,party_size from public.table_bookings where conversation_id=c.id order by created_at desc limit 1) bk on true where '+clause+' order by c.is_pinned desc,c.last_message_at desc nulls last,c.id limit $'+values.length;
   return (await query<any>(sql,values)).rows.map((c:any)=>({...c,guest_language:detectGuestLanguage(c.guest_language_text||'')}));
  });
  app.get('/api/v1/inbox/conversations/:id/messages',async(req:any,reply)=>{
@@ -105,11 +105,16 @@ export async function registerInboxRoutes(app:FastifyInstance,property:any){
   const external=String(req.body?.external_user_id||('demo-'+channel+'-'+sender.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now()));const result=await mockInbound(property.id,{channel,externalUserId:external,text,senderName:sender,attachments:req.body?.attachments||[]});return {conversation_id:result.conversation.id,message:result.message,ai_reply:result.aiReply,action:result.action};
  });
 }
-const HANDOFF_FIELDS='id,mode,unread_count,last_message_preview,last_message_at,needs_staff_at,needs_staff_reason';
+const HANDOFF_FIELDS='id,mode,ai_resumed_at,unread_count,last_message_preview,last_message_at,needs_staff_at,needs_staff_reason';
 const handoffPayload=(r:any)=>({...r,handled_by:r.mode==='human'?'staff':'ai'});
 // to='staff': AI ngừng trả lời; có reason thì bật cờ "Cần nhân viên" kèm lý do. to='ai': AI trả lời lại, tắt cờ.
 async function handoff(req:any,reply:any,property:any,to:'staff'|'ai',guard:any,reason:string){if(!guard(req,reply))return;
- const sql=to==='ai'?"update public.conversations set mode='ai',needs_staff_at=null,needs_staff_reason=null where id=$1 and property_id=$2":
+ const sql=to==='ai'?"update public.conversations set mode='ai',ai_resumed_at=now(),needs_staff_at=null,needs_staff_reason=null where id=$1 and property_id=$2":
   reason?"update public.conversations set mode='human',needs_staff_at=now(),needs_staff_reason=left($3,200) where id=$1 and property_id=$2":"update public.conversations set mode='human' where id=$1 and property_id=$2";
  const r=(await query<any>(sql+' returning '+HANDOFF_FIELDS,to==='staff'&&reason?[req.params.id,property.id,reason]:[req.params.id,property.id])).rows[0];if(!r)return reply.code(404).send({error:'Conversation not found'});
- const out=handoffPayload(r);broadcast('conversation.updated',out);return out;}
+ const out=handoffPayload(r);broadcast('conversation.updated',out);
+ // gọi AI trở lại mà khách đang chờ trả lời → AI trả lời tin cuối của khách ngay (chạy nền, nút không phải chờ)
+ if(to==='ai'){const last=(await query<any>("select role,content from public.messages where conversation_id=$1 and role in ('guest','ai','staff') order by created_at desc,id desc limit 1",[r.id])).rows[0];
+  const conv=(await query<any>('select * from public.conversations where id=$1',[r.id])).rows[0];
+  if(last?.role==='guest'&&String(last.content||'').trim())void replyAsAi(conv,last.content,property.id).catch(e=>console.error('AI trả lời tiếp lỗi',e));}
+ return out;}

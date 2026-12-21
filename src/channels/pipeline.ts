@@ -55,22 +55,26 @@ export async function processInbound(event:NormalizedInbound){
  if(conversation.conversation.mode==='human'||/* hội thoại cũ còn mode 'review' (đã bỏ chế độ nháp) → AI trả lời như bình thường */(!event.text.trim()&&!(event.attachments||[]).length))return {...conversation,aiReply:null,action:{type:'NONE'}};
  // Nhân viên vừa nhắn (10 phút) → AI tạm dừng; riêng khi đã gửi QR thanh toán thì AI vẫn trả lời tiếp.
  const qrSent=(await query<any>("select 1 from public.orders where conversation_id=$1 and qr_sent_at is not null limit 1",[conversation.conversation.id])).rows[0];
- if(!qrSent&&(await query<any>(`select 1 from public.messages where conversation_id=$1 and role='staff' and created_at>now()-interval '${STAFF_PAUSE_MINUTES} minutes' limit 1`,[conversation.conversation.id])).rows[0])return {...conversation,aiReply:null,action:{type:'NONE'}};
- await ensureProfile(conversation.conversation.id,event.propertyId);
+ if(!qrSent&&(await query<any>(`select 1 from public.messages where conversation_id=$1 and role='staff' and created_at>now()-interval '${STAFF_PAUSE_MINUTES} minutes' and created_at>coalesce((select ai_resumed_at from public.conversations where id=$1),'-infinity') limit 1`,[conversation.conversation.id])).rows[0])return {...conversation,aiReply:null,action:{type:'NONE'}};
+ return {...conversation,...await replyAsAi(conversation.conversation,event.text,event.propertyId)};
+}
+// AI trả lời tin của khách (gọi khi khách nhắn, hoặc khi nhân viên bấm "🤖 AI trả lời tiếp").
+export async function replyAsAi(conv:any,text:string,propertyId:string):Promise<{aiReply:any;action:any;error?:string}>{
+ await ensureProfile(conv.id,propertyId);
  // quy tắc chủ quán: thông tin khách chỉ được điền vào panel khi nhân viên bấm "Tích hợp" (POST /analyze)
- const property=(await query<any>('select * from public.properties where id=$1',[event.propertyId])).rows[0];
+ const property=(await query<any>('select * from public.properties where id=$1',[propertyId])).rows[0];
  try{
-  const context:any={property,conversation_id:conversation.conversation.id,actionFromTools:null};
+  const context:any={property,conversation_id:conv.id,actionFromTools:null};
    const geminiKey=process.env.GEMINI_API_KEY||process.env.GCP_API_KEY;
-  const result=await (process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||geminiKey?providerAgent:mockAgent)(event.text,context);
+  const result=await (process.env.ANTHROPIC_API_KEY||process.env.OPENAI_API_KEY||geminiKey?providerAgent:mockAgent)(text,context);
   const action=result.action||context.actionFromTools||{type:'NONE'};
   let replyText=result.content; // AI tự hỏi thông tin còn thiếu theo lời dặn (chỉ khi khách đã quyết định đặt)
-  if(!String(replyText||'').trim())replyText=(await mockAgent(event.text,context)).content;
+  if(!String(replyText||'').trim())replyText=(await mockAgent(text,context)).content;
   replyText=String(replyText).replace(/\*\*(.+?)\*\*/g,'$1'); // Zalo / Messenger không hiểu chữ đậm **…**
-  const outbound=await sendOutbound(conversation.conversation,replyText,'ai',null);
-  await keepPromise(event.propertyId,conversation.conversation.id,event.text,replyText);
-  return {...conversation,aiReply:outbound,action};
- }catch(error:any){console.error('Inbox AI reply failed',error);try{const fctx:any={property,conversation_id:conversation.conversation.id};const fallback=await mockAgent(event.text,fctx);const content=fallback.content||'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';const outbound=await sendOutbound(conversation.conversation,content,'ai',null);return {...conversation,aiReply:outbound,action:fallback.action||{type:'NONE'},error:error.message};}catch{return {...conversation,aiReply:null,action:{type:'NONE'},error:error.message};}}
+  const outbound=await sendOutbound(conv,replyText,'ai',null);
+  await keepPromise(propertyId,conv.id,text,replyText);
+  return {aiReply:outbound,action};
+ }catch(error:any){console.error('Inbox AI reply failed',error);try{const fctx:any={property,conversation_id:conv.id};const fallback=await mockAgent(text,fctx);const content=fallback.content||'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';const outbound=await sendOutbound(conv,content,'ai',null);return {aiReply:outbound,action:fallback.action||{type:'NONE'},error:error.message};}catch{return {aiReply:null,action:{type:'NONE'},error:error.message};}}
 }
 
 export async function sendStaffAttachment(conversation:any,media:any,caption:string){

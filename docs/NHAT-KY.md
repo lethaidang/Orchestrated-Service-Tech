@@ -9,6 +9,12 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ### Tab Giao hàng chỉ còn ô tìm địa chỉ
 - Theo chủ dự án: nhân viên tự tìm địa chỉ và đặt shipper. Đơn chưa có địa chỉ thì tab Giao hàng không nhắc "Đơn … chưa có địa chỉ giao" nữa.
 
+### Tìm địa chỉ giao hàng đúng hơn
+- OpenStreetMap thiếu phần lớn số nhà ở VN và chưa biết tên quận cũ (gõ "142 Lê Lợi" ra "125 Lê Lợi", "25 Lê Thánh Tôn" ra "25 Lê Duẩn"). Giờ gõ số nhà + tên đường thì gợi ý đầu là đúng chữ đã gõ, km tính gần đúng theo con đường đó; gợi ý sai tên đường bị bỏ (`suggestPlaces` trong `src/services/maps.ts`).
+
+### Nút "🤖 AI trả lời tiếp"
+- Nhân viên nhắn khách thì AI tạm dừng 10 phút, chat chuyển hẳn cho nhân viên thì AI dừng tới khi được gọi lại. Nút ở đầu khung chat (chỉ hiện lúc AI đang dừng) cho AI trả lời tiếp ngay; khách đang chờ thì AI trả lời luôn tin cuối (`replyAsAi`, cột `ai_resumed_at`).
+
 ### Web không ngủ trên Render miễn phí
 - Web tự gọi địa chỉ công khai của mình 10 phút một lần (`src/server.ts`), nên khách không phải chờ web thức dậy. Tắt bằng `KEEP_AWAKE=0`.
 

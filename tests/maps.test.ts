@@ -59,6 +59,20 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
   expect(JSON.stringify(a)).not.toContain('Phở bò tái'); // không gửi cả thực đơn
  });
 
+ it('gõ số nhà + tên đường mà bản đồ không có số nhà → gợi ý đầu là đúng chữ đã gõ; bỏ gợi ý sai tên đường',async()=>{
+  const {suggestPlaces,splitAddress}=await import('../src/services/maps.js');
+  expect(splitAddress('142 Lê Lợi Bến Thành')).toMatchObject({number:'142',street:'Lê Lợi Bến Thành'});
+  expect(splitAddress('12/3 Trần Hưng Đạo, Q5')).toEqual({number:'12/3',street:'Trần Hưng Đạo'});
+  expect(splitAddress('142 le loi quan 1')).toEqual({number:'142',street:'le loi'});
+  expect(splitAddress('Landmark 81')).toBeNull();
+  globalThis.fetch=vi.fn(async(url:any)=>{const q=new URL(String(url)).searchParams.get('q')||'';
+   const f=(street:string,hn:string|undefined,lon:number,lat:number,district:string)=>({properties:{countrycode:'VN',housenumber:hn,street,district,city:'Thành phố Hồ Chí Minh'},geometry:{coordinates:[lon,lat]}});
+   return new Response(JSON.stringify({features:q.startsWith('25')?[f('Đường Lê Duẩn','25',106.70,10.78,'Sài Gòn')]:[f('Lê Thánh Tôn',undefined,106.701,10.776,'Bến Thành'),f('Lê Thánh Tôn',undefined,106.80,10.90,'Thủ Đức')]}),{status:200});}) as any;
+  const s=await suggestPlaces('25 Lê Thánh Tôn, Bến Nghé, Quận 1');
+  expect(s[0]).toMatchObject({main:'25 Lê Thánh Tôn, Bến Nghé, Quận 1',address:'25 Lê Thánh Tôn, Bến Nghé, Quận 1',place_id:'osm:10.776,106.701'}); // đoạn đường gần quán
+  expect(s[0].secondary).toContain('gần đúng');
+  expect(s.some((x:any)=>x.main.includes('Lê Duẩn'))).toBe(false);
+ });
  it('tra địa chỉ cả câu không khớp (tên phường/quận cũ) → thử lại với "số nhà + tên đường"; vẫn không đoán',async()=>{
   const asked:string[]=[];
   globalThis.fetch=vi.fn(async(url:any)=>{const u=String(url);const ok=(j:any)=>new Response(JSON.stringify(j),{status:200,headers:{'content-type':'application/json'}});
@@ -68,7 +82,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab',()=>{
    return new Response('{}',{status:404});}) as any;
   const {quoteAddress}=await import('../src/services/maps.js');
   expect(await quoteAddress('25 Lê Thánh Tôn, Bến Nghé, Quận 1')).toMatchObject({km:2.5,matched:expect.stringMatching(/^25 Lê Thánh Tôn/)});
-  expect(asked).toEqual(['25 Lê Thánh Tôn, Bến Nghé, Quận 1','25 Lê Thánh Tôn']);
+  expect(asked).toEqual(['25 Lê Thánh Tôn, Bến Nghé, Quận 1','Lê Thánh Tôn, Bến Nghé, Quận 1','25 Lê Thánh Tôn','Lê Thánh Tôn']); // AI không lấy vị trí gần đúng
   expect(await quoteAddress('99 Hai Bà Trưng, Quận 1')).toBeNull(); // chỉ có "Lê Duẩn" → không đoán
  });
 
