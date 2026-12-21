@@ -1063,7 +1063,25 @@
     quick.append(quickTop, quickList, quickForm);
     const closeQuick = () => { quick.hidden = true; moreBtn.setAttribute('aria-expanded', 'false'); };
     quickX.addEventListener('click', closeQuick);
+    // ⚡ Mẫu trả lời nhanh ngay trong tab Khách: bấm một mẫu → chèn vào ô nhắn (nhân viên tự gửi); thêm / xoá ở nút ⋯
+    const qkList = el('div', 'co-qk-list');
+    const qkManage = el('button', 'co-qk-manage', '＋ Thêm / sửa mẫu'); qkManage.type = 'button';
+    qkManage.addEventListener('click', () => { if (quick.hidden) moreBtn.click(); });
+    const qkHead = el('div', 'co-qk-head'); qkHead.append(el('span', 'co-qk-title', '⚡ Mẫu trả lời nhanh'), qkManage);
+    const qkBox = el('div', 'co-qk'); qkBox.append(qkHead, qkList);
+    function drawInline(rows) {
+      qkList.replaceChildren();
+      if (!rows.length) { qkList.append(el('div', 'co-qk-empty', 'Chưa có mẫu nào. Bấm “＋ Thêm / sửa mẫu” để tạo.')); return; }
+      rows.forEach((q, i) => {
+        const b = el('button', 'co-qk-item c' + (i % 3)); b.type = 'button'; b.title = q.text;
+        b.append(el('strong', null, q.title || q.text.slice(0, 24)), el('span', null, q.text));
+        b.addEventListener('click', () => { root.classList.remove('info-open'); composeText(q.text); });
+        qkList.append(b);
+      });
+    }
+    function loadInline() { api('/api/v1/inbox/quick-replies').then((r) => drawInline(Array.isArray(r) ? r : [])).catch(() => {}); }
     function drawQuick(rows) {
+      drawInline(rows);
       quickList.replaceChildren();
       if (!rows.length) { quickList.append(el('div', 'co-quick-empty', 'Chưa có câu mẫu nào. Tạo câu đầu tiên ở bên dưới 👇')); return; }
       for (const q of rows) {
@@ -1077,7 +1095,7 @@
         const del = el('button', 'co-quick-del', '🗑'); del.type = 'button'; del.title = 'Xoá câu mẫu'; del.setAttribute('aria-label', 'Xoá câu mẫu ' + q.title);
         del.addEventListener('click', async () => {
           if (!confirm('Xoá câu mẫu “' + q.title + '”?')) return;
-          try { await api('/api/v1/inbox/quick-replies/' + q.id, { method: 'DELETE', body: '{}' }); row.remove(); if (!quickList.querySelector('.co-quick-row')) drawQuick([]); }
+          try { await api('/api/v1/inbox/quick-replies/' + q.id, { method: 'DELETE', body: '{}' }); row.remove(); if (!quickList.querySelector('.co-quick-row')) drawQuick([]); loadInline(); }
           catch (e) { say('Không xoá được câu mẫu: ' + e.message, true); }
         });
         row.append(use, del); quickList.append(row);
@@ -1169,6 +1187,7 @@
     function loadShop() {
       api('/api/v1/inbox/menu').then((rows) => { menu = Array.isArray(rows) ? rows : []; render(); }).catch(() => {});
       api('/api/v1/inbox/shop').then((s) => { shopInfo = s || {}; render(); }).catch(() => {});
+      loadInline();
     }
 
     const orderBox = el('div', 'co-fnb');
@@ -1185,7 +1204,7 @@
     const notesInput = el('textarea', 'co-input co-notes'); notesInput.rows = 3; notesInput.maxLength = 2000;
     notesInput.placeholder = 'Vd. Ít cay · không hành · dị ứng đậu phộng · khách quen…'; notesInput.setAttribute('aria-label', 'Ghi chú và lưu ý về khách');
     const notesField = el('label', 'co-field co-notes-field'); const notesLabel = el('span', 'co-label', '📌 Ghi chú & lưu ý'); notesLabel.append(el('span', 'co-sec-tag', 'Chỉ nhân viên thấy')); notesField.append(notesLabel, notesInput);
-    const guestSec = section('guest', '', '', null, nameField.wrap, addressField.wrap, phoneField.wrap, countryField.wrap, notesField);
+    const guestSec = section('guest', '', '', null, nameField.wrap, addressField.wrap, phoneField.wrap, countryField.wrap, qkBox);
     const gAvatar = el('span', 'co-g-avatar'), gName = el('strong', 'co-g-name'), gSub = el('small', 'co-g-sub'), gChip = el('span', 'co-chip-status');
     const gText = el('div', 'co-g-text'); gText.append(gName, gSub);
     // thanh thông tin khách luôn hiện trên cùng (avatar · tên · kênh · SĐT · đủ/thiếu)
@@ -1203,7 +1222,7 @@
       gChip.hidden = !isConv(currentId); // khung chat thử "Trợ lý AI": không đánh giá thiếu/đủ
       gChip.title = miss.length ? 'Thiếu: ' + miss.join(', ') + ' — bấm “✦ Tích hợp” để AI điền từ đoạn chat, hoặc nhập tay' : '';
     }
-    const orderSec = section('order', '🍜', 'Đặt món ăn', orderChip, orderBox);
+    const orderSec = section('order', '🍜', 'Đặt món ăn', orderChip, orderBox, notesField); // ghi chú (ít cay, dị ứng…) nằm cạnh món
     const shipChip = el('span', 'co-chip-status'), shipBox = el('div', 'co-fnb');
     const shipSec = section('ship', '🛵', 'Đặt shipper giao hàng', shipChip, shipBox);
     const bookSec = section('book', '🍽️', 'Đặt bàn', bookChip, bookBox);
