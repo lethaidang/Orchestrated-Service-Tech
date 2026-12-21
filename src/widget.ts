@@ -5,16 +5,16 @@ const mode=script?.dataset.mode||'floating';const target=script?.dataset.target?
 const fill=inline&&script?.dataset.fill==='1';
 const host=document.createElement('div');host.className=(inline?'hostia-inline':'hostia-floating')+(fill?' fill':'');(inline?target!:document.body).append(host);const shadow=host.attachShadow({mode:'open'});
 // Bảng màu chung với index.html + public/chatos.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
-const colors=`:host{display:block;width:100%;--primary:#1a4fae;--primary-2:#1e6fd0;--primary-hover:#1858b0;--tint:#e0f0fd;--background:#eaf5fd;--surface:#fff;--border:#cde3f3;--text:#133a66;--muted:#3f5f80;--accent:#3ba33a;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+const colors=`:host{display:block;width:100%;--primary:#1f3b63;--primary-2:#2a5592;--primary-hover:#183152;--tint:#eaf0f8;--background:#f7f8fa;--surface:#fff;--border:#dde2e9;--text:#1b2433;--muted:#556173;--accent:#2a5592;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
 *{box-sizing:border-box}button,input{font:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#ffffff;font-weight:600;transition:background .15s,opacity .15s}
-button:hover:not(:disabled){background:#2f8f2f}button:disabled{opacity:.55;cursor:progress}
+button:hover:not(:disabled){background:var(--primary-hover)}button:disabled{opacity:.55;cursor:progress}
 :focus-visible{outline:2px solid var(--primary-2);outline-offset:2px}
-.launcher{position:fixed;right:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:linear-gradient(140deg,#3d93db,#1a4fae);color:#fff;font-size:25px;box-shadow:0 8px 25px #0003;z-index:2147483647}.launcher:hover:not(:disabled){background:var(--primary-hover)}
+.launcher{position:fixed;right:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:#1f3b63;color:#fff;font-size:25px;box-shadow:0 8px 25px #0003;z-index:2147483647}.launcher:hover:not(:disabled){background:var(--primary-hover)}
 .panel{position:fixed;right:24px;bottom:96px;width:380px;height:560px;background:var(--background);border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 60px #0003;display:none;overflow:hidden;z-index:2147483647}
 .panel.open{display:flex;flex-direction:column}
 .panel.inline{position:relative;inset:auto;width:min(760px,100%);height:620px;max-width:100%;margin:0 auto;display:flex;flex-direction:column;border-radius:16px;z-index:auto;box-shadow:0 14px 36px #123d4514}
-.head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:linear-gradient(115deg,#16408f,#1a4fae 45%,#3d93db);color:#fff;font-weight:700}
+.head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:#1f3b63;color:#fff;font-weight:700}
 .head small{display:block;color:#cfe6f7;font-size:12px;font-weight:500}
 .head .close{margin-left:auto;width:32px;height:32px;padding:0;border-radius:8px;background:transparent;color:#dceefa;font-size:16px;line-height:1}
 .head .close:hover{background:#ffffff1f}
@@ -29,7 +29,7 @@ button:hover:not(:disabled){background:#2f8f2f}button:disabled{opacity:.55;curso
 .typing i{width:7px;height:7px;border-radius:50%;background:#9fb4c8;animation:blink 1.2s infinite both}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 .quick{display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 12px}
-.quick button{padding:7px 12px;border:1px solid #c9e7bd;border-radius:99px;background:var(--surface);color:var(--primary-2);font-size:13px}
+.quick button{padding:7px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--primary-2);font-size:13px}
 .quick button:hover:not(:disabled){background:var(--tint)}
 .payment,.confirmed{min-width:0;overflow-wrap:anywhere;margin-bottom:10px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:0 1px 3px #0f2a300f}
 .payment{display:grid;gap:6px;justify-items:start}.payment b{font-size:15px}.payment p{margin:0}
