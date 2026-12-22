@@ -1,6 +1,6 @@
 // Customer-service: hồ sơ khách của từng cuộc chat (họ tên, SĐT, quốc gia, địa chỉ, ghi chú), đọc SĐT trong tin nhắn,
 // đoán ngôn ngữ của khách, ảnh giấy tờ. Ai điền ô nào được ghi trong filled_by (ai / staff).
-import { randomUUID, createHash, randomBytes } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { query } from '../../db.js';
 import { removeStored, saveFile } from '../../shared/file-store.js';
 import { broadcast } from '../../shared/events.js';
@@ -221,13 +221,8 @@ export async function purgePrivateFiles() {
       'update svc_customer.guest_profiles set id_front_file_id=nullif(id_front_file_id,$1),id_back_file_id=nullif(id_back_file_id,$1) where id_front_file_id=$1 or id_back_file_id=$1',
       [f.id],
     );
-    await query(
-      'update svc_customer.guest_companions set id_front_file_id=nullif(id_front_file_id,$1),id_back_file_id=nullif(id_back_file_id,$1) where id_front_file_id=$1 or id_back_file_id=$1',
-      [f.id],
-    );
   }
 }
-export const agreementToken = () => randomBytes(32).toString('base64url');
 export function isClearlyEnglish(text: string) {
   if (/[à-ỹđ]/i.test(text)) return false;
   const words =

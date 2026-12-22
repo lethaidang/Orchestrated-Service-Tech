@@ -68,7 +68,7 @@ flowchart LR
 ```
 
 - `payment` và `shipping` **chưa có bảng riêng**: payment tính QR từ đơn, shipping tính đường đi và tiền ship qua bản đồ.
-- Bảng của bản khách sạn cũ (phòng, đặt phòng, payOS) nằm ở schema `public`, code ở `backend/src/legacy/`.
+- Bảng của bản khách sạn cũ (phòng, đặt phòng, payOS) vẫn còn trong database ở schema `public`, nhưng code đã xoá (22/12/2026): không service nào đọc / ghi các bảng này.
 
 ## 2. Danh sách service
 
@@ -81,7 +81,7 @@ flowchart LR
 | **shipping** | Gợi ý địa chỉ, quãng đường từ quán, tiền ship kiểu Grab | (không lưu dữ liệu) | `GET/POST /api/v1/inbox/maps/suggest`, `GET/POST /api/v1/inbox/maps/quote` | ai (chuẩn hoá chữ) |
 | **booking** | Bàn của quán, tìm bàn trống, giữ bàn, đổi trạng thái đặt bàn | `svc_booking.dining_tables`, `svc_booking.table_bookings` | `GET /api/v1/inbox/tables`, `POST /api/v1/inbox/conversations/:id/bookings`, `PATCH /api/v1/inbox/bookings/:id` | shop, inbox |
 | **inbox** | Hội thoại, tin nhắn, đường đi của một tin (nhận → AI → gửi trả), tóm tắt, mẫu trả lời nhanh, file đính kèm, dịch, chép lời tin thoại, widget chat, sự kiện trực tiếp | `svc_inbox.conversations`, `messages`, `conversation_summaries`, `quick_replies`, `media_files` | 27 API `/api/v1/inbox/conversations…`, `/messages…`, `/quick-replies…`, `/stream`, widget `/api/v1/chat/*`, `/api/v1/widget/config` | ai, channel, customer, order, booking, shop, shipping |
-| **customer** | Hồ sơ khách (tên, SĐT, quốc gia, địa chỉ, ghi chú), người đi cùng, ảnh giấy tờ (tự xoá đúng hạn) | `svc_customer.guest_profiles`, `guest_companions`, `private_files` | `GET/PUT /api/v1/inbox/conversations/:id/profile` | inbox |
+| **customer** | Hồ sơ khách (tên, SĐT, quốc gia, địa chỉ, ghi chú), ảnh giấy tờ (tự xoá đúng hạn) | `svc_customer.guest_profiles`, `guest_companions`, `private_files` | `GET/PUT /api/v1/inbox/conversations/:id/profile` | inbox |
 | **channel** | Kết nối Messenger, Instagram, Zalo, web: nhận webhook, kiểm tra chữ ký, gửi tin ra kênh | `svc_channel.channel_accounts` | `GET/POST /api/v1/webhooks/meta`, `POST /api/v1/webhooks/zalo` | inbox |
 | **ai** | Trợ lý AI trả lời khách, công cụ đặt món / đặt bàn, đọc chữ viết tắt, học câu trả lời của chủ quán, câu hỏi chờ chủ quán | `svc_ai.kb_chunks`, `open_questions`, `ai_shorthand`, `review_pairs` | `GET /api/v1/inbox/open-questions`, `POST …/:id/answer`, `POST …/:id/send` | inbox, order, booking, shop, customer, shipping |
 
@@ -103,7 +103,6 @@ backend/src/
     index.ts                    CỔNG VÀO: service khác chỉ được import từ đây
     routes.ts                   API của service
     *.ts                        Logic + truy vấn vào schema svc_<service>
-  legacy/                       Bản khách sạn cũ (schema public)
 backend/supabase/migrations/0036_service_schemas.sql   Tạo schema và chuyển bảng về đúng service
 backend/tests/boundaries.test.ts                       Test khoá ranh giới giữa các service
 ```
@@ -113,9 +112,8 @@ backend/tests/boundaries.test.ts                       Test khoá ranh giới gi
 1. **Mỗi service chỉ đọc ghi schema của mình.** Ví dụ `svc/payment` muốn biết tên khách thì gọi `getProfile()` của customer, không `join` bảng `guest_profiles`.
 2. **Gọi service khác chỉ qua `index.ts` của nó.** Không import thẳng file bên trong service khác.
 3. **Gateway, server và `shared/` không đụng database.**
-4. **`legacy/` chỉ dùng schema `public`.**
-5. **Gộp dữ liệu nhiều service thì gọi từng service rồi ghép kết quả.** Ví dụ danh sách chat: inbox lấy hội thoại, rồi hỏi theo lô `orderBadges()` (order), `bookingBadges()` (booking), `profileBadges()` (customer).
-6. **Đổi cấu trúc dữ liệu chỉ bằng migration mới.** Bảng mới phải nằm trong schema của service sở hữu.
+4. **Gộp dữ liệu nhiều service thì gọi từng service rồi ghép kết quả.** Ví dụ danh sách chat: inbox lấy hội thoại, rồi hỏi theo lô `orderBadges()` (order), `bookingBadges()` (booking), `profileBadges()` (customer).
+5. **Đổi cấu trúc dữ liệu chỉ bằng migration mới.** Bảng mới phải nằm trong schema của service sở hữu.
 
 Chạy `npx vitest run backend/tests/boundaries.test.ts` để kiểm tra. Test liệt kê đúng file nào đang đọc bảng của ai.
 

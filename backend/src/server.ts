@@ -23,7 +23,6 @@ import { registerBookingRoutes } from './svc/booking/index.js';
 import fs from 'node:fs/promises';
 import { findMedia, seedInbox, resetInbox } from './svc/inbox/index.js';
 import { getPropertyBySlug } from './svc/shop/index.js';
-import { expireHolds } from './legacy/pricing.js';
 import { safeEqual } from './shared/security.js';
 import { readFileRow } from './shared/file-store.js';
 import { chatosAsset } from './gateway/frontend-assets.js';
@@ -227,7 +226,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     process.env.PUBLIC_BASE_URL = process.env.RENDER_EXTERNAL_URL; // Render tự cho biết địa chỉ web
   await initDb();
   const app = await buildApp({ initialize: false, logger: true });
-  setInterval(() => void expireHolds().catch((error) => app.log.error(error)), 30_000).unref();
   const port = Number(process.env.PORT || 3000);
   await app.listen({ port, host: '0.0.0.0' });
   // Ctrl+C / tắt máy: đóng server rồi đóng DB cho xong việc ghi (tắt ngang lúc đang ghi là cách DB PGlite bị hỏng)

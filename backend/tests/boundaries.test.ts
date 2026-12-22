@@ -28,15 +28,10 @@ describe('ranh giới micro-service', () => {
         if (!t.startsWith('svc_' + svcOf(f) + '.')) bad.push(`${f} → ${t}`);
     expect(bad).toEqual([]);
   });
-  it('gateway, server, shared không đụng database; legacy chỉ dùng schema public', () => {
+  it('gateway, server, shared không đụng database', () => {
     const bad: string[] = [];
-    for (const f of all.filter(
-      (f) => !svcOf(f) && !f.startsWith('backend/src/legacy/') && f !== 'backend/src/db.ts',
-    ))
+    for (const f of all.filter((f) => !svcOf(f) && f !== 'backend/src/db.ts'))
       for (const t of tablesIn(fs.readFileSync(f, 'utf8'))) bad.push(`${f} → ${t}`);
-    for (const f of all.filter((f) => f.startsWith('backend/src/legacy/')))
-      for (const t of tablesIn(fs.readFileSync(f, 'utf8')))
-        if (!t.startsWith('public.')) bad.push(`${f} → ${t}`);
     expect(bad).toEqual([]);
   });
   it('gọi service khác chỉ qua cổng index.ts của service đó', () => {

@@ -331,10 +331,6 @@ Tin khách từ mọi kênh đi chung một đường: lưu tin → AI trả l�
 | `POST /api/v1/inbox/dev/simulate` | Giả một tin khách: `{ "channel": "zalo", "text": "…", "sender_name": "Khách demo" }` |
 | `GET /api/v1/inbox/dev/migrations` | Danh sách migration đã chạy |
 
-## 9. API cũ của bản khách sạn (còn giữ, quán ăn không dùng)
-
-`GET/PUT /api/v1/inbox/conversations/:id/companions[/:idx]`, `PUT/DELETE …/companions/:idx/id-image?side=front|back`: giấy tờ của khách đi cùng.
-
-## 10. Tệp tĩnh
+## 9. Tệp tĩnh
 
 `GET /` (trang ChatOS), `/chatos.js`, `/chatos.css`, `/widget.js`, `/brand/:name`, `/flags/:name`, `/media/:name` (ảnh / tệp đã gửi trong chat).

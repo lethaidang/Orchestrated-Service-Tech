@@ -110,7 +110,7 @@ Khi AI gặp câu không có dữ liệu, câu đó vào mục **"❓ Câu cần
 
 ## 7. AI dự phòng (khi Gemini lỗi / báo bận)
 
-Trả lời theo luật cố định trong `backend/src/svc/ai/reception.ts`, không đọc `AI-HOC.md`:
+Trả lời theo luật cố định trong `mockAgent` (`backend/src/svc/ai/agent.ts`), không đọc `AI-HOC.md`:
 
 | Khách hỏi | AI dự phòng |
 |---|---|
@@ -146,4 +146,4 @@ Trả lời theo luật cố định trong `backend/src/svc/ai/reception.ts`, kh
 | Tên, địa chỉ, giờ mở cửa, tài khoản ngân hàng | DB `properties` |
 | Cách tính phí ship | `SHIP_PRICE` trong `backend/src/svc/shipping/maps.ts` |
 | Câu trả lời riêng cho câu khách hỏi | Trả lời trong mục **"Câu cần chủ nhà trả lời"** trên inbox |
-| Câu trả lời của AI dự phòng | `backend/src/svc/ai/reception.ts` (code) |
+| Câu trả lời của AI dự phòng | `mockAgent` trong `backend/src/svc/ai/agent.ts` (code) |

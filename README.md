@@ -26,7 +26,6 @@ Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thậ
 | `backend/src/svc/<service>/` | 10 micro-service (auth, shop, order, payment, shipping, booking, inbox, customer, channel, ai): logic + API `routes.ts` + cổng `index.ts`. Xem [docs/MICROSERVICES.md](docs/MICROSERVICES.md) |
 | `backend/src/gateway/` | API gộp dữ liệu nhiều service + ghép file giao diện nhân viên |
 | `backend/src/shared/` | Dùng chung: bảo mật, lỗi, sự kiện trực tiếp, kho file |
-| `backend/src/legacy/` | Phần bản khách sạn cũ (phòng, đặt phòng, payOS) |
 | `backend/supabase/migrations/` | Cấu trúc database (PGlite khi dev, Postgres khi có `DATABASE_URL`) |
 | `backend/tests/` | Test tự động (Vitest) |
 | `frontend/index.html` | Trang web |

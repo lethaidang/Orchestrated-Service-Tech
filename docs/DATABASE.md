@@ -12,10 +12,10 @@ Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 36 m
 | `svc_order` | order | orders |
 | `svc_booking` | booking | dining_tables, table_bookings |
 | `svc_inbox` | inbox | conversations, messages, conversation_summaries, quick_replies, media_files |
-| `svc_customer` | customer | guest_profiles, guest_companions, private_files |
+| `svc_customer` | customer | guest_profiles, private_files (guest_companions: của bản khách sạn cũ, không còn dùng) |
 | `svc_channel` | channel | channel_accounts |
 | `svc_ai` | ai | kb_chunks, open_questions, ai_shorthand, review_pairs |
-| `public` | bản khách sạn cũ | room_types, rooms, reservations, payments… |
+| `public` | bản khách sạn cũ (code đã xoá 22/12/2026) | room_types, rooms, reservations, payments… |
 
 Sơ đồ bên dưới ghi tên bảng không kèm schema; khoá ngoại chéo schema vẫn giữ ở giai đoạn 1.
 - **Đổi cấu trúc:** chỉ bằng migration mới `00NN_ten.sql`, thêm tên vào danh sách trong `backend/src/db.ts`. Không sửa migration đã chạy.
@@ -361,7 +361,7 @@ Cột in đậm là bắt buộc (`not null`). Xoá một quán (`properties`) t
 | webhook_events | provider + event_id (PK), payload | Chống xử lý trùng webhook |
 | hostia_migrations | name, applied_at | Migration đã chạy |
 
-## 3. Bảng của bản khách sạn cũ (còn trong DB, quán ăn không dùng)
+## 3. Bảng của bản khách sạn cũ (còn trong DB, code đã xoá)
 
 ```mermaid
 erDiagram

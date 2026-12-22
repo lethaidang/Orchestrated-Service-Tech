@@ -7,7 +7,7 @@ CÁCH DÙNG (phần trong dấu chú thích này AI KHÔNG đọc):
 - KHÔNG ghi ở đây (để khỏi lệch với panel): tên quán, địa chỉ, giờ mở cửa, phí ship → nằm trong DB (bảng properties, backend/src/svc/shipping/maps.ts);
   thực đơn + giá → DB (menu_items, AI tra bằng công cụ get_menu); câu chủ nhà đã trả lời → DB (kb_chunks), AI tự lấy khi liên quan.
 - Phần "Dịch vụ" và "Quy tắc" giữ bằng tiếng Anh như bản gốc trong code. Muốn thêm quy tắc thì ghi tiếng Việt ở mục "Quy tắc thêm của chủ quán".
-- Khi chưa có khoá AI, web dùng bộ trả lời theo luật (backend/src/svc/ai/reception.ts) — bộ này KHÔNG đọc file này.
+- Khi chưa có khoá AI, web dùng bộ trả lời theo luật (`mockAgent` trong backend/src/svc/ai/agent.ts) — bộ này KHÔNG đọc file này.
 -->
 
 ## Dịch vụ

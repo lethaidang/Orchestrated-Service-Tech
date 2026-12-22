@@ -475,17 +475,6 @@ select.co-input {
   color: #fff;
   font-size: 12px;
 }
-.co-companions {
-  display: grid;
-  gap: 14px;
-}
-.co-companions:empty {
-  display: none;
-}
-.co-companion {
-  padding-top: 10px;
-  border-top: 1px dashed var(--co-line);
-}
 
 /* thỏa thuận + đặt cọc */
 .co-chip-status {

@@ -13,7 +13,7 @@ import {
   setMode,
   confirmationAsked,
 } from '../inbox/index.js';
-import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './reception.js';
+import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './knowledge.js';
 import { FnbError } from '../../shared/errors.js';
 import { priceItems, getMenu, getShop } from '../shop/index.js';
 import { checkTables, bookTable, bookingsForConversation, bookingAt } from '../booking/index.js';
@@ -273,7 +273,7 @@ async function loadLearned(propertyId: string) {
 }
 async function chatHistory(ctx: any, message: string) {
   if (ctx?.property?.id) await loadLearned(ctx.property.id).catch(() => {});
-  const { loadHistory } = await import('./reception.js');
+  const { loadHistory } = await import('./knowledge.js');
   const turns = (await loadHistory(ctx?.conversation_id))
     .filter((t) => (t.role === 'guest' || t.role === 'ai' || t.role === 'staff') && t.content.trim())
     .slice(-20)
@@ -899,7 +899,7 @@ export async function mockAgent(message: string, ctx: any) {
     );
   // Đặt món, hỏi lần lượt (đọc cả đoạn chat): món → mang về hay giao tận nơi → (giao) địa chỉ → báo nhân viên lên đơn.
   // Không tự lên đơn; món + địa chỉ được điền vào panel khi lễ tân bấm "✦ Tích hợp".
-  const { loadHistory } = await import('./reception.js'),
+  const { loadHistory } = await import('./knowledge.js'),
     history = ctx?.conversation_id
       ? await loadHistory(ctx.conversation_id)
       : [{ role: 'guest', content: message }];

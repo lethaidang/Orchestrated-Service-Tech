@@ -6,6 +6,25 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 22/12/2026
 
+### Xoá code của bản khách sạn cũ
+- **File đã xoá:**
+  - `backend/src/legacy/`: giá phòng, đặt cọc payOS, văn bản thoả thuận.
+  - `customer/companions.ts` và `companion-routes.ts` (người đi cùng).
+  - `ai/reception.ts`: lễ tân dự phòng cho phòng, không còn chỗ nào gọi tới. Phần còn dùng (đọc lịch sử chat, câu hỏi chờ chủ quán) đã chuyển sang `ai/knowledge.ts`.
+  - `backend/supabase/tests/double_booking.sql`.
+  - 8 test của bản cũ.
+- **Đã gỡ:**
+  - Vòng lặp nhả phòng giữ chỗ (30 giây / lần) trong server.
+  - Dữ liệu mẫu phòng / dịch vụ trong `seed.sql`.
+  - Các biến `PAYOS_*` trong `.env.example`.
+  - CSS người đi cùng.
+- **Chưa đụng:**
+  - Các bảng cũ trong database (schema `public`, `guest_companions`) vẫn còn trên web thật. Xoá bảng là việc không lấy lại được, nên cần chủ dự án đồng ý trước.
+  - Migration cũ giữ nguyên, vì web thật đã chạy chúng.
+- **Kiểm tra:**
+  - Kiểm tra kiểu không lỗi; 107/107 test qua.
+  - Màn hình giống trước.
+
 ### Sắp xếp lại dự án cho nhóm 5 người (backend / frontend)
 - Chia thành 2 thư mục:
   - `backend/` gồm `src`, `tests`, `supabase`;

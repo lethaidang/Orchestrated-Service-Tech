@@ -12,13 +12,11 @@ OST AI/
 │   │   ├── db.ts            Kết nối database + chạy migration
 │   │   ├── gateway/         API gộp dữ liệu nhiều service + ghép file giao diện
 │   │   ├── shared/          Dùng chung: bảo mật, lỗi, sự kiện trực tiếp, kho file
-│   │   ├── svc/             10 micro-service (mỗi service một thư mục, xem mục 3)
-│   │   └── legacy/          Bản khách sạn cũ, quán ăn không dùng
+│   │   └── svc/             10 micro-service (mỗi service một thư mục, xem mục 3)
 │   ├── supabase/
 │   │   ├── migrations/      Cấu trúc database, chạy theo thứ tự số 0001 → 0036
-│   │   ├── seed.sql         Dữ liệu mẫu (quán, thực đơn) cho database mới
-│   │   └── tests/           Kịch bản SQL kiểm tra
-│   └── tests/               Test tự động (Vitest), 21 file
+│   │   └── seed.sql         Dữ liệu mẫu cho database mới (tên quán)
+│   └── tests/               Test tự động (Vitest), 20 file
 ├── frontend/                GIAO DIỆN (JavaScript, CSS thuần, không framework)
 │   ├── index.html           Trang web: đầu trang, logo, chỗ đặt ChatOS + khung chat
 │   ├── chatos/              Giao diện NHÂN VIÊN (hộp thư), tách nhiều file nhỏ (mục 2)
@@ -125,7 +123,7 @@ Mỗi service một thư mục, cùng một khuôn:
 | `inbox` | Chat, tin nhắn, đường đi 1 tin (`pipeline.ts`), tóm tắt, dịch, tin thoại, widget | `pipeline.ts`, `conversation.ts`, `routes.ts` |
 | `customer` | Hồ sơ khách | `profile.ts` |
 | `channel` | Messenger, Instagram, Zalo, web | `meta.ts`, `zalo.ts`, `routes.ts` |
-| `ai` | Trợ lý AI, công cụ AI, AI dự phòng, AI tự học | `agent.ts`, `reception.ts`, `extract.ts`, `knowledge.ts` |
+| `ai` | Trợ lý AI, công cụ AI, AI dự phòng, AI tự học | `agent.ts`, `extract.ts`, `knowledge.ts` |
 
 Chi tiết từng service, dữ liệu và luật ranh giới: [MICROSERVICES.md](MICROSERVICES.md). Bảng database: [DATABASE.md](DATABASE.md). Mọi API: [API-CONTRACT.md](API-CONTRACT.md) và [openapi.yaml](openapi.yaml).
 
@@ -161,7 +159,7 @@ Chi tiết từng service, dữ liệu và luật ranh giới: [MICROSERVICES.md
 | Giá ship | `SHIP_PRICE` trong `backend/src/svc/shipping/maps.ts` |
 | Lời dặn / kiến thức của AI | `docs/AI-HOC.md` (sửa là có hiệu lực ngay, không cần sửa code) |
 | Công cụ AI (đặt món, đặt bàn…) | `toolDefs` + `executeTool` trong `backend/src/svc/ai/agent.ts` |
-| AI dự phòng (khi không có khoá AI) | `backend/src/svc/ai/reception.ts` |
+| AI dự phòng (khi không có khoá AI) | `mockAgent` trong `backend/src/svc/ai/agent.ts` |
 | Cách lên đơn, tính tiền | `backend/src/svc/order/order.ts` |
 | Nội dung tin "đã nhận tiền", bill | `PAID_MESSAGE`, `BILL_CAPTION` trong `backend/src/svc/payment/routes.ts` |
 | Thực đơn mẫu, tên quán | migration mới; dữ liệu mẫu ở `backend/supabase/seed.sql` |

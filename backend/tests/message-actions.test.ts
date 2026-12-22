@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server.js';
 import { closeDb, initDb, query } from '../src/db.js';
 import { inboxEvents } from '../src/shared/events.js';
-import { loadHistory as transcript } from '../src/svc/ai/reception.js';
+import { loadHistory as transcript } from '../src/svc/ai/knowledge.js';
 
 let app: FastifyInstance;
 let property: any;

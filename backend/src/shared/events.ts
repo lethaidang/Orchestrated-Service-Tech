@@ -7,12 +7,7 @@ export type InboxEventName =
   | 'conversation.updated'
   | 'conversation.deleted'
   | 'profile.updated'
-  | 'agreement.updated'
-  | 'deposit.created'
-  | 'deposit.paid'
-  | 'deposit.sent'
   | 'summary.updated'
-  | 'companions.updated'
   | 'order.updated'
   | 'booking.updated';
 export type InboxEvent = { name: InboxEventName; data: any };

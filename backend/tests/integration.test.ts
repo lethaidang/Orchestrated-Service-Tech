@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { extractProfile, normalizePhone } from '../src/svc/customer/profile.js';
 import { crc16ccitt, buildVietQrPayload } from '../src/svc/payment/vietqr.js';
-import { escapeHtml, renderAgreement } from '../src/legacy/agreement.js';
 import { mockAgent, guestQuestions } from '../src/svc/ai/agent.js';
-import { legalAgreement } from '../src/legacy/legal.js';
-import { depositAmount, depositReference } from '../src/legacy/payments.js';
 
 describe('ChatOS guest profile and payments', () => {
   it('extracts names, international and Vietnamese phones, countries and ID type', () => {
@@ -40,45 +37,6 @@ describe('ChatOS guest profile and payments', () => {
     ).toBe(
       '00020101021238540010A00000072701240006970436011000000000000208QRIBFTTA530370454061230005802VN5912NGUYEN VAN A6007VIETNAM62150811BOOK123 COC63043968',
     );
-    expect(
-      buildVietQrPayload({
-        bin: '970436',
-        account: '0000000000',
-        amount: 123000,
-        addInfo: depositReference('BOOK-123', 'Nguyễn Văn A'),
-        holder: 'HOSTIA',
-      }),
-    ).toContain('62240820BOOK123 NGUYEN');
-    expect(depositReference('HIA-7K2Q9', 'Nguyễn Văn A')).toBe('HIA7K2Q9 NGUYEN VAN A');
-    expect(depositReference('HIA-7K2Q9', 'Nguyễn Văn A With An Extremely Long Name')).toBe(
-      'HIA7K2Q9 NGUYEN VAN A WIT',
-    );
-    expect(depositAmount(1700000, 30)).toBe(510000);
-    expect(depositAmount(100001, 30)).toBe(31000);
-  });
-  it('escapes guest values in public agreement HTML', () => {
-    const html = renderAgreement(
-      {
-        full_name: '<script>alert(1)</script>',
-        property_name: 'Inn',
-        property_address: 'Address',
-        phone: '123',
-        country: 'VN',
-        id_type: 'cccd',
-        booking_code: 'B1',
-        check_in: '2026-12-01',
-        check_out: '2026-12-02',
-        adults: 2,
-        total: 1000,
-        currency: 'VND',
-      },
-      'token',
-    );
-    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(html).not.toContain('<script>alert(1)</script>');
-    expect(escapeHtml('A & B')).toBe('A &amp; B');
-    for (let i = 1; i <= 7; i++) expect(html).toContain(`${i}.`);
-    expect(html).not.toContain('{{');
   });
   it('uses the approved fixed-price response and does not negotiate', async () => {
     const answer = await mockAgent('Cho mình xin giảm giá', {});
@@ -247,8 +205,5 @@ describe('ChatOS guest profile and payments', () => {
       ),
     ).rejects.toThrow('API key');
     expect(asked).toHaveLength(1);
-  });
-  it('does not render or create a guest agreement without owner legal template', async () => {
-    expect(await legalAgreement({}, 'token')).toBeNull();
   });
 });
