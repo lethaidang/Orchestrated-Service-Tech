@@ -90,7 +90,7 @@ Giao diện được chia thành nhiều file nhỏ. Khi trang tải, server (`b
 | `05-small-screens.css` | Máy tính bảng, điện thoại |
 | `06-panel-fnb.css` | Đơn món, giao hàng, đặt bàn, bill, 4 tab |
 | `07-theme-details.css` | Màu theo logo (vàng, xanh) |
-| `08-quick-replies-notes.css` | Mẫu trả lời nhanh, ghi chú |
+| `08-notes.css` | Ghi chú (tab Món) |
 | `09-menu-tab.css` | Tab Món gọn |
 | `10-login.css` | Màn đăng nhập |
 

@@ -46,42 +46,7 @@ const closeQuick = () => {
   moreBtn.setAttribute('aria-expanded', 'false');
 };
 quickX.addEventListener('click', closeQuick);
-// ⚡ Mẫu trả lời nhanh ngay trong tab Khách: bấm một mẫu → chèn vào ô nhắn (nhân viên tự gửi); thêm / xoá ở nút ⋯
-const qkList = el('div', 'co-qk-list');
-const qkManage = el('button', 'co-qk-manage', '＋ Thêm / sửa mẫu');
-qkManage.type = 'button';
-qkManage.addEventListener('click', () => {
-  if (quick.hidden) moreBtn.click();
-});
-const qkHead = el('div', 'co-qk-head');
-qkHead.append(el('span', 'co-qk-title', '⚡ Mẫu trả lời nhanh'), qkManage);
-const qkBox = el('div', 'co-qk');
-qkBox.append(qkHead, qkList);
-function drawInline(rows) {
-  qkList.replaceChildren();
-  if (!rows.length) {
-    qkList.append(el('div', 'co-qk-empty', 'Chưa có mẫu nào. Bấm “＋ Thêm / sửa mẫu” để tạo.'));
-    return;
-  }
-  rows.forEach((q, i) => {
-    const b = el('button', 'co-qk-item c' + (i % 3));
-    b.type = 'button';
-    b.title = q.text;
-    b.append(el('strong', null, q.title || q.text.slice(0, 24)), el('span', null, q.text));
-    b.addEventListener('click', () => {
-      root.classList.remove('info-open');
-      composeText(q.text);
-    });
-    qkList.append(b);
-  });
-}
-function loadInline() {
-  api('/api/v1/inbox/quick-replies')
-    .then((r) => drawInline(Array.isArray(r) ? r : []))
-    .catch(() => {});
-}
 function drawQuick(rows) {
-  drawInline(rows);
   quickList.replaceChildren();
   if (!rows.length) {
     quickList.append(el('div', 'co-quick-empty', 'Chưa có câu mẫu nào. Tạo câu đầu tiên ở bên dưới 👇'));
@@ -108,7 +73,6 @@ function drawQuick(rows) {
         await api('/api/v1/inbox/quick-replies/' + q.id, { method: 'DELETE', body: '{}' });
         row.remove();
         if (!quickList.querySelector('.co-quick-row')) drawQuick([]);
-        loadInline();
       } catch (e) {
         say('Không xoá được câu mẫu: ' + e.message, true);
       }

@@ -44,7 +44,6 @@ function loadShop() {
       render();
     })
     .catch(() => {});
-  loadInline();
 }
 
 const orderBox = el('div', 'co-fnb');
@@ -81,7 +80,6 @@ const guestSec = section(
   addressField.wrap,
   phoneField.wrap,
   countryField.wrap,
-  qkBox,
 );
 const gAvatar = el('span', 'co-g-avatar'),
   gName = el('strong', 'co-g-name'),

@@ -6,6 +6,11 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 22/12/2026
 
+### Mẫu trả lời nhanh về lại nút ⋯
+- Bỏ khối "⚡ Mẫu trả lời nhanh" trong tab Khách. Mẫu trả lời chỉ còn ở nút ⋯ trên đầu panel, như trước 21/12.
+- File CSS đổi tên thành `08-notes.css` (chỉ còn phần ghi chú).
+- Đã chụp màn hình kiểm tra. 107/107 test qua.
+
 ### Xoá code của bản khách sạn cũ
 - **File đã xoá:**
   - `backend/src/legacy/`: giá phòng, đặt cọc payOS, văn bản thoả thuận.
