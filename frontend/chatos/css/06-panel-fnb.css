@@ -57,11 +57,6 @@
   color: var(--co-ink);
   white-space: nowrap;
 }
-.co-fnb-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
 .co-fnb-ship {
   display: grid;
   gap: 6px;
@@ -202,39 +197,6 @@
 .co-fnb-row > span {
   flex: none;
   white-space: nowrap;
-}
-
-/* ---- Giao hàng: tiền ship + shipper thu của khách ---- */
-.co-fnb-row.co-fee {
-  align-items: center;
-}
-.co-fee-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.co-fee-wrap em {
-  color: var(--co-sub);
-  font-style: normal;
-  font-size: 13px;
-}
-.co .co-fee-input {
-  width: 96px;
-  height: 30px;
-  padding: 0 8px;
-  text-align: right;
-  font-weight: 700;
-}
-.co-fnb-row.cod {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--co-warn-bg);
-  color: var(--co-warn-text);
-  font-weight: 600;
-}
-.co-fnb-row.cod strong {
-  color: var(--co-warn-text);
-  font-weight: 800;
 }
 
 /* ---- "Cần nhân viên": AI không trả lời được / khách cần người ---- */
@@ -553,11 +515,6 @@
 }
 
 /* Bản đồ giao hàng: tìm điểm đến, gợi ý, bản đồ đường đi */
-.co-map {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
 .co-map-suggest {
   display: flex;
   flex-direction: column;

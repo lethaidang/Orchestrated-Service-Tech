@@ -211,7 +211,7 @@ function loadCart(id) {
     return null;
   }
 }
-// dShip = địa chỉ giao đã chọn trên bản đồ khi đang lên món: { address, km, minutes, fee }
+// dShip = địa chỉ giao đã chọn ở tab Giao hàng (riêng, không phụ thuộc đơn): { address, km, minutes, fee }
 function saveCart(id, d) {
   try {
     if (d.cart.length || d.dShip || d.tab)

@@ -115,7 +115,6 @@ function drawCart(d, box) {
           }),
         });
         dd.cart = [];
-        dd.dShip = null;
       },
       '✅ Đã lên đơn — kiểm tra bill QR rồi bấm “Gửi khách”.',
     ),

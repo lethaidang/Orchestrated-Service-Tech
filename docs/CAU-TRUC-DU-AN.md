@@ -74,7 +74,7 @@ Giao diện được chia thành nhiều file nhỏ. Khi trang tải, server (`b
 | `06-render.js` | Vẽ lại panel theo tab đang mở |
 | `07-order-bill.js` | Tab Món: đơn đã lên, bill QR (vẽ ảnh bill), gửi bill, đã nhận tiền |
 | `08-menu-cart.js` | Tab Món: tìm món, chọn món, giỏ, "Lên đơn & tạo QR" |
-| `09-delivery.js` | Tab Giao hàng: bản đồ, quãng đường, tiền ship, shipper |
+| `09-delivery.js` | Tab Giao hàng: tìm địa chỉ → bảng địa chỉ · km · phí ship (riêng, không cần đơn) |
 | `10-booking.js` | Tab Đặt bàn |
 | `11-events.js` | Bấm / gõ trong panel |
 | `12-summary-ai.js` | Tóm tắt AI, ✦ Tích hợp, cập nhật trực tiếp, `panelApi` |
@@ -151,7 +151,7 @@ Chi tiết từng service, dữ liệu và luật ranh giới: [MICROSERVICES.md
 | Bong bóng tin nhắn | `frontend/chatos/js/08-messages.js`, CSS `03-conversation-view.css` |
 | Tab Món / giỏ hàng | `frontend/chatos/js/14-panel/08-menu-cart.js`, CSS `09-menu-tab.css` |
 | Bill QR (toạ độ chữ, mẫu ảnh) | `frontend/chatos/js/14-panel/07-order-bill.js` (`BILL_BOX`), ảnh `frontend/public/brand/bill-christmas.png` |
-| Tab Giao hàng | `frontend/chatos/js/14-panel/09-delivery.js` |
+| Tab Giao hàng (tìm địa chỉ, phí ship) | `frontend/chatos/js/14-panel/09-delivery.js` |
 | Tab Đặt bàn | `frontend/chatos/js/14-panel/10-booking.js` |
 | Màn đăng nhập | `frontend/chatos/js/11-login.js`, CSS `10-login.css` |
 | Khung chat của khách | `frontend/widget/widget.ts`, rồi `npm run build:widget` |

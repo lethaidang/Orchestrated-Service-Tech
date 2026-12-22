@@ -281,7 +281,7 @@ function drawOrder(d) {
           async (id) => {
             await patchOrder(id, o, { status: 'cancelled' });
             const dd = data(id);
-            Object.assign(dd, { order: null, cart: [], dShip: null });
+            Object.assign(dd, { order: null, cart: [] });
           },
           'Đã huỷ đơn ' + o.code + '.',
         );

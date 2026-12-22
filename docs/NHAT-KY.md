@@ -6,6 +6,12 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 22/12/2026
 
+### Tab Giao hàng chạy riêng, không phụ thuộc đơn
+- Tìm địa chỉ → hiện bảng địa chỉ · km · phí ship. Có đơn hay chưa đều dùng được, và không sửa vào đơn, nên hết lỗi "Không tìm thấy đơn" khi đơn trên panel đã cũ.
+- Bỏ phần shipper (tên / SĐT shipper, Đặt shipper, chỉnh tiền ship, shipper thu của khách, chép cho shipper) theo ý chủ dự án.
+- Lên đơn hay huỷ đơn không xoá địa chỉ đã chọn. Lên đơn vẫn dùng địa chỉ này nếu có (đơn giao tận nơi).
+- Đã thử trên trình duyệt: tìm địa chỉ trước khi lên đơn, sau khi lên đơn, và đổi địa chỉ đều đúng. 107/107 test qua.
+
 ### Mẫu trả lời nhanh về lại nút ⋯
 - Bỏ khối "⚡ Mẫu trả lời nhanh" trong tab Khách. Mẫu trả lời chỉ còn ở nút ⋯ trên đầu panel, như trước 21/12.
 - File CSS đổi tên thành `08-notes.css` (chỉ còn phần ghi chú).

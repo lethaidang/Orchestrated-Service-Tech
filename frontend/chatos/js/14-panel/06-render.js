@@ -22,7 +22,7 @@ function render() {
     // chưa chọn chat: vẫn bấm được mọi tab, mỗi tab nhắc chọn chat (đơn / giao hàng / đặt bàn gắn với từng khách)
     for (const [box, chip, what] of [
       [orderBox, orderChip, 'lên món'],
-      [shipBox, shipChip, 'tìm địa chỉ giao & đặt shipper'],
+      [shipBox, shipChip, 'tìm địa chỉ giao hàng'],
       [bookBox, bookChip, 'đặt bàn'],
     ]) {
       box.replaceChildren(
