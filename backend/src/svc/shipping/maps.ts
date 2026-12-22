@@ -11,7 +11,8 @@ const UA = { 'User-Agent': 'ChatOS-inbox/1.0 (restaurant staff inbox)' };
 // Tiền ship tham khảo GrabExpress Siêu Tốc (xe máy, TP.HCM): 16.000đ cho 2 km đầu, mỗi km tiếp theo 5.000đ,
 // làm tròn lên bội 1.000đ. Nguồn: các trang tổng hợp giá Grab (không có bảng giá chính thức 2026) —
 // kiểm tra lại trên app Grab rồi sửa 3 số dưới đây nếu khác.
-export const SHIP_PRICE = { baseKm: 2, baseFee: 16000, perKm: 5000 };
+// maxKm: xa hơn thì "ngoài vùng giao" — không tự tính tiền, nhân viên kiểm tra lại với chủ quán.
+export const SHIP_PRICE = { baseKm: 2, baseFee: 16000, perKm: 5000, maxKm: 50 };
 export function grabShipFee(km: number) {
   const extra = Math.max(0, km - SHIP_PRICE.baseKm) * SHIP_PRICE.perKm;
   return Math.ceil((SHIP_PRICE.baseFee + extra) / 1000) * 1000;
@@ -63,16 +64,17 @@ async function osmPlaces(q: string): Promise<{ p: any; lat: number; lon: number 
     .catch(() => new Promise((ok) => setTimeout(ok, 400)).then(() => osmJson(url)))
     .catch(() => null);
   if (j)
-    return (j.features || [])
-      .filter((f: any) => f.properties?.countrycode === 'VN')
-      .map((f: any) => ({ p: f.properties, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+    return (j.features || []).map((f: any) => ({
+      p: f.properties,
+      lon: f.geometry.coordinates[0],
+      lat: f.geometry.coordinates[1],
+    }));
   const n = await osmJson(
     'https://nominatim.openstreetmap.org/search?' +
       new URLSearchParams({
         q,
         format: 'jsonv2',
         addressdetails: '1',
-        countrycodes: 'vn',
         limit: '10',
         'accept-language': 'vi',
         viewbox: '106.35,11.15,107.05,10.35',
@@ -90,6 +92,8 @@ async function osmPlaces(q: string): Promise<{ p: any; lat: number; lon: number 
         locality: a.suburb || a.quarter,
         district: a.city_district,
         city: a.city || a.state,
+        country: a.country,
+        countrycode: String(a.country_code || '').toUpperCase(),
       },
     };
   });
@@ -104,7 +108,9 @@ async function photon(q: string) {
       place_id: `osm:${lat},${lon}`,
       main,
       secondary,
-      address: [main, secondary, 'Việt Nam'].filter(Boolean).join(', '),
+      address: [main, secondary, p.country || (p.countrycode === 'VN' ? 'Việt Nam' : '')]
+        .filter(Boolean)
+        .join(', '),
       p,
       lat,
       lon,
@@ -121,7 +127,7 @@ export function splitAddress(text: string) {
   const street = m[2]!.replace(/\s+(?:p|q|phường|phuong|quận|quan)\.?\s*\d+.*$/iu, '').trim(); // "Lê Lợi quận 1" → "Lê Lợi"
   return street.length >= 2 ? { number: m[1]!.toLowerCase(), street } : null;
 }
-// Gợi ý địa chỉ khi nhân viên gõ (chỉ Việt Nam, ưu tiên quanh quán).
+// Gợi ý địa chỉ khi nhân viên gõ (mọi nước, ưu tiên quanh quán).
 // OpenStreetMap thiếu phần lớn số nhà ở VN và chưa biết tên quận cũ → gõ "số nhà + tên đường" thì gợi ý đầu là ĐÚNG địa chỉ đã gõ,
 // vị trí lấy theo con đường đó (gần quán nhất) để tính km gần đúng; bỏ gợi ý sai tên đường (gõ Lê Thánh Tôn ra Lê Duẩn).
 // Có GOOGLE_MAPS_API_KEY → dùng Google Maps (có số nhà VN như app Grab: Places API (New) + Routes API); khoá lỗi → quay về OpenStreetMap.
@@ -146,7 +152,6 @@ async function googleJson(url: string, body: any, fields?: string) {
 async function googleSuggest(q: string) {
   const j = await googleJson('https://places.googleapis.com/v1/places:autocomplete', {
     input: q,
-    includedRegionCodes: ['vn'],
     languageCode: 'vi',
     locationBias: {
       circle: { center: { latitude: SHOP_COORD.lat, longitude: SHOP_COORD.lon }, radius: 30000 },
@@ -179,7 +184,7 @@ export function coordsIn(text: string) {
   if (!m) return null;
   const lat = Number(m[1]),
     lon = Number(m[2]);
-  return lat > 8 && lat < 24 && lon > 102 && lon < 110 ? { lat, lon } : null; // chỉ nhận vị trí trong Việt Nam
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null; // mọi nơi trên thế giới
 }
 async function expandLink(url: string) {
   for (
@@ -216,15 +221,13 @@ async function pinnedPlace(q: string) {
         'accept-language': 'vi',
       }),
   ).catch(() => null);
-  const name = String(r?.display_name || '')
-    .replace(/,\s*\d{5,6}(?=,)/, '')
-    .replace(/,\s*Việt Nam$/, '');
+  const name = String(r?.display_name || '').replace(/,\s*\d{4,6}(?=,)/, '');
   return [
     {
       place_id: `osm:${c.lat},${c.lon}`,
       main: '📍 Vị trí chính xác (đã ghim)',
-      secondary: name || `${c.lat}, ${c.lon}`,
-      address: name ? name + ', Việt Nam' : `${c.lat}, ${c.lon}`,
+      secondary: name.replace(/,\s*Việt Nam$/, '') || `${c.lat}, ${c.lon}`,
+      address: name || `${c.lat}, ${c.lon}`,
     },
   ];
 }
@@ -320,7 +323,35 @@ export async function suggestPlaces(input: string) {
   ];
 }
 
-// Quãng đường (theo đường đi) từ quán tới điểm đã chọn + tiền ship
+// Quãng đường (theo đường đi) từ quán tới điểm đã chọn + tiền ship, kèm toạ độ quán và điểm giao để ghim bản đồ.
+// Xa hơn SHIP_PRICE.maxKm hoặc không có đường bộ (nước khác, bên kia biển) → ngoài vùng giao: fee null, km theo đường chim bay.
+const crowKm = (lat: number, lon: number) => {
+  const r = Math.PI / 180,
+    h =
+      Math.sin(((lat - SHOP_COORD.lat) * r) / 2) ** 2 +
+      Math.cos(SHOP_COORD.lat * r) * Math.cos(lat * r) * Math.sin(((lon - SHOP_COORD.lon) * r) / 2) ** 2;
+  return Math.round(12742 * Math.asin(Math.sqrt(h)) * 10) / 10;
+};
+function quoted(
+  address: string,
+  km: number,
+  minutes: number | null,
+  to: { lat: number; lon: number } | null,
+) {
+  const far = km > SHIP_PRICE.maxKm || minutes === null;
+  return {
+    address: String(address || '')
+      .trim()
+      .slice(0, 300),
+    km,
+    minutes,
+    fee: far ? null : grabShipFee(km),
+    ...(far ? { out_of_zone: true } : {}),
+    ...(minutes === null ? { straight_line: true } : {}),
+    shop: SHOP_COORD,
+    to,
+  };
+}
 export async function deliveryQuote(placeId: string, address: string) {
   if (String(placeId || '').startsWith('g:')) {
     // Google: đường đi xe máy từ quán tới địa điểm đã chọn
@@ -333,37 +364,44 @@ export async function deliveryQuote(placeId: string, address: string) {
             destination: { placeId: placeId.slice(2) },
             travelMode,
           },
-          'routes.distanceMeters,routes.duration',
+          'routes.distanceMeters,routes.duration,routes.legs.endLocation',
         )
       ).routes?.[0];
-    const r = (await route('TWO_WHEELER').catch(() => null)) || (await route('DRIVE'));
-    if (!r?.distanceMeters) throw new FnbError('Không tìm được đường đi tới địa chỉ này.', 422);
-    const km = Math.round(r.distanceMeters / 100) / 10;
-    return {
-      address: String(address || '')
-        .trim()
-        .slice(0, 300),
-      km,
-      minutes: Math.max(1, Math.round(parseInt(r.duration || '0') / 60)),
-      fee: grabShipFee(km),
-    };
+    const r = (await route('TWO_WHEELER').catch(() => null)) || (await route('DRIVE').catch(() => null));
+    const end = r?.legs?.[0]?.endLocation?.latLng;
+    if (r?.distanceMeters)
+      return quoted(
+        address,
+        Math.round(r.distanceMeters / 100) / 10,
+        Math.max(1, Math.round(parseInt(r.duration || '0') / 60)),
+        end ? { lat: end.latitude, lon: end.longitude } : null,
+      );
+    // không có đường bộ (vd. nước khác) → lấy toạ độ địa điểm, tính đường chim bay
+    const g = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId.slice(2))}`, {
+      headers: { 'X-Goog-Api-Key': gKey(), 'X-Goog-FieldMask': 'location' },
+      signal: AbortSignal.timeout(10_000),
+    })
+      .then((x) => (x.ok ? x.json() : null))
+      .catch(() => null);
+    const loc = (g as any)?.location;
+    if (!loc) throw new FnbError('Không tìm được đường đi tới địa chỉ này.', 422);
+    return quoted(address, crowKm(loc.latitude, loc.longitude), null, {
+      lat: loc.latitude,
+      lon: loc.longitude,
+    });
   }
   const m = /^osm:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(String(placeId || ''));
   if (!m) throw new FnbError('Địa điểm không hợp lệ.');
+  const to = { lat: Number(m[1]), lon: Number(m[2]) };
+  // đường chim bay đã quá vùng giao → không cần hỏi đường (đường xuyên lục địa rất chậm hoặc không có)
+  const crow = crowKm(to.lat, to.lon);
+  if (crow > SHIP_PRICE.maxKm) return quoted(address, crow, null, to);
   const j = await osmJson(
     `https://router.project-osrm.org/route/v1/driving/${SHOP_COORD.lon},${SHOP_COORD.lat};${m[2]},${m[1]}?overview=false`,
   );
   const r = j.routes?.[0];
   if (!r?.distance) throw new FnbError('Không tìm được đường đi tới địa chỉ này.', 422);
-  const km = Math.round(r.distance / 100) / 10;
-  return {
-    address: String(address || '')
-      .trim()
-      .slice(0, 300),
-    km,
-    minutes: Math.max(1, Math.round(r.duration / 60)),
-    fee: grabShipFee(km),
-  };
+  return quoted(address, Math.round(r.distance / 100) / 10, Math.max(1, Math.round(r.duration / 60)), to);
 }
 
 // Cách tính phí ship bằng lời (cho AI và gợi ý trả lời nhân viên)

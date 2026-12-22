@@ -1682,8 +1682,12 @@ components:
       properties:
         address: { type: string }
         km: { type: number }
-        minutes: { type: integer }
-        fee: { type: integer }
+        minutes: { type: [integer, 'null'], description: null = đường chim bay (không có đường bộ) }
+        fee: { type: [integer, 'null'], description: null = ngoài vùng giao (xa hơn 50 km) }
+        out_of_zone: { type: boolean, description: Ngoài vùng giao, kiểm tra lại với chủ quán }
+        straight_line: { type: boolean, description: km tính theo đường chim bay }
+        shop: { type: object, properties: { lat: { type: number }, lon: { type: number } } }
+        to: { type: [object, 'null'], properties: { lat: { type: number }, lon: { type: number } } }
 
     Fetched:
       type: object

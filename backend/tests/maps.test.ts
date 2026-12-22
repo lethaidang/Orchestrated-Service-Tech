@@ -26,7 +26,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     expect(grabShipFee(6.2)).toBe(37000);
   });
 
-  it('OpenStreetMap (Photon + OSRM): chỉ địa chỉ VN, km theo đường đi từ quán, tiền ship theo km', async () => {
+  it('OpenStreetMap (Photon + OSRM): km theo đường đi từ quán, tiền ship theo km', async () => {
     const shop = (await app.inject({ url: '/api/v1/inbox/shop', headers: H })).json();
     expect(shop.address).toBe('212B/2B Nguyễn Trãi, Cầu Ông Lãnh, Hồ Chí Minh 700000, Việt Nam');
     const calls: string[] = [];
@@ -59,7 +59,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
       return new Response('{}', { status: 404 });
     }) as any;
     const s = (await app.inject({ url: '/api/v1/inbox/maps/suggest?q=142%20Le%20Loi', headers: H })).json();
-    expect(s).toHaveLength(1); // bỏ kết quả ngoài Việt Nam
+    expect(s).toHaveLength(1); // bỏ gợi ý khác tên đường đã gõ
     expect(s[0]).toMatchObject({
       place_id: 'osm:10.7724,106.699',
       main: '142 Lê Lợi',
@@ -78,7 +78,10 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
       km: 4.3,
       minutes: 10,
       fee: 28000,
+      shop: { lat: 10.7651858, lon: 106.6871501 },
+      to: { lat: 10.7724, lon: 106.699 }, // toạ độ để ghim bản đồ
     });
+    expect(q.out_of_zone).toBeUndefined();
     expect(calls.find((u) => u.includes('osrm'))).toContain('/106.6871501,10.7651858;106.699,10.7724'); // xuất phát từ quán
     expect(
       (await app.inject({ url: '/api/v1/inbox/maps/quote?place_id=osm:abc', headers: H })).statusCode,
@@ -211,7 +214,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
         },
       ]);
       expect(calls[0].o.headers['X-Goog-Api-Key']).toBe('k-test');
-      expect(await deliveryQuote(s[0].place_id, s[0].address)).toEqual({
+      expect(await deliveryQuote(s[0].place_id, s[0].address)).toMatchObject({
         address: s[0].address,
         km: 3.1,
         minutes: 9,
@@ -317,7 +320,8 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     ).toEqual({ lat: 10.772542, lon: 106.698021 }); // lấy điểm ghim, không lấy tâm khung nhìn
     expect(coordsIn('https://maps.google.com/?q=10.7553,106.6741')).toEqual({ lat: 10.7553, lon: 106.6741 });
     expect(coordsIn('10.7553, 106.6741')).toEqual({ lat: 10.7553, lon: 106.6741 });
-    expect(coordsIn('48.85, 2.35')).toBeNull(); // ngoài Việt Nam
+    expect(coordsIn('48.8584, 2.2945')).toEqual({ lat: 48.8584, lon: 2.2945 }); // mọi nước (Paris)
+    expect(coordsIn('123.4567, 2.2945')).toBeNull(); // vĩ độ không có thật
     const seen: string[] = [];
     globalThis.fetch = vi.fn(async (url: any) => {
       const u = String(url);
@@ -359,6 +363,59 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     expect(s[0]).toMatchObject({ main: '383 Nguyễn Trãi', place_id: 'osm:10.754,106.674' }); // 375 → 391 (bỏ 384 khác dãy): 383 ở giữa
     expect(s[0].secondary).toContain('số 375 và 391');
   });
+  it('bản đồ toàn cầu: tìm được nước khác; xa quá 50 km → ngoài vùng giao, không tính tiền, AI không báo phí', async () => {
+    const { suggestPlaces, deliveryQuote, quoteAddress } = await import('../src/svc/shipping/maps.js');
+    const calls: string[] = [];
+    globalThis.fetch = vi.fn(async (url: any) => {
+      const u = String(url);
+      calls.push(u);
+      if (u.includes('photon'))
+        return new Response(
+          JSON.stringify({
+            features: [
+              {
+                properties: { countrycode: 'FR', country: 'France', name: 'Tour Eiffel', city: 'Paris' },
+                geometry: { coordinates: [2.2945, 48.8584] },
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      return new Response('{}', { status: 404 });
+    }) as any;
+    const s = await suggestPlaces('Tour Eiffel');
+    expect(s).toEqual([
+      {
+        place_id: 'osm:48.8584,2.2945',
+        main: 'Tour Eiffel',
+        secondary: 'Paris',
+        address: 'Tour Eiffel, Paris, France',
+      },
+    ]);
+    const q = await deliveryQuote(s[0].place_id, s[0].address);
+    expect(q).toMatchObject({
+      fee: null,
+      out_of_zone: true,
+      straight_line: true,
+      minutes: null,
+      to: { lat: 48.8584 },
+    });
+    expect(q.km).toBeGreaterThan(10000); // ~10.000 km đường chim bay TP.HCM → Paris
+    expect(calls.some((u) => u.includes('osrm'))).toBe(false); // không hỏi đường xuyên lục địa
+    expect(await quoteAddress('Tour Eiffel')).toMatchObject({ fee: null, out_of_zone: true });
+    // trong nước nhưng quá 50 km đường đi (Vũng Tàu) → cũng ngoài vùng giao
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ routes: [{ distance: 62000, duration: 5400 }] }), { status: 200 }),
+    ) as any;
+    expect(await deliveryQuote('osm:10.6,107.0', 'Bà Rịa')).toMatchObject({
+      km: 62,
+      minutes: 90,
+      fee: null,
+      out_of_zone: true,
+    });
+  });
+
   it('chỉ có quận / phường → chưa đủ tính phí ship; có số nhà / toà nhà thì được', async () => {
     const { vagueAddress } = await import('../src/svc/shipping/maps.js');
     for (const t of [

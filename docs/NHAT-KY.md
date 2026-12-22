@@ -6,6 +6,12 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 22/12/2026
 
+### Bản đồ thế giới ở tab Giao hàng
+- Tìm địa chỉ được mọi nước (vẫn ưu tiên quanh quán); dán toạ độ / link Google Maps ở nước nào cũng được.
+- Hình bản đồ (Leaflet 1.9.4 + OpenStreetMap, miễn phí) kéo, phóng to được: chưa chọn thì thấy cả thế giới với ghim quán; chọn rồi thì ghim quán + khách.
+- Xa hơn 50 km (sửa ở `SHIP_PRICE.maxKm`) hoặc nước khác: ghi "Ngoài vùng giao — cần kiểm tra lại với chủ quán", không tính tiền, không lên đơn giao được; AI cũng không báo phí.
+- Codex làm phần giao diện bản đồ, Claude làm máy chủ, test và gộp.
+
 ### Thả cảm xúc 2 chiều: quán ↔ khách trên mọi kênh
 - Khung chat web: khách có nút ☺ cạnh mỗi tin để thả cảm xúc; thấy cảm xúc quán thả sau tối đa 2,5 giây.
 - Messenger / Instagram / Zalo: quán thả thì tự gửi sang kênh của khách; khách thả thì webhook lưu lại và nhân viên thấy ngay.

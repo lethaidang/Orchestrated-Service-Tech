@@ -676,12 +676,20 @@ export async function executeTool(name: string, args: any, ctx: any) {
             error:
               'Địa chỉ chỉ có quận / phường, chưa tính được phí ship. KHÔNG báo phí ước lượng; xin khách số nhà + tên đường (hoặc tên toà nhà).',
           }
-        : q
-          ? { address: args.address, matched_on_map: q.matched, km: q.km, delivery_fee: q.fee }
-          : {
+        : q && q.fee === null
+          ? {
+              address: args.address,
+              matched_on_map: q.matched,
+              out_of_zone: true,
               error:
-                'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.',
-            };
+                'Địa chỉ ngoài vùng giao của quán. KHÔNG báo phí ship; nói khách quán sẽ kiểm tra lại với chủ quán rồi báo.',
+            }
+          : q
+            ? { address: args.address, matched_on_map: q.matched, km: q.km, delivery_fee: q.fee }
+            : {
+                error:
+                  'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.',
+              };
     } else if (
       name === 'create_order' &&
       ctx.mustConfirm &&

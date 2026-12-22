@@ -295,10 +295,12 @@ Gửi QR dạng tin nhắn (cách cũ, không kèm ảnh bill). Nhận `{ messag
 ### 6.3 Bản đồ giao hàng
 
 #### `POST /api/v1/inbox/maps/suggest`
-Gửi `{ "q": "383 Nguyễn Trãi" }` (có thể là link Google Maps hoặc toạ độ). Nhận mảng gợi ý `{ place_id, main, secondary, address, approx? }` (`approx: true` = vị trí ước lượng theo số nhà bạn gõ).
+Gửi `{ "q": "383 Nguyễn Trãi" }` (có thể là link Google Maps hoặc toạ độ). Tìm được mọi nước, ưu tiên gần quán. Nhận mảng gợi ý `{ place_id, main, secondary, address, approx? }` (`approx: true` = vị trí ước lượng theo số nhà bạn gõ).
 
 #### `POST /api/v1/inbox/maps/quote`
-Gửi `{ "place_id": "…", "address": "…" }`. Nhận `{ address, km, minutes, fee }`.
+Gửi `{ "place_id": "…", "address": "…" }`. Nhận `{ address, km, minutes, fee, shop: { lat, lon }, to: { lat, lon } }` (`shop` / `to` để ghim bản đồ).
+
+Xa hơn 50 km (`SHIP_PRICE.maxKm`) hoặc không có đường bộ: `fee: null, out_of_zone: true` (ngoài vùng giao, không tự tính tiền). Ở nước khác thì `km` là đường chim bay, `minutes: null, straight_line: true`.
 
 **Khi bản đồ chặn máy chủ:** cả hai trả `502 { "need": ["https://…"] }`. Trình duyệt tự mở các link đó, rồi gửi lại cùng yêu cầu kèm `"fetched": { "<link>": <json> }`. Tối đa 3 vòng.
 

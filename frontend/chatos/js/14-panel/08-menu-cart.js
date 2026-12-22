@@ -99,9 +99,13 @@ function drawCart(d, box) {
       make,
       async (id) => {
         clearTimeout(saveTimer);
-        await saveNow(id); // tên/SĐT/địa chỉ đang gõ dở cũng được dùng
         const dd = data(id),
           pick = dd.dShip; // địa chỉ giao chọn ở tab Giao hàng → giao tận nơi; không có → mang về
+        if (pick && pick.fee == null)
+          throw new Error(
+            'Địa chỉ giao ngoài vùng giao của quán — kiểm tra lại với chủ quán trước khi lên đơn giao hàng.',
+          );
+        await saveNow(id); // tên/SĐT/địa chỉ đang gõ dở cũng được dùng
         dd.order = await api(base(id) + '/orders', {
           method: 'POST',
           body: JSON.stringify({
