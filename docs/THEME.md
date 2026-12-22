@@ -6,26 +6,26 @@
 
 | Cần tìm | File |
 |---|---|
-| Màu và giao diện hộp thư (chính) | `public/chatos.css` (biến `--co-*` ở đầu file) |
-| Màu nền trang, thanh đầu trang, font | `index.html` (khối `:root`, thẻ `theme-color`) |
-| Màu khung chat của khách (widget) | `src/widget.ts` (biến `colors`) |
-| Widget đã build, **không sửa tay** | `public/widget.js` |
-| Logo, icon tab | `public/brand/chatos-yours-hearth.png`, `public/brand/chatos-icon.png` |
-| Mẫu bill Giáng Sinh (864×1152) | `public/brand/bill-christmas.png` |
-| Toạ độ chữ và QR trên bill | `public/chatos.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
+| Màu và giao diện hộp thư (chính) | `frontend/chatos/css/` (biến `--co-*` ở `01-base.css`; mỗi file một phần giao diện) |
+| Màu nền trang, thanh đầu trang, font | `frontend/index.html` (khối `:root`, thẻ `theme-color`) |
+| Màu khung chat của khách (widget) | `frontend/widget/widget.ts` (biến `colors`) |
+| Widget đã build, **không sửa tay** | `frontend/public/widget.js` |
+| Logo, icon tab | `frontend/public/brand/chatos-yours-hearth.png`, `frontend/public/brand/chatos-icon.png` |
+| Mẫu bill Giáng Sinh (864×1152) | `frontend/public/brand/bill-christmas.png` |
+| Toạ độ chữ và QR trên bill | `frontend/chatos/js/14-panel/07-order-bill.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
 | Prompt theme Claude chuyển động trong Orca | `docs/theme-claude/PROMPT-THEME-CLAUDE.md` |
 | Prompt panel trời sáng cho Codex, trời đêm cho Claude | `docs/theme-codex/PROMPT-THEME-CODEX.md` |
 | Kiến thức cho AI trả lời khách | `docs/AI-HOC.md` |
 | Việc cần làm / nhật ký | `docs/VIEC-CAN-LAM.md` / `docs/NHAT-KY.md` |
 
-Ảnh mới của theme (logo, bill, nền) để trong `public/brand/`, đặt tên dạng `loai-tentheme.png`, ví dụ `bill-tet.png`.
+Ảnh mới của theme (logo, bill, nền) để trong `frontend/public/brand/`, đặt tên dạng `loai-tentheme.png`, ví dụ `bill-tet.png`.
 
 ## 2. Theme đang dùng: "Trời xanh – lá xanh"
 
 Font: **Be Vietnam Pro** (400–800).
 
-| Vai trò | Màu | `chatos.css` | `index.html` | `widget.ts` |
+| Vai trò | Màu | `chatos.css` | `frontend/index.html` | `widget.ts` |
 |---|---|---|---|---|
 | Thương hiệu | `#1a4fae` | `--co-brand` | `--primary` | `--primary` |
 | Thương hiệu phụ | `#1e6fd0` | `--co-brand-2` | `--primary-2` | `--primary-2` |
@@ -45,7 +45,7 @@ Mặt thẻ khác nhau: `--co-surface` là `#fbfdff`, còn `--surface` của wid
 
 ## 3. Khi đổi theme
 
-1. Đổi màu ở **cả 3 file**: `public/chatos.css`, `index.html`, `src/widget.ts`.
+1. Đổi màu ở **cả 3 file**: `frontend/chatos/css/01-base.css`, `frontend/index.html`, `frontend/widget/widget.ts`.
 2. Tìm thêm màu ghi thẳng, không qua biến: `#2f8f2f` (nút khi rê chuột), `#3d93db` và `#16408f` (dải màu), `#d6eeff` và `#b3defd` (dải màu bong bóng nhân viên), thẻ `theme-color`.
 3. Build lại widget: `npm run build:widget`.
 4. Kiểm tra: `npx tsc --noEmit -p .` và `npm test`.

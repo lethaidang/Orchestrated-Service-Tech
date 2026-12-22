@@ -6,6 +6,25 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 22/12/2026
 
+### Sắp xếp lại dự án cho nhóm 5 người (backend / frontend)
+- Chia thành 2 thư mục:
+  - `backend/` gồm `src`, `tests`, `supabase`;
+  - `frontend/` gồm `index.html`, giao diện nhân viên `chatos/`, khung chat khách `widget/`, file tĩnh `public/`.
+- Tách giao diện nhân viên thành nhiều file theo từng phần màn hình:
+  - `chatos.js` (1.919 dòng) → 26 file trong `frontend/chatos/js/`;
+  - `chatos.css` → 10 file trong `frontend/chatos/css/`.
+  - Server ghép lại khi tải trang (`backend/src/gateway/frontend-assets.ts`).
+  - Đã chụp màn hình so trước / sau: giống hệt (chỉ khác đồng hồ).
+- Mỗi file code có chú thích đầu file.
+- Đổi tên `gateway/fnb.ts` → `gateway/composite-routes.ts`.
+- Căn lề toàn bộ code bằng Prettier (`npm run format`).
+- Test mới `backend/tests/frontend.test.ts` kiểm tra file ghép đúng cú pháp và đủ mọi file nguồn.
+- Tài liệu mới:
+  - `docs/README.md` (mục lục);
+  - `docs/CAU-TRUC-DU-AN.md` (file nào làm gì);
+  - `docs/LAM-VIEC-NHOM.md` (cách lấy code sau khi sắp xếp, tạo nhánh, luật code).
+- Sửa mọi đường dẫn cũ trong tài liệu.
+
 ### Chia ChatOS thành micro-service, mỗi service một database riêng
 - 10 service trong `src/svc/`: auth, shop, order, payment, shipping, booking, inbox, customer, channel, ai. Mỗi service tự giữ logic, API (`routes.ts`) và cổng `index.ts`; service khác chỉ được gọi qua cổng này.
 - Database: mỗi service một schema riêng (`svc_order`, `svc_booking`…), migration 0036 chuyển bảng về đúng service. Bản khách sạn cũ giữ ở `public` (`src/legacy/`).

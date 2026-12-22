@@ -5,7 +5,7 @@ ChatOS được chia thành **10 service**. Mỗi service có dữ liệu riêng
 **Giai đoạn 1 (đang chạy):**
 - Các service vẫn chạy chung một server và một Postgres.
 - **Mỗi service có một schema riêng** (`svc_order`, `svc_booking`…), đóng vai trò database riêng của service đó.
-- Ranh giới được khoá bằng test `tests/boundaries.test.ts`. Code vi phạm thì test báo lỗi.
+- Ranh giới được khoá bằng test `backend/tests/boundaries.test.ts`. Code vi phạm thì test báo lỗi.
 - Nhờ vậy, tách một service ra server và database riêng sau này chỉ cần đổi cách gọi hàm, không phải viết lại logic (xem mục 5).
 
 ## 1. Sơ đồ tổng thể
@@ -19,14 +19,14 @@ flowchart LR
         ZALO["Zalo OA<br/>(webhook)"]
     end
 
-    GW["API Gateway<br/>src/server.ts + src/gateway<br/>(định tuyến, gộp dữ liệu)"]
+    GW["API Gateway<br/>backend/src/server.ts + backend/src/gateway<br/>(định tuyến, gộp dữ liệu)"]
 
     STAFF --> GW
     WIDGET --> GW
     META --> GW
     ZALO --> GW
 
-    subgraph Services["Service (src/svc)"]
+    subgraph Services["Service (backend/src/svc)"]
         AUTH["auth"]
         SHOP["shop"]
         ORDER["order"]
@@ -68,7 +68,7 @@ flowchart LR
 ```
 
 - `payment` và `shipping` **chưa có bảng riêng**: payment tính QR từ đơn, shipping tính đường đi và tiền ship qua bản đồ.
-- Bảng của bản khách sạn cũ (phòng, đặt phòng, payOS) nằm ở schema `public`, code ở `src/legacy/`.
+- Bảng của bản khách sạn cũ (phòng, đặt phòng, payOS) nằm ở schema `public`, code ở `backend/src/legacy/`.
 
 ## 2. Danh sách service
 
@@ -85,7 +85,7 @@ flowchart LR
 | **channel** | Kết nối Messenger, Instagram, Zalo, web: nhận webhook, kiểm tra chữ ký, gửi tin ra kênh | `svc_channel.channel_accounts` | `GET/POST /api/v1/webhooks/meta`, `POST /api/v1/webhooks/zalo` | inbox |
 | **ai** | Trợ lý AI trả lời khách, công cụ đặt món / đặt bàn, đọc chữ viết tắt, học câu trả lời của chủ quán, câu hỏi chờ chủ quán | `svc_ai.kb_chunks`, `open_questions`, `ai_shorthand`, `review_pairs` | `GET /api/v1/inbox/open-questions`, `POST …/:id/answer`, `POST …/:id/send` | inbox, order, booking, shop, customer, shipping |
 
-**API Gateway** (`src/server.ts` + `src/gateway/`):
+**API Gateway** (`backend/src/server.ts` + `backend/src/gateway/`):
 - Đăng ký API của mọi service và phục vụ trang web.
 - Chỉ có một API gộp dữ liệu: `GET /api/v1/inbox/conversations/:id/fnb`, lấy đơn mới nhất (order) và đặt bàn mới nhất (booking) của một cuộc chat.
 - Gateway **không đọc database**.
@@ -93,18 +93,19 @@ flowchart LR
 ## 3. Cấu trúc thư mục
 
 ```
-src/
-  server.ts              API Gateway: khởi động, đăng ký API của các service, phục vụ trang web
-  gateway/fnb.ts         API gộp dữ liệu nhiều service
-  db.ts                  Kết nối Postgres / PGlite + chạy migration
-  shared/                Dùng chung, không có dữ liệu riêng: bảo mật, lỗi, sự kiện trực tiếp, kho file, http
+backend/src/
+  server.ts                     API Gateway: khởi động, đăng ký API của các service, phục vụ trang web
+  gateway/composite-routes.ts   API gộp dữ liệu nhiều service
+  gateway/frontend-assets.ts    Ghép giao diện nhân viên (frontend/chatos) thành /chatos.js, /chatos.css
+  db.ts                         Kết nối Postgres / PGlite + chạy migration
+  shared/                       Dùng chung, không có dữ liệu riêng: bảo mật, lỗi, sự kiện trực tiếp, kho file, http
   svc/<service>/
-    index.ts             CỔNG VÀO: service khác chỉ được import từ đây
-    routes.ts            API của service
-    *.ts                 Logic + truy vấn vào schema svc_<service>
-  legacy/                Bản khách sạn cũ (schema public)
-supabase/migrations/0036_service_schemas.sql   Tạo schema và chuyển bảng về đúng service
-tests/boundaries.test.ts                       Test khoá ranh giới giữa các service
+    index.ts                    CỔNG VÀO: service khác chỉ được import từ đây
+    routes.ts                   API của service
+    *.ts                        Logic + truy vấn vào schema svc_<service>
+  legacy/                       Bản khách sạn cũ (schema public)
+backend/supabase/migrations/0036_service_schemas.sql   Tạo schema và chuyển bảng về đúng service
+backend/tests/boundaries.test.ts                       Test khoá ranh giới giữa các service
 ```
 
 ## 4. Luật ranh giới (test tự kiểm tra)
@@ -116,7 +117,7 @@ tests/boundaries.test.ts                       Test khoá ranh giới giữa cá
 5. **Gộp dữ liệu nhiều service thì gọi từng service rồi ghép kết quả.** Ví dụ danh sách chat: inbox lấy hội thoại, rồi hỏi theo lô `orderBadges()` (order), `bookingBadges()` (booking), `profileBadges()` (customer).
 6. **Đổi cấu trúc dữ liệu chỉ bằng migration mới.** Bảng mới phải nằm trong schema của service sở hữu.
 
-Chạy `npx vitest run tests/boundaries.test.ts` để kiểm tra. Test liệt kê đúng file nào đang đọc bảng của ai.
+Chạy `npx vitest run backend/tests/boundaries.test.ts` để kiểm tra. Test liệt kê đúng file nào đang đọc bảng của ai.
 
 ## 5. Giai đoạn 2: tách hẳn từng service
 

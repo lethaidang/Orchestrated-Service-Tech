@@ -46,4 +46,4 @@ Khi có vốn: nâng gói Render để web không ngủ, nâng gói Supabase đ�
 Không đưa mật khẩu hay khoá nào lên GitHub hoặc gửi qua chat.
 
 ## Giới hạn gửi tin
-Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút. Sửa trong `src/svc/inbox/widget-routes.ts`.
+Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút. Sửa trong `backend/src/svc/inbox/widget-routes.ts`.

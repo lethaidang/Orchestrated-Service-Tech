@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu ChatOS (ERD)
 
-Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 36 migration trong `supabase/migrations/` (đến `0036_service_schemas.sql`, ngày 21/12/2026).
+Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 36 migration trong `backend/supabase/migrations/` (đến `0036_service_schemas.sql`, ngày 21/12/2026).
 
 - **Hệ quản trị:** PostgreSQL (Supabase trên web thật; PGlite khi chạy trên máy).
 - **Mỗi micro-service một schema riêng** (migration `0036_service_schemas.sql`, xem [MICROSERVICES.md](MICROSERVICES.md)). Service chỉ đọc ghi schema của mình:
@@ -18,7 +18,7 @@ Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 36 m
 | `public` | bản khách sạn cũ | room_types, rooms, reservations, payments… |
 
 Sơ đồ bên dưới ghi tên bảng không kèm schema; khoá ngoại chéo schema vẫn giữ ở giai đoạn 1.
-- **Đổi cấu trúc:** chỉ bằng migration mới `00NN_ten.sql`, thêm tên vào danh sách trong `src/db.ts`. Không sửa migration đã chạy.
+- **Đổi cấu trúc:** chỉ bằng migration mới `00NN_ten.sql`, thêm tên vào danh sách trong `backend/src/db.ts`. Không sửa migration đã chạy.
 - **Quy ước:** khoá chính `id uuid` (dữ liệu nghiệp vụ) hoặc `id bigint identity` (dữ liệu nhiều dòng như tin nhắn); tiền `bigint` theo đồng; giờ `timestamptz`; mọi bảng nghiệp vụ có `property_id` (một quán = một property).
 
 Ký hiệu trong sơ đồ: `||--o{` = một – nhiều, `||--o|` = một – không hoặc một. `PK` khoá chính, `FK` khoá ngoại, `UK` duy nhất.

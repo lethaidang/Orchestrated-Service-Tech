@@ -2,6 +2,8 @@
 
 Hộp thư hợp nhất cho quán F&B: khách nhắn qua Messenger / Instagram / Zalo / widget web, AI trả lời, nhân viên tiếp quản khi cần.
 
+**Thành viên mới:** đọc [docs/CAU-TRUC-DU-AN.md](docs/CAU-TRUC-DU-AN.md) (file nào làm gì) và [docs/LAM-VIEC-NHOM.md](docs/LAM-VIEC-NHOM.md) (cách làm việc nhóm). Mục lục tài liệu: [docs/README.md](docs/README.md).
+
 ## Chạy
 
 ```bash
@@ -10,6 +12,8 @@ npm run dev            # http://localhost:3000, mở /inbox (bản thử: tải 
 npm start              # bản chính thức, cần STAFF_TOKEN riêng; xem docs/DUA-LEN-MANG.md
 npx tsc --noEmit -p .  # kiểm tra kiểu
 npm test               # test, chạy lần lượt từng file
+npm run format         # căn lề code (Prettier)
+npm run build:widget   # build khung chat khách → frontend/public/widget.js
 ```
 
 Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thật vào `.env.example`.
@@ -18,15 +22,19 @@ Cấu hình trong `.env` (mẫu: `.env.example`). Không bao giờ ghi key thậ
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `src/server.ts` | Khởi tạo Fastify, phục vụ file tĩnh |
-| `src/svc/<service>/` | Micro-service (auth, shop, order, payment, shipping, booking, inbox, customer, channel, ai): logic + API `routes.ts` + cổng `index.ts`. Xem [docs/MICROSERVICES.md](docs/MICROSERVICES.md) |
-| `src/gateway/` | API gộp dữ liệu nhiều service (không đọc database) |
-| `src/shared/` | Dùng chung: bảo mật, lỗi, sự kiện trực tiếp, kho file |
-| `src/legacy/` | Phần bản khách sạn cũ (phòng, đặt phòng, payOS) |
-| `supabase/migrations/` | Schema DB (PGlite khi dev, Postgres khi `DATABASE_URL`) |
-| `public/` | Giao diện inbox (`chatos.js/.css`), widget, cờ, logo |
-| `tests/` | Vitest |
-| `.data/` | Dữ liệu local (DB, ảnh) — không commit |
+| `backend/src/server.ts` | Cổng chính: khởi động Fastify, đăng ký API, phục vụ trang web |
+| `backend/src/svc/<service>/` | 10 micro-service (auth, shop, order, payment, shipping, booking, inbox, customer, channel, ai): logic + API `routes.ts` + cổng `index.ts`. Xem [docs/MICROSERVICES.md](docs/MICROSERVICES.md) |
+| `backend/src/gateway/` | API gộp dữ liệu nhiều service + ghép file giao diện nhân viên |
+| `backend/src/shared/` | Dùng chung: bảo mật, lỗi, sự kiện trực tiếp, kho file |
+| `backend/src/legacy/` | Phần bản khách sạn cũ (phòng, đặt phòng, payOS) |
+| `backend/supabase/migrations/` | Cấu trúc database (PGlite khi dev, Postgres khi có `DATABASE_URL`) |
+| `backend/tests/` | Test tự động (Vitest) |
+| `frontend/index.html` | Trang web |
+| `frontend/chatos/js/`, `css/` | Giao diện nhân viên, mỗi file một phần màn hình; server ghép thành `/chatos.js`, `/chatos.css` |
+| `frontend/widget/widget.ts` | Khung chat của khách (nguồn) |
+| `frontend/public/` | Logo, cờ, `widget.js` (bản build) |
+| `docs/` | Tài liệu |
+| `.data/` | Dữ liệu local (DB, ảnh), không commit |
 
 ## API sửa / thu hồi / xoá tin nhắn
 

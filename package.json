@@ -7,11 +7,13 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "start": "tsx src/server.ts --production",
+    "dev": "tsx watch backend/src/server.ts",
+    "start": "tsx backend/src/server.ts --production",
     "build:widget": "vite build",
     "test": "vitest run --no-file-parallelism --maxWorkers=1 --minWorkers=1",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write backend frontend vite.config.ts",
+    "format:check": "prettier --check backend frontend vite.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -30,6 +32,7 @@
     "@types/node": "^22.13.4",
     "@types/pg": "^8.11.11",
     "@types/qrcode": "^1.5.5",
+    "prettier": "^3.10.3",
     "typescript": "^5.7.3",
     "vite": "^6.1.0",
     "vitest": "^3.0.5"

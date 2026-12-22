@@ -1,6 +1,6 @@
 # API Contract: ChatOS (OST AI)
 
-Tài liệu mô tả mọi API của ChatOS: gọi ở đâu, gửi gì, nhận gì, lỗi nào. Viết từ code thật trong các file `routes.ts` của từng service (`src/svc/*/`, xem [MICROSERVICES.md](MICROSERVICES.md)) (bản `26b26ef`, 21/12/2026).
+Tài liệu mô tả mọi API của ChatOS: gọi ở đâu, gửi gì, nhận gì, lỗi nào. Viết từ code thật trong các file `routes.ts` của từng service (`backend/src/svc/*/`, xem [MICROSERVICES.md](MICROSERVICES.md)) (bản `26b26ef`, 21/12/2026).
 
 > Bản chuẩn **OpenAPI 3.1** (nhập vào Swagger UI, Postman, Redocly): [`docs/openapi.yaml`](openapi.yaml). Thiết kế cơ sở dữ liệu (ERD): [`docs/DATABASE.md`](DATABASE.md).
 

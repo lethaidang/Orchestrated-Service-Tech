@@ -1,0 +1,8 @@
+node_modules
+.data
+package-lock.json
+frontend/public
+frontend/index.html
+backend/supabase
+docs
+*.md
