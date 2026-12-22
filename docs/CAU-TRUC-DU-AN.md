@@ -14,7 +14,7 @@ OST AI/
 │   │   ├── shared/          Dùng chung: bảo mật, lỗi, sự kiện trực tiếp, kho file
 │   │   └── svc/             10 micro-service (mỗi service một thư mục, xem mục 3)
 │   ├── supabase/
-│   │   ├── migrations/      Cấu trúc database, chạy theo thứ tự số 0001 → 0037
+│   │   ├── migrations/      Cấu trúc database, chạy theo thứ tự số 0001 → 0038
 │   │   └── seed.sql         Dữ liệu mẫu cho database mới (tên quán)
 │   └── tests/               Test tự động (Vitest), 20 file
 ├── frontend/                GIAO DIỆN (JavaScript, CSS thuần, không framework)

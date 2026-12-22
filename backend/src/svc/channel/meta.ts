@@ -1,7 +1,18 @@
 // Channel-service: Messenger + Instagram (Meta). Kiểm tra chữ ký webhook, đọc tin đến, gửi tin đi qua Graph API.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { query } from '../../db.js';
-import type { ChannelAccount, ChannelAdapter, NormalizedInbound } from './types.js';
+import type { ChannelAccount, ChannelAdapter, NormalizedInbound, NormalizedReaction } from './types.js';
+
+// Cảm xúc Meta gửi về có thể chỉ ghi tên (love, like…) mà không kèm emoji
+const META_REACTIONS: Record<string, string> = {
+  love: '❤️',
+  like: '👍',
+  haha: '😆',
+  smile: '😆',
+  wow: '😮',
+  sad: '😢',
+  angry: '😠',
+};
 
 function safeEqualHex(left: string, right: string) {
   try {
@@ -162,6 +173,67 @@ export class MetaAdapter implements ChannelAdapter {
       return { status: 'sent' as const, externalMessageId: data.message_id };
     } catch (error: any) {
       return { status: 'failed' as const, error: error.message };
+    }
+  }
+  // Khách thả / bỏ cảm xúc (webhook message_reactions: phải bật mục này trong cài đặt webhook của ứng dụng Meta)
+  parseReactions(req: any, account: ChannelAccount): NormalizedReaction[] {
+    const body = req.body || {};
+    const out: NormalizedReaction[] = [];
+    if (!['page', 'instagram'].includes(body.object)) return out;
+    for (const entry of body.entry || []) {
+      if (String(entry.id) !== String(account.external_account_id)) continue;
+      for (const event of entry.messaging || []) {
+        const r = event.reaction;
+        if (!r?.mid) continue;
+        const emoji =
+          r.action === 'unreact'
+            ? null
+            : String(r.emoji || META_REACTIONS[r.reaction] || '').slice(0, 16) || null;
+        if (r.action !== 'unreact' && !emoji) continue;
+        out.push({
+          propertyId: account.property_id,
+          channel: this.channel,
+          channelAccountId: account.id,
+          externalUserId: String(event.sender?.id || ''),
+          externalMessageId: String(r.mid),
+          emoji,
+        });
+      }
+    }
+    return out.filter((e) => e.externalUserId);
+  }
+  // Quán thả / bỏ cảm xúc lên một tin: Send API, sender_action react / unreact
+  async react(conversation: any, externalMessageId: string, emoji: string | null) {
+    const account = conversation.channel_account as ChannelAccount | undefined;
+    if (!account?.access_token) {
+      console.info(`[MOCK ${this.channel}] react ${emoji ?? '(bỏ)'} -> ${externalMessageId}`);
+      return { ok: true };
+    }
+    const version = process.env.META_GRAPH_VERSION || 'v27.0',
+      host =
+        this.channel === 'instagram' && process.env.INSTAGRAM_API_HOST === 'graph.instagram.com'
+          ? 'https://graph.instagram.com'
+          : 'https://graph.facebook.com';
+    try {
+      const response = await fetch(
+        `${host}/${version}/${account.external_account_id}/messages?access_token=${encodeURIComponent(account.access_token)}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            recipient: { id: conversation.external_user_id },
+            sender_action: emoji ? 'react' : 'unreact',
+            payload: emoji
+              ? { message_id: externalMessageId, reaction: emoji }
+              : { message_id: externalMessageId },
+          }),
+        },
+      );
+      const data: any = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || `Meta HTTP ${response.status}`);
+      return { ok: true };
+    } catch (error: any) {
+      return { ok: false, error: error.message };
     }
   }
 }

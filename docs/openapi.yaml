@@ -206,7 +206,7 @@ paths:
         - { name: conversation_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: external_user_id, in: query, required: true, schema: { type: string } }
         - { name: after, in: query, description: Id tin cuối đã có, schema: { type: integer, default: 0 } }
-        - { name: changed_after, in: query, description: Lấy thêm tin cũ vừa bị sửa / thu hồi sau mốc này, schema: { type: string, format: date-time } }
+        - { name: changed_after, in: query, description: Lấy thêm tin cũ vừa bị sửa / thu hồi / thả cảm xúc sau mốc này (kể cả tin của khách), schema: { type: string, format: date-time } }
       responses:
         '200':
           description: Tối đa 50 tin quán gửi
@@ -218,16 +218,53 @@ paths:
                   type: object
                   properties:
                     id: { type: integer }
-                    role: { type: string, enum: [ai, staff] }
+                    role: { type: string, enum: [guest, ai, staff] }
                     content: { type: string }
                     attachments: { type: array, items: { type: object } }
                     created_at: { type: string, format: date-time }
                     recalled_at: { type: [string, 'null'], format: date-time }
                     edited_at: { type: [string, 'null'], format: date-time }
+                    reaction: { type: [string, 'null'], description: Cảm xúc quán thả }
+                    guest_reaction: { type: [string, 'null'], description: Cảm xúc khách thả }
                     changed_at: { type: [string, 'null'], format: date-time }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/chat/messages/{messageId}/reaction:
+    parameters: [{ $ref: '#/components/parameters/MessageId' }]
+    post:
+      tags: [Widget khách]
+      operationId: guestReactMessage
+      summary: Khách thả / bỏ cảm xúc trên khung chat web (chỉ tin trong cuộc chat của mình)
+      security: [{ widgetKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [conversation_id, external_user_id]
+              properties:
+                conversation_id: { type: string, format: uuid }
+                external_user_id: { type: string }
+                emoji: { type: [string, 'null'], enum: ['❤️', '😆', '😮', '😢', '😠', '👍', null] }
+      responses:
+        '200':
+          description: Cảm xúc sau khi thả
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  reaction: { type: [string, 'null'] }
+                  guest_reaction: { type: [string, 'null'] }
+        '400': { description: Cảm xúc không hợp lệ }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Tin đã thu hồi }
+        '429': { description: Bấm quá nhanh }
 
   /api/v1/inbox/conversations:
     get:
@@ -475,7 +512,7 @@ paths:
       tags: [Tin nhắn]
       operationId: reactMessage
       summary: Thả cảm xúc cho tin (như Messenger); emoji null để bỏ
-      description: Mỗi tin một cảm xúc của quán. Chỉ lưu trong ChatOS, chưa gửi sang kênh ngoài.
+      description: Mỗi tin một cảm xúc của quán, tự gửi sang Messenger / Instagram / Zalo của khách. Kênh báo lỗi thì vẫn lưu và trả thêm channel_error.
       requestBody:
         required: true
         content:
@@ -1450,6 +1487,7 @@ components:
         recalled_at: { type: [string, 'null'], format: date-time }
         edited_at: { type: [string, 'null'], format: date-time }
         reaction: { type: [string, 'null'], enum: ['❤️', '😆', '😮', '😢', '😠', '👍', null], description: Cảm xúc quán đã thả }
+        guest_reaction: { type: [string, 'null'], description: Cảm xúc khách đã thả }
 
     Handoff:
       type: object

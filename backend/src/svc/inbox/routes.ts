@@ -114,7 +114,7 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     if (before) params.push(before);
     return (
       await query<any>(
-        'select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction from svc_inbox.messages where conversation_id=$1 and hidden_at is null' +
+        'select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction,guest_reaction from svc_inbox.messages where conversation_id=$1 and hidden_at is null' +
           clause +
           ' order by created_at desc,id desc limit $2',
         params,

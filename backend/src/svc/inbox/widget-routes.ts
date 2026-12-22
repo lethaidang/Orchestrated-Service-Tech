@@ -1,9 +1,10 @@
-// Inbox-service: API cho khung chat trên web quán (widget): cấu hình, khách gửi tin, tải tin mới.
+// Inbox-service: API cho khung chat trên web quán (widget): cấu hình, khách gửi tin, tải tin mới, thả cảm xúc.
 // Bảo vệ bằng khoá công khai x-hostia-key và giới hạn 30 tin / phút mỗi khách.
 import { rateLimiter, safeEqual } from '../../shared/security.js';
 import type { FastifyInstance } from 'fastify';
 import { query } from '../../db.js';
 import { processInbound } from './pipeline.js';
+import { guestReactOnWeb } from './message-actions.js';
 
 export async function registerApiRoutes(app: FastifyInstance, property: any) {
   // Mỗi tin của khách có thể gọi AI (tốn phí): chặn gửi dồn dập theo khách và theo IP
@@ -82,20 +83,43 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
     ).rows[0];
     if (!c) return reply.code(404).send({ error: 'Conversation not found' });
     const cols =
-      "select id,role,content,attachments,created_at,recalled_at,edited_at,date_trunc('milliseconds',greatest(recalled_at,edited_at)) as changed_at from svc_inbox.messages where conversation_id=$1 and direction='out' and delivery_status is distinct from 'draft'";
-    const rows = (await query<any>(cols + ' and id>$2 order by id limit 50', [id, after])).rows;
-    // tin khách đã tải nhưng sau đó quán sửa / thu hồi
+      "select id,role,content,attachments,created_at,recalled_at,edited_at,reaction,guest_reaction,date_trunc('milliseconds',greatest(recalled_at,edited_at,reaction_at)) as changed_at from svc_inbox.messages where conversation_id=$1 and delivery_status is distinct from 'draft'";
+    const rows = (await query<any>(cols + " and direction='out' and id>$2 order by id limit 50", [id, after]))
+      .rows;
+    // tin đã hiện nhưng sau đó quán sửa / thu hồi, hoặc một bên thả cảm xúc (kể cả tin của chính khách)
     const since = new Date(String(b.changed_after || ''));
     if (Number.isNaN(since.getTime())) return rows;
     return [
       ...(
         await query<any>(
           cols +
-            " and id<=$2 and date_trunc('milliseconds',greatest(recalled_at,edited_at))>$3 order by 8 limit 50",
+            " and role in ('guest','ai','staff') and (direction='in' or id<=$2) and date_trunc('milliseconds',greatest(recalled_at,edited_at,reaction_at))>$3 order by changed_at limit 50",
           [id, after, since],
         )
       ).rows,
       ...rows,
     ];
+  });
+  // Khách thả / bỏ cảm xúc trên khung chat web
+  app.post('/api/v1/chat/messages/:id/reaction', async (req: any, reply) => {
+    if (!guard(req, reply)) return;
+    const b = req.body || {};
+    if (!b.conversation_id || !b.external_user_id)
+      return reply.code(400).send({ error: 'conversation_id and external_user_id are required' });
+    if (!perIp(req.ip))
+      return reply.code(429).send({ error: 'Bạn thao tác hơi nhanh, vui lòng thử lại sau.' });
+    try {
+      const m = await guestReactOnWeb(
+        property.id,
+        String(b.conversation_id),
+        String(b.external_user_id),
+        String(req.params.id),
+        b.emoji,
+      );
+      return { id: m.id, reaction: m.reaction, guest_reaction: m.guest_reaction };
+    } catch (e: any) {
+      if (!e.statusCode) throw e;
+      return reply.code(e.statusCode).send({ error: e.message });
+    }
   });
 }

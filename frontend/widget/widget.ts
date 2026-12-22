@@ -59,6 +59,12 @@ button:hover:not(:disabled){background:#308448}button:disabled{opacity:.55;curso
 .count{margin-bottom:10px;padding:9px 12px;border:1px solid #f3d19c;border-radius:10px;background:var(--warning-bg);color:var(--warning);font-weight:700}
 @media(max-width:480px){.panel{inset:0;width:100vw;height:100dvh;border-radius:0}.panel.inline{inset:auto;width:100%;height:80vh;min-height:460px;border-radius:12px}.launcher{right:16px;bottom:16px}}
 @media(prefers-reduced-motion:reduce){.typing i,.msg{animation:none}}
+.msg{position:relative}.msg.reacted{margin-bottom:20px}
+.rx{position:absolute;right:8px;bottom:-14px;display:flex;gap:2px;padding:0 5px;border:1px solid var(--border);border-radius:99px;background:#fff;font-size:13px;line-height:22px;box-shadow:0 1px 3px #0f2a3026}.user .rx{right:auto;left:8px}
+.rbtn{position:absolute;top:50%;right:-32px;width:26px;height:26px;padding:0;border:1px solid var(--border);border-radius:50%;background:#fff;color:var(--muted);font-size:15px;line-height:1;opacity:0;transform:translateY(-50%);transition:opacity .12s}.user .rbtn{right:auto;left:-32px}
+.rbtn:hover:not(:disabled){background:var(--tint)}.msg:hover .rbtn,.rbtn:focus-visible,.rbtn.open{opacity:1}@media(hover:none){.rbtn{opacity:.75}}
+.rbar{position:absolute;z-index:3;bottom:calc(100% + 4px);left:0;display:flex;gap:2px;padding:4px 6px;border:1px solid var(--border);border-radius:99px;background:#fff;box-shadow:0 6px 18px #0f2a3029}.user .rbar{left:auto;right:0}.rbar.down{top:calc(100% + 4px);bottom:auto}
+.rbar button{width:34px;height:34px;padding:0;border-radius:50%;background:transparent;font-size:21px;line-height:1;transition:transform .12s}.rbar button:hover:not(:disabled){background:var(--tint);transform:scale(1.2)}.rbar button.on{background:var(--tint)}
 :host(.fill){height:100%}.panel.inline.fill{width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none}.fill .scroll{overscroll-behavior:contain}`;
 shadow.innerHTML = `<style>${colors}</style>${inline ? '' : `<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline ? 'inline open' : ''}${fill ? ' fill' : ''}"><header class="head"><i class="dot" aria-hidden="true"></i><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline ? '' : `<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
 const q = (s: string) => shadow.querySelector(s)! as HTMLElement;
@@ -163,8 +169,11 @@ function renderAttachment(parent: HTMLElement, a: any) {
 }
 const shown = new Map<number, HTMLElement>();
 let changedAfter = new Date(0).toISOString(); // tin đã hiện + mốc thay đổi cuối, để cập nhật khi quán sửa / thu hồi
+const data = new Map<number, any>(); // tin đã hiện, để vẽ lại khi một bên thả cảm xúc
 function fillMessage(box: HTMLElement, message: any) {
+  data.set(Number(message.id), message);
   box.replaceChildren();
+  box.classList.remove('reacted');
   if (message.recalled_at) {
     box.append(el('i', 'muted', 'Tin nhắn đã được thu hồi'));
     return;
@@ -172,6 +181,69 @@ function fillMessage(box: HTMLElement, message: any) {
   richText(box, String(message.content || ''));
   for (const a of message.attachments || []) renderAttachment(box, a);
   if (message.edited_at) box.append(el('div', 'muted', 'Đã chỉnh sửa'));
+  addReactions(box, message);
+}
+// Thả cảm xúc như Messenger: ☺ cạnh tin → 6 cảm xúc. Góc dưới bong bóng: cảm xúc của khách và của quán.
+const REACTIONS = ['❤️', '😆', '😮', '😢', '😠', '👍'];
+function addReactions(box: HTMLElement, m: any) {
+  if (!m.id) return;
+  const mine = m.guest_reaction || null;
+  if (mine || m.reaction) {
+    box.classList.add('reacted');
+    const rx = el('div', 'rx');
+    if (m.reaction) rx.append(Object.assign(el('span', '', m.reaction), { title: 'Quán thả cảm xúc' }));
+    if (mine) rx.append(Object.assign(el('span', '', mine), { title: 'Bạn thả cảm xúc' }));
+    box.append(rx);
+  }
+  const btn = el('button', 'rbtn', '☺') as HTMLButtonElement;
+  btn.type = 'button';
+  btn.title = 'Thả cảm xúc';
+  btn.setAttribute('aria-label', 'Thả cảm xúc');
+  btn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const open = box.querySelector('.rbar');
+    closeBars();
+    if (open) return;
+    const bar = el('div', 'rbar');
+    for (const e of REACTIONS) {
+      const b = el('button', e === mine ? 'on' : '', e) as HTMLButtonElement;
+      b.type = 'button';
+      b.setAttribute('aria-label', (e === mine ? 'Bỏ cảm xúc ' : 'Thả cảm xúc ') + e);
+      b.addEventListener('click', (e2) => {
+        e2.stopPropagation();
+        closeBars();
+        void react(box, m, e === mine ? null : e);
+      });
+      bar.append(b);
+    }
+    box.append(bar);
+    btn.classList.add('open');
+    // sát mép trên khung chat thì mở xuống dưới
+    if (bar.getBoundingClientRect().top < scroll.getBoundingClientRect().top) bar.classList.add('down');
+  });
+  box.append(btn);
+}
+const KEYS = ['content', 'recalled_at', 'edited_at', 'reaction', 'guest_reaction'];
+const changed = (a: any, b: any) =>
+  !a ||
+  KEYS.some((k) => (a[k] ?? null) !== (b[k] ?? null)) ||
+  (a.attachments || []).length !== (b.attachments || []).length;
+function closeBars() {
+  for (const b of shadow.querySelectorAll('.rbar')) b.remove();
+  for (const b of shadow.querySelectorAll('.rbtn.open')) b.classList.remove('open');
+}
+shadow.addEventListener('click', () => closeBars());
+async function react(box: HTMLElement, m: any, emoji: string | null) {
+  try {
+    const r = await apiCall('/chat/messages/' + encodeURIComponent(m.id) + '/reaction', {
+      conversation_id: conversation,
+      external_user_id: getExternal(),
+      emoji,
+    });
+    fillMessage(box, { ...(data.get(Number(m.id)) || m), ...r });
+  } catch {
+    /* lỗi mạng: giữ nguyên, khách bấm lại được */
+  }
 }
 function addStoredMessage(message: any) {
   const box = el('div', 'msg ' + (message.role === 'guest' ? 'user' : ''));
@@ -189,9 +261,10 @@ async function pollMessages() {
     for (const m of rows) {
       if (m.changed_at && m.changed_at > changedAfter) changedAfter = m.changed_at;
       const old = shown.get(Number(m.id));
-      lastMessageId = Math.max(lastMessageId, Number(m.id));
-      if (old) fillMessage(old, m);
-      else addStoredMessage(m);
+      if (old) {
+        if (changed(data.get(Number(m.id)), m)) fillMessage(old, m); // không đổi thì không vẽ lại (giữ thanh cảm xúc đang mở)
+      } else if (m.role !== 'guest') addStoredMessage(m); // tin cũ của khách chưa hiện thì không chèn lại xuống cuối
+      if (m.role !== 'guest') lastMessageId = Math.max(lastMessageId, Number(m.id));
     }
   } catch (e: any) {
     /* hội thoại đã bị xoá → quên mã cũ, tin nhắn kế tiếp sẽ tạo hội thoại mới */ if (e?.status === 404) {
@@ -244,7 +317,7 @@ else {
   q('.close').addEventListener('click', () => panel.classList.remove('open'));
 }
 let sendQueue = Promise.resolve();
-async function sendOne(message: string) {
+async function sendOne(message: string, mine?: HTMLElement) {
   const typing = el('div', 'msg typing');
   typing.setAttribute('aria-label', 'Nhân viên đang trả lời');
   typing.append(el('i', ''), el('i', ''), el('i', ''));
@@ -259,6 +332,11 @@ async function sendOne(message: string) {
     });
     conversation = out.conversation_id;
     save();
+    const own = out.inbound_message;
+    if (mine && own?.id) {
+      shown.set(Number(own.id), mine);
+      fillMessage(mine, { ...own, role: 'guest' });
+    }
     typing.remove();
     /* mốc lastMessageId chỉ do poll dời, để không nhảy qua tin nhân viên gửi sát lúc AI trả lời */ /* Poll có thể đã hiện câu trả lời trong lúc request chưa xong, nên chỉ thêm nếu chưa có trong map. */ const reply =
       out.ai_reply || (out.message?.role === 'ai' ? out.message : null);
@@ -281,12 +359,12 @@ function send(message: string) {
   if (!message) return;
   quick?.remove();
   quick = null;
-  add(message, 'user');
+  const mine = add(message, 'user');
   const typing = scroll.querySelector('.typing');
   if (typing) scroll.append(typing);
   sendQueue = sendQueue.then(
-    () => sendOne(message),
-    () => sendOne(message),
+    () => sendOne(message, mine),
+    () => sendOne(message, mine),
   );
 }
 q('.foot').addEventListener('submit', (ev) => {

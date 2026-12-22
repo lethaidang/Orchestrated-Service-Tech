@@ -6,11 +6,18 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 22/12/2026
 
+### Thả cảm xúc 2 chiều: quán ↔ khách trên mọi kênh
+- Khung chat web: khách có nút ☺ cạnh mỗi tin để thả cảm xúc; thấy cảm xúc quán thả sau tối đa 2,5 giây.
+- Messenger / Instagram / Zalo: quán thả thì tự gửi sang kênh của khách; khách thả thì webhook lưu lại và nhân viên thấy ngay.
+- Bên nhân viên: góc bong bóng hiện cả cảm xúc của khách và của quán; danh sách chat hiện "Khách đã thả ❤️ vào một tin nhắn".
+- Migration `0038_guest_reactions.sql` (cột `guest_reaction`, `reaction_at`). API mới `POST /api/v1/chat/messages/:id/reaction`.
+- **Chủ quán cần bật:** trong ứng dụng Meta, mục Webhooks, tích `message_reactions` (cả Page và Instagram). Trong ứng dụng Zalo, mục Webhook, bật sự kiện "người dùng thả cảm xúc" (`user_reacted_message`). Chưa bật thì khách thả trên Messenger / Zalo nhân viên không thấy, nhưng chiều quán → khách vẫn chạy.
+- Đã thử 2 trình duyệt (khách và nhân viên). 118/118 test qua (thêm 9 test).
+
 ### Thả cảm xúc cho tin nhắn (như Messenger)
 - Rê chuột vào tin, bấm ☺ để mở thanh 6 cảm xúc: ❤️ 😆 😮 😢 😠 👍. Cảm xúc hiện ở góc dưới bong bóng. Bấm lại đúng cảm xúc đó, hoặc bấm vào nó ở góc bong bóng, để bỏ.
 - Mỗi tin một cảm xúc của quán. Lưu trên máy chủ (migration `0037_message_reactions.sql`, cột `svc_inbox.messages.reaction`), nên mọi máy nhân viên thấy ngay.
 - API `PUT /api/v1/inbox/messages/:id/reaction`.
-- Chưa gửi cảm xúc sang Messenger / Instagram / Zalo của khách: chỉ nhân viên thấy trong ChatOS.
 - Đã thử trên trình duyệt. 109/109 test qua (thêm 2 test).
 
 ### Tab Giao hàng chạy riêng, không phụ thuộc đơn

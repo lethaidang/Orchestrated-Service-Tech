@@ -1,9 +1,9 @@
-// Channel-service: webhook nhận tin từ Meta (Messenger / Instagram) và Zalo, chuyển cho inbox-service xử lý.
+// Channel-service: webhook nhận tin và cảm xúc khách thả từ Meta (Messenger / Instagram) và Zalo, chuyển cho inbox-service xử lý.
 import type { FastifyInstance } from 'fastify';
 import { query } from '../../db.js';
 import { MetaAdapter, metaAccounts, verifyMetaHandshake } from './meta.js';
 import { ZaloAdapter } from './zalo.js';
-import { processInbound } from '../inbox/index.js';
+import { applyGuestReaction, processInbound } from '../inbox/index.js';
 import type { ChannelAccount } from './types.js';
 
 export async function registerChannelRoutes(app: FastifyInstance) {
@@ -21,7 +21,9 @@ export async function registerChannelRoutes(app: FastifyInstance) {
         return reply.code(401).send({ error: 'Invalid Meta signature' });
     const messages = accounts.flatMap((account) => adapter.parseWebhook(req, account));
     for (const event of messages) await processInbound(event);
-    return { success: true, processed: messages.length };
+    const reactions = accounts.flatMap((account) => adapter.parseReactions(req, account));
+    for (const r of reactions) await applyGuestReaction(r);
+    return { success: true, processed: messages.length, reactions: reactions.length };
   });
   app.post('/api/v1/webhooks/zalo', async (req: any, reply) => {
     const account = (
@@ -35,6 +37,8 @@ export async function registerChannelRoutes(app: FastifyInstance) {
     if (!adapter.verify(req, account)) return reply.code(401).send({ error: 'Invalid Zalo signature' });
     const events = adapter.parseWebhook(req, account);
     for (const event of events) await processInbound(event);
-    return { success: true, processed: events.length };
+    const reactions = adapter.parseReactions(req, account);
+    for (const r of reactions) await applyGuestReaction(r);
+    return { success: true, processed: events.length, reactions: reactions.length };
   });
 }

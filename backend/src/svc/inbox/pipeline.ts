@@ -35,6 +35,25 @@ const adapters: Record<ChannelName, ChannelAdapter> = {
 };
 export const STAFF_PAUSE_MINUTES = 10;
 
+// Gửi cảm xúc của quán sang kênh của khách (Messenger / Instagram / Zalo). Trả về lỗi (chữ) hoặc null khi đã gửi.
+export async function reactOnChannel(
+  conversationId: string,
+  externalMessageId: string,
+  emoji: string | null,
+) {
+  const c = (
+    await query<any>(
+      'select id,channel,channel_account_id,external_user_id from svc_inbox.conversations where id=$1',
+      [conversationId],
+    )
+  ).rows[0];
+  const adapter = c && adapters[c.channel as ChannelName];
+  if (!adapter?.react) return 'Kênh này chưa hỗ trợ thả cảm xúc.';
+  const account = await activeAccount(c.channel_account_id);
+  const result = await adapter.react({ ...c, channel_account: account }, externalMessageId, emoji);
+  return result.ok ? null : result.error || 'Không gửi được cảm xúc sang kênh.';
+}
+
 // AI hứa "để em hỏi lại quán" / "nhân viên sẽ liên hệ" mà quên gọi công cụ báo nhân viên → tự gắn cờ, để lời hứa với khách luôn có người lo.
 // Khách nói dị ứng / khiếu nại cũng luôn gắn cờ.
 export function staffFlagFor(guest: string, reply: string): 'unknown' | 'care' | null {

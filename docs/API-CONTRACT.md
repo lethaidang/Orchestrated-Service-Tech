@@ -91,12 +91,20 @@ Nhận:
 ### `GET /api/v1/chat/messages`
 Widget hỏi tin mới từ quán (nhân viên / AI gửi sau).
 
-Tham số (query): `conversation_id` (bắt buộc), `external_user_id` (bắt buộc), `after` (id tin cuối đã có, mặc định 0), `changed_after` (ISO, tuỳ chọn: lấy thêm tin cũ vừa bị sửa / thu hồi).
+Tham số (query): `conversation_id` (bắt buộc), `external_user_id` (bắt buộc), `after` (id tin cuối đã có, mặc định 0), `changed_after` (ISO, tuỳ chọn: lấy thêm tin cũ vừa bị sửa / thu hồi / thả cảm xúc, kể cả tin của chính khách).
 
 Nhận: mảng tối đa 50 tin
 ```json
-[{ "id": 3, "role": "staff", "content": "…", "attachments": [], "created_at": "…", "recalled_at": null, "edited_at": null, "changed_at": null }]
+[{ "id": 3, "role": "staff", "content": "…", "attachments": [], "created_at": "…", "recalled_at": null, "edited_at": null, "reaction": "❤️", "guest_reaction": null, "changed_at": null }]
 ```
+`reaction` = cảm xúc quán thả, `guest_reaction` = cảm xúc khách thả.
+
+### `POST /api/v1/chat/messages/:id/reaction`
+Khách thả / bỏ cảm xúc trên khung chat web. Chỉ thả được vào tin trong cuộc chat của chính mình.
+
+Gửi: `{ "conversation_id": "…", "external_user_id": "…", "emoji": "👍" }` (một trong ❤️ 😆 😮 😢 😠 👍; `null` để bỏ)
+
+Nhận: `{ "id": 3, "reaction": null, "guest_reaction": "👍" }`. Lỗi: `400` cảm xúc lạ, `401` sai khoá, `404` không phải tin của khách này, `409` tin đã thu hồi, `429` bấm quá nhanh.
 
 ---
 
@@ -163,7 +171,7 @@ Nhận:
 | `PATCH /api/v1/inbox/messages/:id` | Sửa nội dung, gửi `{ "text": "…" }` |
 | `POST /api/v1/inbox/messages/:id/recall` | Thu hồi (khách cũng không thấy nữa) |
 | `DELETE /api/v1/inbox/messages/:id` | Ẩn phía nhân viên (khách vẫn thấy) |
-| `PUT /api/v1/inbox/messages/:id/reaction` | Thả cảm xúc như Messenger, gửi `{ "emoji": "❤️" }` (một trong ❤️ 😆 😮 😢 😠 👍); `{ "emoji": null }` để bỏ. Mỗi tin một cảm xúc của quán. Lỗi: `400` cảm xúc lạ, `404` không có tin, `409` tin đã thu hồi. Chỉ lưu trong ChatOS, chưa gửi sang Messenger / Zalo |
+| `PUT /api/v1/inbox/messages/:id/reaction` | Thả cảm xúc như Messenger, gửi `{ "emoji": "❤️" }` (một trong ❤️ 😆 😮 😢 😠 👍); `{ "emoji": null }` để bỏ. Mỗi tin một cảm xúc của quán, tự gửi sang Messenger / Instagram / Zalo của khách. Kênh báo lỗi thì vẫn lưu và trả thêm `channel_error`. Lỗi: `400` cảm xúc lạ, `404` không có tin, `409` tin đã thu hồi |
 
 ### 5.4 Tích hợp AI và hồ sơ khách
 
@@ -317,8 +325,8 @@ Gửi `{ "status": "seated" }` và/hoặc `{ "notes": "…" }`. Nhận đặt b�
 | API | Ai gọi | Ghi chú |
 |---|---|---|
 | `GET /api/v1/webhooks/meta` | Meta lúc cài webhook | Trả lại `hub.challenge` nếu `hub.verify_token` đúng; sai → `403` |
-| `POST /api/v1/webhooks/meta` | Messenger / Instagram | Kiểm chữ ký; nhận `{ "success": true, "processed": 1 }` |
-| `POST /api/v1/webhooks/zalo` | Zalo OA | Tìm OA theo `oa_id`, kiểm chữ ký; nhận `{ "success": true, "processed": 1 }` |
+| `POST /api/v1/webhooks/meta` | Messenger / Instagram | Kiểm chữ ký; nhận `{ "success": true, "processed": 1, "reactions": 0 }`. Sự kiện `message_reactions` (khách thả cảm xúc) lưu vào `guest_reaction` |
+| `POST /api/v1/webhooks/zalo` | Zalo OA | Tìm OA theo `oa_id`, kiểm chữ ký; nhận `{ "success": true, "processed": 1, "reactions": 0 }`. Sự kiện `user_reacted_message` lưu vào `guest_reaction` |
 
 Tin khách từ mọi kênh đi chung một đường: lưu tin → AI trả lời (nếu không tạm dừng) → phát sự kiện `message.created`.
 

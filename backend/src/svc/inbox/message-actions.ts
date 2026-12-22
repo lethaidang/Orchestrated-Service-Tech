@@ -4,11 +4,13 @@ import { broadcast } from '../../shared/events.js';
 import { guestLanguage } from '../customer/index.js';
 import { forgetLearnedFrom, editLearnedFrom } from '../ai/index.js';
 import { translateMessageInBackground } from './translation.js';
+import { reactOnChannel } from './pipeline.js';
+import type { NormalizedReaction } from '../channel/index.js';
 
 // Thu hồi / sửa / xoá phía nhân viên cho từng tin nhắn trong hộp thư.
 export const RECALLED_TEXT = 'Tin nhắn đã được thu hồi';
 const COLS =
-  'id,conversation_id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction';
+  'id,conversation_id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction,guest_reaction';
 const fail = (message: string, statusCode: number) => Object.assign(new Error(message), { statusCode });
 
 async function findMessage(propertyId: string, id: string) {
@@ -103,16 +105,77 @@ export async function hideMessage(propertyId: string, id: string) {
   return { deleted: true, id: m.id };
 }
 
-// Thả cảm xúc (như Messenger): mỗi tin một cảm xúc của quán; gửi lại đúng cảm xúc đang có hoặc null → bỏ cảm xúc.
+// Thả cảm xúc (như Messenger). Mỗi tin có 2 ô: reaction = cảm xúc của quán, guest_reaction = cảm xúc của khách.
+// Gửi lại đúng cảm xúc đang có hoặc null → bỏ cảm xúc. reaction_at: mốc đổi gần nhất (khung chat web tải lại theo mốc này).
 export const REACTIONS = ['❤️', '😆', '😮', '😢', '😠', '👍'];
-export async function reactMessage(propertyId: string, id: string, emoji: unknown) {
+const checkEmoji = (emoji: unknown) => {
   const next = emoji == null || emoji === '' ? null : String(emoji);
   if (next !== null && !REACTIONS.includes(next)) throw fail('Cảm xúc không hợp lệ.', 400);
+  return next;
+};
+// Quán thả: lưu, báo mọi màn hình, rồi gửi sang kênh của khách. Kênh lỗi → vẫn lưu, trả kèm channel_error để nhân viên biết.
+export async function reactMessage(propertyId: string, id: string, emoji: unknown) {
+  const next = checkEmoji(emoji);
   const m = await findMessage(propertyId, id);
   if (m.recalled_at) throw fail('Tin nhắn này đã được thu hồi.', 409);
   const saved = (
-    await query<any>(`update svc_inbox.messages set reaction=$2 where id=$1 returning ${COLS}`, [id, next])
+    await query<any>(
+      `update svc_inbox.messages set reaction=$2,reaction_at=now() where id=$1 returning ${COLS}`,
+      [id, next],
+    )
   ).rows[0];
   broadcast('message.updated', saved);
+  if (m.channel === 'web' || !m.channel_account_id || !m.external_message_id) return saved;
+  const channelError = await reactOnChannel(m.conversation_id, m.external_message_id, next);
+  return channelError ? { ...saved, channel_error: channelError } : saved;
+}
+// Khách thả: lưu, báo mọi màn hình, và hiện "Khách đã thả ❤️ …" ở danh sách chat
+async function setGuestReaction(id: string, emoji: string | null) {
+  const saved = (
+    await query<any>(
+      `update svc_inbox.messages set guest_reaction=$2,reaction_at=now() where id=$1 and recalled_at is null returning ${COLS}`,
+      [id, emoji],
+    )
+  ).rows[0];
+  if (!saved) throw fail('Tin nhắn này đã được thu hồi.', 409);
+  broadcast('message.updated', saved);
+  if (emoji) {
+    const c = (
+      await query<any>(
+        'update svc_inbox.conversations set last_message_preview=$2 where id=$1 returning id,last_message_preview',
+        [saved.conversation_id, 'Khách đã thả ' + emoji + ' vào một tin nhắn'],
+      )
+    ).rows[0];
+    broadcast('conversation.updated', c);
+  }
   return saved;
+}
+// Khách thả trên Messenger / Instagram / Zalo (webhook). Không tìm thấy tin (tin cũ trước khi nối ChatOS) → bỏ qua.
+export async function applyGuestReaction(r: NormalizedReaction) {
+  const m = (
+    await query<any>(
+      'select m.id from svc_inbox.messages m join svc_inbox.conversations c on c.id=m.conversation_id where c.property_id=$1 and c.channel=$2 and c.external_user_id=$3 and m.external_message_id=$4 and m.recalled_at is null limit 1',
+      [r.propertyId, r.channel, r.externalUserId, r.externalMessageId],
+    )
+  ).rows[0];
+  return m ? setGuestReaction(m.id, r.emoji) : null;
+}
+// Khách thả trên khung chat web: chỉ thả được vào tin trong cuộc chat của chính mình
+export async function guestReactOnWeb(
+  propertyId: string,
+  conversationId: string,
+  externalUserId: string,
+  id: string,
+  emoji: unknown,
+) {
+  const next = checkEmoji(emoji);
+  if (!/^\d{1,18}$/.test(id)) throw fail('Mã tin nhắn không hợp lệ.', 400);
+  const m = (
+    await query<any>(
+      "select m.id from svc_inbox.messages m join svc_inbox.conversations c on c.id=m.conversation_id where m.id=$1 and c.id::text=$2 and c.property_id=$3 and c.channel='web' and c.external_user_id=$4 and m.role in ('guest','ai','staff')",
+      [id, conversationId, propertyId, externalUserId],
+    )
+  ).rows[0];
+  if (!m) throw fail('Không tìm thấy tin nhắn.', 404);
+  return setGuestReaction(m.id, next);
 }

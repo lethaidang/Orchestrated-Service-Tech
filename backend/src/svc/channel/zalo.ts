@@ -1,6 +1,20 @@
 // Channel-service: Zalo OA. Kiểm tra chữ ký webhook, đọc tin đến, gửi tin đi.
 import { createHash, timingSafeEqual } from 'node:crypto';
-import type { ChannelAccount, ChannelAdapter, NormalizedInbound } from './types.js';
+import type { ChannelAccount, ChannelAdapter, NormalizedInbound, NormalizedReaction } from './types.js';
+
+// Mã cảm xúc của Zalo OA (react_icon) ↔ emoji của ChatOS. '/-remove' = bỏ cảm xúc.
+const ZALO_ICON: Record<string, string> = {
+  '❤️': '/-heart',
+  '😆': ':>',
+  '😮': ':o',
+  '😢': ':-((',
+  '😠': ':-h',
+  '👍': '/-strong',
+};
+const ZALO_EMOJI: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(ZALO_ICON).map(([e, i]) => [i, e])),
+  '--b': '😓',
+};
 
 function safeEqual(left: string, right: string) {
   try {
@@ -117,5 +131,50 @@ export class ZaloAdapter implements ChannelAdapter {
     if (image.status === 'failed' || !attachment.caption) return image;
     const text = await this.send(conversation, attachment.caption);
     return text.status === 'sent' ? image : text;
+  }
+  // Khách thả / bỏ cảm xúc (sự kiện user_reacted_message: phải bật trong mục Webhook của ứng dụng Zalo)
+  parseReactions(req: any, account: ChannelAccount): NormalizedReaction[] {
+    const body = req.body || {};
+    if (body.event_name !== 'user_reacted_message') return [];
+    const sender = String(body.sender?.id || body.user_id_by_app || ''),
+      icon = String(body.message?.react_icon || ''),
+      msgId = String(body.message?.msg_id || '');
+    if (!sender || !msgId || !icon) return [];
+    const emoji = icon === '/-remove' ? null : ZALO_EMOJI[icon] || icon.slice(0, 16);
+    return [
+      {
+        propertyId: account.property_id,
+        channel: 'zalo',
+        channelAccountId: account.id,
+        externalUserId: sender,
+        externalMessageId: msgId,
+        emoji,
+      },
+    ];
+  }
+  // Quán thả / bỏ cảm xúc lên một tin: Zalo OA chỉ có 6 cảm xúc của ChatOS (thêm 1 loại khác ChatOS không dùng)
+  async react(conversation: any, externalMessageId: string, emoji: string | null) {
+    const account = conversation.channel_account as ChannelAccount | undefined;
+    const icon = emoji ? ZALO_ICON[emoji] : '/-remove';
+    if (!icon) return { ok: false, error: 'Zalo không có cảm xúc ' + emoji + '.' };
+    if (!account?.access_token) {
+      console.info(`[MOCK zalo] react ${icon} -> ${externalMessageId}`);
+      return { ok: true };
+    }
+    try {
+      const response = await fetch('https://openapi.zalo.me/v2.0/oa/message', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', access_token: account.access_token },
+        body: JSON.stringify({
+          recipient: { user_id: conversation.external_user_id },
+          sender_action: { react_icon: icon, react_message_id: externalMessageId },
+        }),
+      });
+      const data: any = await response.json();
+      if (!response.ok || data.error !== 0) throw new Error(data.message || `Zalo HTTP ${response.status}`);
+      return { ok: true };
+    } catch (error: any) {
+      return { ok: false, error: error.message };
+    }
   }
 }

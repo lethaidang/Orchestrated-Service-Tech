@@ -1,6 +1,6 @@
 # Thiết kế cơ sở dữ liệu ChatOS (ERD)
 
-Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 37 migration trong `backend/supabase/migrations/` (đến `0037_message_reactions.sql`, ngày 22/12/2026).
+Mẫu chung cho backend. Lấy từ cấu trúc thật sau khi chạy hết 38 migration trong `backend/supabase/migrations/` (đến `0038_gessage_reactions.sql`, ngày 22/12/2026).
 
 - **Hệ quản trị:** PostgreSQL (Supabase trên web thật; PGlite khi chạy trên máy).
 - **Mỗi micro-service một schema riêng** (migration `0036_service_schemas.sql`, xem [MICROSERVICES.md](MICROSERVICES.md)). Service chỉ đọc ghi schema của mình:
@@ -102,6 +102,8 @@ erDiagram
         timestamptz edited_at
         timestamptz hidden_at
         text reaction "cảm xúc quán thả"
+        text guest_reaction "cảm xúc khách thả"
+        timestamptz reaction_at
         timestamptz created_at
     }
     guest_profiles {
@@ -289,7 +291,9 @@ Cột in đậm là bắt buộc (`not null`). Xoá một quán (`properties`) t
 | translation_vi, transcript | text | Bản dịch tiếng Việt, chữ từ tin thoại |
 | tool_name, tool_payload | | AI gọi công cụ nào, với dữ liệu gì |
 | recalled_at, edited_at, hidden_at | timestamptz | Thu hồi / sửa / ẩn phía nhân viên |
-| reaction | text | Cảm xúc quán thả cho tin (❤️ 😆 😮 😢 😠 👍), null = chưa thả |
+| reaction | text | Cảm xúc quán thả cho tin (❤️ 😆 😮 😢 😠 👍), null = chưa thả. Tự gửi sang Messenger / Instagram / Zalo |
+| guest_reaction | text | Cảm xúc khách thả (khung chat web, Messenger, Instagram, Zalo), null = chưa thả |
+| reaction_at | timestamptz | Lần đổi cảm xúc gần nhất (khung chat web dựa vào để tải lại) |
 
 ### guest_profiles: hồ sơ khách (1–1 với conversation)
 | Cột | Kiểu | Ghi chú |

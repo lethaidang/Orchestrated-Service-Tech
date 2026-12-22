@@ -44,7 +44,8 @@ Cần header `x-staff-token`. `:id` là mã tin nhắn.
 | `PATCH /api/v1/inbox/messages/:id` với `{ "text": "…" }` | Sửa nội dung; khách thấy "Đã chỉnh sửa" |
 | `POST /api/v1/inbox/messages/:id/recall` | Thu hồi: xoá nội dung ở cả hai bên |
 | `DELETE /api/v1/inbox/messages/:id` | Chỉ ẩn phía nhân viên, khách vẫn thấy |
-| `PUT /api/v1/inbox/messages/:id/reaction` với `{ "emoji": "❤️" }` | Thả cảm xúc (`null` để bỏ) |
+| `PUT /api/v1/inbox/messages/:id/reaction` với `{ "emoji": "❤️" }` | Thả cảm xúc (`null` để bỏ), tự gửi sang Messenger / Instagram / Zalo |
+| `POST /api/v1/chat/messages/:id/reaction` (khung chat web) | Khách thả cảm xúc |
 
 Lỗi: `400` mã tin sai hoặc nội dung trống, `401` thiếu/sai token, `404` không có tin, `409` không được phép (tin của khách, tin đã thu hồi, sửa tin có tệp, tin đã gửi qua kênh ngoài).
 

@@ -138,16 +138,20 @@ function composeText(text) {
   input.focus();
 }
 // ---------- thả cảm xúc (như Messenger) ----------
-// Mỗi tin một cảm xúc của quán. Bấm lại đúng cảm xúc đang có (hoặc bấm cảm xúc ở góc bong bóng) để bỏ.
+// Mỗi tin một cảm xúc của quán (gửi sang Messenger / Instagram / Zalo của khách) và một cảm xúc của khách.
+// Bấm lại đúng cảm xúc đang có (hoặc bấm cảm xúc của quán ở góc bong bóng) để bỏ.
 const REACTIONS = ['❤️', '😆', '😮', '😢', '😠', '👍'];
 async function setReaction(m, emoji) {
   try {
-    upsertMessage(
-      await api('/api/v1/inbox/messages/' + encodeURIComponent(m.id) + '/reaction', {
-        method: 'PUT',
-        body: JSON.stringify({ emoji }),
-      }),
-    );
+    const r = await api('/api/v1/inbox/messages/' + encodeURIComponent(m.id) + '/reaction', {
+      method: 'PUT',
+      body: JSON.stringify({ emoji }),
+    });
+    upsertMessage(r);
+    if (r.channel_error) {
+      status.hidden = false;
+      status.textContent = 'Đã thả trong ChatOS nhưng chưa gửi được sang khách: ' + r.channel_error;
+    }
   } catch (e) {
     status.hidden = false;
     status.textContent = 'Không thả được cảm xúc: ' + e.message;
@@ -180,13 +184,23 @@ function reactionPicker(m) {
   details.append(summary, bar);
   return details;
 }
-function reactionBadge(m) {
-  const b = el('button', 'co-reaction', m.reaction);
-  b.type = 'button';
-  b.title = 'Bỏ cảm xúc';
-  b.setAttribute('aria-label', 'Bỏ cảm xúc ' + m.reaction);
-  b.addEventListener('click', () => setReaction(m, null));
-  return b;
+// Cảm xúc ở góc dưới bong bóng: của khách (chỉ xem) và của quán (bấm để bỏ)
+function reactionPills(m) {
+  const box = el('div', 'co-reactions');
+  if (m.guest_reaction) {
+    const g = el('span', 'guest', m.guest_reaction);
+    g.title = 'Khách thả cảm xúc';
+    box.append(g);
+  }
+  if (m.reaction) {
+    const b = el('button', 'shop', m.reaction);
+    b.type = 'button';
+    b.title = 'Quán thả cảm xúc · bấm để bỏ';
+    b.setAttribute('aria-label', 'Bỏ cảm xúc ' + m.reaction + ' của quán');
+    b.addEventListener('click', () => setReaction(m, null));
+    box.append(b);
+  }
+  return box;
 }
 function bubble(m, guestContext = '') {
   const role = m.role === 'staff' || m.role === 'ai' ? m.role : 'guest';
@@ -224,9 +238,9 @@ function bubble(m, guestContext = '') {
   b.append(meta, messageActions(m));
   if (!m.recalled_at) {
     b.append(reactionPicker(m));
-    if (m.reaction) {
+    if (m.reaction || m.guest_reaction) {
       b.classList.add('reacted');
-      b.append(reactionBadge(m));
+      b.append(reactionPills(m));
     }
   }
   return b;
