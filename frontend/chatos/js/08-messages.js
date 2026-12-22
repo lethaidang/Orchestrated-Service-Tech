@@ -1,4 +1,4 @@
-// Từng tin nhắn: bong bóng, menu ⋯ (sửa / thu hồi / xoá), tệp đính kèm, nghe tin thoại, gửi tin.
+// Từng tin nhắn: bong bóng, menu ⋯ (sửa / thu hồi / xoá), thả cảm xúc, tệp đính kèm, nghe tin thoại, gửi tin.
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js theo thứ tự tên.
 // ---------- menu ⋯ của từng tin ----------
 const CHANNEL_NAME = { messenger: 'Messenger', instagram: 'Instagram', zalo: 'Zalo', telegram: 'Telegram' };
@@ -74,7 +74,8 @@ function messageActions(m) {
   return details;
 }
 document.addEventListener('click', (e) => {
-  for (const d of msgs.querySelectorAll('.co-msg-menu[open]')) if (!d.contains(e.target)) d.open = false;
+  for (const d of msgs.querySelectorAll('.co-msg-menu[open], .co-react[open]'))
+    if (!d.contains(e.target)) d.open = false;
 });
 function removeMessage(m) {
   const arr = state.messages.get(m.conversation_id || state.selected);
@@ -136,6 +137,57 @@ function composeText(text) {
   input.dispatchEvent(new Event('input'));
   input.focus();
 }
+// ---------- thả cảm xúc (như Messenger) ----------
+// Mỗi tin một cảm xúc của quán. Bấm lại đúng cảm xúc đang có (hoặc bấm cảm xúc ở góc bong bóng) để bỏ.
+const REACTIONS = ['❤️', '😆', '😮', '😢', '😠', '👍'];
+async function setReaction(m, emoji) {
+  try {
+    upsertMessage(
+      await api('/api/v1/inbox/messages/' + encodeURIComponent(m.id) + '/reaction', {
+        method: 'PUT',
+        body: JSON.stringify({ emoji }),
+      }),
+    );
+  } catch (e) {
+    status.hidden = false;
+    status.textContent = 'Không thả được cảm xúc: ' + e.message;
+  }
+}
+function reactionPicker(m) {
+  const details = el('details', 'co-actions co-react');
+  const summary = el('summary', null, '☺');
+  summary.title = 'Thả cảm xúc';
+  summary.setAttribute('aria-label', 'Thả cảm xúc cho tin nhắn');
+  const bar = el('div', 'co-react-bar');
+  for (const e of REACTIONS) {
+    const b = el('button', e === m.reaction ? 'on' : null, e);
+    b.type = 'button';
+    b.setAttribute('aria-label', (e === m.reaction ? 'Bỏ cảm xúc ' : 'Thả cảm xúc ') + e);
+    b.addEventListener('click', () => {
+      details.open = false;
+      setReaction(m, e === m.reaction ? null : e);
+    });
+    bar.append(b);
+  }
+  // sát mép trên khung chat thì mở xuống dưới để không bị che
+  details.addEventListener('toggle', () => {
+    if (details.open)
+      bar.classList.toggle(
+        'down',
+        summary.getBoundingClientRect().top - bar.offsetHeight - 8 < msgs.getBoundingClientRect().top,
+      );
+  });
+  details.append(summary, bar);
+  return details;
+}
+function reactionBadge(m) {
+  const b = el('button', 'co-reaction', m.reaction);
+  b.type = 'button';
+  b.title = 'Bỏ cảm xúc';
+  b.setAttribute('aria-label', 'Bỏ cảm xúc ' + m.reaction);
+  b.addEventListener('click', () => setReaction(m, null));
+  return b;
+}
 function bubble(m, guestContext = '') {
   const role = m.role === 'staff' || m.role === 'ai' ? m.role : 'guest';
   const b = el('div', 'co-msg ' + role + (m.delivery_status === 'failed' ? ' failed' : ''));
@@ -170,6 +222,13 @@ function bubble(m, guestContext = '') {
     else meta.append(el('span', 'co-ticks', m.delivery_status === 'read' ? '✓✓' : '✓'));
   }
   b.append(meta, messageActions(m));
+  if (!m.recalled_at) {
+    b.append(reactionPicker(m));
+    if (m.reaction) {
+      b.classList.add('reacted');
+      b.append(reactionBadge(m));
+    }
+  }
   return b;
 }
 function renderRichContent(target, raw) {

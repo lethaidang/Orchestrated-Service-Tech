@@ -469,6 +469,33 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/v1/inbox/messages/{messageId}/reaction:
+    parameters: [{ $ref: '#/components/parameters/MessageId' }]
+    put:
+      tags: [Tin nhắn]
+      operationId: reactMessage
+      summary: Thả cảm xúc cho tin (như Messenger); emoji null để bỏ
+      description: Mỗi tin một cảm xúc của quán. Chỉ lưu trong ChatOS, chưa gửi sang kênh ngoài.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emoji]
+              properties:
+                emoji: { type: [string, 'null'], enum: ['❤️', '😆', '😮', '😢', '😠', '👍', null] }
+      responses:
+        '200':
+          description: Tin sau khi thả cảm xúc
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { description: Cảm xúc không hợp lệ }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Tin đã thu hồi }
+
   /api/v1/inbox/conversations/{id}/handoff:
     parameters: [{ $ref: '#/components/parameters/ConversationId' }]
     get:
@@ -1422,6 +1449,7 @@ components:
         created_at: { type: string, format: date-time }
         recalled_at: { type: [string, 'null'], format: date-time }
         edited_at: { type: [string, 'null'], format: date-time }
+        reaction: { type: [string, 'null'], enum: ['❤️', '😆', '😮', '😢', '😠', '👍', null], description: Cảm xúc quán đã thả }
 
     Handoff:
       type: object

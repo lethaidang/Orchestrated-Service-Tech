@@ -859,3 +859,97 @@
   color: #fff;
   font-weight: 700;
 }
+
+/* Thả cảm xúc (như Messenger): nút ☺ cạnh nút ⋯ khi rê chuột, thanh 6 cảm xúc, cảm xúc đã thả ở góc dưới bong bóng */
+.co-msg:has(.co-react[open]) {
+  z-index: 5;
+}
+.co-react {
+  position: absolute;
+  top: 4px;
+  left: -64px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.co-msg.guest .co-react {
+  left: auto;
+  right: -64px;
+}
+.co-msg:hover .co-react,
+.co-msg:focus-within .co-react,
+.co-react[open] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .co-react {
+    opacity: 1;
+  }
+}
+.co-react summary {
+  font-size: 17px;
+}
+.co-react-bar {
+  position: absolute;
+  z-index: 20;
+  bottom: calc(100% + 6px);
+  left: -8px;
+  display: none;
+  gap: 2px;
+  padding: 4px 6px;
+  border: 1px solid var(--co-line);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(20, 60, 110, 0.18);
+  white-space: nowrap;
+}
+.co-msg.guest .co-react-bar {
+  left: auto;
+  right: -8px;
+}
+.co-react[open] .co-react-bar {
+  display: flex;
+}
+.co .co-react-bar button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.12s;
+}
+.co .co-react-bar button:hover {
+  transform: scale(1.25);
+}
+.co .co-react-bar button.on {
+  background: var(--co-soft);
+}
+.co-msg.reacted {
+  margin-bottom: 12px;
+}
+.co .co-reaction {
+  position: absolute;
+  right: 8px;
+  bottom: -13px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--co-line);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(20, 60, 110, 0.15);
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+}
+.co-msg.guest .co-reaction {
+  right: auto;
+  left: 8px;
+}
+.co-react-bar.down {
+  top: calc(100% + 6px);
+  bottom: auto;
+}

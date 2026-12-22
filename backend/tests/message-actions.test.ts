@@ -156,3 +156,40 @@ describe('menu ⋯ của tin nhắn', () => {
     expect(await kb()).toEqual([]);
   });
 });
+
+describe('thả cảm xúc cho tin nhắn (như Messenger)', () => {
+  it('thả, đổi, bỏ cảm xúc; mọi màn hình nhận cập nhật; cảm xúc lạ bị từ chối', async () => {
+    const c = await conversation();
+    const guest = (
+      await query<any>(
+        "insert into svc_inbox.messages(conversation_id,role,direction,content) values($1,'guest','in','Cho mình 2 phở') returning id",
+        [c.id],
+      )
+    ).rows[0];
+    const url = `/api/v1/inbox/messages/${guest.id}/reaction`;
+    const events: any[] = [];
+    const on = (e: any) => events.push(e);
+    inboxEvents.on('event', on);
+    const r = await call('PUT', url, { emoji: '❤️' });
+    inboxEvents.off('event', on);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().reaction).toBe('❤️');
+    expect(events.map((e) => [e.name, e.data.reaction])).toEqual([['message.updated', '❤️']]);
+    expect((await list(c.id)).find((x: any) => String(x.id) === String(guest.id)).reaction).toBe('❤️');
+    expect((await call('PUT', url, { emoji: '👍' })).json().reaction).toBe('👍');
+    expect((await call('PUT', url, { emoji: null })).json().reaction).toBeNull();
+    expect((await call('PUT', url, { emoji: '💩' })).statusCode).toBe(400);
+    expect((await call('PUT', url, { emoji: '❤️' }, {})).statusCode).toBe(401);
+    expect((await call('PUT', '/api/v1/inbox/messages/999999999/reaction', { emoji: '❤️' })).statusCode).toBe(
+      404,
+    );
+  });
+  it('tin đã thu hồi thì không thả cảm xúc được', async () => {
+    const c = await conversation(),
+      m = await send(c.id, 'Dạ quán mở 7h ạ');
+    await call('POST', `/api/v1/inbox/messages/${m.id}/recall`);
+    expect((await call('PUT', `/api/v1/inbox/messages/${m.id}/reaction`, { emoji: '❤️' })).statusCode).toBe(
+      409,
+    );
+  });
+});

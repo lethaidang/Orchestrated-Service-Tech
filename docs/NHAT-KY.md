@@ -6,6 +6,13 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 ## 22/12/2026
 
+### Thả cảm xúc cho tin nhắn (như Messenger)
+- Rê chuột vào tin, bấm ☺ để mở thanh 6 cảm xúc: ❤️ 😆 😮 😢 😠 👍. Cảm xúc hiện ở góc dưới bong bóng. Bấm lại đúng cảm xúc đó, hoặc bấm vào nó ở góc bong bóng, để bỏ.
+- Mỗi tin một cảm xúc của quán. Lưu trên máy chủ (migration `0037_message_reactions.sql`, cột `svc_inbox.messages.reaction`), nên mọi máy nhân viên thấy ngay.
+- API `PUT /api/v1/inbox/messages/:id/reaction`.
+- Chưa gửi cảm xúc sang Messenger / Instagram / Zalo của khách: chỉ nhân viên thấy trong ChatOS.
+- Đã thử trên trình duyệt. 109/109 test qua (thêm 2 test).
+
 ### Tab Giao hàng chạy riêng, không phụ thuộc đơn
 - Tìm địa chỉ → hiện bảng địa chỉ · km · phí ship. Có đơn hay chưa đều dùng được, và không sửa vào đơn, nên hết lỗi "Không tìm thấy đơn" khi đơn trên panel đã cũ.
 - Bỏ phần shipper (tên / SĐT shipper, Đặt shipper, chỉnh tiền ship, shipper thu của khách, chép cho shipper) theo ý chủ dự án.

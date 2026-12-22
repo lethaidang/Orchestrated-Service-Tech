@@ -14,7 +14,7 @@ OST AI/
 │   │   ├── shared/          Dùng chung: bảo mật, lỗi, sự kiện trực tiếp, kho file
 │   │   └── svc/             10 micro-service (mỗi service một thư mục, xem mục 3)
 │   ├── supabase/
-│   │   ├── migrations/      Cấu trúc database, chạy theo thứ tự số 0001 → 0036
+│   │   ├── migrations/      Cấu trúc database, chạy theo thứ tự số 0001 → 0037
 │   │   └── seed.sql         Dữ liệu mẫu cho database mới (tên quán)
 │   └── tests/               Test tự động (Vitest), 20 file
 ├── frontend/                GIAO DIỆN (JavaScript, CSS thuần, không framework)
@@ -53,7 +53,7 @@ Giao diện được chia thành nhiều file nhỏ. Khi trang tải, server (`b
 | `05-layout-mount.js` | Gắn khung vào trang, tạo panel phải, hộp "Câu cần chủ nhà trả lời" |
 | `06-conversation-list.js` | Cột trái: vẽ danh sách chat, lọc, tìm, sắp xếp, ⋯ ghim / xoá |
 | `07-conversation-view.js` | Khung giữa: mở một chat, đầu chat, vẽ tin nhắn |
-| `08-messages.js` | Từng tin: bong bóng, ⋯ sửa / thu hồi / xoá, tệp, nghe tin thoại, gửi tin |
+| `08-messages.js` | Từng tin: bong bóng, ⋯ sửa / thu hồi / xoá, ☺ thả cảm xúc, tệp, nghe tin thoại, gửi tin |
 | `09-live-updates.js` | Cập nhật trực tiếp (SSE): tin mới, đơn / bàn đổi từ máy khác |
 | `10-dev-simulator.js` | Bản chạy thử: giả lập khách nhắn |
 | `11-login.js` | Màn đăng nhập email + mật khẩu |

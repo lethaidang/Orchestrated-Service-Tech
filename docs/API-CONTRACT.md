@@ -116,7 +116,7 @@ Mỗi dòng gồm: `id, channel, external_user_id, guest_display_name, guest_ava
 #### `GET /api/v1/inbox/conversations/:id/messages`
 Tin nhắn của một cuộc chat, cũ → mới. Query: `limit` (1–100, mặc định 50), `before` (ISO, để tải tin cũ hơn).
 
-Mỗi tin: `id, role ("guest"|"ai"|"staff"), content, translation_vi, transcript, direction ("in"|"out"), external_message_id, delivery_status, error, attachments, sender_name, reply_to_message_id, created_at, recalled_at, edited_at`.
+Mỗi tin: `id, role ("guest"|"ai"|"staff"), content, translation_vi, transcript, direction ("in"|"out"), external_message_id, delivery_status, error, attachments, sender_name, reply_to_message_id, created_at, recalled_at, edited_at, reaction` (cảm xúc quán đã thả: một trong ❤️ 😆 😮 😢 😠 👍, hoặc `null`).
 
 #### `POST /api/v1/inbox/conversations/:id/messages`
 Nhân viên gửi tin cho khách (qua đúng kênh của khách).
@@ -163,6 +163,7 @@ Nhận:
 | `PATCH /api/v1/inbox/messages/:id` | Sửa nội dung, gửi `{ "text": "…" }` |
 | `POST /api/v1/inbox/messages/:id/recall` | Thu hồi (khách cũng không thấy nữa) |
 | `DELETE /api/v1/inbox/messages/:id` | Ẩn phía nhân viên (khách vẫn thấy) |
+| `PUT /api/v1/inbox/messages/:id/reaction` | Thả cảm xúc như Messenger, gửi `{ "emoji": "❤️" }` (một trong ❤️ 😆 😮 😢 😠 👍); `{ "emoji": null }` để bỏ. Mỗi tin một cảm xúc của quán. Lỗi: `400` cảm xúc lạ, `404` không có tin, `409` tin đã thu hồi. Chỉ lưu trong ChatOS, chưa gửi sang Messenger / Zalo |
 
 ### 5.4 Tích hợp AI và hồ sơ khách
 

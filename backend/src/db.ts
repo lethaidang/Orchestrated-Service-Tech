@@ -125,6 +125,7 @@ export async function initDb(options: { memory?: boolean } = {}) {
     '0034_staff_accounts.sql',
     '0035_shop_name.sql',
     '0036_service_schemas.sql',
+    '0037_message_reactions.sql',
   ]) {
     const exists = await query('select 1 from public.hostia_migrations where name=$1', [name]);
     if (!exists.rows.length) {

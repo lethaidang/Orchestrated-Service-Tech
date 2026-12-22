@@ -20,7 +20,7 @@ import { bookingBadges } from '../booking/index.js';
 import { linkLearnedToMessage } from '../ai/index.js';
 import { MEDIA_TYPES, storeMedia } from './media.js';
 import { translateToLanguage } from './translation.js';
-import { editMessage, hideMessage, recallMessage } from './message-actions.js';
+import { editMessage, hideMessage, reactMessage, recallMessage } from './message-actions.js';
 export async function registerInboxRoutes(app: FastifyInstance, property: any) {
   const staffToken = process.env.STAFF_TOKEN || (process.env.NODE_ENV === 'production' ? '' : 'demo-staff');
   const guard = (req: any, reply: any) => {
@@ -114,7 +114,7 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     if (before) params.push(before);
     return (
       await query<any>(
-        'select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at from svc_inbox.messages where conversation_id=$1 and hidden_at is null' +
+        'select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction from svc_inbox.messages where conversation_id=$1 and hidden_at is null' +
           clause +
           ' order by created_at desc,id desc limit $2',
         params,
@@ -330,6 +330,9 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
   );
   app.delete('/api/v1/inbox/messages/:id', async (req: any, reply) =>
     act(req, reply, () => hideMessage(property.id, req.params.id)),
+  );
+  app.put('/api/v1/inbox/messages/:id/reaction', async (req: any, reply) =>
+    act(req, reply, () => reactMessage(property.id, req.params.id, req.body?.emoji)),
   );
   app.post('/api/v1/inbox/conversations/:id/pin', async (req: any, reply) => {
     if (!guard(req, reply)) return;

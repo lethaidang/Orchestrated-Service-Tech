@@ -1,4 +1,4 @@
-// Inbox-service: nhân viên sửa / thu hồi / xoá tin đã gửi (gửi lại kênh nếu được; câu AI đã học từ tin đó đổi theo).
+// Inbox-service: nhân viên sửa / thu hồi / xoá tin đã gửi, thả cảm xúc cho tin (gửi lại kênh nếu được; câu AI đã học từ tin đó đổi theo).
 import { query } from '../../db.js';
 import { broadcast } from '../../shared/events.js';
 import { guestLanguage } from '../customer/index.js';
@@ -8,7 +8,7 @@ import { translateMessageInBackground } from './translation.js';
 // Thu hồi / sửa / xoá phía nhân viên cho từng tin nhắn trong hộp thư.
 export const RECALLED_TEXT = 'Tin nhắn đã được thu hồi';
 const COLS =
-  'id,conversation_id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at';
+  'id,conversation_id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction';
 const fail = (message: string, statusCode: number) => Object.assign(new Error(message), { statusCode });
 
 async function findMessage(propertyId: string, id: string) {
@@ -101,4 +101,18 @@ export async function hideMessage(propertyId: string, id: string) {
   broadcast('message.deleted', { id: m.id, conversation_id: m.conversation_id });
   if (wasLatest) await refreshPreview(m.conversation_id);
   return { deleted: true, id: m.id };
+}
+
+// Thả cảm xúc (như Messenger): mỗi tin một cảm xúc của quán; gửi lại đúng cảm xúc đang có hoặc null → bỏ cảm xúc.
+export const REACTIONS = ['❤️', '😆', '😮', '😢', '😠', '👍'];
+export async function reactMessage(propertyId: string, id: string, emoji: unknown) {
+  const next = emoji == null || emoji === '' ? null : String(emoji);
+  if (next !== null && !REACTIONS.includes(next)) throw fail('Cảm xúc không hợp lệ.', 400);
+  const m = await findMessage(propertyId, id);
+  if (m.recalled_at) throw fail('Tin nhắn này đã được thu hồi.', 409);
+  const saved = (
+    await query<any>(`update svc_inbox.messages set reaction=$2 where id=$1 returning ${COLS}`, [id, next])
+  ).rows[0];
+  broadcast('message.updated', saved);
+  return saved;
 }
