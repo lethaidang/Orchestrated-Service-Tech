@@ -254,6 +254,53 @@ export async function fixStatusClaims(guest: string, reply: string, conversation
   };
   return `Dạ đơn ${raw.code}: ${st[raw.status] || raw.status}, ${pay[raw.payment_status] || raw.payment_status} 😊`;
 }
+// AI nói sai giá món ("trà đào 40.000đ" mà thực đơn 45.000đ) → sửa về giá thực đơn trước khi gửi khách.
+// Chỉ sửa giá đứng ngay sau tên món; "2 phở bò 130.000đ" (giá theo số lượng) là đúng, không đụng.
+export function fixMenuPrices(reply: string, menu: { name: string; price: number }[]) {
+  let low = '';
+  const at: number[] = []; // vị trí chữ trong câu gốc của từng chữ đã bỏ dấu
+  [...reply].reduce((i, ch) => {
+    for (const c of fold(ch)) ((low += c), at.push(i));
+    return i + ch.length;
+  }, 0);
+  const keys = (m: { name: string }) => {
+    const full = fold(m.name).replace(/\s*\(.*?\)/g, ''),
+      short = full.split(/\s+/).slice(0, 2).join(' ');
+    const unique = menu.filter((x) => fold(x.name).startsWith(short)).length === 1;
+    return unique && short !== full ? [full, short] : [full];
+  };
+  const fixes: { from: number; to: number; text: string }[] = [];
+  for (const m of menu)
+    for (const k of keys(m)) {
+      const re = new RegExp('(?:^|[^a-z])' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z])', 'g');
+      for (let hit; (hit = re.exec(low));) {
+        const end = hit.index + hit[0].length,
+          tail = /^[^.?!;,\n\d]{0,14}?(\d{1,3}(?:[.,]\d{3})+|\d{1,4}k)(?![\d.,]*\d)/.exec(low.slice(end));
+        if (!tail) continue;
+        const said = tail[1]!.endsWith('k')
+            ? Number(tail[1]!.slice(0, -1)) * 1000
+            : Number(tail[1]!.replace(/[.,]/g, '')),
+          qty = Number(
+            (/(\d+)\s*(?:x|×)?\s*(?:phan|to|ly|suat|dia|chen|coc|cai|hop)?\s*[^a-z\d]?$/.exec(
+              low.slice(0, hit.index + 1),
+            ) || [])[1] || 1,
+          );
+        if (said === m.price || said === m.price * qty || fixes.some((f) => f.from === end + tail.index))
+          continue;
+        if (qty > 1) continue; // không chắc đó là giá một phần hay cả phần → để nguyên
+        const from = end + tail[0].length - tail[1]!.length;
+        fixes.push({
+          from: at[from]!,
+          to: at[from + tail[1]!.length - 1]! + 1,
+          text: tail[1]!.endsWith('k') ? m.price / 1000 + 'k' : m.price.toLocaleString('vi-VN'),
+        });
+      }
+    }
+  return fixes
+    .sort((a, b) => b.from - a.from)
+    .filter((f, i, all) => !all.slice(0, i).some((g) => g.from === f.from))
+    .reduce((s, f) => s.slice(0, f.from) + f.text + s.slice(f.to), reply);
+}
 export function ambiguousHour(plain: string, recent: string, property: any) {
   const m = /\b(\d{1,2}) gio\b/.exec(plain);
   if (!m) return '';

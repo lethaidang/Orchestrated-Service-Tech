@@ -52,3 +52,28 @@ describe('gọi khách như nhân viên thật: không bao giờ "anh/chị"', (
     expect(callGuest('')).toEqual({ full: 'mình', short: 'mình' });
   });
 });
+
+describe('không để AI nói sai giá món', () => {
+  it('giá ngay sau tên món sai → sửa về giá thực đơn; giá theo số lượng, tổng tiền thì để nguyên', async () => {
+    const { fixMenuPrices } = await import('../src/svc/ai/index.js');
+    const menu = [
+      { name: 'Phở bò tái', price: 65000 },
+      { name: 'Trà đào cam sả', price: 45000 },
+      { name: 'Gỏi cuốn tôm thịt (3 cuốn)', price: 45000 },
+    ];
+    expect(fixMenuPrices('Dạ quán có trà đào cam sả 40.000đ rất mát ạ', menu)).toBe(
+      'Dạ quán có trà đào cam sả 45.000đ rất mát ạ',
+    );
+    expect(fixMenuPrices('Dạ Trà đào 40k ạ, phở bò tái giá 60.000đ', menu)).toBe(
+      'Dạ Trà đào 45k ạ, phở bò tái giá 65.000đ',
+    );
+    expect(fixMenuPrices('Dạ gỏi cuốn tôm thịt 40.000 đ ạ', menu)).toBe('Dạ gỏi cuốn tôm thịt 45.000 đ ạ');
+    for (const ok of [
+      'Dạ 2 phở bò tái 130.000đ ạ',
+      'Dạ 1 trà đào cam sả mang về, tổng tiền là 45.000đ ạ',
+      'Dạ phở bò tái 65.000đ ạ',
+      'The beef pho is 65,000 VND.',
+    ])
+      expect(fixMenuPrices(ok, menu)).toBe(ok);
+  });
+});
