@@ -4,13 +4,12 @@
 function render() {
   const d = data();
   if (document.activeElement !== nameField.control) nameField.control.value = d.name;
-  // số đã lưu (+84…) → mã quốc gia + phần số; chưa có số thì mã theo Quốc gia của khách
+  // số đã lưu (+84…) → mã quốc gia + phần số; chưa có số thì mã theo quốc gia của khách (AI điền khi bấm Tích hợp)
   const sp = splitPhone(d.phone, d.phoneCc || d.country);
   showCc(d.phone ? sp.cc : d.phoneCc || (DIAL[d.country] ? d.country : 'VN'));
   if (document.activeElement !== phoneField.control) phoneField.control.value = d.phone ? sp.local : '';
   if (document.activeElement !== notesInput) notesInput.value = d.notes || '';
   if (document.activeElement !== addressField.control) addressField.control.value = d.address || '';
-  countryField.control.value = d.country;
   drawGuestHead(d);
   const conv = isConv(currentId);
   // lời nhắc ngắn: chỉ hiện khi chưa chọn chat, hoặc chat chưa từng bấm Tích hợp

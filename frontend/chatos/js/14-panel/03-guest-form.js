@@ -127,12 +127,6 @@ function showCc(cc) {
   );
   for (const o of ccList.children) o.setAttribute('aria-selected', String(o.dataset.cc === cc));
 }
-const countryField = field('country', 'Quốc gia', 'select', {});
-for (const c of countries) {
-  const o = el('option', null, c.name);
-  o.value = c.code;
-  countryField.control.append(o);
-}
 const addressField = field('address', 'Địa chỉ', 'textarea', {
   rows: 2,
   maxLength: 300,

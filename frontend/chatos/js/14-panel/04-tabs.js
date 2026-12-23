@@ -60,7 +60,7 @@ const section = (cls, icon, title, tag, ...kids) => {
 };
 const orderChip = el('span', 'co-chip-status'),
   bookChip = el('span', 'co-chip-status');
-// Thẻ khách: đầu thẻ tóm tắt (avatar chữ cái · tên · kênh · đủ/thiếu), rồi Họ tên → Địa chỉ → SĐT → Quốc gia
+// Thẻ khách: đầu thẻ tóm tắt (avatar chữ cái · tên · kênh · đủ/thiếu), rồi Họ tên → Địa chỉ → SĐT
 // 📌 Ghi chú của nhân viên về khách (lưu theo từng khách; AI không tự viết vào đây)
 const notesInput = el('textarea', 'co-input co-notes');
 notesInput.rows = 3;
@@ -71,16 +71,7 @@ const notesField = el('label', 'co-field co-notes-field');
 const notesLabel = el('span', 'co-label', '📌 Ghi chú & lưu ý');
 notesLabel.append(el('span', 'co-sec-tag', 'Chỉ nhân viên thấy'));
 notesField.append(notesLabel, notesInput);
-const guestSec = section(
-  'guest',
-  '',
-  '',
-  null,
-  nameField.wrap,
-  addressField.wrap,
-  phoneField.wrap,
-  countryField.wrap,
-);
+const guestSec = section('guest', '', '', null, nameField.wrap, addressField.wrap, phoneField.wrap);
 const gAvatar = el('span', 'co-g-avatar'),
   gName = el('strong', 'co-g-name'),
   gSub = el('small', 'co-g-sub'),

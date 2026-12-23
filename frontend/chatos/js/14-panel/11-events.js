@@ -40,13 +40,6 @@ addressField.control.addEventListener('input', () => {
   drawGuestHead(d);
   queueSave();
 });
-countryField.control.addEventListener('change', () => {
-  const d = data();
-  d.country = countryField.control.value;
-  d.filledBy = { ...d.filledBy, country: 'staff' };
-  render();
-  queueSave();
-});
 readBtn.addEventListener('click', () => analyze(currentId));
 aiBtn.addEventListener('click', () => analyze(currentId));
 handle.addEventListener('click', () => {
