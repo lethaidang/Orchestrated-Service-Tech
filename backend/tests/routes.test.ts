@@ -29,6 +29,18 @@ afterAll(async () => {
 });
 
 describe('ChatOS inbox routes', () => {
+  it('khách đã xưng "chị" rồi hỏi lạc đề → câu từ chối xin lỗi và gọi "chị", không quay về "mình"', async () => {
+    const guest = 'decline-' + crypto.randomUUID();
+    await post('/api/v1/chat/message', { external_user_id: guest, message: 'chị tên Thảo 0977111222' });
+    const r = await post('/api/v1/chat/message', {
+      external_user_id: guest,
+      message: 'hôm nay thời tiết sao em',
+    });
+    const reply = r.json().ai_reply.content;
+    expect(reply).toMatch(/^Dạ em xin lỗi/);
+    expect(reply).toContain('Chị cần em giúp gì');
+    expect(reply).not.toMatch(/mình/i);
+  });
   it('lets guests and staff send continuously in order', async () => {
     const guest = 'continuous-' + crypto.randomUUID();
     const guestMessages = ['Xin chào', 'Tin gửi nhanh', 'Tin thứ ba'];

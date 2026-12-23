@@ -331,6 +331,25 @@ async function loadLearned(propertyId: string) {
   ).rows)
     learnShort(r.term, r.meaning);
 }
+// đã biết cách gọi khách (khách tự xưng / tự nói giới tính / tên rõ nam nữ) → 'anh' / 'chị' / …; chưa biết → null
+async function callTitle(ctx: any, message: string) {
+  if (!ctx?.conversation_id) return null;
+  const { loadHistory } = await import('./knowledge.js');
+  const said = [
+    ...(await loadHistory(ctx.conversation_id)).filter((t) => t.role === 'guest').map((t) => t.content),
+    message,
+  ];
+  const name =
+    (await getProfile(ctx.conversation_id))?.full_name ||
+    [...said].reverse().map(nameNextToPhone).find(Boolean);
+  return genderSaid(said) || selfTitle(said) || titleFor(name) || null;
+}
+// câu từ chối gọi khách đúng như cả cuộc chat (đã gọi "chị Thảo" thì không quay về "mình")
+async function declineFor(lang: string, ctx: any, message: string) {
+  const text = decline(lang, ctx?.conversation_id),
+    t = lang === 'vi' ? await callTitle(ctx, message).catch(() => null) : null;
+  return t ? text.replace(/Mình/g, t[0]!.toUpperCase() + t.slice(1)).replace(/mình/g, t) : text;
+}
 async function chatHistory(ctx: any, message: string) {
   if (ctx?.property?.id) await loadLearned(ctx.property.id).catch(() => {});
   const { loadHistory } = await import('./knowledge.js');
@@ -948,7 +967,7 @@ export async function mockAgent(message: string, ctx: any) {
     );
   }
   if (offTopic(message))
-    return { content: decline(lang, ctx?.conversation_id), action: { type: 'NONE' }, handled: true };
+    return { content: await declineFor(lang, ctx, message), action: { type: 'NONE' }, handled: true };
   const tell = async (reason: string, reply: string) => {
     await flagStaff(ctx?.conversation_id, reason + ': ' + message.slice(0, 120));
     return done(reply);
@@ -1093,7 +1112,7 @@ export async function providerAgent(message: string, ctx: any) {
     const lang = ctx.conversation_id
       ? await guestLanguage(ctx.conversation_id)
       : detectGuestLanguage(message);
-    return { content: decline(lang, ctx.conversation_id), action: { type: 'NONE' } };
+    return { content: await declineFor(lang, ctx, message), action: { type: 'NONE' } };
   }
   const defs = toolDefs.map(({ name, description, input_schema }) => ({
     name,
