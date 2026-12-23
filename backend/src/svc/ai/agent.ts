@@ -113,6 +113,19 @@ export function selfTitle(texts: string[]): 'anh' | 'chị' | null {
   }
   return null;
 }
+// Khách tự nói giới tính / cách gọi: "mình là con gái", "em là nữ", "gọi mình là chị", "tui là con trai" → chị / anh (tin gần nhất thắng)
+export function genderSaid(texts: string[]): 'anh' | 'chị' | null {
+  const me = '(?:minh|em|tui|toi|to|tao|t|m|e)';
+  const is = me + ' (?:la|cung la|la mot|la 1) ';
+  const girl = new RegExp('\\b(?:' + is + '(?:con gai|gai|nu|phu nu)|goi ' + me + ' la (?:chi|c))\\b');
+  const boy = new RegExp('\\b(?:' + is + '(?:con trai|trai|nam|dan ong)|goi ' + me + ' la (?:anh|a))\\b');
+  for (const t of [...texts].reverse()) {
+    const x = fold(t);
+    if (girl.test(x)) return 'chị';
+    if (boy.test(x)) return 'anh';
+  }
+  return null;
+}
 // Xưng hô theo tên khách (ý chủ quán): tên rõ nam → anh, rõ nữ → chị, không rõ → anh/chị. Khách tự xưng thì theo khách.
 async function addressHint(ctx: any, guestTexts: string[]) {
   if (!ctx?.conversation_id) return '';
@@ -123,8 +136,8 @@ async function addressHint(ctx: any, guestTexts: string[]) {
   const typed = [...guestTexts].reverse().map(nameNextToPhone).find(Boolean);
   let name = String(row.full_name || typed || row.guest_display_name || '').trim();
   if (/^(khách|guest|user)/i.test(name)) name = '';
-  if (!name && !selfTitle(guestTexts)) return '';
-  const self = selfTitle(guestTexts); // khách tự xưng "a muốn…" / "chị hỏi…" → theo khách, hơn cả tên
+  const self = genderSaid(guestTexts) || selfTitle(guestTexts); // khách tự nói giới tính / tự xưng → theo khách, hơn cả tên
+  if (!name && !self) return '';
   if (self)
     return `\n(Ghi chú cho AI, khách không thấy: khách tự xưng là "${self}" → gọi khách là "${self}"${name ? ' ' + name.split(/\s+/).at(-1) : ''}, xưng "em", dù tên là gì)`;
   const t = titleFor(name),
