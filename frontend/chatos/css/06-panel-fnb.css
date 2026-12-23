@@ -16,7 +16,8 @@
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
-  color: var(--co-sub);
+  color: var(--co-ink);
+  font-weight: 600;
 }
 .co-fnb-row strong {
   color: var(--co-ink);
@@ -158,22 +159,25 @@
   text-overflow: ellipsis;
 }
 .co .co-sec.guest .co-label {
-  color: var(--co-faint);
-  font-size: 11.5px;
+  color: var(--co-ink);
+  font-size: 13px;
+  font-weight: 700;
   letter-spacing: 0;
   text-transform: none;
 }
 .co .co-sec.guest .co-input {
   height: 38px;
-  border-color: transparent;
-  background: var(--co-canvas);
+  border-color: var(--co-line);
+  background: #fff;
+  color: var(--co-ink);
+  font-weight: 600;
   transition:
     border-color 0.15s,
     background 0.15s,
     box-shadow 0.15s;
 }
 .co .co-sec.guest .co-input:hover {
-  border-color: var(--co-line);
+  border-color: var(--co-brand-2);
 }
 .co .co-sec.guest .co-input:focus {
   border-color: var(--co-brand-2);
@@ -184,8 +188,8 @@
   font-weight: 700;
 }
 .co .co-sec.guest .co-cc-btn {
-  background: var(--co-canvas);
-  border-color: transparent;
+  background: #fff;
+  border-color: var(--co-line);
 }
 .co-fnb-row > span {
   flex: none;
@@ -472,7 +476,8 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--co-sub);
+  color: var(--co-ink);
+  font-weight: 600;
 }
 .co-ticket-row .co-icon {
   width: 15px;
@@ -618,8 +623,9 @@
   padding-top: 1px;
 }
 .co-route-txt small {
-  color: var(--co-faint);
-  font-size: 11.5px;
+  color: var(--co-sub);
+  font-size: 12.5px;
+  font-weight: 700;
 }
 .co-route-txt strong {
   color: var(--co-ink);
