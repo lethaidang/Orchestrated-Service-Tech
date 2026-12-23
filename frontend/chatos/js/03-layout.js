@@ -145,6 +145,13 @@ head.append(back, headAvatarSlot, headInfo, aiBack);
 const res = el('div', 'co-res');
 res.hidden = true;
 const msgs = el('div', 'co-msgs');
+// máy cảm ứng (không rê chuột được): chạm vào tin nhắn mới hiện nút ⋯ / ☺ của tin đó, chạm chỗ khác thì ẩn
+msgs.addEventListener('click', (e) => {
+  if (matchMedia('(hover: hover)').matches) return;
+  const m = e.target.closest('.co-msg');
+  for (const x of msgs.querySelectorAll('.co-msg.tools')) if (x !== m) x.classList.remove('tools');
+  if (m && !e.target.closest('.co-msg-menu, .co-react')) m.classList.toggle('tools');
+});
 msgs.setAttribute('role', 'log');
 msgs.setAttribute('aria-live', 'polite');
 const down = el('button', 'co-down', '⌄');

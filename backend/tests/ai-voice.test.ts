@@ -23,7 +23,7 @@ describe('giọng trả lời như nhân viên thật (AI-HOC.md)', () => {
     const k = aiKnowledge();
     expect(k).toContain('NATURAL VOICE');
     expect(k).toContain('Hiểu khách quán ăn (F&B)');
-    expect(k).toContain('Emoji only now and then');
+    expect(k).toContain('Emoji rarely');
     expect(k).toContain('"mình là con gái"');
     expect(k).not.toContain('Use one fitting emoji in most replies');
   });

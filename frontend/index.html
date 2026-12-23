@@ -2,8 +2,15 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#2454b4">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c306c">
+  <!-- cài thành app trên điện thoại / iPad (Thêm vào màn hình chính) -->
+  <link rel="manifest" href="/public/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ChatOS">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>ChatOS</title>
   <link rel="icon" href="/brand/chatos-icon.png" type="image/png">
   <!-- Be Vietnam Pro: font hiện đại, đủ dấu tiếng Việt; không tải được thì dùng font hệ thống -->
@@ -20,7 +27,7 @@
     :root {
       --primary: #2454b4;
       --primary-2: #306cd8;
-      --accent: #3ca83c;
+      --accent: #2454b4;
       --background: #eaf5fd;
       --text: #0c306c;
       --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -90,7 +97,15 @@
       .site-header .main-logo { width: 41px; height: 45px; object-fit: cover; object-position: left; } /* màn nhỏ: biểu tượng + chữ ChatOS thường */
       .site-title strong { display: block; }
       .site-title span { display: none; }
-      main { padding: 8px; }
+      main { padding: 0; }
+      main .co { border-radius: 0; box-shadow: none; } /* điện thoại: khung chat tràn màn hình như app */
+    }
+    /* tai thỏ / thanh vuốt của iPhone, iPad khi mở như app */
+    .site-header { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left), calc((100% - 1500px) / 2)); padding-right: max(16px, env(safe-area-inset-right), calc((100% - 1500px) / 2)); height: calc(68px + env(safe-area-inset-top)); }
+    main { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+    @media (max-width: 600px) {
+      .site-header { height: calc(56px + env(safe-area-inset-top)); padding-top: max(6px, env(safe-area-inset-top)); }
+      main { padding-bottom: env(safe-area-inset-bottom); }
     }
     /* Very short screens (landscape phones): let the page scroll instead of squashing the chat */
     @media (max-height: 520px) {

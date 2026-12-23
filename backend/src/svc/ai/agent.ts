@@ -804,11 +804,11 @@ export const offTopic = (text: string) => {
   return OFF_TOPIC.test(f) && !SHOP_WORDS.test(f);
 };
 export const DECLINE: Record<string, string> = {
-  vi: 'Dạ em xin phép chỉ hỗ trợ về món ăn, đặt bàn, đặt món và giao hàng của quán thôi ạ. Anh/chị cần em giúp gì về quán không ạ? 😊',
-  en: 'Sorry, I can only help with our menu, table bookings, food orders and delivery. Is there anything about the restaurant I can help you with? 😊',
-  ko: '죄송하지만 저는 메뉴, 테이블 예약, 음식 주문과 배달만 도와드릴 수 있어요. 가게에 관해 도와드릴 일이 있을까요? 😊',
-  zh: '抱歉，我只能帮您处理菜单、订座、点餐和外送相关的问题。请问有什么关于本店的需要帮忙吗？😊',
-  ja: '申し訳ありませんが、メニュー・席の予約・ご注文・配達についてのみお手伝いできます。お店について何かお困りですか？😊',
+  vi: 'Dạ em xin phép chỉ hỗ trợ về món ăn, đặt bàn, đặt món và giao hàng của quán thôi ạ. Anh/chị cần em giúp gì về quán không ạ?',
+  en: 'Sorry, I can only help with our menu, table bookings, food orders and delivery. Is there anything about the restaurant I can help you with?',
+  ko: '죄송하지만 저는 메뉴, 테이블 예약, 음식 주문과 배달만 도와드릴 수 있어요. 가게에 관해 도와드릴 일이 있을까요?',
+  zh: '抱歉，我只能帮您处理菜单、订座、点餐和外送相关的问题。请问有什么关于本店的需要帮忙吗？',
+  ja: '申し訳ありませんが、メニュー・席の予約・ご注文・配達についてのみお手伝いできます。お店について何かお困りですか？',
 };
 export async function mockAgent(message: string, ctx: any) {
   if (ctx?.property?.id) await loadLearned(ctx.property.id).catch(() => {}); // chữ viết tắt quán đã học

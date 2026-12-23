@@ -13,10 +13,10 @@ host.className = (inline ? 'hostia-inline' : 'hostia-floating') + (fill ? ' fill
 (inline ? target! : document.body).append(host);
 const shadow = host.attachShadow({ mode: 'open' });
 // Bảng màu chung với frontend/index.html + frontend/chatos/css/01-base.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
-const colors = `:host{display:block;width:100%;--primary:#2454b4;--primary-2:#306cd8;--primary-hover:#1848a8;--tint:#e0f0fd;--background:#eaf5fd;--surface:#fff;--border:#cde3f3;--text:#0c306c;--muted:#3f5f80;--accent:#3ca83c;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+const colors = `:host{display:block;width:100%;--primary:#2454b4;--primary-2:#306cd8;--primary-hover:#1848a8;--tint:#e0f0fd;--background:#eaf5fd;--surface:#fff;--border:#cde3f3;--text:#0c306c;--muted:#3f5f80;--accent:#2454b4;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
 *{box-sizing:border-box}button,input{font:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#ffffff;font-weight:600;transition:background .15s,opacity .15s}
-button:hover:not(:disabled){background:#308448}button:disabled{opacity:.55;cursor:progress}
+button:hover:not(:disabled){background:#1848a8}button:disabled{opacity:.55;cursor:progress}
 :focus-visible{outline:2px solid var(--primary-2);outline-offset:2px}
 .launcher{position:fixed;right:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:linear-gradient(140deg,#306cd8,#2454b4);color:#fff;font-size:25px;box-shadow:0 8px 25px #0003;z-index:2147483647}.launcher:hover:not(:disabled){background:var(--primary-hover)}
 .panel{position:fixed;right:24px;bottom:96px;width:380px;height:560px;background:var(--background);border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 60px #0003;display:none;overflow:hidden;z-index:2147483647}

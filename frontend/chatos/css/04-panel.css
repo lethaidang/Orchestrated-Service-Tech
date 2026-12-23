@@ -528,8 +528,8 @@ select.co-input {
   color: #ffffff;
 }
 .co .co-btn.primary:hover:not(:disabled) {
-  border-color: #308448;
-  background: #308448;
+  border-color: var(--co-brand-hover);
+  background: var(--co-brand-hover);
 }
 .co .co-btn.primary:disabled {
   border-color: #cddcea;
@@ -892,7 +892,7 @@ select.co-input {
     background 0.12s;
 }
 .co .co-quick-item:hover {
-  border-color: #3ca83c;
+  border-color: var(--co-accent);
   background: #f3f9ff;
 }
 .co-quick-item strong {

@@ -33,7 +33,7 @@
 }
 .co .co-send:hover:not(:disabled),
 .co .co-btn.primary:hover:not(:disabled) {
-  background: #308448;
+  background: var(--co-brand-hover);
 }
 /* vàng của logo (ngọn lửa, chữ Hearth): số tin chưa đọc, chat đang chọn */
 .co-total,
@@ -73,5 +73,5 @@
 /* vòng sáng khi chọn bằng bàn phím: để cuối cùng cho luôn thắng */
 .co :focus-visible {
   outline-color: #306cd8;
-  box-shadow: 0 0 0 4px rgba(59, 163, 58, 0.35);
+  box-shadow: 0 0 0 4px rgba(48, 108, 216, 0.35);
 }

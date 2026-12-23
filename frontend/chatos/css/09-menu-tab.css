@@ -53,7 +53,7 @@
   background: #f6fbff;
 }
 .co-dish-row.picked {
-  border-left-color: var(--co-fresh-green);
+  border-left-color: var(--co-accent);
   background: #f1fbf4;
 }
 .co-dish-info {
@@ -68,8 +68,8 @@
   text-overflow: ellipsis;
 }
 .co .co-dish-row .co-btn.primary {
-  background: var(--co-fresh-green);
-  border-color: var(--co-fresh-green);
+  background: var(--co-accent);
+  border-color: var(--co-accent);
   box-shadow: none;
 }
 .co-cart.empty {

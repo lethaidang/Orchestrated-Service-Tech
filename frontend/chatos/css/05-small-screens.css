@@ -110,6 +110,22 @@
   .co:not(.open) .co-info-handle {
     display: none;
   }
+  .co-info-handle {
+    top: auto;
+    bottom: 84px;
+    gap: 0;
+    width: 46px;
+    min-height: 0;
+    padding: 10px 6px;
+    border-radius: 14px 0 0 14px;
+    transform: none;
+  }
+  .co-info-handle-label {
+    display: none;
+  }
+  .co-info {
+    width: 100%;
+  }
   .co-questions-dialog {
     padding: 18px;
   }

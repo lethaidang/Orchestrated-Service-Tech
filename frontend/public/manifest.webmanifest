@@ -1,0 +1,16 @@
+{
+  "name": "ChatOS by Yours Hearth",
+  "short_name": "ChatOS",
+  "description": "Hộp thư quán ăn: Messenger, Instagram, Zalo, Web và trợ lý trả lời khách",
+  "lang": "vi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#e8f3fc",
+  "theme_color": "#0c306c",
+  "icons": [
+    { "src": "/brand/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/brand/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

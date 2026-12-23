@@ -1,13 +1,13 @@
 /* Biến màu, phông chữ, khung 3 cột của ChatOS. Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
 /* ChatOS — hộp thư hợp nhất (Messenger · Instagram · Zalo · Telegram · Web).
    Một bộ giao diện duy nhất cho 3 phần: danh sách ChatOS · đoạn chat · panel Tích hợp AI.
-   Màu (lấy từ ảnh trời xanh – địa cầu – lá xanh): xanh coban → xanh trời cho thanh trên, xanh trời nhạt / mây trắng cho nền, lá xanh tươi cho nút chính, xanh coban cho liên kết / tin AI. */
+   Màu (lấy từ ảnh trời xanh – địa cầu – lá xanh): xanh coban → xanh trời cho thanh trên, xanh trời nhạt / mây trắng cho nền, theo logo: xanh bong bóng cho nút chính và liên kết, vàng ngọn lửa cho điểm nhấn; xanh lá chỉ cho trạng thái (trực tuyến, đã thanh toán). */
 .co {
   /* thương hiệu */
   --co-brand: #2454b4;
   --co-brand-2: #306cd8;
   --co-brand-hover: #1848a8;
-  --co-accent: #3ca83c;
+  --co-accent: #2454b4; /* xanh bong bóng logo: nút chính, nút Gửi */
   --co-tint: #e0f0fd; /* nền nhạt của màu thương hiệu: được chọn, nhãn */
   /* chữ */
   --co-ink: #0c306c;
@@ -32,7 +32,7 @@
   --co-ok-text: #0b6b38;
   --co-danger: #a12a2a;
   --co-danger-bg: #fdeeec;
-  --co-focus: rgba(59, 163, 58, 0.24);
+  --co-focus: rgba(48, 108, 216, 0.24);
 
   position: relative;
   display: grid;
@@ -55,7 +55,6 @@
   box-shadow:
     0 18px 44px rgba(20, 60, 110, 0.12),
     0 0 0 1px rgba(30, 111, 208, 0.06);
-  --co-fresh-green: #22b85a;
   --co-fresh-orange: #ff8a1f;
   --co-sky: #1fa7f0;
 }
