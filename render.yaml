@@ -1,4 +1,4 @@
-# Render đọc file này để tự cài và chạy web (New → Blueprint). Hướng dẫn: docs/DUA-LEN-MANG.md
+# Render đọc file này để tự cài và chạy web (New → Blueprint). Hướng dẫn: README.md, mục 4 "Đưa lên mạng"
 services:
   - type: web
     name: yourshearth

@@ -1,6 +1,6 @@
 # Prompt làm theme Claude chuyển động (trời đêm + pháo hoa)
 
-*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [`THEME.md`](../THEME.md).*
+*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [README.md, mục "Giao diện"](../../README.md#giao-dien).*
 
 ## 1. Theme này làm gì
 
