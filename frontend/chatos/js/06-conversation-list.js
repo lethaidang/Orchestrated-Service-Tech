@@ -122,8 +122,9 @@ function convRow(c) {
     l2.append(
       el(
         'span',
-        'co-bk ' + c.order_status,
-        (c.order_fulfillment === 'delivery' ? 'Giao · ' : 'Mang về · ') + orderLabel(c.order_status),
+        'co-bk ' + (c.order_payment === 'paid' ? 'paid' : c.order_status),
+        (c.order_fulfillment === 'delivery' ? 'Giao · ' : 'Mang về · ') +
+          (c.order_payment === 'paid' ? 'Đã thanh toán' : orderLabel(c.order_status)),
       ),
     );
   if (c.booking_status === 'booked')

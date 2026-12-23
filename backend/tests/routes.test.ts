@@ -319,6 +319,29 @@ describe('ChatOS inbox routes', () => {
     );
     await patch({ status: 'completed' }); // bấm lại: không nhắn trùng
     expect(await thanks()).toHaveLength(1);
+    // không cần bước "đang giao": đơn mới → giao xong luôn, không cần tên shipper
+    const o2 = (
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/inbox/conversations/${id}/orders`,
+        headers: H,
+        payload: {
+          fulfillment: 'delivery',
+          items: [{ menu_item_id: menu[0].id, qty: 1 }],
+          guest_name: 'Lan',
+          guest_phone: '0901234567',
+          address: '25 Lê Thánh Tôn, Q1',
+        },
+      })
+    ).json();
+    const fast = await app.inject({
+      method: 'PATCH',
+      url: `/api/v1/inbox/orders/${o2.id}`,
+      headers: H,
+      payload: { status: 'completed' },
+    });
+    expect(fast.json().status).toBe('completed');
+    expect(await thanks()).toHaveLength(2);
   });
   it('bill QR: tên khách lấy từ Thông tin khách, kiểm tra số liệu, gửi ảnh kèm caption và đánh dấu đã gửi QR', async () => {
     const H = { 'x-staff-token': 'demo-staff' };

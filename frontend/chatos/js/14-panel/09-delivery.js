@@ -1,48 +1,22 @@
 // Panel phải "Tích Hợp ChatOS" — Tab Giao hàng: tìm địa chỉ trên bản đồ → bảng địa chỉ · quãng đường · phí ship (riêng, không cần đơn).
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js/14-panel (bên trong hàm buildInfoPanel) theo thứ tự tên.
 // Khung "Đặt shipper giao hàng": tìm địa chỉ → bảng địa chỉ · km · phí ship. Chạy riêng, không cần đơn và không sửa đơn.
-// Bản đồ thế giới (Leaflet + OpenStreetMap): ghim quán, ghim khách và nét đứt nối 2 điểm. Tạo 1 lần, panel vẽ lại chỉ đổi ghim;
-// chỉ căn khung khi đổi địa chỉ (giữ chỗ nhân viên đang kéo / phóng to). Tải Leaflet lỗi → ẩn bản đồ.
-const SHOP_AT = [10.7651858, 106.6871501],
-  LEAFLET = '/public/vendor/leaflet/leaflet',
-  shipMapFrame = el('div', 'co-map-frame');
-let shipMap, shipPins, shipView, leaflet;
-const loadLeaflet = () =>
-  (leaflet ||= new Promise((ok, fail) => {
-    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: LEAFLET + '.css' });
-    const js = Object.assign(document.createElement('script'), { src: LEAFLET + '.js', onerror: fail });
-    js.onload = () => ok(window.L);
-    document.head.append(css, js);
-  }));
+// Bản đồ Google (nhúng, giống hệt Google Maps, không cần khoá): có địa chỉ khách → chỉ đường từ quán tới khách;
+// chưa có → vị trí quán. Chỉ nạp lại khi đổi địa chỉ (giữ chỗ nhân viên đang kéo / phóng to).
+const SHOP_AT = '10.7651858,106.6871501',
+  shipMapFrame = el('div', 'co-map-frame'),
+  shipMapIframe = Object.assign(document.createElement('iframe'), {
+    title: 'Bản đồ giao hàng',
+    loading: 'lazy',
+  });
+shipMapFrame.append(shipMapIframe);
+let shipMapSrc = '';
 function updateShipMap(ship) {
-  loadLeaflet().then(
-    (L) => {
-      if (!shipMap) {
-        shipMap = L.map(shipMapFrame, { worldCopyJump: true, minZoom: 1 });
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '© OpenStreetMap',
-        }).addTo(shipMap);
-        shipPins = L.layerGroup().addTo(shipMap);
-        // tab ẩn → khung co về 0: bỏ qua, không thì bản đồ lệch nửa khung mỗi lần đổi tab; hiện lại / đổi cỡ thì vẽ lại
-        new ResizeObserver(() => shipMapFrame.offsetWidth && shipMap.invalidateSize()).observe(shipMapFrame);
-      }
-      const to = ship?.to ? [ship.to.lat, ship.to.lon] : null,
-        pin = (at, color, name) =>
-          L.circleMarker(at, { radius: 7, color, fillColor: color, fillOpacity: 0.85 })
-            .bindTooltip(name)
-            .addTo(shipPins);
-      shipPins.clearLayers();
-      pin(SHOP_AT, '#0f766e', 'Quán');
-      if (to) {
-        pin(to, '#d97706', 'Khách');
-        L.polyline([SHOP_AT, to], { color: '#0f766e', dashArray: '6 6' }).addTo(shipPins);
-      }
-      if (String(to) !== shipView)
-        to ? shipMap.fitBounds([SHOP_AT, to], { padding: [24, 24] }) : shipMap.setView(SHOP_AT, 2);
-      shipView = String(to);
-    },
-    () => (shipMapFrame.hidden = true),
-  );
+  const to = ship?.to ? ship.to.lat + ',' + ship.to.lon : ship?.address || '';
+  const src =
+    'https://maps.google.com/maps?hl=vi&output=embed&' +
+    (to ? 'saddr=' + SHOP_AT + '&daddr=' + encodeURIComponent(to) : 'q=' + SHOP_AT + '&z=16');
+  if (src !== shipMapSrc) shipMapIframe.src = shipMapSrc = src;
 }
 // Địa chỉ giao liên kết với thẻ Khách và với đơn: chọn ở đây → ghi vào ô "Địa chỉ" của khách, và cập nhật đơn giao hàng
 // đang có (kể cả đã thanh toán: tiền ship trả riêng cho shipper, backend cho đổi). Tải lại trang thì lấy lại từ đơn.
@@ -58,8 +32,15 @@ function drawShip(d) {
           fee: Number(o.delivery_fee),
         }
       : null);
-  shipChip.textContent = shown ? 'Đã chọn địa chỉ' : 'Chưa chọn địa chỉ';
-  shipChip.className = 'co-chip-status ' + (shown ? 'sent' : 'none');
+  const ready = o && (o.payment_status === 'paid' || o.status === 'completed'); // đã nhận tiền → xanh, có mã đơn
+  shipChip.textContent = ready
+    ? o.status === 'completed'
+      ? 'Đã giao'
+      : 'Mã ' + o.code
+    : shown
+      ? 'Đã chọn địa chỉ'
+      : 'Chưa chọn địa chỉ';
+  shipChip.className = 'co-chip-status ' + (ready ? 'accepted' : shown ? 'sent' : 'none');
   shipBox.append(
     addressPicker(
       'Địa chỉ hoặc link Google Maps…',
@@ -87,7 +68,7 @@ function drawShip(d) {
   if (shown) shipBox.append(shipTable(shown));
   if (o) shipBox.append(shipperCard(o));
   shipBox.append(shipMapFrame);
-  updateShipMap(d.dShip);
+  updateShipMap(shown);
 }
 // Tìm địa chỉ giao hàng (OpenStreetMap): gõ ≥ 3 chữ → gợi ý (mọi nước, ưu tiên gần quán) → chọn → tính km từ quán + tiền ship kiểu Grab.
 // Bản đồ miễn phí chặn máy chủ web → trình duyệt này lấy giúp các link máy chủ chưa lấy được rồi gửi lại (tối đa 3 lượt)
@@ -175,7 +156,7 @@ function addressPicker(placeholder, onPick, okText, initial = '') {
   return wrap;
 }
 // thẻ giao hàng 3 bước: địa chỉ giao tới → quãng đường từ quán → phí ship (chỉ hiện khi đã có địa chỉ giao)
-// Shipper: đã thanh toán → đưa mã đơn cho shipper ("Giao cho shipper") → shipper báo giao xong → "Đã giao thành công":
+// Shipper: đã thanh toán → mã đơn sẵn ở đây để đưa shipper (không cần bước chờ) → shipper giao xong → "Đã giao thành công":
 // máy chủ nhắn khách chúc ngon miệng + cảm ơn, mã đơn ghim ở đầu chat tự ẩn.
 function shipperCard(o) {
   const card = el('div', 'co-shipper');
@@ -194,36 +175,26 @@ function shipperCard(o) {
   const hint = (t) => card.append(el('p', 'co-fnb-hint', t));
   if (o.status === 'completed') return (hint('Đã giao thành công, đã gửi lời cảm ơn cho khách.'), card);
   if (o.payment_status !== 'paid') return (hint('Khách thanh toán xong mới giao cho shipper.'), card);
-  if (o.status === 'delivering') {
-    hint('Shipper ' + o.shipper_name + (o.shipper_phone ? ' · ' + o.shipper_phone : '') + ' đang giao.');
-    const done = btn('✓ Đã giao thành công', 'primary');
-    done.addEventListener('click', () => {
-      if (
-        confirm('Shipper đã giao đơn ' + o.code + ' cho khách? Khách sẽ nhận lời chúc ngon miệng và cảm ơn.')
-      )
-        act(
-          done,
-          (id) => patchOrder(id, o, { status: 'completed' }),
-          'Đã giao xong và gửi lời cảm ơn cho khách.',
-        );
-    });
-    card.append(done);
-    return card;
-  }
+  // không cần bước chờ shipper: đã nhận tiền → mã đơn ở đây; shipper giao xong → bấm luôn (tên / SĐT shipper ghi nếu có)
   const name = input({ placeholder: 'Tên shipper', value: o.shipper_name || '' });
   const phone = input({ placeholder: 'SĐT shipper', type: 'tel', value: o.shipper_phone || '' });
-  const go = btn('Giao cho shipper', 'primary');
-  go.addEventListener('click', () =>
-    act(
-      go,
-      (id) =>
-        patchOrder(id, o, { shipper_name: name.value, shipper_phone: phone.value, status: 'delivering' }),
-      'Đã giao đơn ' + o.code + ' cho shipper.',
-    ),
-  );
+  const done = btn('✓ Đã giao thành công', 'primary');
+  done.addEventListener('click', () => {
+    if (confirm('Shipper đã giao đơn ' + o.code + ' cho khách? Khách sẽ nhận lời chúc ngon miệng và cảm ơn.'))
+      act(
+        done,
+        (id) =>
+          patchOrder(id, o, {
+            ...(name.value.trim() ? { shipper_name: name.value } : {}),
+            ...(phone.value.trim() ? { shipper_phone: phone.value } : {}),
+            status: 'completed',
+          }),
+        'Đã giao xong và gửi lời cảm ơn cho khách.',
+      );
+  });
   const row = el('div', 'co-shipper-who');
   row.append(name, phone);
-  card.append(row, go);
+  card.append(row, done);
   return card;
 }
 function shipTable({ address, km, minutes, fee, straight_line }) {

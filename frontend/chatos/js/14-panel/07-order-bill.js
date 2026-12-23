@@ -170,10 +170,17 @@ async function drawBill(q) {
 function drawOrder(d) {
   const o = d.order;
   orderBox.replaceChildren();
-  orderChip.textContent = o ? ORDER_ST[o.status] || o.status : 'Chưa có đơn';
+  const paidOpen = o && o.payment_status === 'paid' && !['completed', 'cancelled'].includes(o.status);
+  orderChip.textContent = o ? (paidOpen ? 'Đã thanh toán' : ORDER_ST[o.status] || o.status) : 'Chưa có đơn';
   orderChip.className =
     'co-chip-status ' +
-    (!o ? 'none' : o.status === 'cancelled' ? 'void' : o.status === 'completed' ? 'accepted' : 'sent');
+    (!o
+      ? 'none'
+      : o.status === 'cancelled'
+        ? 'void'
+        : o.status === 'completed' || paidOpen
+          ? 'accepted'
+          : 'sent');
   if (!o) {
     const box = el('div', 'co-pick');
     orderBox.append(box);
@@ -246,12 +253,13 @@ function drawOrder(d) {
         act(
           got,
           async (id) => {
-            data(id).order = await api('/api/v1/inbox/orders/' + o.id + '/paid', {
-              method: 'POST',
-              body: '{}',
-            });
+            const dd = data(id);
+            dd.order = await api('/api/v1/inbox/orders/' + o.id + '/paid', { method: 'POST', body: '{}' });
+            if (dd.order.fulfillment === 'delivery') dd.tab = 'ship'; // mã đơn chuyển sang tab Giao hàng
           },
-          'Đã nhận tiền và báo khách đang lên món.',
+          o.fulfillment === 'delivery'
+            ? 'Đã nhận tiền, mã đơn ' + o.code + ' đã sang tab Giao hàng.'
+            : 'Đã nhận tiền và báo khách đang lên món.',
         );
     });
     acts.append(send, got);
