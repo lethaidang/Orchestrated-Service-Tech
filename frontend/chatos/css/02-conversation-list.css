@@ -85,8 +85,8 @@
   font: inherit;
 }
 .co-chips {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 12px;
 }
@@ -96,13 +96,13 @@
   justify-content: center;
   gap: 6px;
   min-width: 0;
-  height: 32px;
-  padding: 0 8px;
+  height: 28px;
+  padding: 0 11px;
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-radius: 99px;
+  border-radius: 8px;
   background: var(--co-surface);
-  color: var(--co-ink);
+  color: var(--co-sub);
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -112,12 +112,9 @@
   background: var(--co-soft);
 }
 .co .co-chip[aria-pressed='true'] {
-  border-color: var(--co-accent);
-  background: var(--co-accent);
-  color: #ffffff;
-}
-.co .co-chip[aria-pressed='true'] .co-dot {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+  border-color: var(--co-brand-2);
+  background: var(--co-tint);
+  color: var(--co-brand);
 }
 .co-dot {
   flex: none;
@@ -145,7 +142,7 @@
 .co-dot.human {
   background: #e8890c;
 }
-.co-note {
+.co-sync {
   margin: 10px 2px 0;
   color: var(--co-sub);
   font-size: 11.5px;

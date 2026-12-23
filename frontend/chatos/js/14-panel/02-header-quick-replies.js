@@ -49,7 +49,7 @@ quickX.addEventListener('click', closeQuick);
 function drawQuick(rows) {
   quickList.replaceChildren();
   if (!rows.length) {
-    quickList.append(el('div', 'co-quick-empty', 'Chưa có câu mẫu nào. Tạo câu đầu tiên ở bên dưới 👇'));
+    quickList.append(el('div', 'co-quick-empty', 'Chưa có câu mẫu nào. Tạo câu đầu tiên ở bên dưới.'));
     return;
   }
   for (const q of rows) {

@@ -80,8 +80,8 @@
 }
 .co-cart {
   gap: 6px;
-  border: 1px solid #ffe0bf;
-  background: #fffaf3;
+  border: 1px solid var(--co-line);
+  background: #fff;
 }
 .co-cart.empty {
   border-style: dashed;
@@ -92,14 +92,14 @@
   font-weight: 600;
 }
 .co-cart-head {
-  color: #b35400;
+  color: var(--co-ink);
 }
 .co-cart-sum {
   display: flex;
   justify-content: space-between;
   margin-top: 2px;
   padding-top: 6px;
-  border-top: 1px dashed #ffd2a8;
+  border-top: 1px solid var(--co-line-2);
   font-size: 14px;
 }
 .co-cart-sum b {
@@ -108,7 +108,7 @@
 .co .co-btn.co-make:not(:disabled) {
   background: var(--co-fresh-orange);
   border-color: var(--co-fresh-orange);
-  box-shadow: 0 4px 12px rgba(255, 138, 31, 0.3);
+  box-shadow: none;
 }
 .co .co-btn.co-make:hover:not(:disabled) {
   background: #f07a0c;

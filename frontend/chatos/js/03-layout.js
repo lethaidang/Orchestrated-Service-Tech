@@ -38,7 +38,7 @@ for (const [key, label] of FILTERS) {
   b.append(document.createTextNode(label));
   chips.append(b);
 }
-const note = el('p', 'co-note', 'Đang kết nối hộp thư…');
+const note = el('p', 'co-sync', 'Đang kết nối hộp thư…');
 // "HỘP THƯ" section label + ⋯ menu (dev-only tools live here)
 const boxHead = el('div', 'co-boxhead');
 boxHead.append(el('span', null, 'HỘP THƯ'));
@@ -65,7 +65,7 @@ if (DEV) {
   });
   boxItems.append(sim);
 }
-const ownerQuestionsBtn = el('button', null, '❓ Câu cần chủ nhà trả lời');
+const ownerQuestionsBtn = el('button', null, 'Câu cần chủ quán trả lời');
 ownerQuestionsBtn.type = 'button';
 ownerQuestionsBtn.addEventListener('click', () => {
   boxMenu.open = false;
@@ -136,7 +136,7 @@ const headName = el('strong');
 const lead = el('span', 'co-lead');
 headInfo.append(headName, lead);
 // AI tạm dừng khi nhân viên vừa nhắn (10 phút) hoặc chat đã chuyển hẳn cho nhân viên → nút gọi AI trả lời tiếp
-const aiBack = el('button', 'co-ai-back', '🤖 AI trả lời tiếp');
+const aiBack = el('button', 'co-ai-back', 'AI trả lời tiếp');
 aiBack.type = 'button';
 aiBack.hidden = true;
 aiBack.title =
@@ -169,7 +169,7 @@ const editBar = el('div', 'co-edit-bar');
 editBar.hidden = true;
 const editCancel = el('button', null, 'Huỷ');
 editCancel.type = 'button';
-editBar.append(el('span', null, '✏️ Đang sửa tin nhắn'), editCancel);
+editBar.append(el('span', null, 'Đang sửa tin nhắn'), editCancel);
 // Suggested-reply chips (deals / promotions) removed at the owner's request; not needed yet.
 const smart = el('div'); // detached placeholder so loadSuggestions keeps working for lead score + insights
 // Đính ảnh / tệp — sent as original files (no recompression) so photos stay HD

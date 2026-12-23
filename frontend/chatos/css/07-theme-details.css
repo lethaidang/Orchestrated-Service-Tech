@@ -65,16 +65,12 @@
 }
 .co .co-send,
 .co .co-btn.primary {
-  background: linear-gradient(150deg, #6cc75a, #308448);
-  box-shadow: 0 4px 12px rgba(47, 143, 47, 0.35);
+  background: var(--co-accent);
+  box-shadow: none;
 }
 .co .co-send:hover:not(:disabled),
 .co .co-btn.primary:hover:not(:disabled) {
-  background: linear-gradient(150deg, #5dbb4c, #308448);
-}
-.co .co-chip[aria-pressed='true'] {
-  background: linear-gradient(150deg, #6cc75a, #3ca83c);
-  box-shadow: 0 2px 8px rgba(47, 143, 47, 0.3);
+  background: #308448;
 }
 .co-day {
   background: rgba(59, 163, 58, 0.25);
@@ -106,14 +102,13 @@
   padding: 8px 14px;
   border: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, #ffb547, #ff8a3d);
+  background: #ff8a3d;
   color: #fff;
   font: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(255, 138, 61, 0.35);
 }
 .co-ai-back:hover {
   filter: brightness(1.05);

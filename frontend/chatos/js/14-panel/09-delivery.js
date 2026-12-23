@@ -23,7 +23,8 @@ function updateShipMap(ship) {
           attribution: '© OpenStreetMap',
         }).addTo(shipMap);
         shipPins = L.layerGroup().addTo(shipMap);
-        new ResizeObserver(() => shipMap.invalidateSize()).observe(shipMapFrame); // tab đang ẩn lúc tạo → kích thước 0
+        // tab ẩn → khung co về 0: bỏ qua, không thì bản đồ lệch nửa khung mỗi lần đổi tab; hiện lại / đổi cỡ thì vẽ lại
+        new ResizeObserver(() => shipMapFrame.offsetWidth && shipMap.invalidateSize()).observe(shipMapFrame);
       }
       const to = ship?.to ? [ship.to.lat, ship.to.lon] : null,
         pin = (at, color, name) =>
@@ -49,9 +50,9 @@ function drawShip(d) {
   shipChip.className = 'co-chip-status ' + (d.dShip ? 'sent' : 'none');
   shipBox.append(
     addressPicker(
-      '🔍 Địa chỉ hoặc link Google Maps…',
+      'Địa chỉ hoặc link Google Maps…',
       async (qt, id) => (data(id).dShip = qt), // { address, km, minutes, fee, out_of_zone?, straight_line?, to }
-      '📍 Đã chọn địa chỉ giao.',
+      'Đã chọn địa chỉ giao.',
     ),
   );
   if (d.dShip) shipBox.append(shipTable(d.dShip));
@@ -146,14 +147,16 @@ function shipTable({ address, km, minutes, fee, straight_line }) {
     const r = el('div', 'co-route-step' + (cls ? ' ' + cls : '')),
       t = el('div', 'co-route-txt');
     t.append(el('small', null, k), el('strong', null, v));
-    r.append(el('span', 'co-route-ico', ico), t);
+    const i = el('span', 'co-route-ico');
+    i.append(icon(ico));
+    r.append(i, t);
     card.append(r);
   };
   const way = straight_line ? ' (đường chim bay)' : minutes ? ' · ~' + minutes + ' phút' : '';
-  step('📍', 'Giao tới', address);
-  step('🛣️', 'Quãng đường từ quán', km != null ? km.toLocaleString('vi-VN') + ' km' + way : '— km');
+  step('pin', 'Giao tới', address);
+  step('route', 'Quãng đường từ quán', km != null ? km.toLocaleString('vi-VN') + ' km' + way : '— km');
   if (fee == null)
-    step('🛵', 'Phí ship', 'Ngoài vùng giao — cần kiểm tra lại với chủ quán', 'fee out-of-zone');
-  else step('🛵', 'Phí ship', money(fee), 'fee');
+    step('wallet', 'Phí ship', 'Ngoài vùng giao — cần kiểm tra lại với chủ quán', 'fee out-of-zone');
+  else step('wallet', 'Phí ship', money(fee), 'fee');
   return card;
 }

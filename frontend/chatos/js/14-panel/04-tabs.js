@@ -68,7 +68,7 @@ notesInput.maxLength = 2000;
 notesInput.placeholder = 'Vd. Ít cay · không hành · dị ứng đậu phộng · khách quen…';
 notesInput.setAttribute('aria-label', 'Ghi chú và lưu ý về khách');
 const notesField = el('label', 'co-field co-notes-field');
-const notesLabel = el('span', 'co-label', '📌 Ghi chú & lưu ý');
+const notesLabel = el('span', 'co-label', 'Ghi chú & lưu ý');
 notesLabel.append(el('span', 'co-sec-tag', 'Chỉ nhân viên thấy'));
 notesField.append(notesLabel, notesInput);
 const guestSec = section('guest', '', '', null, nameField.wrap, addressField.wrap, phoneField.wrap);
@@ -119,29 +119,31 @@ function drawGuestHead(d) {
     ? 'Thiếu: ' + miss.join(', ') + ' — bấm “✦ Tích hợp” để AI điền từ đoạn chat, hoặc nhập tay'
     : '';
 }
-const orderSec = section('order', '🍜', 'Đặt món ăn', orderChip, notesField, orderBox); // ghi chú (ít cay, dị ứng…) nằm trên đầu, thấy trước khi lên món
+const orderSec = section('order', '', 'Đặt món ăn', orderChip, notesField, orderBox); // ghi chú (ít cay, dị ứng…) nằm trên đầu, thấy trước khi lên món
 const shipChip = el('span', 'co-chip-status'),
   shipBox = el('div', 'co-fnb');
-const shipSec = section('ship', '🛵', 'Đặt shipper giao hàng', shipChip, shipBox);
-const bookSec = section('book', '🍽️', 'Đặt bàn', bookChip, bookBox);
+const shipSec = section('ship', '', 'Giao hàng', shipChip, shipBox);
+const bookSec = section('book', '', 'Đặt bàn', bookChip, bookBox);
 // Bố cục: thanh khách (luôn hiện) → 4 tab: Khách · Món · Giao hàng · Đặt bàn — mỗi lúc chỉ hiện 1 phần cho gọn.
 // Tab đang mở nhớ theo từng chat; chấm màu trên tab = trạng thái (có đơn / đã gửi QR / đã giữ bàn…).
 form.append(guestSec, orderSec, shipSec, bookSec);
 const TABS = [
-  ['guest', '👤', 'Khách', guestSec, gChip],
-  ['order', '🍜', 'Món', orderSec, orderChip],
-  ['ship', '🛵', 'Giao hàng', shipSec, shipChip],
-  ['book', '🍽️', 'Đặt bàn', bookSec, bookChip],
+  ['guest', 'user', 'Khách', guestSec, gChip],
+  ['order', 'dish', 'Món', orderSec, orderChip],
+  ['ship', 'truck', 'Giao hàng', shipSec, shipChip],
+  ['book', 'calendar', 'Đặt bàn', bookSec, bookChip],
 ];
 const tabBar = el('div', 'co-tabs');
 tabBar.setAttribute('role', 'tablist');
 tabBar.setAttribute('aria-label', 'Các phần của bảng Tích hợp');
 const tabBtns = {};
-for (const [k, icon, label] of TABS) {
+for (const [k, ico, label] of TABS) {
   const b = el('button', 'co-tab');
   b.type = 'button';
   b.setAttribute('role', 'tab');
-  b.append(el('span', 'co-tab-icon', icon), el('span', 'co-tab-label', label), el('i', 'co-tab-dot'));
+  const ic = el('span', 'co-tab-icon');
+  ic.append(icon(ico));
+  b.append(ic, el('span', 'co-tab-label', label), el('i', 'co-tab-dot'));
   b.addEventListener('click', () => switchTab(k));
   tabBtns[k] = b;
   tabBar.append(b);

@@ -67,7 +67,7 @@ aiBack.addEventListener('click', async () => {
         body: JSON.stringify({ to: 'ai' }),
       }),
     );
-    say('🤖 AI đã trả lời khách tiếp.');
+    say('AI đã trả lời khách tiếp.');
     renderHead();
     renderList();
   } catch (e) {
@@ -97,7 +97,7 @@ function renderHead() {
   const parts = [];
   if (c.order_code)
     parts.push(
-      (c.order_fulfillment === 'delivery' ? '🛵 ' : '🥡 ') +
+      (c.order_fulfillment === 'delivery' ? 'Giao hàng · ' : 'Mang về · ') +
         c.order_code +
         ' · ' +
         orderLabel(c.order_status) +
@@ -105,7 +105,7 @@ function renderHead() {
         Number(c.order_total || 0).toLocaleString('vi-VN') +
         ' ₫',
     );
-  if (c.needs_staff_at) parts.unshift('🔔 ' + (c.needs_staff_reason || 'Cần nhân viên xử lý'));
+  if (c.needs_staff_at) parts.unshift(c.needs_staff_reason || 'Cần nhân viên xử lý');
   res.hidden = !parts.length;
   res.textContent = parts.join('   ');
   res.classList.toggle('needs-staff', !!c.needs_staff_at);
@@ -246,7 +246,7 @@ function renderMessages(stick) {
         el(
           'small',
           null,
-          '🔒 Chỉ nhân viên thấy · ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+          'Chỉ nhân viên thấy · ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
         ),
       );
       msgs.append(n);

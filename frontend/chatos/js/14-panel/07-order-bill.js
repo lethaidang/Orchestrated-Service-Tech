@@ -218,7 +218,7 @@ function drawOrder(d) {
     b2.append(billCard(o));
     const acts = el('div', 'co-box-actions');
     const send = btn(
-      o.payment_status === 'qr_sent' ? 'Gửi lại cho khách' : '📤 Gửi khách',
+      o.payment_status === 'qr_sent' ? 'Gửi lại cho khách' : 'Gửi khách',
       o.payment_status === 'qr_sent' ? '' : 'primary',
     );
     send.title = 'Gửi ảnh bill (QR + chi tiết đơn) vào đoạn chat kèm lời nhắn mời khách thanh toán.';
@@ -228,7 +228,7 @@ function drawOrder(d) {
         async (id) => {
           data(id).order = await sendBill(o);
         },
-        '✅ Đã gửi bill QR cho khách.',
+        'Đã gửi bill QR cho khách.',
       ),
     );
     const got = btn('✓ Đã nhận tiền', o.payment_status === 'qr_sent' ? 'primary' : '');
@@ -251,7 +251,7 @@ function drawOrder(d) {
               body: '{}',
             });
           },
-          '✅ Đã nhận tiền và báo khách đang lên món.',
+          'Đã nhận tiền và báo khách đang lên món.',
         );
     });
     acts.append(send, got);
@@ -272,7 +272,7 @@ function drawOrder(d) {
   // cuối khung
   const acts = el('div', 'co-box-actions co-order-foot');
   if (open) {
-    const cancel = btn('✖ Huỷ đơn');
+    const cancel = btn('Huỷ đơn');
     // huỷ đơn → khung "Đặt món ăn" và "Đặt shipper" trở về như lúc chưa điền
     cancel.addEventListener('click', () => {
       if (confirm('Huỷ đơn ' + o.code + '?'))

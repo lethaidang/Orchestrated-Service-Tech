@@ -350,31 +350,29 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  border: 1px solid #ffd9a0;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #fff8ea, #fff);
+  padding: 14px;
+  border: 1px solid var(--co-line);
+  border-radius: 12px;
+  background: #fff;
 }
 .co-book-hero {
   display: grid;
   gap: 2px;
-  margin: -12px -12px 2px;
-  padding: 12px 14px;
-  border-radius: 13px 13px 0 0;
-  background: linear-gradient(120deg, #ffd166, #ff9f45);
-  color: #4a2400;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--co-line-2);
+  color: var(--co-ink);
 }
 .co-book-hero strong {
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 700;
 }
 .co-book-hero span {
+  color: var(--co-faint);
   font-size: 12px;
 }
 .co-book-form .co-input,
 .co-book-form .co-book-people {
-  border-color: #ffd9a0;
   background: #fff;
-  font-weight: 600;
 }
 .co-book-free {
   margin: 0;
@@ -392,20 +390,20 @@
   color: var(--co-danger);
 }
 .co .co-btn.co-book-check {
-  border-color: #ffb85c;
-  background: #fff3dc;
-  color: #7a3d00;
+  border-color: var(--co-brand-2);
+  background: #fff;
+  color: var(--co-brand);
 }
 .co .co-btn.co-book-check:hover:not(:disabled) {
-  background: #ffe6bd;
+  background: var(--co-tint);
 }
 /* phiếu đặt bàn kiểu vé: đầu màu, đường xé có hai khuyết tròn */
 .co-ticket {
   overflow: hidden;
-  border: 1px solid #ffd9a0;
-  border-radius: 16px;
-  background: #fffaf0;
-  box-shadow: 0 8px 20px rgba(122, 61, 0, 0.14);
+  border: 1px solid var(--co-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(12, 48, 108, 0.06);
 }
 .co-ticket-top {
   position: relative;
@@ -477,7 +475,15 @@
 }
 .co-ticket-row span {
   flex: none;
-  color: #7a4a14;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--co-sub);
+}
+.co-ticket-row .co-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--co-faint);
 }
 .co-ticket-row strong {
   min-width: 0;
@@ -604,8 +610,11 @@
   height: 30px;
   border-radius: 50%;
   background: var(--co-tint);
-  font-size: 15px;
-  line-height: 1;
+  color: var(--co-brand-2);
+}
+.co-route-ico .co-icon {
+  width: 16px;
+  height: 16px;
 }
 .co-route-txt {
   display: flex;
@@ -631,6 +640,7 @@
 }
 .co-route-step.fee .co-route-ico {
   background: var(--co-brand-2);
+  color: #fff;
 }
 .co-route-step.fee strong {
   color: var(--co-brand-2);
@@ -811,9 +821,9 @@
   opacity: 0.4;
   cursor: default;
 }
-.co-tab-icon {
-  font-size: 17px;
-  line-height: 1;
+.co-tab-icon .co-icon {
+  width: 18px;
+  height: 18px;
 }
 .co-tab-label {
   max-width: 100%;

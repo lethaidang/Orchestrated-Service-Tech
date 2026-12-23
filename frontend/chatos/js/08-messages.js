@@ -215,7 +215,7 @@ function bubble(m, guestContext = '') {
   // cards to real messages based on keywords; removed — no fabricated content and no discounts.)
   renderRichContent(b, m.content || '');
   renderAttachments(b, m);
-  if (m.transcript) b.append(el('small', 'co-transcript', '📝 AI nghe được: “' + m.transcript + '”'));
+  if (m.transcript) b.append(el('small', 'co-transcript', 'AI nghe được: “' + m.transcript + '”'));
   if (m.translation_vi) b.append(el('small', 'co-translation', '🇻🇳 Bản dịch: ' + m.translation_vi));
   const meta = el('div', 'co-meta');
   if (m.edited_at && !m.recalled_at) meta.append(el('span', null, 'Đã chỉnh sửa'));

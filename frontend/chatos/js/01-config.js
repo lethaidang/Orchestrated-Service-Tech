@@ -10,7 +10,7 @@ const CHANNELS = {
 };
 const FILTERS = [
   ['all', 'Tất cả'],
-  ['staff', '🔔 Cần nhân viên'],
+  ['staff', 'Cần nhân viên'],
   ['messenger', 'Messenger'],
   ['instagram', 'Instagram'],
   ['zalo', 'Zalo'],

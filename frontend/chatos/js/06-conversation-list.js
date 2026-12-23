@@ -116,17 +116,18 @@ function convRow(c) {
   if (c.mode === 'human') l2.append(el('span', 'co-tag', 'Cần người'));
   // trạng thái đơn món / đặt bàn (cùng dữ liệu với panel Tích hợp)
   // AI không trả lời được / khách cần người → nhân viên vào xử lý
-  if (c.needs_staff_at) l2.append(el('span', 'co-bk needs-staff', '🔔 Cần nhân viên'));
+  if (c.needs_staff_at) l2.append(el('span', 'co-bk needs-staff', 'Cần nhân viên'));
   // nhãn trạng thái đơn món / đặt bàn mới nhất của khách
   if (c.order_status && !['completed', 'cancelled'].includes(c.order_status))
     l2.append(
       el(
         'span',
         'co-bk ' + c.order_status,
-        (c.order_fulfillment === 'delivery' ? '🛵 ' : '🥡 ') + orderLabel(c.order_status),
+        (c.order_fulfillment === 'delivery' ? 'Giao · ' : 'Mang về · ') + orderLabel(c.order_status),
       ),
     );
-  if (c.booking_status === 'booked') l2.append(el('span', 'co-bk booked', '🍽️ ' + bookingTime(c.booking_at)));
+  if (c.booking_status === 'booked')
+    l2.append(el('span', 'co-bk booked', 'Bàn · ' + bookingTime(c.booking_at)));
   if (Number(c.unread_count) > 0) l2.append(el('span', 'co-pill', String(c.unread_count)));
   body.append(l1, l2);
   li.append(rowAvatar(c, sel), body);

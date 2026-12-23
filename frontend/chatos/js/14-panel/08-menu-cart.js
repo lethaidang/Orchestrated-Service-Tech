@@ -27,7 +27,7 @@ function drawCart(d, box) {
   // ô tìm món (giữ chữ đang gõ khi vẽ lại)
   const find = el('input', 'co-input co-dish-find');
   find.type = 'search';
-  find.placeholder = '🔍 Tìm món…';
+  find.placeholder = 'Tìm món…';
   find.value = d.menuFind || '';
   find.setAttribute('aria-label', 'Tìm món');
   const plain = (t) =>
@@ -78,9 +78,9 @@ function drawCart(d, box) {
   const n = d.cart.reduce((s, x) => s + x.qty, 0),
     sub = d.cart.reduce((s, x) => s + x.price * x.qty, 0);
   const cart = el('div', 'co-cart' + (n ? '' : ' empty'));
-  if (!n) cart.append(el('div', 'co-cart-head', '🛒 Chưa chọn món — bấm ＋ ở món khách gọi'));
+  if (!n) cart.append(el('div', 'co-cart-head', 'Chưa chọn món — bấm + ở món khách gọi'));
   else {
-    cart.append(el('div', 'co-cart-head', '🛒 Khách gọi · ' + n + ' phần'));
+    cart.append(el('div', 'co-cart-head', 'Khách gọi · ' + n + ' phần'));
     for (const it of d.cart) {
       const r = el('div', 'co-cart-row');
       r.append(el('span', null, it.qty + ' × ' + it.name), el('b', null, money(it.price * it.qty)));
@@ -120,7 +120,7 @@ function drawCart(d, box) {
         });
         dd.cart = [];
       },
-      '✅ Đã lên đơn — kiểm tra bill QR rồi bấm “Gửi khách”.',
+      'Đã lên đơn — kiểm tra bill QR rồi bấm “Gửi khách”.',
     ),
   );
   box.append(make, el('p', 'co-fnb-hint co-pick-next', 'Lên đơn xong: xem bill QR rồi bấm “Gửi khách”.'));

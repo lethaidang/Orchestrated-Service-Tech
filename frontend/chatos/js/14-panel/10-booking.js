@@ -24,17 +24,19 @@ function drawBooking(d) {
       el('span', 'co-ticket-code', b.code),
     );
     const info = [
-      ['🕒', 'Giờ đến', at({ hour: '2-digit', minute: '2-digit' })],
-      ['📅', 'Ngày', at({ weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })],
-      ['👥', 'Số người', b.party_size + ' người'],
-      ['🪑', 'Bàn', [b.table_code, b.area].filter(Boolean).join(' · ')],
-      ['👤', 'Khách', b.guest_name],
-      ['📞', 'Điện thoại', b.guest_phone],
+      ['clock', 'Giờ đến', at({ hour: '2-digit', minute: '2-digit' })],
+      ['calendar', 'Ngày', at({ weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })],
+      ['users', 'Số người', b.party_size + ' người'],
+      ['table', 'Bàn', [b.table_code, b.area].filter(Boolean).join(' · ')],
+      ['user', 'Khách', b.guest_name],
+      ['phone', 'Điện thoại', b.guest_phone],
     ];
-    for (const [icon, k, v] of info)
+    for (const [ico, k, v] of info)
       if (v) {
         const r = el('div', 'co-ticket-row');
-        r.append(el('span', null, icon + ' ' + k), el('strong', null, v));
+        const key = el('span');
+        key.append(icon(ico), k);
+        r.append(key, el('strong', null, v));
         rows.append(r);
       }
     ticket.append(top, rows);
@@ -145,13 +147,13 @@ function drawBooking(d) {
     });
   const row = el('div', 'co-book-form');
   const hero = el('div', 'co-book-hero');
-  hero.append(el('strong', null, '🍽️ Giữ bàn cho khách'), el('span', null, 'Chọn ngày, giờ và số người'));
+  hero.append(el('strong', null, 'Giữ bàn cho khách'), el('span', null, 'Chọn ngày, giờ và số người'));
   row.append(hero);
   const peopleField = el('div', 'co-field');
-  peopleField.append(el('span', 'co-label', '👥 Số người'), stepper); // div, không dùng <label>: bấm chữ không bấm nhầm nút −
+  peopleField.append(el('span', 'co-label', 'Số người'), stepper); // div, không dùng <label>: bấm chữ không bấm nhầm nút −
   const pair = el('div', 'co-book-pair');
-  pair.append(smallField('🕒 Giờ', time), peopleField);
-  row.append(smallField('📅 Ngày', date), pair);
+  pair.append(smallField('Giờ', time), peopleField);
+  row.append(smallField('Ngày', date), pair);
   const check = btn('Kiểm tra bàn trống', 'co-book-check');
   check.disabled = !time.value;
   check.addEventListener('click', () =>
