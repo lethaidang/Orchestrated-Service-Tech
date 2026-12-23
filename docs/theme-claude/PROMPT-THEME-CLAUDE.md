@@ -99,5 +99,5 @@ Hình vẽ ở `hooks/scene.ts`, nhịp chạy và chuyển cảnh ở `hooks/re
 
 - Claude trong Orca chạy kiểu terminal: cảnh chỉ là một dải trên ô nhập, không phủ được cả cửa sổ như app Claude trên máy tính.
 - Mod để trong thư mục riêng của một phiên thì sang phiên mới sẽ mất. Phải cài vào `.claude\skills\`.
-- Mod chỉ chạy trong Claude Code. Codex dùng plugin Orca riêng, xem [`PROMPT-THEME-CODEX.md`](../theme-codex/PROMPT-THEME-CODEX.md).
+- Mod chỉ chạy trong Claude Code. Codex dùng plugin Orca riêng, xem `C:\Users\PC\.orca\codex-sky-tai-lieu\PROMPT-THEME-CODEX.md` (giữ trong Orca, không nằm trong dự án).
 - Máy không có Python: dặn dùng Node khi cần chạy script.

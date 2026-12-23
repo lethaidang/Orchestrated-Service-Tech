@@ -15,7 +15,7 @@
 | Toạ độ chữ và QR trên bill | `frontend/chatos/js/14-panel/07-order-bill.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
 | Prompt theme Claude chuyển động trong Orca | `docs/theme-claude/PROMPT-THEME-CLAUDE.md` |
-| Prompt panel trời sáng cho Codex, trời đêm cho Claude | `docs/theme-codex/PROMPT-THEME-CODEX.md` |
+| Prompt panel trời sáng cho Codex, trời đêm cho Claude | `C:\Users\PC\.orca\codex-sky-tai-lieu\PROMPT-THEME-CODEX.md` (giữ trong Orca, không nằm trong dự án) |
 | Kiến thức cho AI trả lời khách | `docs/AI-HOC.md` |
 | Việc cần làm / nhật ký | `docs/VIEC-CAN-LAM.md` / `docs/NHAT-KY.md` |
 

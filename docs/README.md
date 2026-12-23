@@ -32,4 +32,4 @@
 | [VIEC-CAN-LAM.md](VIEC-CAN-LAM.md) | Lỗi đang mở, việc cần làm |
 | [NHAT-KY.md](NHAT-KY.md) | Nhật ký thay đổi theo ngày |
 
-`theme-claude/` và `theme-codex/` là theme của công cụ lập trình (Orca), không thuộc web ChatOS.
+`theme-claude/` là theme của công cụ lập trình (Orca), không thuộc web ChatOS. Theme Codex được giữ trong Orca: `C:\Users\PC\.orca\codex-sky-tai-lieu\`.
