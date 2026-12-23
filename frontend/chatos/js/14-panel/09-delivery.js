@@ -1,91 +1,47 @@
 // Panel phải "Tích Hợp ChatOS" — Tab Giao hàng: tìm địa chỉ trên bản đồ → bảng địa chỉ · quãng đường · phí ship (riêng, không cần đơn).
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js/14-panel (bên trong hàm buildInfoPanel) theo thứ tự tên.
 // Khung "Đặt shipper giao hàng": tìm địa chỉ → bảng địa chỉ · km · phí ship. Chạy riêng, không cần đơn và không sửa đơn.
-let shipMapFrame = null,
-  shipMap = null,
-  shipMapPins = null,
-  shipMapPromise = null,
-  shipMapView = ''; // địa chỉ đang căn khung: panel vẽ lại mà không đổi địa chỉ thì giữ nguyên chỗ nhân viên đang kéo / phóng to
-const shipShopLocation = { lat: 10.7651858, lon: 106.6871501 };
-function loadShipMap() {
-  if (window.L) return Promise.resolve(window.L);
-  if (shipMapPromise) return shipMapPromise;
-  shipMapPromise = new Promise((resolve, reject) => {
-    if (!document.querySelector('link[href="/public/vendor/leaflet/leaflet.css"]')) {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = '/public/vendor/leaflet/leaflet.css';
-      document.head.append(link);
-    }
-    const script = document.createElement('script');
-    script.src = '/public/vendor/leaflet/leaflet.js';
-    script.onload = () => (window.L ? resolve(window.L) : reject(new Error('Leaflet unavailable')));
-    script.onerror = reject;
-    document.head.append(script);
-  });
-  return shipMapPromise;
-}
-function updateShipMap(dShip) {
-  shipMapFrame.hidden = true;
-  loadShipMap()
-    .then((L) => {
-      shipMapFrame.hidden = false;
+// Bản đồ thế giới (Leaflet + OpenStreetMap): ghim quán, ghim khách và nét đứt nối 2 điểm. Tạo 1 lần, panel vẽ lại chỉ đổi ghim;
+// chỉ căn khung khi đổi địa chỉ (giữ chỗ nhân viên đang kéo / phóng to). Tải Leaflet lỗi → ẩn bản đồ.
+const SHOP_AT = [10.7651858, 106.6871501],
+  LEAFLET = '/public/vendor/leaflet/leaflet',
+  shipMapFrame = el('div', 'co-map-frame');
+let shipMap, shipPins, shipView, leaflet;
+const loadLeaflet = () =>
+  (leaflet ||= new Promise((ok, fail) => {
+    const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: LEAFLET + '.css' });
+    const js = Object.assign(document.createElement('script'), { src: LEAFLET + '.js', onerror: fail });
+    js.onload = () => ok(window.L);
+    document.head.append(css, js);
+  }));
+function updateShipMap(ship) {
+  loadLeaflet().then(
+    (L) => {
       if (!shipMap) {
-        shipMap = L.map(shipMapFrame, { worldCopyJump: true, minZoom: 1 }).setView([15, 0], 2);
+        shipMap = L.map(shipMapFrame, { worldCopyJump: true, minZoom: 1 });
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '© OpenStreetMap',
         }).addTo(shipMap);
-        shipMapPins = L.layerGroup().addTo(shipMap);
-        new ResizeObserver(() => shipMap.invalidateSize()).observe(shipMapFrame);
+        shipPins = L.layerGroup().addTo(shipMap);
+        new ResizeObserver(() => shipMap.invalidateSize()).observe(shipMapFrame); // tab đang ẩn lúc tạo → kích thước 0
       }
-      shipMapPins.clearLayers();
-      const view = JSON.stringify(dShip?.to || null),
-        refit = view !== shipMapView;
-      shipMapView = view;
-      const shop = dShip?.shop || shipShopLocation;
-      if (shop && Number.isFinite(shop.lat) && Number.isFinite(shop.lon)) {
-        L.circleMarker([shop.lat, shop.lon], {
-          radius: 7,
-          color: '#0f766e',
-          fillColor: '#14b8a6',
-          fillOpacity: 1,
-        })
-          .bindTooltip('Quán')
-          .addTo(shipMapPins);
+      const to = ship?.to ? [ship.to.lat, ship.to.lon] : null,
+        pin = (at, color, name) =>
+          L.circleMarker(at, { radius: 7, color, fillColor: color, fillOpacity: 0.85 })
+            .bindTooltip(name)
+            .addTo(shipPins);
+      shipPins.clearLayers();
+      pin(SHOP_AT, '#0f766e', 'Quán');
+      if (to) {
+        pin(to, '#d97706', 'Khách');
+        L.polyline([SHOP_AT, to], { color: '#0f766e', dashArray: '6 6' }).addTo(shipPins);
       }
-      const to = dShip?.to;
-      if (to && Number.isFinite(to.lat) && Number.isFinite(to.lon)) {
-        L.circleMarker([to.lat, to.lon], {
-          radius: 7,
-          color: '#b45309',
-          fillColor: '#f59e0b',
-          fillOpacity: 1,
-        })
-          .bindTooltip('Khách')
-          .addTo(shipMapPins);
-        if (shop && Number.isFinite(shop.lat) && Number.isFinite(shop.lon)) {
-          L.polyline(
-            [
-              [shop.lat, shop.lon],
-              [to.lat, to.lon],
-            ],
-            { color: '#0f766e', dashArray: '6 6' },
-          ).addTo(shipMapPins);
-          if (refit)
-            shipMap.fitBounds(
-              [
-                [shop.lat, shop.lon],
-                [to.lat, to.lon],
-              ],
-              { padding: [24, 24] },
-            );
-        } else if (refit) shipMap.setView([to.lat, to.lon], 10);
-      } else if (refit) shipMap.setView([shop.lat, shop.lon], 2);
-      requestAnimationFrame(() => shipMap.invalidateSize());
-    })
-    .catch(() => {
-      shipMapFrame.hidden = true;
-    });
+      if (String(to) !== shipView)
+        to ? shipMap.fitBounds([SHOP_AT, to], { padding: [24, 24] }) : shipMap.setView(SHOP_AT, 2);
+      shipView = String(to);
+    },
+    () => (shipMapFrame.hidden = true),
+  );
 }
 function drawShip(d) {
   shipBox.replaceChildren();
@@ -94,26 +50,11 @@ function drawShip(d) {
   shipBox.append(
     addressPicker(
       '🔍 Địa chỉ hoặc link Google Maps…',
-      async (qt, id) => {
-        data(id).dShip = {
-          address: qt.address,
-          km: qt.km,
-          minutes: qt.minutes,
-          fee: qt.fee,
-          shop: qt.shop,
-          to: qt.to,
-          out_of_zone: qt.out_of_zone,
-          straight_line: qt.straight_line,
-        };
-      },
-      '📍 Đã chọn địa chỉ giao — tiền ship tính theo km.',
+      async (qt, id) => (data(id).dShip = qt), // { address, km, minutes, fee, out_of_zone?, straight_line?, to }
+      '📍 Đã chọn địa chỉ giao.',
     ),
   );
-  if (d.dShip)
-    shipBox.append(
-      shipTable(d.dShip.address, d.dShip.km, d.dShip.minutes, d.dShip.fee, d.dShip.straight_line),
-    );
-  if (!shipMapFrame) shipMapFrame = el('div', 'co-map-frame');
+  if (d.dShip) shipBox.append(shipTable(d.dShip));
   shipBox.append(shipMapFrame);
   updateShipMap(d.dShip);
 }
@@ -199,7 +140,7 @@ function addressPicker(placeholder, onPick, okText) {
   return wrap;
 }
 // thẻ giao hàng 3 bước: địa chỉ giao tới → quãng đường từ quán → phí ship (chỉ hiện khi đã có địa chỉ giao)
-function shipTable(address, km, minutes, fee, straightLine) {
+function shipTable({ address, km, minutes, fee, straight_line }) {
   const card = el('div', 'co-route');
   const step = (ico, k, v, cls) => {
     const r = el('div', 'co-route-step' + (cls ? ' ' + cls : '')),
@@ -208,22 +149,11 @@ function shipTable(address, km, minutes, fee, straightLine) {
     r.append(el('span', 'co-route-ico', ico), t);
     card.append(r);
   };
+  const way = straight_line ? ' (đường chim bay)' : minutes ? ' · ~' + minutes + ' phút' : '';
   step('📍', 'Giao tới', address);
-  step(
-    '🛣️',
-    'Quãng đường từ quán',
-    km != null
-      ? km.toLocaleString('vi-VN') +
-          ' km' +
-          (straightLine ? ' (đường chim bay)' : '') +
-          (minutes ? ' · ~' + minutes + ' phút' : '')
-      : '— km',
-  );
-  step(
-    '🛵',
-    'Phí ship',
-    fee == null ? 'Ngoài vùng giao — cần kiểm tra lại với chủ quán' : money(fee),
-    'fee' + (fee == null ? ' out-of-zone' : ''),
-  );
+  step('🛣️', 'Quãng đường từ quán', km != null ? km.toLocaleString('vi-VN') + ' km' + way : '— km');
+  if (fee == null)
+    step('🛵', 'Phí ship', 'Ngoài vùng giao — cần kiểm tra lại với chủ quán', 'fee out-of-zone');
+  else step('🛵', 'Phí ship', money(fee), 'fee');
   return card;
 }

@@ -323,85 +323,77 @@ export async function suggestPlaces(input: string) {
   ];
 }
 
-// Quãng đường (theo đường đi) từ quán tới điểm đã chọn + tiền ship, kèm toạ độ quán và điểm giao để ghim bản đồ.
-// Xa hơn SHIP_PRICE.maxKm hoặc không có đường bộ (nước khác, bên kia biển) → ngoài vùng giao: fee null, km theo đường chim bay.
-const crowKm = (lat: number, lon: number) => {
-  const r = Math.PI / 180,
-    h =
-      Math.sin(((lat - SHOP_COORD.lat) * r) / 2) ** 2 +
-      Math.cos(SHOP_COORD.lat * r) * Math.cos(lat * r) * Math.sin(((lon - SHOP_COORD.lon) * r) / 2) ** 2;
-  return Math.round(12742 * Math.asin(Math.sqrt(h)) * 10) / 10;
+// Quãng đường từ quán tới điểm đã chọn + tiền ship, kèm toạ độ quán (shop) và điểm giao (to) để ghim bản đồ.
+// Xa hơn SHIP_PRICE.maxKm → ngoài vùng giao (fee null). Không có đường bộ (nước khác, bên kia biển) → km đường chim bay.
+type LatLon = { lat: number; lon: number };
+const RAD = Math.PI / 180;
+const crowKm = ({ lat, lon }: LatLon) => {
+  const h =
+    Math.sin(((lat - SHOP_COORD.lat) * RAD) / 2) ** 2 +
+    Math.cos(SHOP_COORD.lat * RAD) * Math.cos(lat * RAD) * Math.sin(((lon - SHOP_COORD.lon) * RAD) / 2) ** 2;
+  return Math.round(127420 * Math.asin(Math.sqrt(h))) / 10; // 2 × bán kính Trái Đất 6.371 km, làm tròn 0,1 km
 };
-function quoted(
-  address: string,
-  km: number,
-  minutes: number | null,
-  to: { lat: number; lon: number } | null,
-) {
-  const far = km > SHIP_PRICE.maxKm || minutes === null;
+function quoted(address: string, to: LatLon | null, road?: { meters: number; seconds: number }) {
+  const km = road ? Math.round(road.meters / 100) / 10 : crowKm(to!),
+    far = !road || km > SHIP_PRICE.maxKm;
   return {
     address: String(address || '')
       .trim()
       .slice(0, 300),
     km,
-    minutes,
+    minutes: road ? Math.max(1, Math.round(road.seconds / 60)) : null,
     fee: far ? null : grabShipFee(km),
     ...(far ? { out_of_zone: true } : {}),
-    ...(minutes === null ? { straight_line: true } : {}),
+    ...(road ? {} : { straight_line: true }),
     shop: SHOP_COORD,
     to,
   };
 }
 export async function deliveryQuote(placeId: string, address: string) {
   if (String(placeId || '').startsWith('g:')) {
-    // Google: đường đi xe máy từ quán tới địa điểm đã chọn
-    const route = async (travelMode: string) =>
-      (
-        await googleJson(
-          'https://routes.googleapis.com/directions/v2:computeRoutes',
-          {
-            origin: { location: { latLng: { latitude: SHOP_COORD.lat, longitude: SHOP_COORD.lon } } },
-            destination: { placeId: placeId.slice(2) },
-            travelMode,
-          },
-          'routes.distanceMeters,routes.duration,routes.legs.endLocation',
-        )
-      ).routes?.[0];
-    const r = (await route('TWO_WHEELER').catch(() => null)) || (await route('DRIVE').catch(() => null));
-    const end = r?.legs?.[0]?.endLocation?.latLng;
-    if (r?.distanceMeters)
-      return quoted(
-        address,
-        Math.round(r.distanceMeters / 100) / 10,
-        Math.max(1, Math.round(parseInt(r.duration || '0') / 60)),
-        end ? { lat: end.latitude, lon: end.longitude } : null,
+    // Google: đường đi xe máy (không có thì ô tô) từ quán tới địa điểm đã chọn
+    const id = placeId.slice(2),
+      origin = { location: { latLng: { latitude: SHOP_COORD.lat, longitude: SHOP_COORD.lon } } };
+    const route = (travelMode: string) =>
+      googleJson(
+        'https://routes.googleapis.com/directions/v2:computeRoutes',
+        { origin, destination: { placeId: id }, travelMode },
+        'routes.distanceMeters,routes.duration,routes.legs.endLocation',
+      ).then(
+        (j) => j.routes?.[0],
+        () => null,
       );
-    // không có đường bộ (vd. nước khác) → lấy toạ độ địa điểm, tính đường chim bay
-    const g = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId.slice(2))}`, {
+    const r = (await route('TWO_WHEELER')) || (await route('DRIVE')),
+      end = r?.legs?.[0]?.endLocation?.latLng;
+    if (r?.distanceMeters)
+      return quoted(address, end ? { lat: end.latitude, lon: end.longitude } : null, {
+        meters: r.distanceMeters,
+        seconds: parseInt(r.duration || '0'),
+      });
+    // không có đường bộ → lấy toạ độ địa điểm để tính đường chim bay
+    const loc = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`, {
       headers: { 'X-Goog-Api-Key': gKey(), 'X-Goog-FieldMask': 'location' },
       signal: AbortSignal.timeout(10_000),
     })
-      .then((x) => (x.ok ? x.json() : null))
-      .catch(() => null);
-    const loc = (g as any)?.location;
+      .then((x) => x.json())
+      .then(
+        (j: any) => j.location,
+        () => null,
+      );
     if (!loc) throw new FnbError('Không tìm được đường đi tới địa chỉ này.', 422);
-    return quoted(address, crowKm(loc.latitude, loc.longitude), null, {
-      lat: loc.latitude,
-      lon: loc.longitude,
-    });
+    return quoted(address, { lat: loc.latitude, lon: loc.longitude });
   }
   const m = /^osm:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(String(placeId || ''));
   if (!m) throw new FnbError('Địa điểm không hợp lệ.');
   const to = { lat: Number(m[1]), lon: Number(m[2]) };
-  // đường chim bay đã quá vùng giao → không cần hỏi đường (đường xuyên lục địa rất chậm hoặc không có)
-  const crow = crowKm(to.lat, to.lon);
-  if (crow > SHIP_PRICE.maxKm) return quoted(address, crow, null, to);
-  const j = await osmJson(
-    `https://router.project-osrm.org/route/v1/driving/${SHOP_COORD.lon},${SHOP_COORD.lat};${m[2]},${m[1]}?overview=false`,
-  );
-  const r = j.routes?.[0];
+  if (crowKm(to) > SHIP_PRICE.maxKm) return quoted(address, to); // đã quá vùng giao → khỏi hỏi đường (xuyên lục địa rất chậm)
+  const r = (
+    await osmJson(
+      `https://router.project-osrm.org/route/v1/driving/${SHOP_COORD.lon},${SHOP_COORD.lat};${to.lon},${to.lat}?overview=false`,
+    )
+  ).routes?.[0];
   if (!r?.distance) throw new FnbError('Không tìm được đường đi tới địa chỉ này.', 422);
-  return quoted(address, Math.round(r.distance / 100) / 10, Math.max(1, Math.round(r.duration / 60)), to);
+  return quoted(address, to, { meters: r.distance, seconds: r.duration });
 }
 
 // Cách tính phí ship bằng lời (cho AI và gợi ý trả lời nhân viên)
