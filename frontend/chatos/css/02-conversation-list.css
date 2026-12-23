@@ -10,7 +10,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border-right: 1px solid var(--co-line);
-  background: var(--co-canvas);
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(59, 163, 58, 0.18), transparent 60%),
+    linear-gradient(180deg, #eaf5fd, #e5f0fa);
 }
 .co-top {
   padding: 18px 16px 4px;
@@ -176,15 +178,18 @@
   padding: 10px;
   border-radius: 12px;
   cursor: pointer;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
 }
 .co-row:hover {
-  background: var(--co-soft);
+  background: rgba(255, 255, 255, 0.6);
 }
 .co-row[aria-selected='true'] {
   background: var(--co-surface);
   box-shadow:
-    inset 3px 0 0 var(--co-brand-2),
-    0 1px 3px rgba(20, 60, 110, 0.08);
+    inset 3px 0 0 #f0a824,
+    0 4px 14px rgba(20, 60, 110, 0.1);
 }
 .co-row[aria-selected='true'] .co-name,
 .co-row.unread .co-name {

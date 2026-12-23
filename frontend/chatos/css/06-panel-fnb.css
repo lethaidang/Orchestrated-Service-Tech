@@ -84,7 +84,7 @@
 }
 .co .co-sec.guest textarea.co-input {
   height: auto;
-  min-height: 58px;
+  min-height: 56px;
   padding: 9px 11px;
   resize: vertical;
   line-height: 1.45;
@@ -178,13 +178,6 @@
 .co .co-sec.guest .co-input:focus {
   border-color: var(--co-brand-2);
   background: #fff;
-}
-.co .co-sec.guest textarea.co-input {
-  height: auto;
-  min-height: 56px;
-  padding: 9px 11px;
-  resize: vertical;
-  line-height: 1.45;
 }
 .co .co-sec.guest .co-name-input,
 .co .co-sec.guest [autocomplete='name'] {
@@ -312,6 +305,7 @@
   height: 30px;
   padding: 0;
   justify-content: center;
+  border-radius: 8px;
 }
 
 /* Bill QR thanh toán: danh sách kiểm tra + ảnh bill xem trước (bấm để xem lớn) */
@@ -655,6 +649,7 @@
   overflow-x: auto;
   padding-bottom: 2px;
   scrollbar-width: none;
+  max-width: 100%;
 }
 .co-cat-chips::-webkit-scrollbar {
   display: none;
@@ -720,15 +715,16 @@
 .co-cart {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--co-tint);
+  gap: 6px;
+  border: 1px solid var(--co-line);
+  background: #fff;
 }
 .co-cart-head {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--co-brand-2);
+  color: var(--co-ink);
 }
 .co-cart-row {
   display: flex;
@@ -763,9 +759,6 @@
 .co-step,
 .co-step-body {
   min-width: 0;
-}
-.co-cat-chips {
-  max-width: 100%;
 }
 
 /* ---- Panel Tích hợp ChatOS: thanh khách + 4 tab (Khách · Món · Giao hàng · Đặt bàn) ---- */
@@ -815,7 +808,7 @@
   border-color: var(--co-line);
   background: var(--co-tint);
   color: var(--co-brand-2);
-  box-shadow: inset 0 -2px 0 var(--co-brand-2);
+  box-shadow: inset 0 -3px 0 var(--co-sky);
 }
 .co .co-tab:disabled {
   opacity: 0.4;

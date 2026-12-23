@@ -38,7 +38,7 @@
   min-height: 64px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--co-line);
-  background: var(--co-surface);
+  background: linear-gradient(180deg, #fbfdff, #f0f7fd);
 }
 .co-head-info {
   flex: 1;
@@ -108,16 +108,19 @@
   flex-direction: column;
   gap: 6px;
   padding: 16px clamp(12px, 4vw, 40px);
+  background:
+    radial-gradient(80% 45% at 85% 0%, rgba(255, 255, 255, 0.22), transparent 65%),
+    radial-gradient(60% 40% at 0% 100%, rgba(30, 111, 208, 0.07), transparent 60%);
 }
 .co-day {
   align-self: center;
   margin: 10px 0 4px;
   padding: 3px 12px;
   border-radius: 99px;
-  background: var(--co-tint);
-  color: var(--co-brand);
   font-size: 11.5px;
   font-weight: 600;
+  background: rgba(59, 163, 58, 0.25);
+  color: #1848a8;
 }
 .co-note {
   align-self: center;
@@ -169,6 +172,7 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  position: relative;
 }
 .co-msg.guest {
   align-self: flex-start;
@@ -181,15 +185,18 @@
   align-self: flex-end;
   border-color: var(--co-staff-line);
   border-top-right-radius: 4px;
-  background: var(--co-staff-bg);
   color: var(--co-staff-text);
+  background: linear-gradient(160deg, #d6eeff, #b3defd);
 }
 .co-msg.ai {
   align-self: flex-end;
   border-color: var(--co-ai-line);
   border-top-right-radius: 4px;
-  background: var(--co-ai-bg);
   color: var(--co-ai-text);
+  background: linear-gradient(160deg, #eef7fe, #ddeefb);
+  box-shadow:
+    inset 3px 0 0 rgba(30, 111, 208, 0.35),
+    0 1px 2px rgba(20, 60, 110, 0.06);
 }
 .co-msg.failed {
   border-color: #f3cfcb;
@@ -239,9 +246,6 @@
   text-decoration: underline;
 }
 /* ⋯ của từng tin: nằm cạnh bong bóng, hiện khi rê chuột */
-.co-msg {
-  position: relative;
-}
 .co-msg:has(.co-msg-menu[open]) {
   z-index: 5;
 }
@@ -842,7 +846,12 @@
   display: grid;
   gap: 10px;
   width: min(320px, 90%);
-  text-align: center;
+  padding: 22px 20px;
+  border: 1px solid var(--co-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(12, 48, 108, 0.08);
+  text-align: left;
 }
 .co-login input {
   height: 40px;
@@ -858,6 +867,7 @@
   background: var(--co-brand-2);
   color: #fff;
   font-weight: 700;
+  cursor: pointer;
 }
 
 /* Thả cảm xúc (như Messenger): nút ☺ cạnh nút ⋯ khi rê chuột, thanh 6 cảm xúc, cảm xúc đã thả ở góc dưới bong bóng */

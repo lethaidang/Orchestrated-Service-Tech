@@ -315,68 +315,14 @@ async function chatHistory(ctx: any, message: string) {
   while (out[0]?.role === 'assistant') out.shift();
   return out;
 }
-export const guestQuestions = {
-  vi: {
-    full_name: 'Dạ để em giữ phòng, anh/chị cho em xin họ và tên người nhận phòng ạ?',
-    phone: 'Anh/chị cho em xin số điện thoại để tiện liên hệ khi nhận phòng ạ.',
-    country: 'Anh/chị mang quốc tịch nào ạ? Em hỏi để chuẩn bị đúng giấy tờ khai báo tạm trú.',
-    id_type: 'Anh/chị sẽ dùng căn cước công dân hay hộ chiếu khi nhận phòng ạ?',
-    consent:
-      'Dạ ảnh CCCD/hộ chiếu chỉ là tùy chọn, anh/chị không cần gửi nếu chưa thuận tiện ạ. Khi nhận phòng, anh/chị mang giấy tờ gốc theo quy định lưu trú nếu có.',
-    cccd: 'Nếu anh/chị thuận tiện, em có thể nhận ảnh mặt trước và mặt sau căn cước; anh/chị không nhất thiết gửi ngay ạ.',
-    passport:
-      'Nếu anh/chị thuận tiện, em có thể nhận ảnh trang thông tin hộ chiếu; anh/chị không nhất thiết gửi ngay ạ.',
-    agreement:
-      'Em gửi anh/chị bản thỏa thuận lưu trú: {{agreement_link}} — anh/chị đọc và bấm "Đồng ý" giúp em ạ.',
-    deposit:
-      'Em gửi mã QR đặt cọc {{deposit_amount}} (nội dung: {{payment_description}}); phòng được giữ ngay khi bên em nhận cọc ạ.',
-    fixed:
-      'Dạ giá món của quán là giá niêm yết, hiện chưa có chương trình giảm giá, mong anh/chị thông cảm ạ.',
-  },
-  en: {
-    full_name: 'To hold the room, may I have the full name of the guest checking in?',
-    phone: 'Could you share a phone number we can reach you on for check-in?',
-    country: 'What is your nationality? This helps us prepare the residence registration.',
-    id_type: 'Will you check in with a national ID card or a passport?',
-    consent:
-      'For check-in and residence registration we need a photo of your ID; it is used only for this and deleted after 30 days. Do you agree?',
-    cccd: 'Please send clear photos of the front and back of your ID card.',
-    passport: 'Please send a clear photo of your passport’s information page (the one with your photo).',
-    agreement: 'Here is your stay agreement: {{agreement_link}} — please read it and press “Agree”.',
-    deposit:
-      'Here is the deposit QR for {{deposit_amount}} (reference: {{payment_description}}); your room is secured as soon as we receive it.',
-    fixed: 'Our prices are fixed for all bookings at the moment — thank you for understanding.',
-  },
+// Khách xin giảm giá: quy tắc chủ quán là không giảm giá → trả lời cố định theo ngôn ngữ của khách.
+export const NO_DISCOUNT: Record<string, string> = {
+  vi: 'Dạ giá món của quán là giá niêm yết, hiện chưa có chương trình giảm giá, mong anh/chị thông cảm ạ.',
+  en: 'Our menu prices are fixed and there is no discount at the moment. Thank you for understanding.',
+  ko: '메뉴 가격은 정가이며 현재 할인 행사는 없습니다. 양해 부탁드립니다.',
+  zh: '本店菜品均按标价出售，目前没有折扣活动，感谢您的理解。',
+  ja: 'メニューは定価でのご提供となり、現在割引はございません。ご了承ください。',
 };
-Object.assign(guestQuestions, {
-  ko: {
-    full_name: '예약을 위해 체크인하실 분의 성함을 알려주시겠어요?',
-    phone: '체크인 안내를 위해 연락 가능한 전화번호를 알려주시겠어요?',
-    country: '어느 나라 국적이신가요? 체류 등록 준비에 필요합니다.',
-    id_type: '체크인 시 주민등록증과 여권 중 어떤 신분증을 사용하시나요?',
-    consent:
-      '체크인 및 체류 등록을 위해 신분증 사진이 필요합니다. 이 용도로만 사용하고 30일 후 삭제합니다. 동의하시나요?',
-    cccd: '신분증 앞면과 뒷면을 선명하게 촬영해 보내 주세요.',
-    passport: '사진이 있는 여권 정보 페이지를 선명하게 촬영해 보내 주세요.',
-    agreement: '숙박 약관입니다: {{agreement_link}}. 읽어 보신 뒤 “동의”를 눌러 주세요.',
-    deposit:
-      '보증금 QR 코드입니다: {{deposit_amount}} (입금 메모: {{payment_description}}). 보증금이 확인되면 객실이 확정됩니다.',
-    fixed: '모든 예약에 동일한 고정 요금이 적용됩니다. 양해해 주셔서 감사합니다.',
-  },
-  zh: {
-    full_name: '为了为您保留房间，请告知入住人的姓名。',
-    phone: '请提供一个方便入住时联系您的电话号码。',
-    country: '请问您的国籍是什么？我们需要准备住宿登记。',
-    id_type: '入住时您会使用身份证还是护照？',
-    consent: '办理入住和住宿登记需要您的证件照片。照片仅用于此手续，并将在30天后删除。您同意吗？',
-    cccd: '请发送身份证正反面清晰照片。',
-    passport: '请发送护照资料页（带照片的一页）的清晰照片。',
-    agreement: '这是住宿协议：{{agreement_link}}。请阅读后点击“同意”。',
-    deposit:
-      '这是押金二维码：{{deposit_amount}}（备注：{{payment_description}}）。收到押金后将为您保留房间。',
-    fixed: '目前所有预订均采用固定价格，感谢您的理解。',
-  },
-});
 export const toolDefs = [
   {
     name: 'learn_shorthand',
@@ -874,7 +820,7 @@ export async function mockAgent(message: string, ctx: any) {
     /할인/.test(message)
   )
     return {
-      content: (guestQuestions as any)[lang]?.fixed || guestQuestions.en.fixed,
+      content: NO_DISCOUNT[lang] || NO_DISCOUNT.en,
       action: { type: 'NONE' },
       handled: true,
     };

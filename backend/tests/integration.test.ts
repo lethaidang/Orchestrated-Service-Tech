@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { extractProfile, normalizePhone } from '../src/svc/customer/profile.js';
 import { crc16ccitt, buildVietQrPayload } from '../src/svc/payment/vietqr.js';
-import { mockAgent, guestQuestions } from '../src/svc/ai/agent.js';
+import { mockAgent, NO_DISCOUNT } from '../src/svc/ai/agent.js';
 
 describe('ChatOS guest profile and payments', () => {
   it('extracts names, international and Vietnamese phones, countries and ID type', () => {
@@ -40,7 +40,7 @@ describe('ChatOS guest profile and payments', () => {
   });
   it('uses the approved fixed-price response and does not negotiate', async () => {
     const answer = await mockAgent('Cho mình xin giảm giá', {});
-    expect(answer.content).toBe(guestQuestions.vi.fixed);
+    expect(answer.content).toBe(NO_DISCOUNT.vi);
     expect(answer.action.type).toBe('NONE');
   });
   it('xin giảm theo % / bớt tiền cũng là xin giảm giá — không gửi thực đơn', async () => {
@@ -50,7 +50,7 @@ describe('ChatOS guest profile and payments', () => {
       'Bớt cho mình 20k nha',
       'bớt giá chút đi quán',
     ])
-      expect((await mockAgent(ask, {})).content, ask).toBe(guestQuestions.vi.fixed);
+      expect((await mockAgent(ask, {})).content, ask).toBe(NO_DISCOUNT.vi);
   });
   it('khách viết tắt / không dấu / gõ dư chữ: hiểu như viết đủ', async () => {
     const { expandShort } = await import('../src/svc/ai/extract.js');
@@ -63,7 +63,7 @@ describe('ChatOS guest profile and payments', () => {
     expect(expandShort('bớt 20k đc ko')).toBe('bot 20k duoc khong'); // "20k" vẫn là 20 nghìn
     expect(expandShort('okkkk')).toBe('ok');
     for (const ask of ['bớt 20k đc ko', 'giam gia dc hok shop'])
-      expect((await mockAgent(ask, {})).content, ask).toBe(guestQuestions.vi.fixed);
+      expect((await mockAgent(ask, {})).content, ask).toBe(NO_DISCOUNT.vi);
     expect((await mockAgent('tks nhìu nha', {})).content).toContain('không có gì');
     expect(
       (await mockAgent('quán mở cửa mấy h', { property: { open_time: '07:00:00', close_time: '22:00:00' } }))

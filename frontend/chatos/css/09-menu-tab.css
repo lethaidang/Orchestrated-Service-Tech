@@ -1,8 +1,5 @@
 /* Tab Món gọn: tìm món, danh sách món, giỏ hàng. Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
 /* Tab Món gọn: ghi chú trên đầu → tìm món → nhóm món → danh sách hàng (tên · giá · − số ＋) → giỏ hàng + Lên đơn */
-.co-sec.order .co-notes-field {
-  margin: 0 0 12px;
-}
 .co-pick {
   display: flex;
   flex-direction: column;
@@ -75,14 +72,6 @@
   border-color: var(--co-fresh-green);
   box-shadow: none;
 }
-.co .co-dish-qty .co-btn {
-  border-radius: 8px;
-}
-.co-cart {
-  gap: 6px;
-  border: 1px solid var(--co-line);
-  background: #fff;
-}
 .co-cart.empty {
   border-style: dashed;
   background: #fff;
@@ -90,9 +79,6 @@
 .co-cart.empty .co-cart-head {
   color: var(--co-sub);
   font-weight: 600;
-}
-.co-cart-head {
-  color: var(--co-ink);
 }
 .co-cart-sum {
   display: flex;
