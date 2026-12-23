@@ -833,6 +833,24 @@ function date(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 // Dự phòng khi không có khoá AI / AI lỗi: trả lời theo quy tắc đơn giản (không tự lên đơn).
+// Quy tắc chủ quán: AI chỉ lo chuyện của quán (món, thực đơn, đặt bàn, lên món, giao hàng, thanh toán, địa chỉ / giờ mở cửa).
+// Câu rõ ràng ngoài lề (thời tiết, tình cảm, bài tập, lập trình, tin tức, tiền ảo…) mà không nhắc gì tới quán → xin phép không trả lời,
+// trả lời ngay không cần hỏi AI. Câu có nhắc tới quán ("trời mưa có giao không") vẫn trả lời bình thường.
+const OFF_TOPIC =
+  /thoi tiet|troi (mua|nang|lanh|nong)|(buon|chan|met|co don|stress) (qua|ghe|that)|nguoi yeu|co ny|yeu (em|anh|toi|minh)|lay (chong|vo)|hen ho|giai (giup|bai|toan|phuong trinh)|bai tap|lam (toan|bai)|phuong trinh|lap trinh|viet code|\bcode\b|javascript|python|tin tuc|thoi su|chinh tri|bau cu|bong da|ty so|chung khoan|co phieu|bitcoin|crypto|tien ao|gia vang|xo so|ke chuyen|truyen cuoi|hat (mot |1 )?bai|lam tho|viet (bai|van|tho|email|thu|essay)|dich (giup|sang|cau|doan)|\btranslate\b|weather|girlfriend|boyfriend|homework|\bstocks?\b|football|tell me a joke|write (me )?(a |an )?(poem|essay|code|email|story)|benh gi|uong thuoc|bac si|phap luat|luat su|chatgpt|\bgame\b|tro choi|du lich o dau|\bphim\b|ca si|horoscope|tu vi|cung hoang dao/;
+const SHOP_WORDS =
+  /\b(mon|thuc don|menu|bao nhieu tien|dat|(dat|giu|con) ban|giao|ship|quan|shop|an|uong|com|pho|bun|mi|ca phe|cafe|tra (sua|dao|da|chanh)|nuoc|sinh to|banh|don|order|dia chi|gio mo|mo cua|dong cua|thanh toan|chuyen khoan|food|drink|table|delivery|book|eat)\b/;
+export const offTopic = (text: string) => {
+  const f = expandShort(text);
+  return OFF_TOPIC.test(f) && !SHOP_WORDS.test(f);
+};
+export const DECLINE: Record<string, string> = {
+  vi: 'Dạ em xin phép chỉ hỗ trợ về món ăn, đặt bàn, đặt món và giao hàng của quán thôi ạ. Anh/chị cần em giúp gì về quán không ạ? 😊',
+  en: 'Sorry, I can only help with our menu, table bookings, food orders and delivery. Is there anything about the restaurant I can help you with? 😊',
+  ko: '죄송하지만 저는 메뉴, 테이블 예약, 음식 주문과 배달만 도와드릴 수 있어요. 가게에 관해 도와드릴 일이 있을까요? 😊',
+  zh: '抱歉，我只能帮您处理菜单、订座、点餐和外送相关的问题。请问有什么关于本店的需要帮忙吗？😊',
+  ja: '申し訳ありませんが、メニュー・席の予約・ご注文・配達についてのみお手伝いできます。お店について何かお困りですか？😊',
+};
 export async function mockAgent(message: string, ctx: any) {
   if (ctx?.property?.id) await loadLearned(ctx.property.id).catch(() => {}); // chữ viết tắt quán đã học
   const f = expandShort(message); // hiểu cả khi khách viết tắt / không dấu / gõ dư chữ ("ko dc", "bn tien", "okkk")
@@ -871,6 +889,8 @@ export async function mockAgent(message: string, ctx: any) {
       { type: 'HANDOFF' },
     );
   }
+  if (offTopic(message))
+    return { content: DECLINE[lang] || DECLINE.en, action: { type: 'NONE' }, handled: true };
   const tell = async (reason: string, reply: string) => {
     await flagStaff(ctx?.conversation_id, reason + ': ' + message.slice(0, 120));
     return done(reply);
@@ -995,6 +1015,12 @@ SHOP FACTS (verified — use exactly these, never invent any other address, hour
 }
 export async function providerAgent(message: string, ctx: any) {
   ctx.mustConfirm = true;
+  if (offTopic(message)) {
+    const lang = ctx.conversation_id
+      ? await guestLanguage(ctx.conversation_id)
+      : detectGuestLanguage(message);
+    return { content: DECLINE[lang] || DECLINE.en, action: { type: 'NONE' } };
+  }
   const defs = toolDefs.map(({ name, description, input_schema }) => ({
     name,
     description,
