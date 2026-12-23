@@ -148,6 +148,18 @@ export function titleFor(name: any): 'anh' | 'chị' | null {
   const last = w.at(-1)!;
   return last === fold(last) ? (LOOSE.get(last) ?? null) : (EXACT.get(last) ?? null); // không dấu → chỉ đoán khi không trùng tên giới kia
 }
+// Cách gọi khách trong tin nhắn: tên rõ nam / nữ → "anh Tuấn" / "chị Lan" (short: "anh" / "chị"); không rõ → "mình"
+export function callGuest(name: any): { full: string; short: string } {
+  const t = titleFor(name);
+  const last =
+    String(name || '')
+      .trim()
+      .split(/\s+/)
+      .at(-1) || '';
+  return t && last
+    ? { full: t + ' ' + last[0]!.toUpperCase() + last.slice(1), short: t }
+    : { full: 'mình', short: 'mình' };
+}
 // Chữ AI tự học (bảng ai_shorthand), nạp vào đây để bộ đọc viết tắt dùng chung với bảng SHORT có sẵn
 const LEARNED = new Map<string, string>();
 export function learnShort(term: string, meaning: string) {

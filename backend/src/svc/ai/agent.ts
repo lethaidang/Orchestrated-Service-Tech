@@ -126,7 +126,7 @@ export function genderSaid(texts: string[]): 'anh' | 'chị' | null {
   }
   return null;
 }
-// Xưng hô theo tên khách (ý chủ quán): tên rõ nam → anh, rõ nữ → chị, không rõ → anh/chị. Khách tự xưng thì theo khách.
+// Xưng hô theo tên khách (ý chủ quán): tên rõ nam → anh, rõ nữ → chị, không rõ → "mình". Khách tự xưng thì theo khách.
 async function addressHint(ctx: any, guestTexts: string[]) {
   if (!ctx?.conversation_id) return '';
   const row = {
@@ -147,7 +147,7 @@ async function addressHint(ctx: any, guestTexts: string[]) {
       .replace(/^\p{L}/u, (c: string) => c.toUpperCase());
   return t
     ? `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" → gọi khách là "${t} ${call}" hoặc "${t}", xưng "em"; nếu khách tự xưng khác thì theo cách khách xưng)`
-    : `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" không rõ nam hay nữ → gọi "anh/chị ${call}")`;
+    : `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" không rõ nam hay nữ → gọi khách là "mình" (vd "mình lấy mấy phần ạ"), không viết "anh/chị")`;
 }
 // SĐT Việt Nam: 0 + 9 số (di động / bàn), hoặc +84 / 84 + 9 số; số nước ngoài có "+" thì 8–15 số
 export function validPhone(phone: any) {
@@ -248,7 +248,7 @@ export async function fixStatusClaims(guest: string, reply: string, conversation
     cancelled: 'đơn đã huỷ',
   };
   const pay: Record<string, string> = {
-    unpaid: 'đơn chưa thanh toán, nhân viên sẽ gửi mã VietQR cho anh/chị ngay',
+    unpaid: 'đơn chưa thanh toán, nhân viên sẽ gửi mã VietQR cho mình ngay',
     qr_sent: 'quán đã gửi mã VietQR, chưa nhận được tiền ạ',
     paid: 'quán đã nhận tiền rồi ạ',
   };
@@ -330,7 +330,7 @@ async function chatHistory(ctx: any, message: string) {
 }
 // Khách xin giảm giá: quy tắc chủ quán là không giảm giá → trả lời cố định theo ngôn ngữ của khách.
 export const NO_DISCOUNT: Record<string, string> = {
-  vi: 'Dạ giá món của quán là giá niêm yết, hiện chưa có chương trình giảm giá, mong anh/chị thông cảm ạ.',
+  vi: 'Dạ giá món của quán là giá niêm yết, hiện chưa có chương trình giảm giá, mong mình thông cảm giúp em ạ.',
   en: 'Our menu prices are fixed and there is no discount at the moment. Thank you for understanding.',
   ko: '메뉴 가격은 정가이며 현재 할인 행사는 없습니다. 양해 부탁드립니다.',
   zh: '本店菜品均按标价出售，目前没有折扣活动，感谢您的理解。',
@@ -804,7 +804,7 @@ export const offTopic = (text: string) => {
   return OFF_TOPIC.test(f) && !SHOP_WORDS.test(f);
 };
 export const DECLINE: Record<string, string> = {
-  vi: 'Dạ em xin phép chỉ hỗ trợ về món ăn, đặt bàn, đặt món và giao hàng của quán thôi ạ. Anh/chị cần em giúp gì về quán không ạ?',
+  vi: 'Dạ em xin phép chỉ hỗ trợ về món ăn, đặt bàn, đặt món và giao hàng của quán thôi ạ. Mình cần em giúp gì về quán không ạ?',
   en: 'Sorry, I can only help with our menu, table bookings, food orders and delivery. Is there anything about the restaurant I can help you with?',
   ko: '죄송하지만 저는 메뉴, 테이블 예약, 음식 주문과 배달만 도와드릴 수 있어요. 가게에 관해 도와드릴 일이 있을까요?',
   zh: '抱歉，我只能帮您处理菜单、订座、点餐和外送相关的问题。请问有什么关于本店的需要帮忙吗？',
@@ -822,8 +822,13 @@ export async function mockAgent(message: string, ctx: any) {
             .filter((t: any) => t.role === 'guest')
             .map((t: any) => t.content)
         : [message];
-      const t = genderSaid(said) || selfTitle(said);
-      if (t) content = content.replace(/Anh\/chị/g, t[0].toUpperCase() + t.slice(1)).replace(/anh\/chị/g, t);
+      const t = genderSaid(said) || selfTitle(said); // biết giới tính → anh / chị; chưa biết → "mình"
+      content = t
+        ? content.replace(/Anh\/chị/g, t[0]!.toUpperCase() + t.slice(1)).replace(/anh\/chị/g, t)
+        : content
+            .replace(/em chào anh\/chị ạ/g, 'em chào ạ')
+            .replace(/Anh\/chị/g, 'Mình')
+            .replace(/anh\/chị/g, 'mình');
     }
     if (
       lang !== 'vi' &&
@@ -901,9 +906,7 @@ export async function mockAgent(message: string, ctx: any) {
       f,
     )
   )
-    return done(
-      `Dạ ${shipRuleText()} ạ. Anh/chị gửi địa chỉ giao, quán báo phí ship chính xác cho mình nhé.`,
-    );
+    return done(`Dạ ${shipRuleText()} ạ. Anh/chị gửi em địa chỉ giao, em báo phí ship chính xác nha.`);
   // Đặt món, hỏi lần lượt (đọc cả đoạn chat): món → mang về hay giao tận nơi → (giao) địa chỉ → báo nhân viên lên đơn.
   // Không tự lên đơn; món + địa chỉ được điền vào panel khi lễ tân bấm "✦ Tích hợp".
   const { loadHistory } = await import('./knowledge.js'),
@@ -997,7 +1000,7 @@ export async function mockAgent(message: string, ctx: any) {
   // không hiểu ý khách → không trả lời lạc đề, báo nhân viên
   return tell(
     'AI chưa trả lời được',
-    'Dạ em nhận được tin của anh/chị rồi ạ, em nhờ nhân viên quán xem và trả lời mình ngay nha!',
+    'Dạ em nhận được tin của anh/chị rồi ạ, em nhờ nhân viên quán xem và trả lời ngay nha.',
   );
 }
 // Thông tin quán đã kiểm chứng đưa vào lời dặn AI — AI chỉ được nói đúng các thông tin này (trước đây thiếu nên AI từng bịa địa chỉ).

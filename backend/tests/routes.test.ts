@@ -268,7 +268,7 @@ describe('ChatOS inbox routes', () => {
     const m = await sent();
     expect(m).toHaveLength(1);
     expect(m[0].content).toBe(
-      `Dạ em đã nhận được thanh toán của mình rồi ạ. Mã đơn của anh/chị là ${o.code}, quán đang lên món ngay ạ.`,
+      `Dạ em đã nhận được thanh toán của chị Lan rồi ạ. Mã đơn của chị là ${o.code}, quán đang lên món ngay ạ.`,
     );
     await app.inject({ method: 'POST', url: `/api/v1/inbox/orders/${o.id}/paid`, headers: H, payload: {} }); // bấm lại: không nhắn trùng
     expect(await sent()).toHaveLength(1);
@@ -315,7 +315,7 @@ describe('ChatOS inbox routes', () => {
     const t = await thanks();
     expect(t).toHaveLength(1);
     expect(t[0].content).toBe(
-      `Dạ đơn ${o.code} đã giao thành công rồi ạ. Chúc anh/chị ăn ngon miệng, cảm ơn anh/chị rất nhiều vì đã đặt món ở quán ạ!`,
+      `Dạ đơn ${o.code} đã giao thành công rồi ạ. Chúc chị Lan ăn ngon miệng, cảm ơn chị rất nhiều vì đã đặt món ở quán ạ!`,
     );
     await patch({ status: 'completed' }); // bấm lại: không nhắn trùng
     expect(await thanks()).toHaveLength(1);
@@ -376,7 +376,7 @@ describe('ChatOS inbox routes', () => {
     expect(r.statusCode).toBe(200);
     expect(r.json().order.payment_status).toBe('qr_sent');
     expect(r.json().message.content).toBe(
-      'Dạ em gửi anh/chị mã QR kèm theo bill ở bên dưới, anh/chị xem xét rồi thanh toán giúp em ạ.',
+      'Dạ em gửi mình mã QR kèm bill ở bên dưới, mình xem rồi thanh toán giúp em ạ.',
     );
     expect(r.json().message.attachments[0]).toMatchObject({ type: 'image', mime: 'image/png' });
     expect(

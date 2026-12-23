@@ -202,7 +202,7 @@ export async function replyAsAi(
       const fctx: any = { property, conversation_id: conv.id };
       const fallback = await mockAgent(text, fctx);
       const content =
-        fallback.content || 'Dạ em xin lỗi, anh/chị chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';
+        fallback.content || 'Dạ em xin lỗi, mình chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';
       const outbound = await sendOutbound(conv, content, 'ai', null);
       return { aiReply: outbound, action: fallback.action || { type: 'NONE' }, error: error.message };
     } catch {

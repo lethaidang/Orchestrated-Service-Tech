@@ -3,12 +3,13 @@ import type { FastifyInstance } from 'fastify';
 import { staffOnly as staff, run } from '../../shared/http.js';
 import { createOrder, getOrder, updateOrder } from './order.js';
 import { getConversationOf, sendOutbound } from '../inbox/index.js';
+import { callGuest } from '../ai/index.js';
 
-export const doneMessage = (o: { code: string; fulfillment: string }) =>
+export const doneMessage = (o: { code: string; fulfillment: string; guest_name?: string }) =>
   (o.fulfillment === 'delivery'
     ? `Dạ đơn ${o.code} đã giao thành công rồi ạ.`
     : `Dạ đơn ${o.code} đã hoàn tất rồi ạ.`) +
-  ' Chúc anh/chị ăn ngon miệng, cảm ơn anh/chị rất nhiều vì đã đặt món ở quán ạ!';
+  ` Chúc ${callGuest(o.guest_name).full} ăn ngon miệng, cảm ơn ${callGuest(o.guest_name).short} rất nhiều vì đã đặt món ở quán ạ!`;
 
 export async function registerOrderRoutes(app: FastifyInstance, property: any) {
   const conv = (id: string) => getConversationOf(property.id, id);

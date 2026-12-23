@@ -39,3 +39,16 @@ describe('bộ trả lời dự phòng (khi AI chính lỗi / bận)', () => {
     expect((await mockAgent('mình là con gái, quán có món chay không', {})).content).toContain('chị');
   });
 });
+
+describe('gọi khách như nhân viên thật: không bao giờ "anh/chị"', () => {
+  it('chưa biết giới tính → "mình"; tên rõ → anh / chị kèm tên', async () => {
+    const { mockAgent, callGuest } = await import('../src/svc/ai/index.js');
+    for (const ask of ['shop ơi', 'quán có món chay không', 'đặt bàn', 'cho mình 2 phần'])
+      expect((await mockAgent(ask, {})).content, ask).not.toMatch(/anh\/chị/i);
+    expect((await mockAgent('đặt bàn', {})).content).toContain('mình');
+    expect(callGuest('Nguyễn Thị Lan')).toEqual({ full: 'chị Lan', short: 'chị' });
+    expect(callGuest('tuấn')).toEqual({ full: 'anh Tuấn', short: 'anh' });
+    expect(callGuest('Minh')).toEqual({ full: 'mình', short: 'mình' });
+    expect(callGuest('')).toEqual({ full: 'mình', short: 'mình' });
+  });
+});

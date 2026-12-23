@@ -11,12 +11,12 @@ import {
   storeMedia,
   postStaffMessage,
 } from '../inbox/index.js';
+import { callGuest } from '../ai/index.js';
 
-export const BILL_CAPTION =
-  'Dạ em gửi anh/chị mã QR kèm theo bill ở bên dưới, anh/chị xem xét rồi thanh toán giúp em ạ.';
+export const BILL_CAPTION = 'Dạ em gửi mình mã QR kèm bill ở bên dưới, mình xem rồi thanh toán giúp em ạ.';
 // Tin nhắn gửi khách khi nhân viên bấm "Đã nhận tiền"
-export const paidMessage = (code: string) =>
-  `Dạ em đã nhận được thanh toán của mình rồi ạ. Mã đơn của anh/chị là ${code}, quán đang lên món ngay ạ.`;
+export const paidMessage = (code: string, name?: string) =>
+  `Dạ em đã nhận được thanh toán của ${callGuest(name).full} rồi ạ. Mã đơn của ${callGuest(name).short} là ${code}, quán đang lên món ngay ạ.`;
 
 export async function registerPaymentRoutes(app: FastifyInstance, property: any) {
   const conv = (id: string) => getConversationOf(property.id, id);
@@ -30,7 +30,7 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
         before && before.payment_status !== 'paid' && order.conversation_id
           ? await conv(order.conversation_id)
           : null;
-      if (c) await sendOutbound(c, paidMessage(order.code), 'staff', null);
+      if (c) await sendOutbound(c, paidMessage(order.code, order.guest_name), 'staff', null);
       return order;
     });
   });
