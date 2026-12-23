@@ -9,6 +9,15 @@
   --co-brand-hover: #1848a8;
   --co-accent: #2454b4; /* xanh bong bóng logo: nút chính, nút Gửi */
   --co-tint: #e0f0fd; /* nền nhạt của màu thương hiệu: được chọn, nhãn */
+  /* màu phụ (trầm, hợp tông logo): mỗi khu vực một màu để nhận ra nhanh */
+  --co-gold: #b57900; /* vàng ngọn lửa logo, đủ đậm để đọc */
+  --co-gold-bg: #fff4cf;
+  --co-amber: #c35a00; /* cam trái tim logo: món, giỏ món */
+  --co-amber-bg: #fff0e0;
+  --co-teal: #0b7f7a; /* giao hàng, shipper */
+  --co-teal-bg: #e1f4f2;
+  --co-plum: #6d45b0; /* đặt bàn */
+  --co-plum-bg: #f0eafa;
   /* chữ */
   --co-ink: #0c306c;
   --co-sub: #3f5f80;

@@ -140,6 +140,7 @@ const tabBtns = {};
 for (const [k, ico, label] of TABS) {
   const b = el('button', 'co-tab');
   b.type = 'button';
+  b.dataset.k = k; // màu riêng của từng tab (CSS)
   b.setAttribute('role', 'tab');
   const ic = el('span', 'co-tab-icon');
   ic.append(icon(ico));

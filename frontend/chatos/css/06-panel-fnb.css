@@ -388,12 +388,12 @@
   color: var(--co-danger);
 }
 .co .co-btn.co-book-check {
-  border-color: var(--co-brand-2);
+  border-color: var(--co-plum);
   background: #fff;
-  color: var(--co-brand);
+  color: var(--co-plum);
 }
 .co .co-btn.co-book-check:hover:not(:disabled) {
-  background: var(--co-tint);
+  background: var(--co-plum-bg);
 }
 /* phiếu đặt bàn kiểu vé: đầu màu, đường xé có hai khuyết tròn */
 .co-ticket {
@@ -807,14 +807,34 @@
   cursor: pointer;
 }
 .co .co-tab:hover:not(:disabled) {
-  background: var(--co-tint);
+  background: var(--tab-bg);
   color: var(--co-ink);
 }
 .co .co-tab.on {
-  border-color: var(--co-line);
-  background: var(--co-tint);
-  color: var(--co-brand-2);
-  box-shadow: inset 0 -3px 0 var(--co-sky);
+  border-color: transparent;
+  background: var(--tab-bg);
+  color: var(--tab-c);
+  box-shadow: inset 0 -3px 0 var(--tab-c);
+}
+/* mỗi tab một màu: Khách xanh logo · Món cam · Giao hàng xanh ngọc · Đặt bàn tím mận */
+.co .co-tab {
+  --tab-c: var(--co-brand-2);
+  --tab-bg: var(--co-tint);
+}
+.co .co-tab[data-k='order'] {
+  --tab-c: var(--co-amber);
+  --tab-bg: var(--co-amber-bg);
+}
+.co .co-tab[data-k='ship'] {
+  --tab-c: var(--co-teal);
+  --tab-bg: var(--co-teal-bg);
+}
+.co .co-tab[data-k='book'] {
+  --tab-c: var(--co-plum);
+  --tab-bg: var(--co-plum-bg);
+}
+.co .co-tab .co-tab-icon {
+  color: var(--tab-c);
 }
 .co .co-tab:disabled {
   opacity: 0.4;
@@ -890,4 +910,53 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+/* ---- Màu phụ cho từng khu vực (biến ở 01-base.css) ---- */
+/* nhãn trạng thái đơn / bàn: mỗi bước một màu */
+.co-bk.ready {
+  background: var(--co-amber-bg);
+  color: var(--co-amber);
+}
+.co-bk.delivering {
+  background: var(--co-teal-bg);
+  color: var(--co-teal);
+}
+.co-bk.booked {
+  background: var(--co-plum-bg);
+  color: var(--co-plum);
+}
+/* thẻ giao hàng: ghim xanh logo, quãng đường xanh ngọc, phí ship vàng */
+.co-route-step:nth-child(2) .co-route-ico {
+  background: var(--co-teal-bg);
+  color: var(--co-teal);
+}
+.co-route-step.fee .co-route-ico {
+  background: var(--co-gold-bg);
+  color: var(--co-gold);
+}
+.co-route-step.fee strong {
+  color: var(--co-gold);
+}
+/* khung shipper: vạch xanh ngọc */
+.co-shipper {
+  border-left: 3px solid var(--co-teal);
+}
+.co-shipper-code strong {
+  color: var(--co-teal);
+}
+/* giỏ món: cam; đặt bàn: tím mận */
+.co-cart {
+  border-left: 3px solid var(--co-amber);
+}
+.co-cart-head,
+.co-cart-sum b {
+  color: var(--co-amber);
+}
+.co-book-form {
+  border-left: 3px solid var(--co-plum);
+}
+.co-book-hero strong,
+.co-ticket-row .co-icon {
+  color: var(--co-plum);
 }
