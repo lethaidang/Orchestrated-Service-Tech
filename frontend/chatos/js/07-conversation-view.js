@@ -95,7 +95,7 @@ function renderHead() {
   translateBtn.textContent = 'Dịch sang ' + languageLabel;
   // dòng tóm tắt dưới tên khách: đơn món (đặt bàn chỉ xem ở tab Đặt bàn)
   const parts = [];
-  if (c.order_code)
+  if (c.order_code && !['completed', 'cancelled'].includes(c.order_status))
     parts.push(
       (c.order_fulfillment === 'delivery' ? 'Giao hàng · ' : 'Mang về · ') +
         c.order_code +

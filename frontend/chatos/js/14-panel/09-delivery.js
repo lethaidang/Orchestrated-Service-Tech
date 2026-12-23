@@ -44,18 +44,48 @@ function updateShipMap(ship) {
     () => (shipMapFrame.hidden = true),
   );
 }
+// Địa chỉ giao liên kết với thẻ Khách và với đơn: chọn ở đây → ghi vào ô "Địa chỉ" của khách, và cập nhật đơn giao hàng
+// đang có (kể cả đã thanh toán: tiền ship trả riêng cho shipper, backend cho đổi). Tải lại trang thì lấy lại từ đơn.
 function drawShip(d) {
   shipBox.replaceChildren();
-  shipChip.textContent = d.dShip ? 'Đã chọn địa chỉ' : 'Chưa chọn địa chỉ';
-  shipChip.className = 'co-chip-status ' + (d.dShip ? 'sent' : 'none');
+  const o = d.order && d.order.fulfillment === 'delivery' ? d.order : null;
+  const shown =
+    d.dShip ||
+    (o && o.address
+      ? {
+          address: o.address,
+          km: o.delivery_km == null ? null : Number(o.delivery_km),
+          fee: Number(o.delivery_fee),
+        }
+      : null);
+  shipChip.textContent = shown ? 'Đã chọn địa chỉ' : 'Chưa chọn địa chỉ';
+  shipChip.className = 'co-chip-status ' + (shown ? 'sent' : 'none');
   shipBox.append(
     addressPicker(
       'Địa chỉ hoặc link Google Maps…',
-      async (qt, id) => (data(id).dShip = qt), // { address, km, minutes, fee, out_of_zone?, straight_line?, to }
-      'Đã chọn địa chỉ giao.',
+      async (qt, id) => {
+        const dd = data(id); // qt: { address, km, minutes, fee, out_of_zone?, straight_line?, to }
+        dd.dShip = qt;
+        dd.address = qt.address;
+        dd.filledBy = { ...dd.filledBy, address: 'staff' };
+        await saveNow(id);
+        const oo = dd.order;
+        if (oo && oo.fulfillment === 'delivery')
+          dd.order = await api('/api/v1/inbox/orders/' + oo.id, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              address: qt.address,
+              delivery_km: qt.km,
+              ...(qt.fee != null ? { delivery_fee: qt.fee } : {}),
+            }),
+          });
+      },
+      o ? 'Đã đổi địa chỉ giao của đơn.' : 'Đã chọn địa chỉ giao.',
+      (shown && shown.address) || d.address || '',
     ),
   );
-  if (d.dShip) shipBox.append(shipTable(d.dShip));
+  if (shown) shipBox.append(shipTable(shown));
+  if (o) shipBox.append(shipperCard(o));
   shipBox.append(shipMapFrame);
   updateShipMap(d.dShip);
 }
@@ -81,11 +111,15 @@ async function mapApi(path, params) {
     );
   }
 }
-function addressPicker(placeholder, onPick, okText) {
+function addressPicker(placeholder, onPick, okText, initial = '') {
   const wrap = el('div', 'co-map-picker');
   const search = input({ type: 'search', placeholder, className: 'co-input co-map-search' });
+  search.value = initial; // địa chỉ đang có (đơn / thẻ Khách): bấm vào ô là hiện gợi ý
   const list = el('ul', 'co-map-suggest');
   list.hidden = true;
+  search.addEventListener('focus', () => {
+    if (list.hidden && search.value.trim().length >= 3) search.dispatchEvent(new Event('input'));
+  });
   let timer = null,
     seq = 0;
   search.addEventListener('input', () => {
@@ -141,6 +175,57 @@ function addressPicker(placeholder, onPick, okText) {
   return wrap;
 }
 // thẻ giao hàng 3 bước: địa chỉ giao tới → quãng đường từ quán → phí ship (chỉ hiện khi đã có địa chỉ giao)
+// Shipper: đã thanh toán → đưa mã đơn cho shipper ("Giao cho shipper") → shipper báo giao xong → "Đã giao thành công":
+// máy chủ nhắn khách chúc ngon miệng + cảm ơn, mã đơn ghim ở đầu chat tự ẩn.
+function shipperCard(o) {
+  const card = el('div', 'co-shipper');
+  const head = el('div', 'co-shipper-code');
+  const txt = el('div');
+  txt.append(el('small', null, 'Mã đơn đưa shipper'), el('strong', null, o.code));
+  const copy = btn('Chép mã');
+  copy.addEventListener('click', () =>
+    navigator.clipboard
+      .writeText(o.code)
+      .then(() => say('Đã chép mã ' + o.code + '.'))
+      .catch(() => say('Không chép được, anh/chị đọc mã ' + o.code + ' cho shipper nhé.', true)),
+  );
+  head.append(txt, copy);
+  card.append(head);
+  const hint = (t) => card.append(el('p', 'co-fnb-hint', t));
+  if (o.status === 'completed') return (hint('Đã giao thành công, đã gửi lời cảm ơn cho khách.'), card);
+  if (o.payment_status !== 'paid') return (hint('Khách thanh toán xong mới giao cho shipper.'), card);
+  if (o.status === 'delivering') {
+    hint('Shipper ' + o.shipper_name + (o.shipper_phone ? ' · ' + o.shipper_phone : '') + ' đang giao.');
+    const done = btn('✓ Đã giao thành công', 'primary');
+    done.addEventListener('click', () => {
+      if (
+        confirm('Shipper đã giao đơn ' + o.code + ' cho khách? Khách sẽ nhận lời chúc ngon miệng và cảm ơn.')
+      )
+        act(
+          done,
+          (id) => patchOrder(id, o, { status: 'completed' }),
+          'Đã giao xong và gửi lời cảm ơn cho khách.',
+        );
+    });
+    card.append(done);
+    return card;
+  }
+  const name = input({ placeholder: 'Tên shipper', value: o.shipper_name || '' });
+  const phone = input({ placeholder: 'SĐT shipper', type: 'tel', value: o.shipper_phone || '' });
+  const go = btn('Giao cho shipper', 'primary');
+  go.addEventListener('click', () =>
+    act(
+      go,
+      (id) =>
+        patchOrder(id, o, { shipper_name: name.value, shipper_phone: phone.value, status: 'delivering' }),
+      'Đã giao đơn ' + o.code + ' cho shipper.',
+    ),
+  );
+  const row = el('div', 'co-shipper-who');
+  row.append(name, phone);
+  card.append(row, go);
+  return card;
+}
 function shipTable({ address, km, minutes, fee, straight_line }) {
   const card = el('div', 'co-route');
   const step = (ico, k, v, cls) => {

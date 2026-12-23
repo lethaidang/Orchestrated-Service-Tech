@@ -1,8 +1,14 @@
 // Order-service: API lên đơn và sửa đơn (trạng thái, món, địa chỉ, shipper, tiền ship), chỉ nhân viên.
 import type { FastifyInstance } from 'fastify';
 import { staffOnly as staff, run } from '../../shared/http.js';
-import { createOrder, updateOrder } from './order.js';
-import { getConversationOf } from '../inbox/index.js';
+import { createOrder, getOrder, updateOrder } from './order.js';
+import { getConversationOf, sendOutbound } from '../inbox/index.js';
+
+export const doneMessage = (o: { code: string; fulfillment: string }) =>
+  (o.fulfillment === 'delivery'
+    ? `Dạ đơn ${o.code} đã giao thành công rồi ạ.`
+    : `Dạ đơn ${o.code} đã hoàn tất rồi ạ.`) +
+  ' Chúc anh/chị ăn ngon miệng, cảm ơn anh/chị rất nhiều vì đã đặt món ở quán ạ!';
 
 export async function registerOrderRoutes(app: FastifyInstance, property: any) {
   const conv = (id: string) => getConversationOf(property.id, id);
@@ -24,6 +30,15 @@ export async function registerOrderRoutes(app: FastifyInstance, property: any) {
   });
   app.patch('/api/v1/inbox/orders/:id', async (r: any, p) => {
     if (!staff(r, p)) return;
-    return run(p, () => updateOrder(property.id, r.params.id, r.body || {}));
+    return run(p, async () => {
+      const before = await getOrder(property.id, r.params.id);
+      const o = await updateOrder(property.id, r.params.id, r.body || {});
+      const c =
+        before && before.status !== 'completed' && o.status === 'completed' && o.conversation_id
+          ? await conv(o.conversation_id)
+          : null;
+      if (c) await sendOutbound(c, doneMessage(o), 'staff', null);
+      return o;
+    });
   });
 }

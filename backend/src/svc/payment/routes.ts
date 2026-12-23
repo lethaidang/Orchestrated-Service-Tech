@@ -15,8 +15,8 @@ import {
 export const BILL_CAPTION =
   'Dạ em gửi anh/chị mã QR kèm theo bill ở bên dưới, anh/chị xem xét rồi thanh toán giúp em ạ.';
 // Tin nhắn gửi khách khi nhân viên bấm "Đã nhận tiền"
-export const PAID_MESSAGE =
-  'Dạ em đã nhận được khoản thanh toán của mình rồi nha.\nHiện chúng em đã lên món cho mình nha, anh/chị vui lòng đợi để gửi món đến mình ạ.';
+export const paidMessage = (code: string) =>
+  `Dạ em đã nhận được thanh toán của mình rồi ạ. Mã đơn của anh/chị là ${code}, quán đang lên món ngay ạ.`;
 
 export async function registerPaymentRoutes(app: FastifyInstance, property: any) {
   const conv = (id: string) => getConversationOf(property.id, id);
@@ -30,7 +30,7 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
         before && before.payment_status !== 'paid' && order.conversation_id
           ? await conv(order.conversation_id)
           : null;
-      if (c) await sendOutbound(c, PAID_MESSAGE, 'staff', null);
+      if (c) await sendOutbound(c, paidMessage(order.code), 'staff', null);
       return order;
     });
   });

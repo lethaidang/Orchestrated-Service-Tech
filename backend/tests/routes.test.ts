@@ -252,7 +252,7 @@ describe('ChatOS inbox routes', () => {
     const sent = async () =>
       (
         await query<any>(
-          "select content from svc_inbox.messages where conversation_id=$1 and role='staff' and content like '%đã nhận được khoản thanh toán%'",
+          "select content from svc_inbox.messages where conversation_id=$1 and role='staff' and content like '%đã nhận được thanh toán%'",
           [id],
         )
       ).rows;
@@ -268,10 +268,57 @@ describe('ChatOS inbox routes', () => {
     const m = await sent();
     expect(m).toHaveLength(1);
     expect(m[0].content).toBe(
-      'Dạ em đã nhận được khoản thanh toán của mình rồi nha.\nHiện chúng em đã lên món cho mình nha, anh/chị vui lòng đợi để gửi món đến mình ạ.',
+      `Dạ em đã nhận được thanh toán của mình rồi ạ. Mã đơn của anh/chị là ${o.code}, quán đang lên món ngay ạ.`,
     );
     await app.inject({ method: 'POST', url: `/api/v1/inbox/orders/${o.id}/paid`, headers: H, payload: {} }); // bấm lại: không nhắn trùng
     expect(await sent()).toHaveLength(1);
+  });
+  it('đơn giao hàng: đưa mã cho shipper, giao thành công → khách nhận lời cảm ơn một lần', async () => {
+    const H = { 'x-staff-token': 'demo-staff' };
+    const id = (
+      await query<any>(
+        "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
+        [property.id, 'ship-' + crypto.randomUUID()],
+      )
+    ).rows[0].id;
+    const menu = (await app.inject({ url: '/api/v1/inbox/menu', headers: H })).json();
+    const o = (
+      await app.inject({
+        method: 'POST',
+        url: `/api/v1/inbox/conversations/${id}/orders`,
+        headers: H,
+        payload: {
+          fulfillment: 'delivery',
+          items: [{ menu_item_id: menu[0].id, qty: 1 }],
+          guest_name: 'Lan',
+          guest_phone: '0901234567',
+          address: '25 Lê Thánh Tôn, Q1',
+          delivery_fee: 17000,
+          delivery_km: 2.1,
+        },
+      })
+    ).json();
+    const patch = (payload: any) =>
+      app.inject({ method: 'PATCH', url: `/api/v1/inbox/orders/${o.id}`, headers: H, payload });
+    const thanks = async () =>
+      (
+        await query<any>(
+          "select content from svc_inbox.messages where conversation_id=$1 and role='staff' and content like '%ăn ngon miệng%'",
+          [id],
+        )
+      ).rows;
+    expect((await patch({ status: 'delivering' })).statusCode).toBe(400); // chưa có shipper
+    const go = await patch({ shipper_name: 'Anh Tùng', shipper_phone: '0912345678', status: 'delivering' });
+    expect(go.json()).toMatchObject({ status: 'delivering', shipper_name: 'Anh Tùng' });
+    expect(await thanks()).toHaveLength(0);
+    expect((await patch({ status: 'completed' })).json().status).toBe('completed');
+    const t = await thanks();
+    expect(t).toHaveLength(1);
+    expect(t[0].content).toBe(
+      `Dạ đơn ${o.code} đã giao thành công rồi ạ. Chúc anh/chị ăn ngon miệng, cảm ơn anh/chị rất nhiều vì đã đặt món ở quán ạ!`,
+    );
+    await patch({ status: 'completed' }); // bấm lại: không nhắn trùng
+    expect(await thanks()).toHaveLength(1);
   });
   it('bill QR: tên khách lấy từ Thông tin khách, kiểm tra số liệu, gửi ảnh kèm caption và đánh dấu đã gửi QR', async () => {
     const H = { 'x-staff-token': 'demo-staff' };
