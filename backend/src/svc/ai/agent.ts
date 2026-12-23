@@ -103,7 +103,7 @@ export function nameNextToPhone(text: string) {
 // Khách tự xưng: "a muốn đặt bàn", "anh hỏi chút", "c lấy 2 phần", "chị đặt bàn" → anh / chị (tin gần nhất thắng)
 export function selfTitle(texts: string[]): 'anh' | 'chị' | null {
   const verb =
-    'muon|can|hoi|dat|lay|goi|xin|book|thich|an|uong|toi|den|ghe|di|o|la|chot|dong y|nhan|tinh|cho|co|khong|da|vua|se|dang|nho|ship|order|oder';
+    'muon|can|hoi|dat|lay|goi|xin|book|thich|an|uong|toi|den|ghe|di|o|la|chot|dong y|nhan|tinh|cho|co|khong|da|vua|se|dang|nho|ship|order|oder|ten';
   const re = new RegExp(
     '(?:^|[.!?,;\\n]\\s*|\\b(?:thi|nhung|vay|roi|ok|oke|da)\\s+)(a|anh|c|chi|chij)\\s+(?:' + verb + ')\\b',
   );

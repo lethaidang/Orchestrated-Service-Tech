@@ -77,3 +77,12 @@ describe('không để AI nói sai giá món', () => {
       expect(fixMenuPrices(ok, menu)).toBe(ok);
   });
 });
+
+describe('khách tự giới thiệu "chị tên …" / "anh tên …"', () => {
+  it('nhận ra cách gọi kể cả khi tin còn nói chuyện khác', async () => {
+    const { selfTitle } = await import('../src/svc/ai/index.js');
+    expect(selfTitle(['chị tên Thảo 0977111222, tối nay 7h đặt bàn 2 người'])).toBe('chị');
+    expect(selfTitle(['anh tên Hùng 0903123456'])).toBe('anh');
+    expect(selfTitle(['quán tên gì vậy'])).toBeNull();
+  });
+});
