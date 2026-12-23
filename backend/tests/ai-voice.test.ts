@@ -28,3 +28,14 @@ describe('giọng trả lời như nhân viên thật (AI-HOC.md)', () => {
     expect(k).not.toContain('Use one fitting emoji in most replies');
   });
 });
+
+describe('bộ trả lời dự phòng (khi AI chính lỗi / bận)', () => {
+  it('chỉ chào mới đáp lời chào; hỏi bot thì trả lời thật; hỏi chay thì hỏi lại bếp', async () => {
+    const { mockAgent } = await import('../src/svc/ai/agent.js');
+    expect((await mockAgent('shop ơi', {})).content).toContain('em chào');
+    expect((await mockAgent('shop ơi phở bò bao nhiêu', {})).content).not.toContain('em chào');
+    expect((await mockAgent('Bạn là người thật hay bot vậy?', {})).content).toContain('trả lời tự động');
+    expect((await mockAgent('quán có món chay không', {})).content).toContain('hỏi lại bếp');
+    expect((await mockAgent('mình là con gái, quán có món chay không', {})).content).toContain('chị');
+  });
+});

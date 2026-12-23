@@ -815,6 +815,16 @@ export async function mockAgent(message: string, ctx: any) {
   const f = expandShort(message); // hiểu cả khi khách viết tắt / không dấu / gõ dư chữ ("ko dc", "bn tien", "okkk")
   const lang = ctx?.conversation_id ? await guestLanguage(ctx.conversation_id) : detectGuestLanguage(message);
   const done = async (content: string, action: any = { type: 'NONE' }) => {
+    if (lang === 'vi') {
+      const { loadHistory } = await import('./knowledge.js');
+      const said = ctx?.conversation_id
+        ? (await loadHistory(ctx.conversation_id))
+            .filter((t: any) => t.role === 'guest')
+            .map((t: any) => t.content)
+        : [message];
+      const t = genderSaid(said) || selfTitle(said);
+      if (t) content = content.replace(/Anh\/chị/g, t[0].toUpperCase() + t.slice(1)).replace(/anh\/chị/g, t);
+    }
     if (
       lang !== 'vi' &&
       (process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY)
@@ -838,13 +848,21 @@ export async function mockAgent(message: string, ctx: any) {
       handled: true,
     };
   if (
+    /(nguoi that|nguoi hay|bot|robot|\bai\b|may) (hay|ha|a|khong|ko|vay|z)\b.*(bot|robot|\bai\b|may|nguoi)|\bla (bot|robot|ai|may tra loi|tu dong)\b|are you (a )?(bot|robot|human|real|ai)/.test(
+      f,
+    )
+  )
+    return done(
+      'Dạ em là trợ lý trả lời tự động của quán ạ. Anh/chị cần nhân viên nhắn trực tiếp thì em chuyển ngay nha.',
+    );
+  if (
     /(gap|noi chuyen voi|goi|can|chuyen|cho gap|ket noi)\s+(voi\s+)?(nhan vien|le tan|nguoi that|quan ly|chu quan)|khieu nai|talk to (a |the )?(human|person|staff|someone|manager)|real person|complain/.test(
       f,
     )
   ) {
     await executeTool('handoff_to_human', { reason: 'guest_requested', summary: message }, ctx);
     return done(
-      'Dạ em đã báo nhân viên quán rồi ạ 🙏 Anh/chị chờ một chút, nhân viên sẽ nhắn trực tiếp ngay nhé.',
+      'Dạ em đã báo nhân viên quán rồi ạ. Anh/chị chờ một chút, nhân viên sẽ nhắn trực tiếp ngay nhé.',
       { type: 'HANDOFF' },
     );
   }
@@ -856,14 +874,16 @@ export async function mockAgent(message: string, ctx: any) {
   };
   // chào / cảm ơn / xác nhận ngắn: đáp lại tự nhiên, không đọc thực đơn
   if (
-    /^\s*(xin chao|chao|hi|hello|alo|hey|ad oi|shop oi|quan oi|em oi|ban oi)\b[\s!.,a-z]*$/.test(f) &&
+    /^\s*(xin chao|chao|hi|hello|alo|hey|ad oi|shop oi|quan oi|em oi|ban oi)(\s+(a|ah|oi|nha|nhe|shop|quan|ad|em|ban|minh|moi nguoi|buoi (sang|trua|toi)))*\s*[!.,?]*\s*$/.test(
+      f,
+    ) &&
     f.length < 30
   )
-    return done('Dạ em chào anh/chị ạ 👋 Hôm nay anh/chị muốn ăn gì để em phục vụ nè?');
+    return done('Dạ em chào anh/chị ạ. Anh/chị cần em hỗ trợ đặt món, đặt bàn hay xem thực đơn ạ?');
   if (/\b(cam on|thank|thanks|tks|cmon)\b/.test(f) && f.length < 40)
-    return done('Dạ không có gì ạ, được giúp anh/chị là em vui rồi 😊 Cần gì cứ nhắn em nhé!');
+    return done('Dạ không có gì ạ, cần gì anh/chị cứ nhắn em nha 😊');
   if (/^\s*(ok|oke|okay|vang|da|u|uh|duoc|dong y|chot|yes)[\s!.a-z]*$/.test(f) && f.length < 20)
-    return tell('Khách đồng ý / xác nhận', 'Dạ vâng ạ 😊 Nhân viên quán sẽ xác nhận lại với anh/chị ngay.');
+    return tell('Khách đồng ý / xác nhận', 'Dạ vâng ạ, nhân viên quán sẽ xác nhận lại với anh/chị ngay.');
   const hasTimeOrPeople =
     /\b\d{1,2}\s*(h|gio|g)\b|\d{1,2}:\d{2}|\b\d{1,2}\s*(nguoi|khach)\b|toi nay|trua nay|ngay mai|\bmai\b|thu [2-7]|chu nhat|\d{1,2}\/\d{1,2}/.test(
       f,
@@ -899,6 +919,22 @@ export async function mockAgent(message: string, ctx: any) {
   const asksInfo =
     /thuc don|menu|mon gi|co mon|bao nhieu tien|gia (mon|bao nhieu|ca)|dia chi (cua )?quan|quan (o|nam o) dau/.test(
       f,
+    );
+  if (/\bchay\b|vegan|vegetarian|\bcay\b|di ung|allerg|dau phong|hai san|gluten/.test(f))
+    return tell(
+      'Khách hỏi thành phần / món chay / dị ứng',
+      'Dạ phần này em hỏi lại bếp cho chắc rồi báo anh/chị ngay ạ.',
+    );
+  const priced = menuMatches(f, menu);
+  if (
+    priced.length &&
+    /bao nhieu|\bbn\b|\bgia\b|nhieu tien|het nhieu|how much|price/.test(f) &&
+    !/\b\d+\s*(phan|ly|to|dia|suat|cai|chai|coc)\b/.test(f)
+  )
+    return done(
+      'Dạ ' +
+        priced.map((m: any) => `${m.name} ${Number(m.price).toLocaleString('vi-VN')}đ`).join(', ') +
+        ' ạ. Anh/chị dùng mấy phần để em ghi nha.',
     );
   const namesDish = !/[?]\s*$/.test(message) && orderDraftFromText(message, menu).items.length > 0; // "cho mình 2 phở bò tái" (không phải câu hỏi)
   if (
@@ -956,7 +992,7 @@ export async function mockAgent(message: string, ctx: any) {
     const known = topic !== 'khac' ? await ownerAnswer(shop.id, topic) : null;
     if (known) return done(known);
     await recordOpenQuestion(shop.id, ctx?.conversation_id, message, topic);
-    return tell('AI chưa trả lời được', 'Dạ câu này để em hỏi lại quán cho chắc rồi báo anh/chị ngay nha 😊');
+    return tell('AI chưa trả lời được', 'Dạ câu này để em hỏi lại quán cho chắc rồi báo anh/chị ngay ạ.');
   }
   // không hiểu ý khách → không trả lời lạc đề, báo nhân viên
   return tell(
