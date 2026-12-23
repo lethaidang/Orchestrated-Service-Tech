@@ -25,7 +25,7 @@ import {
   latestOrder,
 } from '../order/index.js';
 import { getProfile } from '../customer/index.js';
-import { quoteAddress, shipRuleText, vagueAddress } from '../shipping/index.js';
+import { quoteAddress, shipRuleText, vagueAddress, SHOP_COORD } from '../shipping/index.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -644,7 +644,13 @@ export async function executeTool(name: string, args: any, ctx: any) {
                 'Địa chỉ ngoài vùng giao của quán. KHÔNG báo phí ship; nói khách quán sẽ kiểm tra lại với chủ quán rồi báo.',
             }
           : q
-            ? { address: args.address, matched_on_map: q.matched, km: q.km, delivery_fee: q.fee }
+            ? {
+                address: args.address,
+                matched_on_map: q.matched,
+                km: q.km,
+                delivery_fee: q.fee,
+                ...(q.minutes ? { ride_minutes: q.minutes } : {}),
+              }
             : {
                 error:
                   'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.',
@@ -804,12 +810,35 @@ export const offTopic = (text: string) => {
   return OFF_TOPIC.test(f) && !SHOP_WORDS.test(f);
 };
 export const DECLINE: Record<string, string> = {
-  vi: 'Dạ em xin phép chỉ hỗ trợ về món ăn, đặt bàn, đặt món và giao hàng của quán thôi ạ. Mình cần em giúp gì về quán không ạ?',
+  vi: 'Dạ em xin lỗi, em chỉ hỗ trợ được về món ăn, đặt món, giao hàng và đặt bàn của quán thôi ạ. Mình cần em giúp gì về quán không ạ?',
   en: 'Sorry, I can only help with our menu, table bookings, food orders and delivery. Is there anything about the restaurant I can help you with?',
   ko: '죄송하지만 저는 메뉴, 테이블 예약, 음식 주문과 배달만 도와드릴 수 있어요. 가게에 관해 도와드릴 일이 있을까요?',
   zh: '抱歉，我只能帮您处理菜单、订座、点餐和外送相关的问题。请问有什么关于本店的需要帮忙吗？',
   ja: '申し訳ありませんが、メニュー・席の予約・ご注文・配達についてのみお手伝いできます。お店について何かお困りですか？',
 };
+const DECLINE_MORE: Record<string, string[]> = {
+  vi: [
+    'Dạ em xin lỗi mình, câu này em không trả lời được ạ. Mình muốn xem thực đơn, đặt món hay đặt bàn thì em hỗ trợ liền nha.',
+    'Dạ em xin lỗi, chuyện này nằm ngoài phần việc của quán nên em không giúp được ạ. Mình có cần đặt món hay giữ bàn không ạ?',
+  ],
+  en: [
+    "Sorry, that's outside what I can help with here. I'm happy to help with the menu, an order, delivery or a table booking.",
+    "Sorry, I can't help with that one. If you'd like to see the menu, order or book a table, just let me know.",
+  ],
+};
+const declined = new Map<string, number>();
+// câu từ chối (luôn xin lỗi); cùng một khách hỏi lạc đề nhiều lần → lần lượt đổi câu
+export function decline(lang: string, conversationId?: string) {
+  const all = [
+    DECLINE[lang] || DECLINE.en,
+    ...(DECLINE_MORE[lang] || (DECLINE[lang] ? [] : DECLINE_MORE.en!)),
+  ];
+  if (!conversationId) return all[0]!;
+  const n = declined.get(conversationId) ?? -1;
+  declined.set(conversationId, n + 1);
+  if (declined.size > 5000) declined.delete(declined.keys().next().value!);
+  return all[(n + 1) % all.length]!;
+}
 export async function mockAgent(message: string, ctx: any) {
   if (ctx?.property?.id) await loadLearned(ctx.property.id).catch(() => {}); // chữ viết tắt quán đã học
   const f = expandShort(message); // hiểu cả khi khách viết tắt / không dấu / gõ dư chữ ("ko dc", "bn tien", "okkk")
@@ -872,7 +901,7 @@ export async function mockAgent(message: string, ctx: any) {
     );
   }
   if (offTopic(message))
-    return { content: DECLINE[lang] || DECLINE.en, action: { type: 'NONE' }, handled: true };
+    return { content: decline(lang, ctx?.conversation_id), action: { type: 'NONE' }, handled: true };
   const tell = async (reason: string, reply: string) => {
     await flagStaff(ctx?.conversation_id, reason + ': ' + message.slice(0, 120));
     return done(reply);
@@ -1009,7 +1038,7 @@ export async function shopFacts(propertyId: string) {
   if (!shop) return '';
   const s = { name: shop.name, address: shop.address, o: shop.open_time, c: shop.close_time };
   return `
-SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; map link: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address).replace(/%20/g, '+')} (when the guest asks the way, give the address and this link; never describe routes or landmarks yourself); opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.`;
+SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; map link: https://maps.google.com/?q=${SHOP_COORD.lat},${SHOP_COORD.lon} (when the guest asks the way, give the address and this link; never describe routes or landmarks yourself); opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.`;
 }
 export async function providerAgent(message: string, ctx: any) {
   ctx.mustConfirm = true;
@@ -1017,7 +1046,7 @@ export async function providerAgent(message: string, ctx: any) {
     const lang = ctx.conversation_id
       ? await guestLanguage(ctx.conversation_id)
       : detectGuestLanguage(message);
-    return { content: DECLINE[lang] || DECLINE.en, action: { type: 'NONE' } };
+    return { content: decline(lang, ctx.conversation_id), action: { type: 'NONE' } };
   }
   const defs = toolDefs.map(({ name, description, input_schema }) => ({
     name,

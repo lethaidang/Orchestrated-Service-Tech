@@ -520,6 +520,34 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     ]); // AI không lấy vị trí gần đúng
     expect(await quoteAddress('99 Hai Bà Trưng, Quận 1')).toBeNull(); // chỉ có "Lê Duẩn" → không đoán
   });
+  it('bản đồ chính lỗi, bản đồ dự phòng: không lấy đường trùng tên ở tỉnh khác (12 Nguyễn Huệ ≠ Kon Tum)', async () => {
+    globalThis.fetch = vi.fn(async (url: any) => {
+      const u = new URL(String(url));
+      const ok = (j: any) =>
+        new Response(JSON.stringify(j), { status: 200, headers: { 'content-type': 'application/json' } });
+      if (u.host === 'photon.komoot.io') return new Response('', { status: 503 });
+      if (u.host === 'nominatim.openstreetmap.org') {
+        const q = u.searchParams.get('q') || '',
+          inZone = u.searchParams.get('bounded') === '1';
+        const road = (lat: number, lon: number, city: string) => ({
+          lat: String(lat),
+          lon: String(lon),
+          name: 'Nguyễn Huệ',
+          address: { road: 'Nguyễn Huệ', city, country: 'Việt Nam', country_code: 'vn' },
+        });
+        if (!q.includes('Nguyễn Huệ')) return ok([]);
+        if (!inZone) return ok([road(14.345, 108.009, 'Kon Tum')]); // tìm rộng: cùng tên ở tỉnh khác
+        return ok(/\d/.test(q) ? [] : [road(10.773, 106.705, 'Thành phố Hồ Chí Minh')]); // có số nhà thì không ra
+      }
+      if (u.host === 'router.project-osrm.org')
+        return ok({ code: 'Ok', routes: [{ distance: 2800, duration: 240 }] });
+      return new Response('{}', { status: 404 });
+    }) as any;
+    const { quoteAddress } = await import('../src/svc/shipping/maps.js');
+    const q = await quoteAddress('12 Nguyễn Huệ, Quận 1');
+    expect(q).toMatchObject({ km: 2.8, matched: expect.stringContaining('Hồ Chí Minh') });
+    expect(q!.fee).not.toBeNull();
+  });
 
   it('đơn lưu số km; đổi địa chỉ tay mà không kèm km thì xoá km cũ', async () => {
     const id = (

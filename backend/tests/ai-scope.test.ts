@@ -1,6 +1,6 @@
 // Quy tắc chủ quán: AI chỉ trả lời về quán (món, thực đơn, đặt bàn, lên món, giao hàng); câu ngoài lề thì xin phép không trả lời.
 import { describe, expect, it } from 'vitest';
-import { aiKnowledge, DECLINE, mockAgent, offTopic, providerAgent } from '../src/svc/ai/agent.js';
+import { aiKnowledge, decline, DECLINE, mockAgent, offTopic, providerAgent } from '../src/svc/ai/agent.js';
 
 const OFF = [
   'Hôm nay mưa buồn quá',
@@ -41,7 +41,18 @@ describe('AI chỉ trả lời chuyện của quán', () => {
   it('AI thật (Gemini / Claude / OpenAI): câu ngoài lề trả lời ngay, không tốn lượt gọi AI', async () => {
     const r = await providerAgent('giải giúp mình bài tập toán', { property: { id: 'x' } });
     expect(r.content).toBe(DECLINE.vi);
-    expect(DECLINE.vi).toContain('món ăn, đặt bàn, đặt món và giao hàng');
+    expect(DECLINE.vi).toContain('món ăn, đặt món, giao hàng và đặt bàn');
+  });
+
+  it('từ chối luôn xin lỗi; cùng khách hỏi lạc đề nhiều lần thì đổi câu, không lặp y hệt', () => {
+    const id = 'conv-' + Math.random();
+    const vi = [0, 1, 2, 3].map(() => decline('vi', id));
+    for (const t of vi) expect(t).toMatch(/^Dạ em xin lỗi/);
+    expect(new Set(vi.slice(0, 3)).size).toBe(3);
+    expect(vi[1]).not.toBe(vi[0]);
+    expect(vi[3]).toBe(vi[0]); // xoay vòng
+    for (const l of ['en', 'ko', 'zh', 'ja']) expect(decline(l, id + l)).toBe(DECLINE[l]);
+    expect(decline('en', id + 'x2') + decline('en', id + 'x2')).toMatch(/^Sorry.*Sorry/);
   });
 
   it('lời dặn AI (AI-HOC.md) có quy tắc phạm vi, bỏ ví dụ tán gẫu cũ', () => {

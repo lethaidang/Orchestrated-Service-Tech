@@ -5,7 +5,7 @@ import { fold } from '../ai/index.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 // Toạ độ quán (Hẻm 212B Nguyễn Trãi, Cầu Ông Lãnh, Q1 — tra từ OpenStreetMap): điểm xuất phát khi tính đường.
-const SHOP_COORD = { lat: 10.7651858, lon: 106.6871501 };
+export const SHOP_COORD = { lat: 10.7651858, lon: 106.6871501 };
 const UA = { 'User-Agent': 'ChatOS-inbox/1.0 (restaurant staff inbox)' };
 
 // Tiền ship tham khảo GrabExpress Siêu Tốc (xe máy, TP.HCM): 16.000đ cho 2 km đầu, mỗi km tiếp theo 5.000đ,
@@ -69,17 +69,22 @@ async function osmPlaces(q: string): Promise<{ p: any; lat: number; lon: number 
       lon: f.geometry.coordinates[0],
       lat: f.geometry.coordinates[1],
     }));
-  const n = await osmJson(
-    'https://nominatim.openstreetmap.org/search?' +
-      new URLSearchParams({
-        q,
-        format: 'jsonv2',
-        addressdetails: '1',
-        limit: '10',
-        'accept-language': 'vi',
-        viewbox: '106.35,11.15,107.05,10.35',
-      }),
-  );
+  // tìm trong vùng quanh quán trước (bounded): không thì cùng tên đường ở tỉnh khác lên đầu (12 Nguyễn Huệ → Kon Tum)
+  const nomi = (bounded: string) =>
+    osmJson(
+      'https://nominatim.openstreetmap.org/search?' +
+        new URLSearchParams({
+          q,
+          format: 'jsonv2',
+          addressdetails: '1',
+          limit: '10',
+          'accept-language': 'vi',
+          viewbox: '106.35,11.15,107.05,10.35',
+          bounded,
+        }),
+    );
+  let n = await nomi('1');
+  if (!n?.length) n = await nomi('0');
   return (n || []).map((x: any) => {
     const a = x.address || {};
     return {
@@ -423,17 +428,37 @@ export async function quoteAddress(text: string) {
   // chỉ nhận gợi ý có tên đường / tên địa điểm khớp chữ khách viết (vd. "02 Hải Triều" ≠ "2 Hàm Nghi"); không khớp → null, không đoán
   const said = fold(text),
     words = (s: string) => fold(s).match(/[a-z]+/g) || [];
+  // nhiều đường trùng tên (Nguyễn Huệ ở Q1 và ở tỉnh khác) → đẩy cái xa quán (> ~30 km) xuống sau, còn lại giữ thứ tự
+  const away = (s: any) => {
+    const m = /^osm:(-?[\d.]+),(-?[\d.]+)$/.exec(s.place_id);
+    return m && near({ lat: Number(m[1]), lon: Number(m[2]) }) > 0.3 ? 1 : 0;
+  };
   const pick = async (q: string) =>
-    (await suggestPlaces(q)).find((s: any) => {
-      if (s.approx) return false;
-      const w = words(s.main);
-      return w.length > 0 && w.every((x) => said.includes(x));
-    });
+    (await suggestPlaces(q))
+      .filter((s: any) => {
+        if (s.approx) return false;
+        const w = words(s.main);
+        return w.length > 0 && w.every((x) => said.includes(x));
+      })
+      .sort((a: any, b: any) => away(a) - away(b))[0];
   // bản đồ không biết tên phường/quận cũ ("Bến Nghé, Quận 1") → thử lại với phần "số nhà + tên đường" trước dấu phẩy đầu
-  const street = text.split(',')[0]!.trim();
-  const best =
-    (await pick(text)) ||
-    (street !== text.trim() && /\d+[a-z]?(?:\/\d+)*\s+\p{L}/u.test(street) ? await pick(street) : undefined);
+  const street = text.split(',')[0]!.trim(),
+    tries = [
+      text,
+      street !== text.trim() && /\d+[a-z]?(?:\/\d+)*\s+\p{L}/u.test(street) ? street : '',
+      splitAddress(text)?.street || '', // bản đồ dự phòng không hiểu số nhà → tìm theo tên đường (km gần đúng)
+    ].filter(Boolean);
+  // lấy kết quả đầu tiên ở gần quán; chỉ có kết quả xa (nước khác, tỉnh khác) thì dùng nó → báo ngoài vùng giao
+  let best: any, far: any;
+  for (const t of tries) {
+    const s = await pick(t);
+    if (s && !away(s)) {
+      best = s;
+      break;
+    }
+    far ||= s;
+  }
+  best ||= far;
   if (!best) return null;
   const q = await deliveryQuote(best.place_id, best.address);
   return { ...q, matched: best.address };
