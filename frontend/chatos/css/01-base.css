@@ -34,11 +34,11 @@
   --co-line: #e1e5ea;
   --co-line-2: #eceff3;
   /* trạng thái */
-  --co-ai-bg: #f1f5fb;
+  --co-ai-bg: #ffffff;
   --co-ai-line: #d9e3f1;
   --co-ai-text: #1d3f7a;
-  --co-staff-bg: #e5edfa;
-  --co-staff-line: #c9d7ee;
+  --co-staff-bg: #ffffff;
+  --co-staff-line: #f3dfa6;
   --co-staff-text: #15233a;
   --co-warn-bg: #fff4e0;
   --co-warn-text: #8a4b06;
@@ -58,11 +58,7 @@
   overflow: hidden;
   border: 1px solid var(--co-line);
   border-radius: 12px;
-  background: /* xanh trời nhạt hòa ánh vàng, cam, xanh lá của logo */
-    radial-gradient(55% 45% at 0% 0%, rgba(255, 208, 96, 0.34), transparent 70%),
-    radial-gradient(50% 45% at 100% 45%, rgba(248, 168, 40, 0.2), transparent 70%),
-    radial-gradient(60% 50% at 25% 100%, rgba(64, 168, 56, 0.2), transparent 70%),
-    linear-gradient(180deg, #e2f0fd, #eaf5fd);
+  background: #eaf3fc; /* xanh trời nhạt phẳng; màu logo để ở nền trang bên ngoài */
   color: var(--co-ink);
   font:
     15px/1.45 'Be Vietnam Pro',

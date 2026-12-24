@@ -1,0 +1,94 @@
+/* Chuyển động 3D nhẹ toàn giao diện: rê chuột thì nổi lên, bấm thì nhún xuống, tin nhắn mới nghiêng lên.
+   Panel phải chỉ có hiệu ứng khi rê chuột (nội dung vẽ lại sau mỗi lần bấm nên không chạy hiệu ứng xuất hiện).
+   Máy bật "giảm chuyển động" thì không có gì chạy. */
+@media (prefers-reduced-motion: no-preference) {
+  .co-list,
+  .co-msgs,
+  .co-info {
+    perspective: 1200px;
+  }
+  /* dòng chat bên trái */
+  .co-row {
+    transition:
+      transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.25s ease,
+      background-color 0.15s ease;
+  }
+  .co-row:hover {
+    transform: translateY(-2px) rotateX(3deg);
+    box-shadow: 0 10px 20px -10px rgba(16, 40, 104, 0.35);
+  }
+  .co-row:active {
+    transform: translateY(0) scale(0.99);
+  }
+  .co-avatar {
+    transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .co-row:hover .co-avatar {
+    transform: translateZ(18px) scale(1.06);
+  }
+  /* tin nhắn mới: nghiêng lên nhẹ. Khung tin nhắn vẽ lại cả danh sách mỗi lần cập nhật,
+     nên chỉ tin cuối cùng có hiệu ứng (các tin cũ đứng yên, không nhảy lại) */
+  .co-msg {
+    animation: none;
+  }
+  .co-msgs > .co-msg:last-child {
+    transform-origin: 50% 100%;
+    animation: co-msg-3d 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @keyframes co-msg-3d {
+    from {
+      opacity: 0;
+      transform: translateY(10px) rotateX(12deg);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* nút và tab: nổi khi rê, nhún khi bấm */
+  .co .co-btn,
+  .co .co-tab,
+  .co-send {
+    transition:
+      transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.2s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .co .co-btn:hover:not(:disabled),
+  .co .co-tab:hover:not(:disabled),
+  .co-send:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -6px rgba(16, 40, 104, 0.4);
+  }
+  .co .co-btn:active:not(:disabled),
+  .co .co-tab:active:not(:disabled),
+  .co-send:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: none;
+  }
+  /* thẻ trong panel: thẻ đặt bàn, phiếu gọi món, các bước đơn, thẻ món */
+  .co-book-form,
+  .co-step,
+  .co-menu-hero {
+    transition:
+      transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.3s ease;
+  }
+  .co-book-form:hover,
+  .co-menu-hero:hover {
+    transform: translateY(-2px) rotateX(2deg);
+    box-shadow: 0 16px 28px -14px rgba(16, 40, 104, 0.4);
+  }
+  .co-step:hover {
+    transform: translateX(2px);
+  }
+  .co-food:hover {
+    transform: translateY(-3px) rotateX(5deg);
+  }
+  .co-food:active {
+    transform: translateY(0) scale(0.98);
+  }
+}

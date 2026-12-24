@@ -187,6 +187,7 @@
   border-top-right-radius: 4px;
   color: var(--co-staff-text);
   background: var(--co-staff-bg);
+  box-shadow: inset -3px 0 0 var(--co-flame); /* tin nhân viên: nền trắng, vạch vàng logo bên phải */
 }
 .co-msg.ai {
   align-self: flex-end;
@@ -194,7 +195,7 @@
   border-top-right-radius: 4px;
   color: var(--co-ai-text);
   background: var(--co-ai-bg);
-  box-shadow: inset 2px 0 0 var(--co-brand-2);
+  box-shadow: inset 3px 0 0 var(--co-brand-2); /* tin AI: nền trắng, vạch xanh logo bên trái */
 }
 .co-msg.failed {
   border-color: #f3cfcb;

@@ -9,8 +9,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-right: 1px solid var(--co-line);
-  background: transparent;
+  border-right: 1px solid #d5e3f3;
+  background: #f5f9fe; /* cột trái sáng hơn khung tin nhắn một chút */
 }
 .co-top {
   padding: 18px 16px 4px;
