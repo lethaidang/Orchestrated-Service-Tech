@@ -106,8 +106,8 @@
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 16px clamp(12px, 4vw, 40px);
+  gap: 10px;
+  padding: 16px; /* như khung chat của khách: ảnh tròn gần mép */
   background: transparent;
 }
 .co-day {
@@ -1027,6 +1027,12 @@
 .co-msg-av.staff {
   background: var(--co-night);
   color: var(--co-flame);
+}
+/* tin liền nhau cùng một người: xếp sát (3px) như Messenger */
+.co-msg.guest + .co-msg.guest,
+.co-msg.ai + .co-msg.ai,
+.co-msg.staff + .co-msg.staff {
+  margin-top: -7px;
 }
 .co-msg.guest:has(+ .co-msg.guest) > .co-msg-av,
 .co-msg.ai:has(+ .co-msg.ai) > .co-msg-av,
