@@ -527,7 +527,7 @@ async function modelFacts(history: any[]) {
 - phone: số điện thoại khách đưa, giữ nguyên chữ số.
 - country: mã ISO 2 chữ CHỈ khi khách nói rõ quốc tịch / đến từ nước nào; không suy ra từ ngôn ngữ hay đầu số.
 - address: địa chỉ khách đưa (địa chỉ giao hàng khi quán hỏi, hoặc nơi ở khách tự nói), viết đầy đủ như khách nói. Khách đưa nhiều địa chỉ thì ưu tiên địa chỉ giao hàng nói sau cùng.
-- notes: lưu ý về món ăn KHÁCH tự nói: yêu cầu riêng (ít cay, không hành, ít đá, ít ngọt…), món / chất không ăn được, dị ứng, ăn chay. Viết ngắn bằng chính chữ của khách, nhiều ý thì ngăn bằng " · " (vd. "Không hành · Dị ứng tôm"). Khách nói "không có", "không cần" thì null.
+- notes: lưu ý về món ăn KHÁCH nói: yêu cầu riêng (ít cay, không hành, ít đá, ít ngọt…), món / chất không ăn được, dị ứng, ăn chay — kể cả câu khách trả lời khi quán hỏi "có bị dị ứng hay cần lưu ý gì" (quán hỏi, khách đáp "tôm" → "Dị ứng tôm"). Viết ngắn, nhiều ý thì ngăn bằng " · " (vd. "Không hành · Dị ứng tôm"). Khách trả lời "không", "không có", "không cần" thì null.
 Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc không chắc thì để null, tuyệt đối không đoán.` +
     (() => {
       const t = aiSection('Đọc tên và số điện thoại khách');
@@ -562,20 +562,23 @@ Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc khôn
       out.country = p.country.toUpperCase();
     if (typeof p.address === 'string' && p.address.trim().length >= 6)
       out.address = p.address.trim().slice(0, 300);
-    // lưu ý: mỗi ý phải dùng chữ khách thật sự nói (chống bịa)
+    // lưu ý: mỗi ý phải có ít nhất một chữ chính khách thật sự nói (chống bịa; "Dị ứng tôm" cần chữ "tôm")
     if (typeof p.notes === 'string') {
+      const said2 = ' ' + expandShort(guest) + ' ',
+        filler = /^(di|ung|luu|y|can|khong|an|duoc|mon|it|nhieu|them|bot|kieng|chay)$/;
       const kept = p.notes
         .split(/\s*·\s*/)
         .map((x: string) => x.trim())
         .filter((x: string) => {
           const w = expandShort(x)
             .split(/\s+/)
-            .filter((y) => y.length > 1);
+            .filter((y) => y.length > 1 && !filler.test(y));
           return (
             x &&
             x.length <= 120 &&
-            w.length &&
-            w.filter((y) => expandShort(guest).includes(y)).length >= Math.ceil(w.length / 2)
+            (!w.length
+              ? said2.includes(' ' + expandShort(x) + ' ')
+              : w.some((y) => said2.includes(' ' + y + ' ')))
           );
         });
       if (kept.length) out.notes = kept.join(' · ');

@@ -134,4 +134,53 @@ describe('panel Tích hợp: ghi chú & lưu ý, số điện thoại có mã qu
     ).json();
     expect(got.notes).toBe('Khách quen · ko hành nha, mình dị ứng tôm');
   });
+  it('gọi món: AI hỏi dị ứng / lưu ý; "có" thì hỏi là gì; trả lời xong chốt tiếp; Tích hợp đưa vào ghi chú', async () => {
+    const ext = 'diet-flow-' + crypto.randomUUID();
+    let conv: string | undefined;
+    const say = async (message: string) => {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/chat/message',
+        headers: { 'x-hostia-key': property.public_api_key },
+        payload: { external_user_id: ext, conversation_id: conv, message },
+      });
+      expect(r.statusCode, r.body).toBe(200);
+      conv = r.json().conversation_id;
+      return String(r.json().ai_reply?.content || r.json().message?.content || '');
+    };
+    expect(await say('Cho mình 2 phở bò tái')).toMatch(/dị ứng hay cần lưu ý gì/);
+    expect(await say('có')).toMatch(/bị dị ứng hay cần lưu ý gì ạ\?/);
+    const next = await say('tôm');
+    expect(next).toMatch(/ghi chú cho bếp/);
+    expect(next).toMatch(/mang về hay giao tận nơi/);
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/v1/inbox/conversations/${conv}/analyze`,
+      headers: staff,
+      payload: {},
+    });
+    expect(r.statusCode).toBe(200);
+    const got = (
+      await app.inject({ url: `/api/v1/inbox/conversations/${conv}/profile`, headers: staff })
+    ).json();
+    expect(got.notes).toBe('Lưu ý: tôm');
+  });
+  it('gọi món: khách trả lời không thì chốt món tiếp, không ghi chú', async () => {
+    const ext = 'diet-no-' + crypto.randomUUID();
+    let conv: string | undefined;
+    const say = async (message: string) => {
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/chat/message',
+        headers: { 'x-hostia-key': property.public_api_key },
+        payload: { external_user_id: ext, conversation_id: conv, message },
+      });
+      conv = r.json().conversation_id;
+      return String(r.json().ai_reply?.content || r.json().message?.content || '');
+    };
+    await say('Cho mình 1 bún bò Huế');
+    const next = await say('ko có');
+    expect(next).toMatch(/mang về hay giao tận nơi/);
+    expect(next).not.toMatch(/ghi chú cho bếp/);
+  });
 });

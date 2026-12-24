@@ -359,7 +359,7 @@ describe('Tích hợp fills the F&B panel from a real chat', () => {
     }
   });
 
-  it('AI hỏi lần lượt: món → mang về hay giao tận nơi → địa chỉ → báo nhân viên; Tích hợp điền Thông tin khách + giỏ món, không điền giao hàng, không tạo đơn', async () => {
+  it('AI hỏi lần lượt: món → dị ứng / lưu ý → mang về hay giao tận nơi → địa chỉ → báo nhân viên; Tích hợp điền Thông tin khách + giỏ món, không điền giao hàng, không tạo đơn', async () => {
     const uid = 'sim-draft-' + crypto.randomUUID(),
       H = { 'x-staff-token': 'demo-staff' };
     const say = async (text: string) =>
@@ -373,7 +373,8 @@ describe('Tích hợp fills the F&B panel from a real chat', () => {
       ).json();
     const a = await say('Cho mình 2 phở bò tái với 1 cơm gà xối mỡ'),
       id = a.conversation_id;
-    expect(a.ai_reply.content).toMatch(/mang về hay giao tận nơi/);
+    expect(a.ai_reply.content).toMatch(/dị ứng hay cần lưu ý gì/);
+    expect((await say('không có')).ai_reply.content).toMatch(/mang về hay giao tận nơi/);
     expect((await say('giao tận nơi nha')).ai_reply.content).toMatch(/xin địa chỉ giao hàng/);
     expect((await say('45 Lê Thánh Tôn, Bến Nghé, Q1')).ai_reply.content).toMatch(
       /Nhân viên quán sẽ xác nhận đơn/,

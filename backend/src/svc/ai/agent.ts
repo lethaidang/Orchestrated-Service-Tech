@@ -1011,14 +1011,22 @@ export async function mockAgent(message: string, ctx: any) {
   const lastAi = String(
     [...history].reverse().find((t) => t.role === 'ai' || t.role === 'staff')?.content || '',
   );
+  const { ASK_DIET, dietNo, dietYes, dietNotes } = await import('./extract.js');
+  // vừa hỏi dị ứng / lưu ý: "có" → hỏi là gì; "không" hoặc nói chi tiết → chốt món tiếp
+  const askedDiet = ASK_DIET.test(lastAi);
+  if (askedDiet && dietYes(message))
+    return done('Dạ anh/chị bị dị ứng hay cần lưu ý gì ạ? Anh/chị nhắn giúp em để em ghi chú cho bếp nha.');
+  const noted = askedDiet && !dietNo(message); // khách vừa nói lưu ý → báo đã ghi chú
+  const ack = (t: string) => (noted ? t.replace(/^Dạ /, 'Dạ em ghi chú cho bếp rồi ạ. ') : t);
   const ordering =
-    /mang về hay giao tận nơi|địa chỉ giao hàng|muốn đặt món nào/.test(lastAi) && !/[?]\s*$/.test(message);
+    askedDiet ||
+    (/mang về hay giao tận nơi|địa chỉ giao hàng|muốn đặt món nào/.test(lastAi) && !/[?]\s*$/.test(message));
   const menu = ctx?.property?.id ? await getMenu(ctx.property.id) : [];
   const asksInfo =
     /thuc don|menu|mon gi|co mon|bao nhieu tien|gia (mon|bao nhieu|ca)|dia chi (cua )?quan|quan (o|nam o) dau/.test(
       f,
     );
-  if (/\bchay\b|vegan|vegetarian|\bcay\b|di ung|allerg|dau phong|hai san|gluten/.test(f))
+  if (!askedDiet && /\bchay\b|vegan|vegetarian|\bcay\b|di ung|allerg|dau phong|hai san|gluten/.test(f))
     return tell(
       'Khách hỏi thành phần / món chay / dị ứng',
       'Dạ phần này em hỏi lại bếp cho chắc rồi báo anh/chị ngay ạ.',
@@ -1051,20 +1059,23 @@ export async function mockAgent(message: string, ctx: any) {
     if (!items.length)
       return done('Dạ anh/chị muốn đặt món nào ạ? Anh/chị nhắn tên món và số lượng giúp em nhé.');
     const list = items.map((x) => x.qty + ' ' + x.name).join(', ');
-    if (!way) return done(`Dạ em ghi nhận ${list} ạ. Anh/chị muốn mang về hay giao tận nơi ạ?`);
+    // khách gọi món: hỏi dị ứng / lưu ý một lần trước khi chốt (khách đã tự nói lưu ý thì thôi).
+    // Nhân viên bấm Tích hợp sẽ đưa câu khách trả lời vào ô Ghi chú & lưu ý.
+    const askedBefore = history.some(
+      (t) => (t.role === 'ai' || t.role === 'staff') && ASK_DIET.test(t.content),
+    );
+    if (!askedBefore && !dietNotes(history))
+      return done(
+        `Dạ em ghi nhận ${list} ạ. Anh/chị có bị dị ứng hay cần lưu ý gì cho món không ạ, như ít cay, không hành?`,
+      );
+    if (!way) return done(ack('Dạ anh/chị muốn mang về hay giao tận nơi ạ?'));
     if (way === 'delivery') {
       const { findAddress } = await import('../inbox/index.js');
-      if (!findAddress(history)) return done('Dạ anh/chị cho em xin địa chỉ giao hàng ạ.');
+      if (!findAddress(history)) return done(ack('Dạ anh/chị cho em xin địa chỉ giao hàng ạ.'));
     }
-    // chưa nói yêu cầu riêng / món không ăn được thì hỏi một lần (nhân viên bấm Tích hợp sẽ đưa vào Ghi chú & lưu ý)
-    const { dietNotes } = await import('./extract.js');
-    const askNote = !dietNotes(history) && !/lưu ý gì cho món/.test(lastAi);
     return tell(
       'Khách muốn đặt món',
-      'Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ xác nhận đơn và báo tổng tiền cho anh/chị ngay.' +
-        (askNote
-          ? ' Anh/chị có cần lưu ý gì cho món không ạ, như ít cay, không hành hay món gì không ăn được?'
-          : ''),
+      ack('Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ xác nhận đơn và báo tổng tiền cho anh/chị ngay.'),
     );
   }
   if (/thuc don|menu|mon gi|co mon|\bgia\b|bao nhieu tien|order/.test(f) && ctx?.property?.id) {

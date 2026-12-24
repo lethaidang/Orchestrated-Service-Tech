@@ -422,19 +422,31 @@ const people = (s: string) => {
   return n >= 1 && n <= 20 ? n : undefined;
 };
 
-// Lưu ý món ăn khách tự nói (ít cay, không hành, dị ứng tôm, không ăn được…): lấy nguyên câu của khách,
-// gộp bằng " · ". Dùng cho ô "Ghi chú & lưu ý" khi nhân viên bấm "Tích hợp" (khi chưa có / AI bận).
+// Câu quán hỏi dị ứng / lưu ý khi khách gọi món, và câu khách chỉ đáp "có" / "không" (chưa nói chi tiết).
+export const ASK_DIET = /dị ứng hay cần lưu ý gì/i;
+export const dietNo = (t: string) =>
+  /^(da |dạ )?(khong|hong)( co( gi)?| can| di ung)?( gi)?( a| nha| nhe| em| dau| het| ca)*$/.test(
+    expandShort(t),
+  );
+export const dietYes = (t: string) => /^(da |dạ )?co( a| nha| nhe| em| chu| ne)*$/.test(expandShort(t));
+// Lưu ý món ăn khách nói (ít cay, không hành, dị ứng tôm, không ăn được…): lấy nguyên câu của khách,
+// gộp bằng " · ". Câu khách trả lời ngay sau câu hỏi dị ứng / lưu ý của quán cũng tính (vd. chỉ "tôm" → "Lưu ý: tôm").
+// Dùng cho ô "Ghi chú & lưu ý" khi nhân viên bấm "Tích hợp" (khi chưa có khoá AI / AI bận).
 const DIET =
   /\b(it|khong|bot|them|nhieu|de rieng) (cay|ot|hanh|ngo|rau|ngot|duong|da|beo|nuoc mam|tieu|toi|mi chinh|bot ngot|tuong)\b|di ung|khong an duoc|khong an\b|an chay|an kieng|kieng\b|khong uong duoc/;
 export function dietNotes(history: Turn[]) {
   const out: string[] = [];
+  let asked = false;
   for (const t of history) {
+    if (t.role === 'ai' || t.role === 'staff') asked = ASK_DIET.test(t.content);
     if (t.role !== 'guest') continue;
     for (const s of String(t.content).split(/[.!?\n]+/)) {
       const x = s.trim().replace(/[,\s]+$/, '');
-      if (x && x.length <= 120 && DIET.test(expandShort(x)) && !out.some((o) => fold(o) === fold(x)))
-        out.push(x);
+      if (!x || x.length > 120 || dietNo(x) || dietYes(x)) continue;
+      const note = DIET.test(expandShort(x)) ? x : asked ? 'Lưu ý: ' + x : '';
+      if (note && !out.some((o) => fold(o) === fold(note))) out.push(note);
     }
+    asked = false;
   }
   return out.join(' · ');
 }

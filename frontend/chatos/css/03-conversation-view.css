@@ -992,11 +992,11 @@
 /* Ảnh đại diện tròn cạnh tin nhắn (như Messenger / Zalo): khách bên trái, AI và nhân viên bên phải.
    Chỉ hiện ở tin cuối của mỗi chuỗi tin liền nhau cùng một người. */
 .co-msg.guest {
-  margin-left: 40px;
+  margin-left: 34px;
 }
 .co-msg.ai,
 .co-msg.staff {
-  margin-right: 40px;
+  margin-right: 34px;
 }
 .co-msg-av {
   position: absolute;
@@ -1012,11 +1012,11 @@
   box-shadow: 0 1px 3px rgba(16, 40, 104, 0.18);
 }
 .co-msg-av.guest {
-  left: -40px;
+  left: -34px;
 }
 .co-msg-av.ai,
 .co-msg-av.staff {
-  right: -40px;
+  right: -34px;
 }
 .co-msg-av .co-avatar {
   font-size: 11px;
