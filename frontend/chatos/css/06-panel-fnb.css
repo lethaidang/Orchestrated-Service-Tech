@@ -343,57 +343,242 @@
   cursor: zoom-in;
 }
 
-/* Đặt bàn: Ngày cả hàng; Giờ (chọn 24h) + Số người (− n ＋) cùng hàng */
+/* Đặt bàn: thẻ đầu xanh than chữ vàng (như logo) · ngày nhanh · lưới giờ theo buổi · số người · tóm tắt · kết quả */
 .co-book-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
+  overflow: hidden;
   border: 1px solid var(--co-line);
   border-radius: 12px;
   background: #fff;
 }
 .co-book-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 2px solid var(--co-flame);
+  background: var(--co-night);
+  color: #fff;
+}
+.co-book-hero > .co-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 10px;
+  background: rgba(255, 208, 96, 0.16);
+  color: var(--co-flame);
+}
+.co-book-hero div {
   display: grid;
-  gap: 2px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--co-line-2);
-  color: var(--co-ink);
+  gap: 1px;
 }
 .co-book-hero strong {
-  font-size: 14px;
+  color: var(--co-flame);
+  font-size: 15px;
   font-weight: 700;
 }
 .co-book-hero span {
-  color: var(--co-faint);
+  color: #c9d3e6;
   font-size: 12px;
 }
-.co-book-form .co-input,
-.co-book-form .co-book-people {
-  background: #fff;
+.co-book-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px 16px;
 }
-.co-book-free {
-  margin: 0;
-  padding: 9px 12px;
-  border-left: 4px solid var(--co-accent);
+.co-book-sec {
+  display: grid;
+  gap: 7px;
+}
+.co-book-label {
+  color: var(--co-sub);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.co-book-days {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.co .co-book-day {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 8px 2px;
+  border: 1px solid var(--co-line);
   border-radius: 10px;
-  background: var(--co-ok-bg);
-  color: var(--co-ok-text);
-  font-size: 13px;
+  background: #fff;
+  color: var(--co-ink);
+  cursor: pointer;
+}
+.co-book-day b {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.co-book-day small {
+  color: var(--co-faint);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.co .co-book-day:hover,
+.co .co-book-slot:hover:not(.on) {
+  border-color: var(--co-night);
+}
+.co .co-book-day.on,
+.co .co-book-slot.on {
+  border-color: var(--co-night);
+  background: var(--co-night);
+  color: var(--co-flame);
+}
+.co-book-day.on small {
+  color: #c9d3e6;
+}
+/* "Ngày khác": ô lịch phủ trong suốt lên cả nút, bấm là mở lịch */
+.co-book-day.other .co-book-other {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.co-book-day.other::after {
+  content: 'Chọn lịch';
+  color: var(--co-faint);
+  font-size: 11.5px;
+}
+.co-book-day.other.on::after {
+  content: none;
+}
+.co-book-times {
+  display: grid;
+  gap: 8px;
+}
+.co-book-period {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.co-book-period small {
+  padding-top: 7px;
+  color: var(--co-faint);
+  font-size: 11.5px;
   font-weight: 600;
 }
-.co-book-free.bad {
-  border-color: var(--co-danger);
-  background: var(--co-danger-bg);
-  color: var(--co-danger);
+.co-book-slots,
+.co-book-quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 6px;
+}
+.co .co-book-slot {
+  height: 32px;
+  padding: 0 4px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--co-ink);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.co-book-people-row {
+  display: grid;
+  gap: 8px;
+}
+.co-book-quick {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.co-book-people b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.co-book-people b .co-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--co-faint);
+}
+.co-book-sum {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid #f6dc8f;
+  border-radius: 10px;
+  background: var(--co-gold-bg);
+  color: var(--co-ink);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.co-book-sum .co-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--co-gold);
 }
 .co .co-btn.co-book-check {
-  border-color: var(--co-plum);
-  background: #fff;
-  color: var(--co-plum);
+  width: 100%;
+  min-height: 42px;
+  margin-top: 10px;
 }
-.co .co-btn.co-book-check:hover:not(:disabled) {
-  background: var(--co-plum-bg);
+.co-book-result {
+  display: grid;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid #c6e3c0;
+  border-left: 4px solid #40a838;
+  border-radius: 10px;
+  background: var(--co-leaf-bg);
+  color: var(--co-sub);
+  font-size: 13px;
+}
+.co-book-result.bad {
+  border-color: #f3c2bc;
+  border-left-color: var(--co-danger);
+  background: var(--co-danger-bg);
+}
+.co-book-result strong {
+  color: var(--co-leaf);
+  font-size: 14px;
+}
+.co-book-result.bad strong {
+  color: var(--co-danger);
+}
+.co-book-result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.co-book-table {
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--co-night);
+  color: var(--co-flame);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+/* nút Giữ bàn: vàng ngọn lửa, chữ xanh than — nổi bật nhất thẻ */
+.co .co-btn.co-book-hold {
+  min-height: 42px;
+  margin-top: 6px;
+  border-color: #f1bd3c;
+  background: var(--co-flame);
+  color: var(--co-night);
+  font-weight: 800;
+}
+.co .co-btn.co-book-hold:hover:not(:disabled) {
+  background: #ffc83d;
 }
 /* phiếu đặt bàn kiểu vé: đầu màu, đường xé có hai khuyết tròn */
 .co-ticket {
@@ -409,14 +594,14 @@
   justify-items: center;
   gap: 6px;
   padding: 16px 12px 18px;
-  border-bottom: 2px dashed #ffd9a0;
-  background: #17694a;
+  border-bottom: 2px dashed var(--co-flame);
+  background: var(--co-night);
   color: #fff;
   text-align: center;
 }
 .co-ticket.seated .co-ticket-top,
 .co-ticket.completed .co-ticket-top {
-  background: var(--co-brand);
+  background: #2f7d2a;
 }
 .co-ticket.no_show .co-ticket-top {
   background: #5c6b7a;
@@ -443,8 +628,8 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #fff;
-  color: #1a7a38;
+  background: var(--co-flame);
+  color: var(--co-night);
   font-size: 19px;
   font-weight: 800;
 }
@@ -454,8 +639,8 @@
 .co-ticket-code {
   padding: 3px 14px;
   border-radius: 99px;
-  background: #ffd166;
-  color: #4a2400;
+  background: var(--co-flame);
+  color: var(--co-night);
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -482,7 +667,7 @@
 .co-ticket-row .co-icon {
   width: 15px;
   height: 15px;
-  color: var(--co-faint);
+  color: var(--co-gold);
 }
 .co-ticket-row strong {
   min-width: 0;
@@ -497,14 +682,6 @@
   border-color: #f3c2bc;
   background: var(--co-danger-bg);
   color: var(--co-danger);
-}
-.co-book-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.co-book-pair .co-field {
-  min-width: 0;
 }
 .co-book-people {
   justify-content: space-between;
@@ -815,7 +992,7 @@
   color: var(--tab-c);
   box-shadow: inset 0 -3px 0 var(--tab-c);
 }
-/* mỗi tab một màu: Khách xanh logo · Món cam · Giao hàng xanh ngọc · Đặt bàn tím mận */
+/* mỗi tab một màu logo: Khách xanh · Món cam trái tim · Giao hàng xanh lá · Đặt bàn xanh than */
 .co .co-tab {
   --tab-c: var(--co-brand-2);
   --tab-bg: var(--co-tint);
@@ -825,8 +1002,8 @@
   --tab-bg: var(--co-amber-bg);
 }
 .co .co-tab[data-k='ship'] {
-  --tab-c: var(--co-teal);
-  --tab-bg: var(--co-teal-bg);
+  --tab-c: var(--co-leaf);
+  --tab-bg: var(--co-leaf-bg);
 }
 .co .co-tab[data-k='book'] {
   --tab-c: var(--co-plum);
@@ -918,17 +1095,17 @@
   color: var(--co-amber);
 }
 .co-bk.delivering {
-  background: var(--co-teal-bg);
-  color: var(--co-teal);
+  background: var(--co-leaf-bg);
+  color: var(--co-leaf);
 }
 .co-bk.booked {
   background: var(--co-plum-bg);
   color: var(--co-plum);
 }
-/* thẻ giao hàng: ghim xanh logo, quãng đường xanh ngọc, phí ship vàng */
+/* thẻ giao hàng: ghim xanh logo, quãng đường xanh lá, phí ship vàng */
 .co-route-step:nth-child(2) .co-route-ico {
-  background: var(--co-teal-bg);
-  color: var(--co-teal);
+  background: var(--co-leaf-bg);
+  color: var(--co-leaf);
 }
 .co-route-step.fee .co-route-ico {
   background: var(--co-gold-bg);
@@ -937,27 +1114,20 @@
 .co-route-step.fee strong {
   color: var(--co-gold);
 }
-/* khung shipper: vạch xanh ngọc */
+/* khung shipper: vạch xanh lá */
 .co-shipper {
-  border-left: 3px solid var(--co-teal);
+  border-left: 3px solid var(--co-leaf);
 }
 .co-shipper-code strong {
-  color: var(--co-teal);
+  color: var(--co-leaf);
 }
-/* giỏ món: cam; đặt bàn: tím mận */
+/* giỏ món: cam trái tim */
 .co-cart {
   border-left: 3px solid var(--co-amber);
 }
 .co-cart-head,
 .co-cart-sum b {
   color: var(--co-amber);
-}
-.co-book-form {
-  border-left: 3px solid var(--co-plum);
-}
-.co-book-hero strong,
-.co-ticket-row .co-icon {
-  color: var(--co-plum);
 }
 /* đã nhận tiền: nhãn ở danh sách chat + dòng ghim mã đơn chuyển xanh lá */
 .co-bk.paid {

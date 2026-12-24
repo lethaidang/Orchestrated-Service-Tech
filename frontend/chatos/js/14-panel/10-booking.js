@@ -62,16 +62,16 @@ function drawBooking(d) {
             msg,
           ),
       );
-    const fresh = btn('＋ Đặt bàn khác');
+    const fresh = btn('Đặt bàn khác');
     fresh.addEventListener('click', () => {
       d.booking = null;
       render();
     });
     const acts = el('div', 'co-box-actions co-ticket-acts');
     if (b.status === 'booked') {
-      const arrived = btn('✅ Khách đã đến', 'primary');
+      const arrived = btn('Khách đã đến', 'primary');
       setStatus(arrived, 'seated', 'Đã ghi nhận khách đến.');
-      const cancel = btn('✖ Khách huỷ', 'co-cancel');
+      const cancel = btn('Khách huỷ', 'co-cancel');
       setStatus(cancel, 'cancelled', 'Đã huỷ đặt bàn.');
       acts.append(arrived, cancel);
     }
@@ -79,9 +79,17 @@ function drawBooking(d) {
     bookBox.append(acts);
     return;
   }
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
-  // Ngày: cả hàng · Giờ: chọn theo giờ mở cửa, mỗi 30 phút, dạng 24h (không còn "07:00 CH") · Số người: − n ＋
+  const ymd = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(t);
+  const today = ymd(new Date()),
+    dayAfter = (n) => ymd(new Date(Date.parse(today + 'T12:00:00+07:00') + n * 864e5));
+  const weekday = (v) =>
+    new Date(v + 'T12:00:00+07:00').toLocaleDateString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      weekday: 'long',
+    });
+  const ddmm = (v) => v.slice(8, 10) + '/' + v.slice(5, 7);
   const date = input({ type: 'date', min: today, value: d.bDate && d.bDate >= today ? d.bDate : today });
+  date.classList.add('co-book-other');
   const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const mins = (t, def) => {
     const [h, m] = String(t || def)
@@ -95,6 +103,7 @@ function drawBooking(d) {
     minute: '2-digit',
     hour12: false,
   }).format(new Date());
+  // giờ nhận đặt: theo giờ mở cửa, mỗi 30 phút, hôm nay thì bỏ giờ đã qua
   const slots = [];
   for (
     let m = Math.ceil(mins(shopInfo.open_time, '07:00') / 30) * 30;
@@ -102,59 +111,124 @@ function drawBooking(d) {
     m += 30
   )
     if (date.value !== today || m > mins(nowVN)) slots.push(hm(m));
-  const time = el('select', 'co-input');
-  if (!slots.length) {
-    const o = el('option', null, 'Hết giờ nhận đặt hôm nay');
-    o.value = '';
-    time.append(o);
-  }
-  for (const s of slots) {
-    const o = el('option', null, s);
-    o.value = s;
-    time.append(o);
-  }
-  time.value = slots.includes(d.bTime) ? d.bTime : slots.includes('19:00') ? '19:00' : slots[0] || '';
+  const time = {
+    value: slots.includes(d.bTime) ? d.bTime : slots.includes('19:00') ? '19:00' : slots[0] || '',
+  };
   const people = Math.max(1, Math.min(50, Number(d.bSize) || 2));
-  const size = { value: String(people) }; // giữ cùng cách dùng size.value như trước
-  const stepper = el('div', 'co-dish-qty co-book-people');
-  const minus = btn('−');
-  minus.setAttribute('aria-label', 'Bớt 1 người');
-  minus.disabled = people <= 1;
-  const plus = btn('＋');
-  plus.setAttribute('aria-label', 'Thêm 1 người');
-  plus.disabled = people >= 50;
-  minus.addEventListener('click', () => {
-    d.bSize = people - 1;
-    d.bFree = null;
-    render();
-  });
-  plus.addEventListener('click', () => {
-    d.bSize = people + 1;
-    d.bFree = null;
-    render();
-  });
-  stepper.append(minus, el('b', null, people + ' người'), plus);
+  const size = { value: String(people) };
   const keep = () => {
     d.bDate = date.value;
     d.bTime = time.value;
     d.bSize = people;
     d.bFree = null;
   };
-  for (const x of [date, time])
-    x.addEventListener('change', () => {
-      keep();
-      render();
-    });
-  const row = el('div', 'co-book-form');
-  const hero = el('div', 'co-book-hero');
-  hero.append(el('strong', null, 'Giữ bàn cho khách'), el('span', null, 'Chọn ngày, giờ và số người'));
-  row.append(hero);
-  const peopleField = el('div', 'co-field');
-  peopleField.append(el('span', 'co-label', 'Số người'), stepper); // div, không dùng <label>: bấm chữ không bấm nhầm nút −
-  const pair = el('div', 'co-book-pair');
-  pair.append(smallField('Giờ', time), peopleField);
-  row.append(smallField('Ngày', date), pair);
-  const check = btn('Kiểm tra bàn trống', 'co-book-check');
+  const pick = (k, v) => {
+    keep();
+    d[k] = v;
+    render();
+  };
+  const choice = (cls, on, onClick, ...kids) => {
+    const b = el('button', cls + (on ? ' on' : ''));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(on));
+    b.append(...kids);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const section = (label, ...kids) => {
+    const x = el('div', 'co-book-sec');
+    x.append(el('span', 'co-book-label', label), ...kids);
+    return x;
+  };
+  // thẻ đầu: xanh than như nền logo, chữ vàng ngọn lửa
+  const card = el('div', 'co-book-form'),
+    hero = el('div', 'co-book-hero'),
+    heroTxt = el('div');
+  heroTxt.append(el('strong', null, 'Giữ bàn cho khách'), el('span', null, 'Chọn ngày, giờ đến và số người'));
+  hero.append(icon('calendar'), heroTxt);
+  const body = el('div', 'co-book-body');
+  // ngày: hôm nay · ngày mai · ngày kia · ngày khác (lịch)
+  const days = el('div', 'co-book-days');
+  for (const [n, name] of [
+    [0, 'Hôm nay'],
+    [1, 'Ngày mai'],
+    [2, ''],
+  ]) {
+    const v = dayAfter(n);
+    days.append(
+      choice(
+        'co-book-day',
+        date.value === v,
+        () => pick('bDate', v),
+        el('b', null, name || weekday(v)),
+        el('small', null, ddmm(v)),
+      ),
+    );
+  }
+  const other = el(
+    'label',
+    'co-book-day other' + ([0, 1, 2].some((n) => dayAfter(n) === date.value) ? '' : ' on'),
+  );
+  other.append(el('b', null, 'Khác'), date);
+  days.append(other);
+  date.addEventListener('change', () => pick('bDate', date.value));
+  // giờ: lưới nút theo buổi
+  const times = el('div', 'co-book-times');
+  if (!slots.length)
+    times.append(el('p', 'co-fnb-hint', 'Hôm nay đã hết giờ nhận đặt bàn, chọn ngày khác nhé.'));
+  for (const [name, from, to] of [
+    ['Sáng', 0, 660],
+    ['Trưa', 660, 840],
+    ['Chiều', 840, 1020],
+    ['Tối', 1020, 1440],
+  ]) {
+    const list = slots.filter((x) => mins(x) >= from && mins(x) < to);
+    if (!list.length) continue;
+    const grid = el('div', 'co-book-slots');
+    for (const x of list) grid.append(choice('co-book-slot', time.value === x, () => pick('bTime', x), x));
+    const g = el('div', 'co-book-period');
+    g.append(el('small', null, name), grid);
+    times.append(g);
+  }
+  // số người: − n + và chọn nhanh
+  const stepper = el('div', 'co-dish-qty co-book-people');
+  const minus = btn('−');
+  minus.setAttribute('aria-label', 'Bớt 1 người');
+  minus.disabled = people <= 1;
+  const plus = btn('+');
+  plus.setAttribute('aria-label', 'Thêm 1 người');
+  plus.disabled = people >= 50;
+  minus.addEventListener('click', () => pick('bSize', people - 1));
+  plus.addEventListener('click', () => pick('bSize', people + 1));
+  const count = el('b');
+  count.append(icon('users'), people + ' người');
+  stepper.append(minus, count, plus);
+  const quick = el('div', 'co-book-quick');
+  for (const n of [2, 4, 6, 8, 10])
+    quick.append(choice('co-book-slot', people === n, () => pick('bSize', n), String(n)));
+  const peopleRow = el('div', 'co-book-people-row');
+  peopleRow.append(stepper, quick);
+  body.append(section('Ngày', days), section('Giờ đến', times), section('Số người', peopleRow));
+  card.append(hero, body);
+  bookBox.append(card);
+  // tóm tắt + kiểm tra bàn trống
+  const sum = el('div', 'co-book-sum');
+  sum.append(
+    icon('clock'),
+    el(
+      'span',
+      null,
+      weekday(date.value).replace(/^./, (c) => c.toUpperCase()) +
+        ' ' +
+        ddmm(date.value) +
+        (time.value ? ' · ' + time.value : '') +
+        ' · ' +
+        people +
+        ' người',
+    ),
+  );
+  bookBox.append(sum);
+  const check = btn('Kiểm tra bàn trống', 'primary co-book-check');
   check.disabled = !time.value;
   check.addEventListener('click', () =>
     act(check, async (id) => {
@@ -163,54 +237,45 @@ function drawBooking(d) {
       data(id).bFree = await api('/api/v1/inbox/tables?' + q);
     }),
   );
-  const acts = el('div', 'co-box-actions');
-  acts.append(check);
-  bookBox.append(row);
-  if (d.bFree) {
-    const t = d.bFree.tables && d.bFree.tables[0];
-    bookBox.append(
-      el(
-        'p',
-        'co-book-free' + (t ? '' : ' bad'),
-        t
-          ? '✓ Còn ' +
-              d.bFree.tables.length +
-              ' bàn · gợi ý ' +
-              t.code +
-              ' (' +
-              t.area +
-              ', ' +
-              t.seats +
-              ' chỗ)'
-          : 'Khung giờ này đã hết bàn phù hợp.',
-      ),
+  if (!d.bFree) return bookBox.append(check);
+  const t = d.bFree.tables && d.bFree.tables[0];
+  const res = el('div', 'co-book-result' + (t ? '' : ' bad'));
+  if (!t) {
+    res.append(
+      el('strong', null, 'Khung giờ này đã hết bàn phù hợp'),
+      el('span', null, 'Thử giờ khác hoặc ngày khác nhé.'),
     );
-    if (t) {
-      const hold = btn('Giữ bàn', 'primary');
-      hold.addEventListener('click', () =>
-        act(
-          hold,
-          async (id) => {
-            clearTimeout(saveTimer);
-            await saveNow(id);
-            const dd = data(id);
-            dd.booking = await api(base(id) + '/bookings', {
-              method: 'POST',
-              body: JSON.stringify({
-                date: date.value,
-                time: time.value,
-                party_size: Number(size.value),
-                guest_name: dd.name,
-                guest_phone: dd.phone,
-              }),
-            });
-            dd.bFree = null;
-          },
-          '✅ Đã giữ bàn.',
-        ),
-      );
-      acts.append(hold);
-    }
+    return bookBox.append(res, check);
   }
-  bookBox.append(acts);
+  const head = el('div', 'co-book-result-head');
+  head.append(
+    el('strong', null, 'Còn ' + d.bFree.tables.length + ' bàn trống'),
+    el('span', 'co-book-table', t.code),
+  );
+  res.append(head, el('span', null, 'Gợi ý ' + t.code + ' · ' + t.area + ' · ' + t.seats + ' chỗ'));
+  const hold = btn('Giữ bàn ' + t.code, 'co-book-hold');
+  hold.addEventListener('click', () =>
+    act(
+      hold,
+      async (id) => {
+        clearTimeout(saveTimer);
+        await saveNow(id);
+        const dd = data(id);
+        dd.booking = await api(base(id) + '/bookings', {
+          method: 'POST',
+          body: JSON.stringify({
+            date: date.value,
+            time: time.value,
+            party_size: Number(size.value),
+            guest_name: dd.name,
+            guest_phone: dd.phone,
+          }),
+        });
+        dd.bFree = null;
+      },
+      'Đã giữ bàn.',
+    ),
+  );
+  res.append(hold);
+  bookBox.append(res);
 }

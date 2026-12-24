@@ -58,11 +58,6 @@ const line = (k, v, cls) => {
   r.append(el('span', null, k), el('strong', null, v));
   return r;
 };
-const smallField = (label, control) => {
-  const w = el('label', 'co-field');
-  w.append(el('span', 'co-label', label), control);
-  return w;
-};
 const input = (attrs) => {
   const i = el('input', 'co-input');
   Object.assign(i, attrs);

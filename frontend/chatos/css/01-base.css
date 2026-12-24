@@ -10,15 +10,19 @@
   --co-brand-hover: #1848a8;
   --co-accent: #2454b4; /* xanh bong bóng logo: nút chính, nút Gửi */
   --co-tint: #e9f0fb; /* nền nhạt của màu thương hiệu: được chọn, nhãn */
-  /* màu phụ (trầm, hợp tông logo): mỗi khu vực một màu để nhận ra nhanh */
-  --co-gold: #b57900; /* vàng ngọn lửa logo, đủ đậm để đọc */
-  --co-gold-bg: #fff4cf;
-  --co-amber: #c35a00; /* cam trái tim logo: món, giỏ món */
-  --co-amber-bg: #fff0e0;
-  --co-teal: #0b7f7a; /* giao hàng, shipper */
-  --co-teal-bg: #e1f4f2;
-  --co-plum: #6d45b0; /* đặt bàn */
-  --co-plum-bg: #f0eafa;
+  /* màu logo Yours Hearth: xanh than đêm #102868 · vàng ngọn lửa #ffd060 · cam trái tim #f8a828 · xanh lá đế sen #40a838.
+     Mỗi khu vực một màu logo: Khách xanh · Món cam trái tim · Giao hàng xanh lá · Đặt bàn xanh than + vàng */
+  --co-night: #102868;
+  --co-flame: #ffd060;
+  --co-heart: #f8a828;
+  --co-gold: #a86b00; /* chữ vàng đủ đậm để đọc trên nền sáng */
+  --co-gold-bg: #fff6d6;
+  --co-amber: #b86400; /* chữ cam trái tim */
+  --co-amber-bg: #fff2df;
+  --co-leaf: #2f7d2a; /* chữ xanh lá đế sen: giao hàng, shipper */
+  --co-leaf-bg: #ebf6e8;
+  --co-plum: var(--co-night); /* đặt bàn */
+  --co-plum-bg: var(--co-gold-bg);
   /* chữ */
   --co-ink: #15233a;
   --co-sub: #4a586b;
