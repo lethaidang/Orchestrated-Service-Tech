@@ -176,7 +176,7 @@ handle.insertAdjacentHTML(
   '<span class="co-info-handle-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="bubble" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v10a2.5 2.5 0 0 1-2.5 2.5H10l-5.5 3v-3A2.5 2.5 0 0 1 2 16V6a2.5 2.5 0 0 1 2.5-2.5Z"/><path class="spark" d="m12 6 1.4 4.6L18 12l-4.6 1.4L12 18l-1.4-4.6L6 12l4.6-1.4Z"/></svg></span>',
 );
 handle.append(el('span', 'co-info-handle-label', 'ChatOS'));
-handle.setAttribute('aria-label', 'Mở bảng Tích Hợp ChatOS');
+handle.setAttribute('aria-label', 'Mở bảng Tích hợp ChatOS');
 
 function btn(text, kind) {
   const b = el('button', 'co-btn' + (kind ? ' ' + kind : ''), text);

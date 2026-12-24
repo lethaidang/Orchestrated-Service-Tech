@@ -13,19 +13,29 @@
 .co .co-dish-find {
   height: 38px;
   padding: 0 12px;
-  border: 1px solid #cfeaff;
-  border-radius: 10px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
   background: #fff;
   font-size: 13.5px;
 }
 .co .co-dish-find:focus {
   outline: 0;
-  border-color: var(--co-sky);
-  box-shadow: 0 0 0 3px rgba(31, 167, 240, 0.18);
+  border-color: var(--co-brand-2);
+  box-shadow: 0 0 0 3px var(--co-focus);
+}
+.co .co-cat-chips .co-btn.chip {
+  border-color: var(--co-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--co-sub);
+}
+.co .co-cat-chips .co-btn.chip:hover:not(.on) {
+  border-color: var(--co-faint);
+  color: var(--co-ink);
 }
 .co .co-cat-chips .co-btn.chip.on {
-  border-color: var(--co-sky);
-  background: var(--co-sky);
+  border-color: var(--co-ink);
+  background: var(--co-ink);
   color: #fff;
 }
 .co-dish-list {
@@ -33,8 +43,8 @@
   flex-direction: column;
   max-height: 300px;
   overflow-y: auto;
-  border: 1px solid var(--co-line-2);
-  border-radius: 12px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
   background: #fff;
 }
 .co-dish-row {
@@ -50,11 +60,11 @@
   border-bottom: 0;
 }
 .co-dish-row:hover {
-  background: #f6fbff;
+  background: var(--co-canvas);
 }
 .co-dish-row.picked {
-  border-left-color: var(--co-accent);
-  background: #f1fbf4;
+  border-left-color: var(--co-amber);
+  background: var(--co-amber-bg);
 }
 .co-dish-info {
   flex: 1;
@@ -68,9 +78,15 @@
   text-overflow: ellipsis;
 }
 .co .co-dish-row .co-btn.primary {
-  background: var(--co-accent);
-  border-color: var(--co-accent);
+  border-color: var(--co-line);
+  background: #fff;
+  color: var(--co-ink);
   box-shadow: none;
+}
+.co .co-dish-row .co-btn.primary:hover:not(:disabled) {
+  border-color: var(--co-ink);
+  background: var(--co-ink);
+  color: #fff;
 }
 .co-cart.empty {
   border-style: dashed;
@@ -92,12 +108,12 @@
   color: #d96a00;
 }
 .co .co-btn.co-make:not(:disabled) {
-  background: var(--co-fresh-orange);
-  border-color: var(--co-fresh-orange);
+  background: var(--co-brand);
+  border-color: var(--co-brand);
   box-shadow: none;
 }
 .co .co-btn.co-make:hover:not(:disabled) {
-  background: #f07a0c;
+  background: var(--co-brand-hover);
 }
 .co-pick-next {
   margin: 0;

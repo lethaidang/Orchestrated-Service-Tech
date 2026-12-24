@@ -979,7 +979,7 @@ export async function mockAgent(message: string, ctx: any) {
     ) &&
     f.length < 30
   )
-    return done('Dạ em chào anh/chị ạ. Anh/chị cần em hỗ trợ đặt món, đặt bàn hay xem thực đơn ạ?');
+    return done('Dạ em chào anh/chị ạ. Anh/chị cần xem thực đơn, đặt món hay giữ bàn ạ?');
   if (/\b(cam on|thank|thanks|tks|cmon)\b/.test(f) && f.length < 40)
     return done('Dạ không có gì ạ, cần gì anh/chị cứ nhắn em nha 😊');
   if (/^\s*(ok|oke|okay|vang|da|u|uh|duoc|dong y|chot|yes)[\s!.a-z]*$/.test(f) && f.length < 20)

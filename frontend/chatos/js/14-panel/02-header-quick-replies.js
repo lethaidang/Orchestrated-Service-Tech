@@ -1,11 +1,11 @@
 // Panel phải "Tích Hợp ChatOS" — Đầu panel (nút ✦ Tích hợp, ⋯) + "Mẫu trả lời nhanh".
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js/14-panel (bên trong hàm buildInfoPanel) theo thứ tự tên.
 const panel = el('aside', 'co-info');
-panel.setAttribute('aria-label', 'Tích Hợp ChatOS');
+panel.setAttribute('aria-label', 'Tích hợp ChatOS');
 const head = el('header', 'co-info-head');
 const closeBtn = el('button', 'co-info-close', '✕');
 closeBtn.type = 'button';
-closeBtn.setAttribute('aria-label', 'Đóng bảng Tích Hợp ChatOS');
+closeBtn.setAttribute('aria-label', 'Đóng bảng Tích hợp ChatOS');
 // "Tích hợp": AI re-reads the whole chat, refreshes the summary and auto-fills the guest details.
 const aiBtn = el('button', 'co-ai');
 aiBtn.type = 'button';
@@ -18,7 +18,7 @@ moreBtn.type = 'button';
 moreBtn.title = 'Câu trả lời mẫu của bạn';
 moreBtn.setAttribute('aria-label', 'Câu trả lời mẫu của bạn');
 moreBtn.setAttribute('aria-expanded', 'false');
-head.append(el('h3', null, 'Tích Hợp ChatOS'), aiBtn, moreBtn, closeBtn);
+head.append(el('h3', null, 'Tích hợp ChatOS'), aiBtn, moreBtn, closeBtn);
 const quick = el('section', 'co-quick');
 quick.hidden = true;
 const quickTop = el('div', 'co-quick-head');

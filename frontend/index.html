@@ -75,11 +75,9 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* trời xanh – địa cầu: thanh trên xanh coban sang xanh trời có vệt sáng, nền bầu trời có mây */
-    body { background: radial-gradient(70% 50% at 12% -5%, rgba(255, 255, 255, .55), transparent 60%), radial-gradient(60% 50% at 100% 100%, rgba(30, 111, 208, .12), transparent 60%), #e8f3fc; }
-    .site-header { position: relative; overflow: hidden; background: linear-gradient(115deg, #0c306c 0%, #2454b4 45%, #306cd8 100%); }
-    .site-header::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(110deg, transparent 0 90px, rgba(255, 255, 255, .07) 90px 130px, transparent 130px 260px); }
-    .site-header > * { position: relative; z-index: 1; }
+    /* thanh trên xanh than phẳng như màu nền logo, nền trang xám rất nhạt: gọn, nghiêm túc */
+    body { background: #eef0f3; }
+    .site-header { position: relative; background: #0f2a57; border-bottom: 1px solid #0a1f43; }
 
     /* ChatOS app area */
     main {

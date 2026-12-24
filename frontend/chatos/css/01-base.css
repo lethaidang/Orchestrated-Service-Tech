@@ -1,14 +1,15 @@
 /* Biến màu, phông chữ, khung 3 cột của ChatOS. Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
 /* ChatOS — hộp thư hợp nhất (Messenger · Instagram · Zalo · Telegram · Web).
    Một bộ giao diện duy nhất cho 3 phần: danh sách ChatOS · đoạn chat · panel Tích hợp AI.
-   Màu (lấy từ ảnh trời xanh – địa cầu – lá xanh): xanh coban → xanh trời cho thanh trên, xanh trời nhạt / mây trắng cho nền, theo logo: xanh bong bóng cho nút chính và liên kết, vàng ngọn lửa cho điểm nhấn; xanh lá chỉ cho trạng thái (trực tuyến, đã thanh toán). */
+   Màu: nền trắng / xám rất nhạt trung tính, chữ xanh than; xanh logo chỉ để nhấn (nút chính, được chọn), vàng logo cho số chưa đọc;
+   xanh lá chỉ cho trạng thái (trực tuyến, đã thanh toán). Phẳng, không chuyển màu, bo góc vừa phải — gọn và nghiêm túc. */
 .co {
   /* thương hiệu */
   --co-brand: #2454b4;
   --co-brand-2: #306cd8;
   --co-brand-hover: #1848a8;
   --co-accent: #2454b4; /* xanh bong bóng logo: nút chính, nút Gửi */
-  --co-tint: #e0f0fd; /* nền nhạt của màu thương hiệu: được chọn, nhãn */
+  --co-tint: #e9f0fb; /* nền nhạt của màu thương hiệu: được chọn, nhãn */
   /* màu phụ (trầm, hợp tông logo): mỗi khu vực một màu để nhận ra nhanh */
   --co-gold: #b57900; /* vàng ngọn lửa logo, đủ đậm để đọc */
   --co-gold-bg: #fff4cf;
@@ -19,22 +20,22 @@
   --co-plum: #6d45b0; /* đặt bàn */
   --co-plum-bg: #f0eafa;
   /* chữ */
-  --co-ink: #0c306c;
-  --co-sub: #3f5f80;
-  --co-faint: #7f97ad;
+  --co-ink: #15233a;
+  --co-sub: #4a586b;
+  --co-faint: #8792a2;
   /* bề mặt */
-  --co-surface: #fbfdff;
-  --co-canvas: #eaf5fd;
-  --co-soft: #e0eefa;
-  --co-line: #cde3f3;
-  --co-line-2: #dcebf7;
+  --co-surface: #ffffff;
+  --co-canvas: #f5f6f8;
+  --co-soft: #eef0f3;
+  --co-line: #e1e5ea;
+  --co-line-2: #eceff3;
   /* trạng thái */
-  --co-ai-bg: #e3f1fd;
-  --co-ai-line: #c2dcf3;
-  --co-ai-text: #2454b4;
-  --co-staff-bg: #cdeaff;
-  --co-staff-line: #8ecbf5;
-  --co-staff-text: #0b2f57;
+  --co-ai-bg: #f1f5fb;
+  --co-ai-line: #d9e3f1;
+  --co-ai-text: #1d3f7a;
+  --co-staff-bg: #e5edfa;
+  --co-staff-line: #c9d7ee;
+  --co-staff-text: #15233a;
   --co-warn-bg: #fff4e0;
   --co-warn-text: #8a4b06;
   --co-ok-bg: #e6f6ed;
@@ -52,7 +53,7 @@
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--co-surface);
   color: var(--co-ink);
   font:
@@ -62,8 +63,8 @@
     'Segoe UI',
     sans-serif;
   box-shadow:
-    0 18px 44px rgba(20, 60, 110, 0.12),
-    0 0 0 1px rgba(30, 111, 208, 0.06);
+    0 1px 2px rgba(16, 24, 40, 0.04),
+    0 8px 24px rgba(16, 24, 40, 0.06);
   --co-fresh-orange: #ff8a1f;
   --co-sky: #1fa7f0;
 }

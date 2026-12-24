@@ -2,17 +2,10 @@
 /* =================================================================
    Chi tiết "trời xanh – lá xanh": ánh sáng, mây, chiều sâu — để giao diện không bị đơn điệu
    ================================================================= */
-.co-info-head::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.16) 45%, transparent 60%);
-}
 .co-mark,
 .co-me {
-  background: linear-gradient(140deg, #306cd8, #2454b4);
-  box-shadow: 0 4px 12px rgba(20, 60, 110, 0.22);
+  background: var(--co-brand);
+  box-shadow: none;
 }
 .co-msg.staff.failed {
   background: var(--co-danger-bg);

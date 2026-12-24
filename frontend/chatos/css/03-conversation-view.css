@@ -38,7 +38,7 @@
   min-height: 64px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--co-line);
-  background: linear-gradient(180deg, #fbfdff, #f0f7fd);
+  background: var(--co-surface);
 }
 .co-head-info {
   flex: 1;
@@ -108,19 +108,19 @@
   flex-direction: column;
   gap: 6px;
   padding: 16px clamp(12px, 4vw, 40px);
-  background:
-    radial-gradient(80% 45% at 85% 0%, rgba(255, 255, 255, 0.22), transparent 65%),
-    radial-gradient(60% 40% at 0% 100%, rgba(30, 111, 208, 0.07), transparent 60%);
+  background: var(--co-canvas);
 }
 .co-day {
   align-self: center;
   margin: 10px 0 4px;
-  padding: 3px 12px;
-  border-radius: 99px;
-  font-size: 11.5px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 11px;
   font-weight: 600;
-  background: #fff1c2; /* vàng ngọn lửa logo */
-  color: #7a4e00;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: var(--co-soft);
+  color: var(--co-sub);
 }
 .co-note {
   align-self: center;
@@ -186,17 +186,15 @@
   border-color: var(--co-staff-line);
   border-top-right-radius: 4px;
   color: var(--co-staff-text);
-  background: linear-gradient(160deg, #d6eeff, #b3defd);
+  background: var(--co-staff-bg);
 }
 .co-msg.ai {
   align-self: flex-end;
   border-color: var(--co-ai-line);
   border-top-right-radius: 4px;
   color: var(--co-ai-text);
-  background: linear-gradient(160deg, #eef7fe, #ddeefb);
-  box-shadow:
-    inset 3px 0 0 rgba(30, 111, 208, 0.35),
-    0 1px 2px rgba(20, 60, 110, 0.06);
+  background: var(--co-ai-bg);
+  box-shadow: inset 2px 0 0 var(--co-brand-2);
 }
 .co-msg.failed {
   border-color: #f3cfcb;
@@ -474,9 +472,9 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: linear-gradient(140deg, var(--co-brand-2), var(--co-brand));
+  background: var(--co-brand);
   color: #fff;
-  box-shadow: 0 3px 10px rgba(26, 79, 174, 0.28);
+  box-shadow: none;
 }
 .co .co-voice-btn:hover:not(:disabled) {
   background: var(--co-brand-hover);

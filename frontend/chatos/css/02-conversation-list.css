@@ -10,9 +10,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border-right: 1px solid var(--co-line);
-  background:
-    radial-gradient(120% 60% at 0% 0%, rgba(252, 216, 96, 0.24), transparent 60%),
-    linear-gradient(180deg, #eaf5fd, #e5f0fa);
+  background: var(--co-canvas);
 }
 .co-top {
   padding: 18px 16px 4px;
@@ -188,12 +186,13 @@
 .co-row[aria-selected='true'] {
   background: var(--co-surface);
   box-shadow:
-    inset 3px 0 0 #f0a824,
-    0 4px 14px rgba(20, 60, 110, 0.1);
+    inset 3px 0 0 var(--co-brand),
+    0 1px 2px rgba(16, 24, 40, 0.06);
 }
 .co-row[aria-selected='true'] .co-name,
 .co-row.unread .co-name {
-  color: var(--co-brand);
+  color: var(--co-ink);
+  font-weight: 800;
 }
 .co-row.unread .co-preview {
   color: var(--co-ink);
@@ -299,12 +298,11 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 6px 1px 5px;
-  border-radius: 99px;
-  background: var(--co-soft);
-  color: var(--co-sub);
-  font-size: 10px;
-  font-weight: 700;
+  padding: 0;
+  background: none;
+  color: var(--co-faint);
+  font-size: 11px;
+  font-weight: 500;
 }
 .co-ch .co-dot {
   width: 6px;
