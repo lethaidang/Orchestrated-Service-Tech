@@ -422,6 +422,22 @@ const people = (s: string) => {
   return n >= 1 && n <= 20 ? n : undefined;
 };
 
+// Lưu ý món ăn khách tự nói (ít cay, không hành, dị ứng tôm, không ăn được…): lấy nguyên câu của khách,
+// gộp bằng " · ". Dùng cho ô "Ghi chú & lưu ý" khi nhân viên bấm "Tích hợp" (khi chưa có / AI bận).
+const DIET =
+  /\b(it|khong|bot|them|nhieu|de rieng) (cay|ot|hanh|ngo|rau|ngot|duong|da|beo|nuoc mam|tieu|toi|mi chinh|bot ngot|tuong)\b|di ung|khong an duoc|khong an\b|an chay|an kieng|kieng\b|khong uong duoc/;
+export function dietNotes(history: Turn[]) {
+  const out: string[] = [];
+  for (const t of history) {
+    if (t.role !== 'guest') continue;
+    for (const s of String(t.content).split(/[.!?\n]+/)) {
+      const x = s.trim().replace(/[,\s]+$/, '');
+      if (x && x.length <= 120 && DIET.test(expandShort(x)) && !out.some((o) => fold(o) === fold(x)))
+        out.push(x);
+    }
+  }
+  return out.join(' · ');
+}
 export function extractFromChat(
   history: Turn[],
   rooms: Room[],

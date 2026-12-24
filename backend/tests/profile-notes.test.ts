@@ -94,4 +94,44 @@ describe('panel Tích hợp: ghi chú & lưu ý, số điện thoại có mã qu
     });
     expect((await get(b)).integrated_at).toBeTruthy();
   });
+  it('bấm Tích hợp: lưu ý món khách nói được THÊM vào ghi chú (không xoá chữ nhân viên, không trùng)', async () => {
+    const c = (
+      await query<any>(
+        "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
+        [property.id, 'diet-' + crypto.randomUUID()],
+      )
+    ).rows[0].id;
+    for (const [role, t] of [
+      ['guest', 'Cho mình 2 phở bò tái mang về'],
+      [
+        'ai',
+        'Dạ em ghi nhận rồi ạ. Mình có cần lưu ý gì cho món không ạ, như ít cay, không hành hay món gì không ăn được?',
+      ],
+      ['guest', 'ko hành nha, mình dị ứng tôm'],
+    ])
+      await query('insert into svc_inbox.messages(conversation_id,role,content) values($1,$2,$3)', [
+        c,
+        role,
+        t,
+      ]);
+    await app.inject({
+      method: 'PUT',
+      url: `/api/v1/inbox/conversations/${c}/profile`,
+      headers: staff,
+      payload: { notes: 'Khách quen' },
+    });
+    const analyze = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/inbox/conversations/${c}/analyze`,
+        headers: staff,
+        payload: {},
+      });
+    expect((await analyze()).statusCode).toBe(200);
+    await analyze(); // bấm lại không thêm trùng
+    const got = (
+      await app.inject({ url: `/api/v1/inbox/conversations/${c}/profile`, headers: staff })
+    ).json();
+    expect(got.notes).toBe('Khách quen · ko hành nha, mình dị ứng tôm');
+  });
 });

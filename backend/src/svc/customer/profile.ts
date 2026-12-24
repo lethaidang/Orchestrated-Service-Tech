@@ -64,6 +64,22 @@ export async function ensureProfile(id: string, propertyId: string) {
   );
   return getProfile(id);
 }
+// "Tích hợp": THÊM lưu ý khách nói (ít cay, không hành, dị ứng…) vào cuối ô Ghi chú & lưu ý.
+// Không xoá hay ghi đè chữ nhân viên đã gõ, không thêm ý đã có. Chỉ gọi khi nhân viên bấm "Tích hợp".
+export async function appendNotes(id: string, notes: string) {
+  const had = String((await getProfile(id))?.notes ?? '').trim(),
+    low = had.toLowerCase(),
+    add = String(notes)
+      .split(/\s*·\s*/)
+      .map((x) => x.trim())
+      .filter((x) => x && !low.includes(x.toLowerCase()));
+  if (!add.length) return;
+  const n = ((had ? had + ' · ' : '') + add.join(' · ')).slice(0, 2000);
+  await query('update svc_customer.guest_profiles set notes=$1,updated_at=now() where conversation_id=$2', [
+    n,
+    id,
+  ]);
+}
 export async function mergeProfile(
   id: string,
   propertyId: string,
@@ -100,7 +116,7 @@ export async function mergeProfile(
             : fields[k];
       filled[k] = source;
     }
-  // Ghi chú & lưu ý: chỉ nhân viên ghi; được phép xoá trống
+  // Ghi chú & lưu ý: chỉ nhân viên ghi; được phép xoá trống (lưu ý khách nói: appendNotes khi bấm Tích hợp)
   if (source === 'staff' && fields.notes != null) {
     const n = String(fields.notes).slice(0, 2000);
     if (n !== (old?.notes ?? '')) next.notes = n;

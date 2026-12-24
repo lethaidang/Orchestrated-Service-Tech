@@ -1056,9 +1056,15 @@ export async function mockAgent(message: string, ctx: any) {
       const { findAddress } = await import('../inbox/index.js');
       if (!findAddress(history)) return done('Dạ anh/chị cho em xin địa chỉ giao hàng ạ.');
     }
+    // chưa nói yêu cầu riêng / món không ăn được thì hỏi một lần (nhân viên bấm Tích hợp sẽ đưa vào Ghi chú & lưu ý)
+    const { dietNotes } = await import('./extract.js');
+    const askNote = !dietNotes(history) && !/lưu ý gì cho món/.test(lastAi);
     return tell(
       'Khách muốn đặt món',
-      'Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ xác nhận đơn và báo tổng tiền cho anh/chị ngay.',
+      'Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ xác nhận đơn và báo tổng tiền cho anh/chị ngay.' +
+        (askNote
+          ? ' Anh/chị có cần lưu ý gì cho món không ạ, như ít cay, không hành hay món gì không ăn được?'
+          : ''),
     );
   }
   if (/thuc don|menu|mon gi|co mon|\bgia\b|bao nhieu tien|order/.test(f) && ctx?.property?.id) {
