@@ -59,12 +59,30 @@ paths:
                   last_error: { type: [string, 'null'] }
                   last_ok: { type: [string, 'null'], format: date-time }
 
+  /robots.txt:
+    get:
+      tags: [Hệ thống]
+      operationId: robots
+      summary: Cho Google tìm trang chủ, chặn /api/, /media/, /inbox
+      security: []
+      responses:
+        '200': { description: robots.txt, content: { text/plain: { schema: { type: string } } } }
+
+  /sitemap.xml:
+    get:
+      tags: [Hệ thống]
+      operationId: sitemap
+      summary: Sơ đồ trang (trang chủ theo PUBLIC_BASE_URL)
+      security: []
+      responses:
+        '200': { description: sitemap.xml, content: { application/xml: { schema: { type: string } } } }
+
   /api/v1/auth/login:
     post:
       tags: [Đăng nhập]
       operationId: login
-      summary: Nhân viên đăng nhập bằng email + mật khẩu
-      description: 'Trả mã phiên (hạn 30 ngày); gửi mã này trong header x-staff-token cho mọi API hộp thư. Giới hạn 10 lần / 15 phút mỗi IP, 5 lần / 15 phút mỗi email.'
+      summary: Nhân viên đăng nhập bằng tên đăng nhập (hoặc email) + mật khẩu
+      description: 'Trả mã phiên (hạn 30 ngày); gửi mã này trong header x-staff-token cho mọi API hộp thư. Giới hạn 10 lần / 15 phút mỗi IP, 5 lần / 15 phút mỗi tài khoản. Tên đăng nhập ≤ 254 ký tự, mật khẩu ≤ 256 ký tự (dài hơn → 400). Vẫn nhận trường email của bản cũ.'
       security: []
       requestBody:
         required: true
@@ -72,10 +90,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, password]
+              required: [user, password]
               properties:
-                email: { type: string, format: email }
-                password: { type: string, format: password }
+                user: { type: string, maxLength: 254, description: 'Tên đăng nhập (vd. dang) hoặc email; không phân biệt hoa thường' }
+                email: { type: string, deprecated: true, description: 'Tên cũ của trường user' }
+                password: { type: string, format: password, maxLength: 256 }
       responses:
         '200':
           description: Đăng nhập thành công
@@ -1431,6 +1450,7 @@ components:
       type: object
       properties:
         email: { type: string, format: email }
+        username: { type: string, maxLength: 80, description: 'Tên đăng nhập; mặc định lấy phần trước @ của email, trùng thì thêm -2, -3…' }
         name: { type: string }
 
     Error:

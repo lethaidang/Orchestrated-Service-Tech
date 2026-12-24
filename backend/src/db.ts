@@ -15,15 +15,23 @@ const root = process.cwd();
 // là cách nhanh nhất làm hỏng DB — server thứ hai sẽ dừng ngay và báo rõ thay vì âm thầm ghi đè.
 async function lockDataDir(dataDir: string) {
   const lock = dataDir.replace(/[\\/]+$/, '') + '.lock';
-  try {
-    const owner = Number(await fs.readFile(lock, 'utf8'));
-    if (owner && owner !== process.pid) {
-      let alive = true;
-      try {
-        process.kill(owner, 0);
-      } catch (e: any) {
-        alive = e.code === 'EPERM';
-      }
+  // tạo khoá độc quyền ('wx'): hai server khởi động cùng lúc thì chỉ một bên tạo được
+  for (let tries = 0; ; tries++) {
+    try {
+      await fs.writeFile(lock, String(process.pid), { flag: 'wx' });
+      break;
+    } catch (e: any) {
+      if (e.code !== 'EEXIST' || tries > 0) throw e;
+      const owner = Number(await fs.readFile(lock, 'utf8').catch(() => '0'));
+      let alive = owner === process.pid;
+      if (owner && !alive)
+        try {
+          process.kill(owner, 0);
+          alive = true;
+        } catch (k: any) {
+          alive = k.code === 'EPERM';
+        }
+      if (owner === process.pid) break;
       if (alive)
         throw Object.assign(
           new Error(
@@ -31,11 +39,9 @@ async function lockDataDir(dataDir: string) {
           ),
           { code: 'DB_LOCKED' },
         );
+      await fs.rm(lock, { force: true }); // khoá cũ của tiến trình đã tắt → bỏ rồi tạo lại (độc quyền)
     }
-  } catch (e: any) {
-    if (e.code !== 'ENOENT') throw e;
   }
-  await fs.writeFile(lock, String(process.pid));
   process.once('exit', () => {
     try {
       rmSync(lock);
@@ -53,19 +59,47 @@ function openPool(connectionString: string) {
   // Trả số và ngày giống hệt PGlite (pg mặc định trả bigint dạng chữ, ngày theo giờ máy)
   pg.types.setTypeParser(20, Number);
   pg.types.setTypeParser(1082, (v) => new Date(v + 'T00:00:00Z'));
-  const url = new URL(connectionString),
-    isLocal = ['localhost', '127.0.0.1'].includes(url.hostname);
-  url.searchParams.delete('sslmode');
-  // Supabase dùng chứng chỉ tự ký: vẫn mã hoá đường truyền nhưng không đối chiếu chứng chỉ. Gói Free giới hạn số kết nối nên giữ ít.
-  const p = new pg.Pool({
-    connectionString: url.toString(),
-    max: 5,
-    ssl: isLocal ? undefined : { rejectUnauthorized: false },
-  });
+  const url = new URL(connectionString);
+  const p = new pg.Pool({ connectionString: stripSslMode(url), max: 5, ssl: sslFor(url) }); // gói Free giới hạn số kết nối nên giữ ít
+  p.on('connect', (c) => c.on('error', () => {})); // lỗi của một kết nối rảnh đã được pool báo ở dưới
   p.on('error', (error) => console.error('Mất một kết nối Postgres (sẽ tự nối lại):', error.message)); // không có dòng này thì web sập khi DB ngắt kết nối
   return p;
 }
-export async function initDb(options: { memory?: boolean } = {}) {
+// TLS tới Postgres:
+// - DATABASE_CA_CERT (nội dung PEM, vd. chứng chỉ gốc tải ở Supabase → Database Settings → SSL) → mã hoá + kiểm tra chứng chỉ máy chủ.
+// - link có sslmode=verify-full / verify-ca → kiểm tra bằng CA hệ thống.
+// - chưa có cả hai → vẫn mã hoá nhưng chưa kiểm tra chứng chỉ (Supabase dùng CA riêng); in cảnh báo để bổ sung CA.
+// - localhost hoặc sslmode=disable → không TLS.
+function sslFor(url: URL): pg.PoolConfig['ssl'] {
+  const mode = (url.searchParams.get('sslmode') || '').toLowerCase(),
+    ca = (process.env.DATABASE_CA_CERT || '').replace(/\\n/g, '\n').trim();
+  if (mode === 'disable' || ['localhost', '127.0.0.1', '::1'].includes(url.hostname)) return undefined;
+  if (ca) return { ca, rejectUnauthorized: true };
+  if (mode === 'verify-full' || mode === 'verify-ca') return { rejectUnauthorized: true };
+  console.warn(
+    'Cảnh báo: kết nối Postgres đã mã hoá nhưng CHƯA kiểm tra chứng chỉ máy chủ. Đặt DATABASE_CA_CERT (chứng chỉ gốc Supabase) để bật kiểm tra.',
+  );
+  return { rejectUnauthorized: false };
+}
+const stripSslMode = (url: URL) => {
+  const u = new URL(url.toString());
+  u.searchParams.delete('sslmode'); // pg đọc sslmode trong link sẽ ghi đè cấu hình ssl ở trên
+  return u.toString();
+};
+// Khởi tạo một lần: gọi initDb nhiều lần cùng lúc chỉ chạy một lần. Lỗi thì lần gọi sau thử lại từ đầu.
+let ready: Promise<void> | undefined;
+export function initDb(options: { memory?: boolean } = {}) {
+  ready ??= openAndMigrate(options).catch(async (error) => {
+    ready = undefined;
+    await closeDb().catch(() => {});
+    throw error;
+  });
+  return ready;
+}
+async function openAndMigrate(options: { memory?: boolean }) {
+  // Bản chạy thật phải có Postgres: không có DATABASE_URL thì dừng ngay, không lặng lẽ dùng DB tạm (mất hết dữ liệu khi khởi động lại).
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL && !options.memory)
+    throw new Error('DATABASE_URL is required in production (chưa đặt link Postgres/Supabase).');
   if (process.env.DATABASE_URL && !options.memory) {
     pool = openPool(process.env.DATABASE_URL);
   } else {
@@ -88,6 +122,19 @@ export async function initDb(options: { memory?: boolean } = {}) {
   await query(
     'create table if not exists public.hostia_migrations(name text primary key, applied_at timestamptz not null default now())',
   );
+  if (pool) {
+    // nhiều server khởi động cùng lúc (vd. Render chạy bản mới song song bản cũ): chạy migration lần lượt, không đè nhau
+    const client = await pool.connect();
+    try {
+      await client.query("select pg_advisory_lock(hashtext('hostia_migrations'))");
+      await runMigrations((sql, params) => client.query(sql, params) as any);
+    } finally {
+      await client.query("select pg_advisory_unlock(hashtext('hostia_migrations'))").catch(() => {});
+      client.release();
+    }
+  } else await runMigrations(query);
+}
+async function runMigrations(run: (sql: string, params?: any[]) => Promise<{ rows: any[] }>) {
   for (const name of [
     '0001_init.sql',
     '0002_phase1.sql',
@@ -127,17 +174,18 @@ export async function initDb(options: { memory?: boolean } = {}) {
     '0036_service_schemas.sql',
     '0037_message_reactions.sql',
     '0038_guest_reactions.sql',
+    '0039_staff_username.sql',
   ]) {
-    const exists = await query('select 1 from public.hostia_migrations where name=$1', [name]);
+    const exists = await run('select 1 from public.hostia_migrations where name=$1', [name]);
     if (!exists.rows.length) {
-      await query(await fs.readFile(path.join(root, 'backend', 'supabase', 'migrations', name), 'utf8'));
-      await query('insert into public.hostia_migrations(name) values($1)', [name]);
+      await run(await fs.readFile(path.join(root, 'backend', 'supabase', 'migrations', name), 'utf8'));
+      await run('insert into public.hostia_migrations(name) values($1)', [name]);
     }
   }
-  const seeded = await query("select 1 from public.hostia_migrations where name='seed.sql'");
+  const seeded = await run("select 1 from public.hostia_migrations where name='seed.sql'");
   if (!seeded.rows.length) {
-    await query(await fs.readFile(path.join(root, 'backend', 'supabase', 'seed.sql'), 'utf8'));
-    await query("insert into public.hostia_migrations(name) values('seed.sql')");
+    await run(await fs.readFile(path.join(root, 'backend', 'supabase', 'seed.sql'), 'utf8'));
+    await run("insert into public.hostia_migrations(name) values('seed.sql')");
   }
 }
 export async function query<T extends pg.QueryResultRow = any>(
@@ -159,9 +207,14 @@ export async function query<T extends pg.QueryResultRow = any>(
   }
   throw new Error('Database not initialized');
 }
+// Đóng kết nối: gọi nhiều lần vẫn an toàn; đóng xong có thể initDb lại.
 export async function closeDb() {
-  await local?.close();
-  await pool?.end();
+  const l = local,
+    p = pool;
+  local = undefined;
+  pool = undefined;
+  ready = undefined;
+  await Promise.allSettled([l?.close(), p?.end()]);
 }
 export async function transaction<T>(
   fn: (
@@ -181,6 +234,7 @@ export async function transaction<T>(
   }
   if (pool) {
     const client = await pool.connect();
+    let broken: Error | undefined;
     try {
       await client.query('begin');
       const result = await fn(
@@ -190,10 +244,11 @@ export async function transaction<T>(
       await client.query('commit');
       return result;
     } catch (error) {
-      await client.query('rollback');
+      // rollback lỗi (mất kết nối…) thì vẫn báo lỗi GỐC, và bỏ hẳn kết nối hỏng thay vì trả lại pool
+      await client.query('rollback').catch((e: Error) => (broken = e));
       throw error;
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
   throw new Error('Database not initialized');

@@ -3,7 +3,7 @@ import { readFileRow } from '../../shared/file-store.js';
 import { query } from '../../db.js';
 import { broadcast } from '../../shared/events.js';
 import { findMedia } from './media.js';
-import { assertSafeExternalUrl } from '../../shared/security.js';
+import { safeFetchBytes } from '../../shared/security.js';
 
 // Chép lời tin nhắn thoại (speech-to-text).
 // OPENAI_API_KEY → endpoint /audio/transcriptions kiểu OpenAI (OpenAI Whisper, hoặc FreeLLMAPI qua OPENAI_BASE_URL);
@@ -67,14 +67,11 @@ async function audioBytes(a: any): Promise<{ data: Buffer; mime: string; name: s
     return { data: await readFileRow(m), mime: m.mime, name: m.original_filename || 'voice.webm' };
   }
   if (/^https:\/\//i.test(url)) {
-    const safe = await assertSafeExternalUrl(url).catch(() => null);
-    if (!safe) return null; // chặn localhost / mạng nội bộ
-    const r = await fetch(safe, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
-    if (!r.ok) return null;
-    const data = Buffer.from(await r.arrayBuffer());
-    if (data.length > 25 * 1024 * 1024) return null;
-    const mime = (r.headers.get('content-type') || 'audio/mpeg').split(';')[0];
-    return { data, mime, name: 'voice.' + (mime.split('/')[1] || 'mp3') };
+    // chặn localhost / mạng nội bộ, kiểm tra IP ngay lúc kết nối (chống DNS rebinding), tối đa 25 MB
+    const got = await safeFetchBytes(url).catch(() => null);
+    if (!got) return null;
+    const mime = got.mime || 'audio/mpeg';
+    return { data: got.data, mime, name: 'voice.' + (mime.split('/')[1] || 'mp3') };
   }
   return null;
 }

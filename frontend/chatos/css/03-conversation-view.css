@@ -186,21 +186,25 @@
   border-color: var(--co-staff-line);
   border-top-right-radius: 4px;
   color: var(--co-staff-text);
-  background: var(--co-staff-bg);
-  box-shadow: inset -3px 0 0 var(--co-flame); /* tin nhân viên: nền trắng, vạch vàng logo bên phải */
+  background: linear-gradient(180deg, #dcf0fe, #bfe1fb); /* tin nhân viên: xanh dương nhạt chuyển màu */
 }
 .co-msg.ai {
   align-self: flex-end;
   border-color: var(--co-ai-line);
   border-top-right-radius: 4px;
   color: var(--co-ai-text);
-  background: var(--co-ai-bg);
-  box-shadow: inset 3px 0 0 var(--co-brand-2); /* tin AI: nền trắng, vạch xanh logo bên trái */
+  background: linear-gradient(180deg, #f2f9ff, var(--co-ai-bg));
+  box-shadow: inset 3px 0 0 #7fb6e8; /* tin AI: xanh rất nhạt, vạch xanh bên trái */
 }
 .co-msg.failed {
-  border-color: #f3cfcb;
-  background: var(--co-danger-bg);
-  color: var(--co-danger);
+  border-color: #f3c9c4;
+  background: #fdeeec;
+  color: #a3302a;
+  box-shadow: none;
+}
+.co-msg.failed .co-who,
+.co-msg.failed .co-meta {
+  color: #a3302a;
 }
 .co-who {
   display: block;
@@ -210,7 +214,7 @@
   font-weight: 700;
 }
 .co-msg.staff .co-who {
-  color: #0b3f7a;
+  color: #0b2f5c;
 }
 .co-msg.ai .co-who {
   color: var(--co-brand-2);
@@ -239,9 +243,9 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--co-danger);
+  color: #a3302a;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline;
 }
 /* ⋯ của từng tin: nằm cạnh bong bóng, hiện khi rê chuột */

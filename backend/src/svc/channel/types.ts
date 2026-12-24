@@ -57,3 +57,8 @@ export interface ChannelAdapter {
     emoji: string | null,
   ): Promise<{ ok: boolean; error?: string }>;
 }
+
+// Chưa có access token của kênh: trên máy (dev/test) chỉ in ra log như đã gửi để chạy thử;
+// bản chạy thật thì báo gửi lỗi, không giả vờ "đã gửi" trong khi khách không nhận được gì.
+export const NO_TOKEN = 'Kênh chưa kết nối (thiếu access token), tin chưa gửi được.';
+export const noMockSend = () => process.env.NODE_ENV === 'production';

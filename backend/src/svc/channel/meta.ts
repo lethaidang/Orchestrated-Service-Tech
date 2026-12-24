@@ -2,6 +2,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { query } from '../../db.js';
 import type { ChannelAccount, ChannelAdapter, NormalizedInbound, NormalizedReaction } from './types.js';
+import { NO_TOKEN, noMockSend } from './types.js';
 
 // Cảm xúc Meta gửi về có thể chỉ ghi tên (love, like…) mà không kèm emoji
 const META_REACTIONS: Record<string, string> = {
@@ -72,6 +73,7 @@ export class MetaAdapter implements ChannelAdapter {
   async send(conversation: any, text: string) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
+      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
       console.info(`[MOCK ${this.channel}] -> ${conversation.external_user_id}: ${text}`);
       return { status: 'sent' as const };
     }
@@ -103,6 +105,7 @@ export class MetaAdapter implements ChannelAdapter {
   async sendImage(conversation: any, imageUrl: string) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
+      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
       console.info(`[MOCK ${this.channel}] image -> ${conversation.external_user_id}: ${imageUrl}`);
       return { status: 'sent' as const };
     }
@@ -137,6 +140,7 @@ export class MetaAdapter implements ChannelAdapter {
   ) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
+      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
       console.info(
         `[MOCK ${this.channel}] attachment -> ${conversation.external_user_id}: ${attachment.url}`,
       );
@@ -206,6 +210,7 @@ export class MetaAdapter implements ChannelAdapter {
   async react(conversation: any, externalMessageId: string, emoji: string | null) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
+      if (noMockSend()) return { ok: false, error: NO_TOKEN };
       console.info(`[MOCK ${this.channel}] react ${emoji ?? '(bỏ)'} -> ${externalMessageId}`);
       return { ok: true };
     }

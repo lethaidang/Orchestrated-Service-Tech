@@ -18,8 +18,10 @@ export async function saveFile(
   await fs.writeFile(storage, data, { flag: 'wx' });
   return { storage, bytes: null };
 }
+// Tệp cất trong DB (kể cả tệp rỗng 0 byte) đọc từ cột data; không bao giờ đọc nhầm ổ đĩa theo tên "db".
 export async function readFileRow(row: { storage_path: string; data?: Uint8Array | null }) {
-  return row.data ? Buffer.from(row.data) : fs.readFile(row.storage_path);
+  if (row.storage_path === IN_DB) return Buffer.from(row.data ?? new Uint8Array());
+  return row.data != null ? Buffer.from(row.data) : fs.readFile(row.storage_path);
 }
 // Tệp trong DB mất cùng dòng dữ liệu, chỉ tệp trên ổ đĩa cần xoá riêng
 export async function removeStored(storage: string) {

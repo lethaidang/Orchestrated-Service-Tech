@@ -1,4 +1,4 @@
-// Màn đăng nhập email + mật khẩu.
+// Màn đăng nhập: tên đăng nhập (user, hoặc email) + mật khẩu.
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js theo thứ tự tên.
 // ---------- login (production without dev token) ----------
 function showLogin() {
@@ -11,16 +11,22 @@ function showLogin() {
   const f = el('form', 'co-login');
   f.noValidate = true;
   const mail = el('input');
-  mail.type = 'email';
-  mail.placeholder = 'Email';
-  mail.setAttribute('aria-label', 'Email');
+  mail.type = 'text';
+  mail.name = 'user';
+  mail.placeholder = 'Tên đăng nhập';
+  mail.setAttribute('aria-label', 'Tên đăng nhập');
   mail.autocomplete = 'username';
+  mail.autocapitalize = 'none';
+  mail.spellcheck = false;
+  mail.maxLength = 254;
   mail.required = true;
   const pass = el('input');
   pass.type = 'password';
   pass.placeholder = 'Mật khẩu';
   pass.setAttribute('aria-label', 'Mật khẩu');
+  pass.name = 'password';
   pass.autocomplete = 'current-password';
+  pass.maxLength = 256;
   pass.required = true;
   const err = el('p', 'co-login-err');
   err.setAttribute('role', 'alert');
@@ -39,7 +45,7 @@ function showLogin() {
     e.preventDefault();
     err.hidden = true;
     if (!mail.value.trim() || !pass.value) {
-      err.textContent = 'Vui lòng nhập email và mật khẩu.';
+      err.textContent = 'Vui lòng nhập tên đăng nhập và mật khẩu.';
       err.hidden = false;
       return;
     }
@@ -49,7 +55,7 @@ function showLogin() {
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: mail.value.trim(), password: pass.value }),
+        body: JSON.stringify({ user: mail.value.trim(), password: pass.value }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Không đăng nhập được.');

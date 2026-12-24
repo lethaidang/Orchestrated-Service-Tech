@@ -34,12 +34,12 @@
   --co-line: #e1e5ea;
   --co-line-2: #eceff3;
   /* trạng thái */
-  --co-ai-bg: #ffffff;
-  --co-ai-line: #d9e3f1;
+  --co-ai-bg: #edf6fe;
+  --co-ai-line: #bfdcf5;
   --co-ai-text: #1d3f7a;
-  --co-staff-bg: #ffffff;
-  --co-staff-line: #f3dfa6;
-  --co-staff-text: #15233a;
+  --co-staff-bg: #d4ebfd;
+  --co-staff-line: #9ccff3;
+  --co-staff-text: #0b2f5c;
   --co-warn-bg: #fff4e0;
   --co-warn-text: #8a4b06;
   --co-ok-bg: #e6f6ed;

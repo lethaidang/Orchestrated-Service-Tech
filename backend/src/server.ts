@@ -76,14 +76,20 @@ export async function buildApp(
       done(error as Error, undefined);
     }
   });
+  // CORS: khi chạy thật chỉ cho tên miền của chính web (RENDER_EXTERNAL_URL / PUBLIC_BASE_URL) và các tên miền trong
+  // ALLOWED_ORIGIN (cách nhau bằng dấu phẩy, vd. web riêng của quán gắn widget). Gọi cùng tên miền / server gọi server
+  // (không có Origin) vẫn được. Trên máy (dev) cho tất cả.
+  const allowedOrigins = new Set(
+    [process.env.ALLOWED_ORIGIN, process.env.PUBLIC_BASE_URL, process.env.RENDER_EXTERNAL_URL]
+      .join(',')
+      .split(',')
+      .map((v) => v.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+  );
   await app.register(cors, {
     origin: (origin, cb) => {
-      if (process.env.NODE_ENV !== 'production') return cb(null, true);
-      const allowed = (process.env.ALLOWED_ORIGIN || '')
-        .split(',')
-        .map((v) => v.trim())
-        .filter(Boolean);
-      cb(null, !allowed.length || allowed.includes(String(origin || '')));
+      if (process.env.NODE_ENV !== 'production' || !origin) return cb(null, true);
+      cb(null, allowedOrigins.has(origin.replace(/\/+$/, '')));
     },
   });
   const sourceRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -178,6 +184,26 @@ export async function buildApp(
       .send(await indexPage(property.public_api_key)),
   );
   app.get('/inbox', async (_request, reply) => reply.redirect('/'));
+  // Cho Google: chỉ trang chủ được tìm kiếm; API, file khách gửi và trang nội bộ thì không.
+  const siteUrl = (req: any) =>
+    (process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.headers.host || 'localhost:3000'}`).replace(
+      /\/+$/,
+      '',
+    );
+  app.get('/robots.txt', async (req, reply) =>
+    reply
+      .type('text/plain; charset=utf-8')
+      .send(
+        `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /media/\nDisallow: /inbox\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`,
+      ),
+  );
+  app.get('/sitemap.xml', async (req, reply) =>
+    reply
+      .type('application/xml; charset=utf-8')
+      .send(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${siteUrl(req).replace(/[<>&"']/g, '')}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n`,
+      ),
+  );
   await registerAuthRoutes(app); // trước các route khác: phiên đăng nhập email được nhận ở mọi API hộp thư
   await registerApiRoutes(app, property);
   await registerInboxRoutes(app, property);

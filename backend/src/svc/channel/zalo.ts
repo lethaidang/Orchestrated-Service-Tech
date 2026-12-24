@@ -1,6 +1,7 @@
 // Channel-service: Zalo OA. Kiểm tra chữ ký webhook, đọc tin đến, gửi tin đi.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { ChannelAccount, ChannelAdapter, NormalizedInbound, NormalizedReaction } from './types.js';
+import { NO_TOKEN, noMockSend } from './types.js';
 
 // Mã cảm xúc của Zalo OA (react_icon) ↔ emoji của ChatOS. '/-remove' = bỏ cảm xúc.
 const ZALO_ICON: Record<string, string> = {
@@ -78,6 +79,7 @@ export class ZaloAdapter implements ChannelAdapter {
   async send(conversation: any, text: string) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
+      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
       console.info(`[MOCK zalo] -> ${conversation.external_user_id}: ${text}`);
       return { status: 'sent' as const };
     }
@@ -97,6 +99,7 @@ export class ZaloAdapter implements ChannelAdapter {
   async sendImage(conversation: any, imageUrl: string) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
+      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
       console.info(`[MOCK zalo] image -> ${conversation.external_user_id}: ${imageUrl}`);
       return { status: 'sent' as const };
     }
@@ -158,6 +161,7 @@ export class ZaloAdapter implements ChannelAdapter {
     const icon = emoji ? ZALO_ICON[emoji] : '/-remove';
     if (!icon) return { ok: false, error: 'Zalo không có cảm xúc ' + emoji + '.' };
     if (!account?.access_token) {
+      if (noMockSend()) return { ok: false, error: NO_TOKEN };
       console.info(`[MOCK zalo] react ${icon} -> ${externalMessageId}`);
       return { ok: true };
     }
