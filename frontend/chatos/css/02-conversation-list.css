@@ -10,7 +10,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border-right: 1px solid var(--co-line);
-  background: var(--co-canvas);
+  background: transparent;
 }
 .co-top {
   padding: 18px 16px 4px;
