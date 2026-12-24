@@ -93,22 +93,20 @@ function renderHead() {
     'Tiếng Việt';
   translateBtn.hidden = c.guest_language === 'vi';
   translateBtn.textContent = 'Dịch sang ' + languageLabel;
-  // dòng tóm tắt dưới tên khách: đơn món (đặt bàn chỉ xem ở tab Đặt bàn)
-  const parts = [],
-    paid = c.order_payment === 'paid'; // đã nhận tiền → xanh lá "Đã thanh toán"
-  if (c.order_code && !['completed', 'cancelled'].includes(c.order_status))
+  // dòng tóm tắt dưới tên khách: đơn món đang chờ (đặt bàn chỉ xem ở tab Đặt bàn). Đã thanh toán thì tự ẩn.
+  const parts = [];
+  if (c.order_code && c.order_payment !== 'paid' && !['completed', 'cancelled'].includes(c.order_status))
     parts.push(
       (c.order_fulfillment === 'delivery' ? 'Giao hàng · ' : 'Mang về · ') +
         c.order_code +
         ' · ' +
-        (paid ? 'Đã thanh toán' : orderLabel(c.order_status)) +
+        orderLabel(c.order_status) +
         ' · ' +
         Number(c.order_total || 0).toLocaleString('vi-VN') +
         ' ₫',
     );
   if (c.needs_staff_at) parts.unshift(c.needs_staff_reason || 'Cần nhân viên xử lý');
   res.hidden = !parts.length;
-  res.classList.toggle('paid', paid && !c.needs_staff_at);
   res.textContent = parts.join('   ');
   res.classList.toggle('needs-staff', !!c.needs_staff_at);
 }

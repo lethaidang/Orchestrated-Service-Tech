@@ -1149,8 +1149,3 @@
   background: var(--co-ok-bg);
   color: var(--co-ok-text);
 }
-.co-res.paid {
-  border-color: #b7e2c8;
-  background: var(--co-ok-bg);
-  color: var(--co-ok-text);
-}
