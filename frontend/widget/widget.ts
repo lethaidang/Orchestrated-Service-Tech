@@ -65,8 +65,16 @@ button:hover:not(:disabled){background:#1848a8}button:disabled{opacity:.55;curso
 .rbtn:hover:not(:disabled){background:var(--tint)}.msg:hover .rbtn,.rbtn:focus-visible,.rbtn.open{opacity:1}@media(hover:none){.rbtn{opacity:.75}}
 .rbar{position:absolute;z-index:3;bottom:calc(100% + 4px);left:0;display:flex;gap:2px;padding:4px 6px;border:1px solid var(--border);border-radius:99px;background:#fff;box-shadow:0 6px 18px #0f2a3029}.user .rbar{left:auto;right:0}.rbar.down{top:calc(100% + 4px);bottom:auto}
 .rbar button{width:34px;height:34px;padding:0;border-radius:50%;background:transparent;font-size:21px;line-height:1;transition:transform .12s}.rbar button:hover:not(:disabled){background:var(--tint);transform:scale(1.2)}.rbar button.on{background:var(--tint)}
-:host(.fill){height:100%}.panel.inline.fill{width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none}.fill .scroll{overscroll-behavior:contain}`;
-shadow.innerHTML = `<style>${colors}</style>${inline ? '' : `<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline ? 'inline open' : ''}${fill ? ' fill' : ''}"><header class="head"><i class="dot" aria-hidden="true"></i><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline ? '' : `<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
+:host(.fill){height:100%}.panel.inline.fill{width:100%;height:100%;min-height:0;margin:0;border:0;border-radius:0;box-shadow:none}.fill .scroll{overscroll-behavior:contain}
+/* kiểu Messenger / Zalo: ảnh đại diện tròn của quán cạnh tin quán (chỉ ở tin cuối mỗi chuỗi), tin khách xanh bên phải, tin liền nhau xếp sát */
+.hav{position:relative;flex:none;width:38px;height:38px;border-radius:50%;background:#fff url(/brand/chatos-icon.png) center/cover}.hav .dot{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border:2px solid #102868;box-shadow:none}
+.scroll .msg{width:fit-content;border:0;border-radius:18px;box-shadow:0 1px 2px #0f2a3014}
+.scroll .msg:not(.user){margin-left:36px;background:#fff}
+.scroll .msg:not(.user)::before{content:"";position:absolute;left:-36px;bottom:0;width:28px;height:28px;border-radius:50%;background:#fff url(/brand/chatos-icon.png) center/cover;box-shadow:0 1px 3px #0f2a3026}
+.scroll .msg:not(.user):has(+ .msg:not(.user))::before{visibility:hidden}
+.scroll .msg:not(.reacted):has(+ .msg:not(.user)):not(.user),.scroll .msg.user:not(.reacted):has(+ .msg.user){margin-bottom:3px}
+.scroll .msg.user{background:#2454b4;color:#fff}.user .muted{color:#dbe6fb}.user .attachment-link{color:#fff;text-decoration:underline}`;
+shadow.innerHTML = `<style>${colors}</style>${inline ? '' : `<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline ? 'inline open' : ''}${fill ? ' fill' : ''}"><header class="head"><span class="hav" aria-hidden="true"><i class="dot"></i></span><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline ? '' : `<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
 const q = (s: string) => shadow.querySelector(s)! as HTMLElement;
 const panel = q('.panel'),
   scroll = q('.scroll'),
