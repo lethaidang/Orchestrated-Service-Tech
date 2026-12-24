@@ -1,5 +1,5 @@
 /* Tab Món (kiểu thực đơn app đặt đồ ăn). Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
-/* đầu thẻ chuyển màu logo + ô tìm món → nhóm món → lưới thẻ món 2 cột (nổi 3D nhẹ khi rê chuột) → phiếu gọi món dính đáy + nút vàng */
+/* đầu thẻ xanh than + ô tìm món → nhóm món → lưới thẻ món 2 cột (nổi nhẹ khi rê chuột) → phiếu gọi món dính đáy + nút vàng */
 .co-pick {
   display: flex;
   flex-direction: column;
@@ -10,25 +10,11 @@
   overflow: hidden;
   display: grid;
   gap: 12px;
-  padding: 16px;
-  border-radius: 16px;
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgba(255, 208, 96, 0.32), transparent 55%),
-    linear-gradient(135deg, #2050b8 0%, #102868 78%);
+  padding: 14px;
+  border-bottom: 2px solid var(--co-flame);
+  border-radius: 10px;
+  background: var(--co-night);
   color: #fff;
-  box-shadow: 0 10px 24px rgba(16, 40, 104, 0.28);
-}
-.co-menu-hero::after {
-  content: '';
-  position: absolute;
-  right: -36px;
-  bottom: -48px;
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(248, 168, 40, 0.45), transparent 70%);
-  pointer-events: none;
-  animation: co-glow 6s ease-in-out infinite alternate;
 }
 .co-menu-title {
   position: relative;
@@ -39,11 +25,8 @@
 }
 .co-menu-title .co-icon {
   flex: none;
-  width: 34px;
-  height: 34px;
-  padding: 7px;
-  border-radius: 10px;
-  background: rgba(255, 208, 96, 0.18);
+  width: 20px;
+  height: 20px;
   color: var(--co-flame);
 }
 .co-menu-title strong {
@@ -52,12 +35,8 @@
 }
 .co-menu-title span {
   margin-left: auto;
-  padding: 2px 10px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #e6ecf8;
+  color: #c9d3e6;
   font-size: 12px;
-  font-weight: 600;
 }
 .co .co-dish-find {
   position: relative;
@@ -103,9 +82,9 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  padding: 12px;
+  padding: 11px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
+  border-radius: 10px;
   background: #fff;
   box-shadow: 0 1px 2px rgba(16, 40, 104, 0.06);
   transition:
@@ -119,43 +98,8 @@
 }
 .co-food.picked {
   border-color: var(--co-heart);
-  background: linear-gradient(180deg, #fff8ea, #fff 65%);
-  box-shadow:
-    0 0 0 2px rgba(248, 168, 40, 0.3),
-    0 8px 18px rgba(248, 168, 40, 0.18);
-}
-.co-food-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-.co-food-ico {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-}
-.co-food-ico .co-icon {
-  width: 18px;
-  height: 18px;
-}
-.co-food.heart .co-food-ico {
-  background: #fff2df;
-  color: #d77f00;
-}
-.co-food.blue .co-food-ico {
-  background: #e9f0fb;
-  color: #2050b8;
-}
-.co-food.leaf .co-food-ico {
-  background: #ebf6e8;
-  color: #2f7d2a;
-}
-.co-food.flame .co-food-ico {
-  background: #fff6d6;
-  color: #a86b00;
+  background: #fffaf0;
+  box-shadow: inset 3px 0 0 var(--co-heart);
 }
 .co-food-name {
   color: var(--co-ink);
@@ -249,18 +193,8 @@
 .co-cart .co-btn.co-make {
   margin-top: 4px;
 }
-@keyframes co-glow {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(-22px, -12px) scale(1.15);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .co-food,
-  .co-menu-hero::after {
-    animation: none;
+  .co-food {
     transition: none;
   }
   .co-food:hover {

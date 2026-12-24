@@ -123,7 +123,7 @@ function showCc(cc) {
   ccBtn.replaceChildren(flagImg(cc), el('span', null, '+' + DIAL[cc]), el('span', 'co-cc-caret', '▾'));
   ccBtn.setAttribute(
     'aria-label',
-    'Mã quốc gia: ' + (countries.find((c) => c.code === cc)?.name || cc) + ' +' + DIAL[cc] + ' — bấm để đổi',
+    'Mã quốc gia: ' + (countries.find((c) => c.code === cc)?.name || cc) + ' +' + DIAL[cc] + ' (bấm để đổi)',
   );
   for (const o of ccList.children) o.setAttribute('aria-selected', String(o.dataset.cc === cc));
 }

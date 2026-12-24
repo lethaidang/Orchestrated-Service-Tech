@@ -11,10 +11,9 @@ function drawCart(d, box) {
     else d.cart.push({ menu_item_id: m.id, name: m.name, price: Number(m.price), qty: q });
     render();
   };
-  // nhóm món: mỗi nhóm một màu logo (biểu tượng đĩa trên thẻ món)
+  // nhóm món
   const cats = [...new Set(menu.map((m) => m.category || 'Món'))];
   if (d.menuCat && !cats.includes(d.menuCat)) d.menuCat = '';
-  const tone = (c) => ['heart', 'blue', 'leaf', 'flame'][Math.max(0, cats.indexOf(c)) % 4];
   const chips = el('div', 'co-cat-chips');
   for (const c of ['', ...cats]) {
     const b = btn(c || 'Tất cả', 'chip' + ((d.menuCat || '') === c ? ' on' : ''));
@@ -27,7 +26,7 @@ function drawCart(d, box) {
   // ô tìm món (giữ chữ đang gõ khi vẽ lại)
   const find = el('input', 'co-input co-dish-find');
   find.type = 'search';
-  find.placeholder = 'Tìm món, vd. phở, trà đào…';
+  find.placeholder = 'Tìm món';
   find.value = d.menuFind || '';
   find.setAttribute('aria-label', 'Tìm món');
   const plain = (t) =>
@@ -45,10 +44,7 @@ function drawCart(d, box) {
       if (d.menuCat && (m.category || 'Món') !== d.menuCat) continue;
       if (k && !plain(m.name).includes(k)) continue;
       const q = (d.cart.find((x) => x.menu_item_id === m.id) || {}).qty || 0;
-      const card = el('div', 'co-food ' + tone(m.category || 'Món') + (q ? ' picked' : ''));
-      const top = el('div', 'co-food-top');
-      top.append(el('span', 'co-food-ico'));
-      top.firstChild.append(icon('dish'));
+      const card = el('div', 'co-food' + (q ? ' picked' : ''));
       const foot = el('div', 'co-food-foot');
       foot.append(el('b', 'co-food-price', money(m.price)));
       const ctl = el('div', 'co-food-qty');
@@ -63,7 +59,7 @@ function drawCart(d, box) {
       plus.addEventListener('click', () => setQty(m, q + 1));
       ctl.append(plus);
       foot.append(ctl);
-      card.append(top, el('strong', 'co-food-name', m.name));
+      card.append(el('strong', 'co-food-name', m.name));
       if (m.description) card.append(el('span', 'co-food-desc', m.description));
       card.append(foot);
       grid.append(card);
@@ -76,17 +72,17 @@ function drawCart(d, box) {
     drawList();
   });
   drawList();
-  // đầu thẻ: chuyển màu xanh logo, chữ vàng, ô tìm món ngay trong đầu thẻ
+  // đầu thẻ: xanh than, chữ vàng, ô tìm món ngay trong đầu thẻ
   const hero = el('div', 'co-menu-hero'),
     title = el('div', 'co-menu-title');
-  title.append(icon('dish'), el('strong', null, 'Lên món cho khách'), el('span', null, menu.length + ' món'));
+  title.append(icon('dish'), el('strong', null, 'Thực đơn'), el('span', null, menu.length + ' món'));
   hero.append(title, find);
   box.append(hero, chips, grid);
   // phiếu gọi món: dính ở đáy panel như giỏ hàng app đặt đồ ăn
   const n = d.cart.reduce((s, x) => s + x.qty, 0),
     sub = d.cart.reduce((s, x) => s + x.price * x.qty, 0);
   const cart = el('div', 'co-cart' + (n ? '' : ' empty'));
-  if (!n) cart.append(el('div', 'co-cart-head', 'Chưa chọn món — bấm + ở món khách gọi'));
+  if (!n) cart.append(el('div', 'co-cart-head', 'Chưa có món nào'));
   else {
     const head = el('div', 'co-cart-head');
     head.append(icon('dish'), el('span', null, 'Phiếu gọi món'), el('span', 'co-cart-count', n + ' phần'));
@@ -111,9 +107,7 @@ function drawCart(d, box) {
         const dd = data(id),
           pick = dd.dShip; // địa chỉ giao chọn ở tab Giao hàng → giao tận nơi; không có → mang về
         if (pick && pick.fee == null)
-          throw new Error(
-            'Địa chỉ giao ngoài vùng giao của quán — kiểm tra lại với chủ quán trước khi lên đơn giao hàng.',
-          );
+          throw new Error('Địa chỉ nằm ngoài vùng giao. Hỏi lại chủ quán trước khi lên đơn giao.');
         await saveNow(id); // tên/SĐT/địa chỉ đang gõ dở cũng được dùng
         dd.order = await api(base(id) + '/orders', {
           method: 'POST',
@@ -129,7 +123,7 @@ function drawCart(d, box) {
         });
         dd.cart = [];
       },
-      'Đã lên đơn — kiểm tra bill QR rồi bấm “Gửi khách”.',
+      'Đã lên đơn. Xem lại bill rồi bấm “Gửi khách”.',
     ),
   );
   cart.append(make);

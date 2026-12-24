@@ -211,8 +211,7 @@ function shipTable({ address, km, minutes, fee, straight_line }) {
   const way = straight_line ? ' (đường chim bay)' : minutes ? ' · ~' + minutes + ' phút' : '';
   step('pin', 'Giao tới', address);
   step('route', 'Quãng đường từ quán', km != null ? km.toLocaleString('vi-VN') + ' km' + way : '— km');
-  if (fee == null)
-    step('wallet', 'Phí ship', 'Ngoài vùng giao — cần kiểm tra lại với chủ quán', 'fee out-of-zone');
+  if (fee == null) step('wallet', 'Phí ship', 'Ngoài vùng giao, hỏi lại chủ quán', 'fee out-of-zone');
   else step('wallet', 'Phí ship', money(fee), 'fee');
   return card;
 }

@@ -139,7 +139,7 @@ micBtn.addEventListener('click', async () => {
       endRec(r);
       say(
         e.name === 'NotAllowedError'
-          ? 'Trình duyệt chưa cho phép dùng micro — bấm biểu tượng bên trái thanh địa chỉ để cho phép.'
+          ? 'Trình duyệt đang chặn micro. Bấm vào ổ khoá cạnh thanh địa chỉ để mở.'
           : e.name === 'NotFoundError'
             ? 'Không tìm thấy micro trên máy này.'
             : 'Không mở được micro: ' + e.message,

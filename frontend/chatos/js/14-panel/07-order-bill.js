@@ -251,7 +251,7 @@ function drawOrder(d) {
       ),
     );
     const got = btn('✓ Đã nhận tiền', o.payment_status === 'qr_sent' ? 'primary' : '');
-    got.title = 'Bấm khi khách đã chuyển khoản thành công — quán sẽ nhắn khách đã nhận tiền và đang lên món.';
+    got.title = 'Bấm khi khách đã chuyển khoản. Quán sẽ nhắn khách là đã nhận tiền.';
     got.addEventListener('click', () => {
       if (
         confirm(

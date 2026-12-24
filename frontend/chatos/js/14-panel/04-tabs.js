@@ -116,7 +116,7 @@ function drawGuestHead(d) {
   gChip.className = 'co-chip-status ' + (miss.length ? 'sent' : 'accepted');
   gChip.hidden = !isConv(currentId); // khung chat thử "Trợ lý AI": không đánh giá thiếu/đủ
   gChip.title = miss.length
-    ? 'Thiếu: ' + miss.join(', ') + ' — bấm “✦ Tích hợp” để AI điền từ đoạn chat, hoặc nhập tay'
+    ? 'Thiếu: ' + miss.join(', ') + '. Bấm “✦ Tích hợp” để điền từ đoạn chat, hoặc nhập tay.'
     : '';
 }
 const orderSec = section('order', '', 'Đặt món ăn', orderChip, notesField, orderBox); // ghi chú (ít cay, dị ứng…) nằm trên đầu, thấy trước khi lên món
@@ -164,7 +164,7 @@ function drawTabs(d, conv) {
     b.setAttribute('aria-selected', String(on));
     const st = conv ? (chip.className.match(/\b(sent|accepted|void)\b/) || [])[0] || '' : ''; // chưa chọn chat: không hiện chấm
     b.querySelector('.co-tab-dot').className = 'co-tab-dot ' + st;
-    b.title = label + (chip.textContent ? ' — ' + chip.textContent : '');
+    b.title = label + (chip.textContent ? ': ' + chip.textContent : '');
   }
 }
 panel.append(head, quick, guestBar, tabBar, note, form, msg); // thông báo nằm dưới vùng cuộn → luôn thấy
