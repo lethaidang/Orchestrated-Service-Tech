@@ -988,3 +988,48 @@
   top: calc(100% + 6px);
   bottom: auto;
 }
+
+/* Ảnh đại diện tròn cạnh tin nhắn (như Messenger / Zalo): khách bên trái, AI và nhân viên bên phải.
+   Chỉ hiện ở tin cuối của mỗi chuỗi tin liền nhau cùng một người. */
+.co-msg.guest {
+  margin-left: 40px;
+}
+.co-msg.ai,
+.co-msg.staff {
+  margin-right: 40px;
+}
+.co-msg-av {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(16, 40, 104, 0.18);
+}
+.co-msg-av.guest {
+  left: -40px;
+}
+.co-msg-av.ai,
+.co-msg-av.staff {
+  right: -40px;
+}
+.co-msg-av .co-avatar {
+  font-size: 11px;
+}
+.co-msg-av.ai {
+  background: #fff url(/brand/chatos-icon.png) center / cover;
+}
+.co-msg-av.staff {
+  background: var(--co-night);
+  color: var(--co-flame);
+}
+.co-msg.guest:has(+ .co-msg.guest) > .co-msg-av,
+.co-msg.ai:has(+ .co-msg.ai) > .co-msg-av,
+.co-msg.staff:has(+ .co-msg.staff) > .co-msg-av {
+  visibility: hidden;
+}

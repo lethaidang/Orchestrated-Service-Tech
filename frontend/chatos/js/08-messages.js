@@ -207,6 +207,12 @@ function bubble(m, guestContext = '') {
   const b = el('div', 'co-msg ' + role + (m.delivery_status === 'failed' ? ' failed' : ''));
   if (role === 'ai') b.append(el('span', 'co-who', 'AI'));
   else if (role === 'staff') b.append(el('span', 'co-who', m.sender_name || 'Nhân viên'));
+  // ảnh đại diện tròn như Messenger: khách (chữ viết tắt / ảnh), AI (logo ChatOS), nhân viên (chữ viết tắt)
+  const av = el('span', 'co-msg-av ' + role);
+  const c = role === 'guest' && current();
+  if (c) av.append(avatar({ ...c, channel: '' }, 30));
+  else if (role === 'staff') av.textContent = initials(m.sender_name || 'Nhân viên');
+  b.append(av);
   if (m.recalled_at) {
     b.classList.add('recalled');
     b.append(document.createTextNode('Tin nhắn đã được thu hồi'));
