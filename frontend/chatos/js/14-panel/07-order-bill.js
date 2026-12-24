@@ -189,6 +189,18 @@ function drawOrder(d) {
   }
   const open = !['completed', 'cancelled'].includes(o.status),
     paid = o.payment_status === 'paid';
+  const hero = el('div', 'co-book-hero co-order-hero'),
+    heroTxt = el('div');
+  heroTxt.append(
+    el('strong', null, o.fulfillment === 'delivery' ? 'Đơn giao tận nơi' : 'Đơn mang về'),
+    el(
+      'span',
+      null,
+      (paidOpen ? 'Đã thanh toán' : ORDER_ST[o.status] || o.status) + ' · ' + money(o.subtotal),
+    ),
+  );
+  hero.append(icon('dish'), heroTxt, el('span', 'co-book-table', o.code));
+  orderBox.append(hero);
   // 1. món đã lên
   const b1 = step(1, 'Lên món', 'done', o.code);
   const items = el('ul', 'co-fnb-items');
@@ -269,7 +281,7 @@ function drawOrder(d) {
       el(
         'p',
         'co-fnb-hint',
-        '✅ Đã nhận tiền' +
+        'Đã nhận tiền' +
           (o.paid_at
             ? ' lúc ' +
               new Date(o.paid_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
@@ -296,7 +308,7 @@ function drawOrder(d) {
     });
     acts.append(cancel);
   }
-  const fresh = btn('＋ Đơn mới');
+  const fresh = btn('Đơn mới');
   fresh.title = 'Lên thêm một đơn khác cho khách này';
   fresh.addEventListener('click', () => {
     d.order = null;
