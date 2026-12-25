@@ -1,4 +1,4 @@
-# Người duyệt mặc định cho từng thư mục (phân công: docs/HUONG-DAN-NHOM.md mục 1).
+# Người duyệt mặc định cho từng thư mục (phân công: docs/README.md phần 1).
 # Cách bật: thay @fe-1, @fe-2, @ds, @be-1, @be-2 bằng tên GitHub thật của từng người
 # (vd. @nguyenvana), rồi bỏ dấu "# " ở đầu các dòng bên dưới. Dòng sau ghi đè dòng trước.
 
@@ -32,5 +32,5 @@
 # /backend/src/db.ts                  @be-2
 
 # API thay đổi thì cả frontend và backend cùng duyệt
-# /docs/KY-THUAT.md       @be-1 @be-2 @fe-1 @fe-2
-# /docs/openapi.yaml          @be-1 @be-2 @fe-1 @fe-2
+# /docs/README.md       @be-1 @be-2 @fe-1 @fe-2
+# /backend/openapi.yaml          @be-1 @be-2 @fe-1 @fe-2

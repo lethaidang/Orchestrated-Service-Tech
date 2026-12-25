@@ -1,4 +1,4 @@
-# Render đọc file này để tự cài và chạy web (New → Blueprint). Hướng dẫn: docs/KY-THUAT.md
+# Render đọc file này để tự cài và chạy web (New → Blueprint). Hướng dẫn: docs/README.md
 services:
   - type: web
     name: yourshearth

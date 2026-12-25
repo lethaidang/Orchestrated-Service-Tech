@@ -24,7 +24,7 @@ const requiredFiles = [
   'frontend/workspace/index.html',
   'frontend/workspace/workspace.js',
   'frontend/workspace/workspace.css',
-  'docs/KY-THUAT.md',
+  'docs/README.md',
   'backend/supabase/migrations/0041_saas_security_hardening.sql',
   'backend/supabase/migrations/0042_outbox_dead_letters.sql',
   'backend/supabase/migrations/0043_outbox_lease_owner.sql',
