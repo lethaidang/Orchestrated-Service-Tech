@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setToken } from '../../shared/api/session';
+import { createEventStream, failure, startFakeServer } from '../../test/fakeServer';
+import { renderWithQuery } from '../../test/renderWithQuery';
+import { InboxApp } from './InboxApp';
+
+const LAN = '/api/v1/inbox/conversations/lan';
+const conversation = {
+  id: 'lan',
+  channel: 'zalo',
+  guest_display_name: 'Chị Lan',
+  mode: 'ai',
+  preview: 'Còn bàn không?',
+  unread_count: 1,
+  last_message_at: '2026-12-25T09:00:00Z',
+};
+const guestMessage = {
+  id: 1,
+  conversation_id: 'lan',
+  role: 'guest',
+  content: 'Còn bàn không? <img src=x>',
+  created_at: '2026-12-25T09:00:00Z',
+};
+const aiProfile = {
+  full_name: 'Nguyễn Lan',
+  phone: '+84912345678',
+  filled_by: { full_name: 'ai', phone: 'ai' },
+};
+
+let events: ReturnType<typeof createEventStream>;
+let server: ReturnType<typeof startFakeServer>;
+
+beforeEach(() => {
+  setToken('ma-phien');
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('min-width: 761px') }));
+  Element.prototype.scrollTo = () => {};
+  Element.prototype.scrollIntoView = () => {};
+  events = createEventStream();
+  server = startFakeServer({
+    'GET /api/v1/auth/me': () => ({ user: { username: 'nv', name: 'Nhân viên' }, tenant: {} }),
+    'GET /api/v1/inbox/conversations': () => [conversation],
+    'GET /api/v1/inbox/stream': () => events.response(),
+    'GET /api/v1/inbox/menu': () => [],
+    'GET /api/v1/inbox/shop': () => ({ open_time: '07:00', close_time: '22:00' }),
+    'GET /api/v1/inbox/tables': () => ({ tables: [], areas: [], available: 0 }),
+    [`GET ${LAN}/messages`]: () => [guestMessage],
+    [`GET ${LAN}/profile`]: () => aiProfile,
+    [`GET ${LAN}/fnb`]: () => ({ order: null, booking: null }),
+    [`POST ${LAN}/read`]: () => ({}),
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+  expect(server.problems).toEqual([]);
+});
+
+async function openLan() {
+  const user = userEvent.setup();
+  renderWithQuery(<InboxApp isDev={false} />);
+  await user.click(await screen.findByText('Chị Lan'));
+  await screen.findByText(guestMessage.content);
+  return user;
+}
+
+it('chưa đăng nhập thì hiện màn đăng nhập, đăng nhập xong vào hộp thư', async () => {
+  setToken('');
+  let attempts = 0;
+  server.handlers['POST /api/v1/auth/login'] = () =>
+    attempts++
+      ? { token: 'ma-moi', tenant: { property_id: 'cn' } }
+      : failure(401, 'Sai tài khoản hoặc mật khẩu.');
+  const user = userEvent.setup();
+  renderWithQuery(<InboxApp isDev={false} />);
+  await user.type(screen.getByLabelText('Tên đăng nhập'), ' NV ');
+  await user.type(screen.getByLabelText('Mật khẩu'), 'matkhau');
+  await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Sai tài khoản hoặc mật khẩu.');
+
+  await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+  expect(await screen.findByText('Chị Lan')).toBeTruthy();
+  expect(server.sent('POST', '/api/v1/auth/login')[1].json).toEqual({ username: 'nv', password: 'matkhau' });
+});
+
+it('mở chat: hiện tin dạng chữ thường và đánh dấu đã đọc', async () => {
+  await openLan();
+  expect(document.querySelector('.co-msg img[src="x"]')).toBeNull();
+  await waitFor(() => expect(server.sent('POST', `${LAN}/read`)).toHaveLength(1));
+});
+
+it('gửi lỗi rồi gửi lại cùng nội dung thì dùng lại khoá chống gửi trùng', async () => {
+  let attempts = 0;
+  server.handlers[`POST ${LAN}/messages`] = ({ json }) =>
+    attempts++ ? { ...guestMessage, id: 2, role: 'staff', content: json.text } : failure(500, 'máy chủ bận');
+  const user = await openLan();
+  const input = screen.getByLabelText('Tin nhắn');
+  await user.type(input, 'Dạ còn ạ{Enter}');
+  expect(await screen.findByText(/Gửi không thành công: máy chủ bận/)).toBeTruthy();
+  await user.type(input, 'Dạ còn ạ{Enter}');
+  await waitFor(() => expect(document.querySelector('.co-msg.staff')?.textContent).toContain('Dạ còn ạ'));
+  const [first, second] = server.sent('POST', `${LAN}/messages`);
+  expect(first.headers.get('idempotency-key')).toBeTruthy();
+  expect(second.headers.get('idempotency-key')).toBe(first.headers.get('idempotency-key'));
+});
+
+it('nhận tin mới trực tiếp mà không cần tải lại', async () => {
+  await openLan();
+  events.push('message.created', { ...guestMessage, id: 3, content: 'Cho 4 người nha' });
+  expect((await screen.findAllByText('Cho 4 người nha')).length).toBeGreaterThan(0);
+});
+
+it('sự kiện tới muộn thì chèn tin theo giờ gửi, không dồn xuống cuối', async () => {
+  await openLan();
+  events.push('message.created', {
+    ...guestMessage,
+    id: 5,
+    content: 'Tin sau',
+    created_at: '2026-12-25T09:05:00Z',
+  });
+  events.push('message.created', {
+    ...guestMessage,
+    id: 4,
+    content: 'Tin trước',
+    created_at: '2026-12-25T09:04:00Z',
+  });
+  await waitFor(() => {
+    const ids = [...document.querySelectorAll<HTMLElement>('.co-msg')].map((message) => message.dataset.id);
+    expect(ids).toEqual(['1', '4', '5']);
+  });
+});
+
+it('chỉ điền thông tin AI đọc được sau khi nhân viên bấm "Tích hợp"', async () => {
+  const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 2 }];
+  server.handlers[`POST ${LAN}/analyze`] = () => ({ cart });
+  const user = await openLan();
+  const name = screen.getByLabelText<HTMLInputElement>('Họ và tên', { selector: 'input' });
+  await waitFor(() => expect(server.sent('GET', `${LAN}/profile`).length).toBeGreaterThan(0));
+  expect(name.value).toBe('');
+
+  await user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  await waitFor(() => expect(name.value).toBe('Nguyễn Lan'));
+  expect(await screen.findByText(/2 phần món trong giỏ/)).toBeTruthy();
+  // Tích hợp không được tự lên đơn hay gửi gì cho khách.
+  expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
+  expect(server.sent('POST', `${LAN}/messages`)).toHaveLength(0);
+});
+
+it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {
+  server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json;
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Khách' }));
+  await user.type(panel.getByLabelText('Họ và tên', { selector: 'input' }), 'Lan');
+  await waitFor(() => expect(server.sent('PUT', `${LAN}/profile`)).toHaveLength(1), { timeout: 2000 });
+  expect(server.sent('PUT', `${LAN}/profile`)[0].json).toMatchObject({ full_name: 'Lan', country: 'VN' });
+});
+
+it('hết phiên giữa chừng thì quay về màn đăng nhập', async () => {
+  const user = await openLan();
+  server.handlers[`POST ${LAN}/messages`] = () => failure(401, 'Unauthorized');
+  await user.type(screen.getByLabelText('Tin nhắn'), 'Dạ{Enter}');
+  expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeTruthy();
+});

@@ -1027,6 +1027,7 @@ select.co-input {
   .co.info-open .co-info {
     transform: none;
     visibility: visible;
+    transition-duration: 0.25s, 0s; /* hiện ngay, để chuyển được focus vào panel */
   }
   .co-info-handle {
     position: absolute;
