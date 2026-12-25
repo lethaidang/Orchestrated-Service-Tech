@@ -38,14 +38,14 @@ export async function flagStaff(conversationId: string | null | undefined, reaso
   await setNeedsStaff(conversationId, reason);
 }
 
-// Lời dặn AI của quán (F&B). Quy tắc, giọng văn, kiến thức thêm: sửa trong docs/AI-HOC.md.
+// Lời dặn AI của quán (F&B). Quy tắc, giọng văn, kiến thức thêm: sửa trong docs/backend/AI-HOC.md.
 export const systemPrompt = (
   property: any,
 ) => `You are the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name ? ' named "' + property.name + '"' : ''}. Today (Vietnam) is ${todayVN()}.
 ${aiKnowledge()}`;
-// Kiến thức + quy tắc của AI nằm trong docs/AI-HOC.md (chủ quán tự sửa). Đọc lại mỗi lần trả lời nên sửa file là AI biết ngay.
+// Kiến thức + quy tắc của AI nằm trong docs/backend/AI-HOC.md (chủ quán tự sửa). Đọc lại mỗi lần trả lời nên sửa file là AI biết ngay.
 // Bỏ chú thích <!-- --> (lời hướng dẫn cho người sửa) và mục trống.
-const AI_HOC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../docs/AI-HOC.md');
+const AI_HOC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../docs/backend/AI-HOC.md');
 export function aiKnowledge() {
   return readFileSync(AI_HOC, 'utf8')
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -54,7 +54,7 @@ export function aiKnowledge() {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
-// Một mục của docs/AI-HOC.md (vd. ví dụ đọc tên + SĐT cho Tích hợp); không có thì trả chuỗi rỗng.
+// Một mục của docs/backend/AI-HOC.md (vd. ví dụ đọc tên + SĐT cho Tích hợp); không có thì trả chuỗi rỗng.
 export function aiSection(heading: string) {
   const m = readFileSync(AI_HOC, 'utf8')
     .replace(/<!--[\s\S]*?-->/g, '')

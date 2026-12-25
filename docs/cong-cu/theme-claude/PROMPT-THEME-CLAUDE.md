@@ -1,6 +1,6 @@
 # Prompt làm theme Claude chuyển động (trời đêm + pháo hoa)
 
-*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [`THEME.md`](../THEME.md).*
+*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [`THEME.md`](../../design/THEME.md).*
 
 ## 1. Theme này làm gì
 
@@ -24,7 +24,7 @@
 - Chưa thấy hiện: gõ `/reload-plugins` hoặc mở phiên Claude mới.
 - Tắt / bật cảnh trời: gõ `/sky`.
 - Gỡ hẳn: xoá thư mục `sky-garden` ở trên.
-- Code theme lưu kèm dự án ở `docs/theme-claude/sky-garden/`. Đổi máy hoặc mất theme: chép cả thư mục này vào `C:\Users\PC\.claude\skills\` rồi gõ `/reload-plugins`.
+- Code theme lưu kèm dự án ở `docs/cong-cu/theme-claude/sky-garden/`. Đổi máy hoặc mất theme: chép cả thư mục này vào `C:\Users\PC\.claude\skills\` rồi gõ `/reload-plugins`.
 
 ## 3. Prompt làm lại từ đầu
 
@@ -32,7 +32,7 @@ Gửi kèm 2 ảnh mẫu ở mục 1:
 
 ```
 Làm một mod Claude Code tên "sky-garden", dùng trong terminal của Orca.
-Đọc docs/theme-claude/PROMPT-THEME-CLAUDE.md và xem ảnh trong docs/theme-claude/ trước.
+Đọc docs/cong-cu/theme-claude/PROMPT-THEME-CLAUDE.md và xem ảnh trong docs/cong-cu/theme-claude/ trước.
 
 1. ĐANG LÀM: từ lúc Claude bắt đầu đến khi xong, hiện cảnh trời đêm giống ảnh
    mau-troi-dem.png ngay trên ô nhập. Nền xanh navy chuyển sắc, trăng pixel viền kem

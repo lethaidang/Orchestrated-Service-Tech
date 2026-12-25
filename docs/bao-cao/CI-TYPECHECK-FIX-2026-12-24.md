@@ -56,7 +56,7 @@ Added the five filenames used by the vendored Leaflet 1.9.4 defaults:
 
 These are locally generated, dimension-compatible replacement PNGs. They are not copied official binary assets from the Leaflet upstream package. The project already contains Leaflet's license file; retain its existing license and attribution.
 
-### `docs/CI-TYPECHECK-FIX-2026-12-24.md`
+### `docs/bao-cao/CI-TYPECHECK-FIX-2026-12-24.md`
 
 This audit and change report.
 

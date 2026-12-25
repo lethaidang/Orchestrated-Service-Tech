@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aiKnowledge, aiSection, systemPrompt } from '../src/svc/ai/agent.js';
 
-describe('docs/AI-HOC.md', () => {
+describe('docs/backend/AI-HOC.md', () => {
   it('feeds the AI prompt: rules kept, owner notes and empty sections stripped', () => {
     const k = aiKnowledge();
     expect(k).toContain('SERVICES: (1) order food online for TAKEAWAY');

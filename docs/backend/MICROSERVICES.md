@@ -7,7 +7,7 @@ ChatOS hiện là **modular monolith + background worker**, không phải 10 mic
 - PostgreSQL dùng schema theo domain (`svc_auth`, `svc_inbox`, `svc_tenant`, `svc_platform`…), không phải database riêng cho từng service.
 - Một số tích hợp control-plane (auth ↔ tenant, inbox ↔ usage/outbox, tenant ↔ user/shop/channel/billing) vẫn đọc/ghi schema domain khác. Các ngoại lệ này được khai báo trong `backend/tests/boundaries.test.ts`; chưa đủ điều kiện để gọi là độc lập hoàn toàn.
 - Ranh giới module/public `index.ts`, schema ownership và test kiến trúc là bước đệm. Muốn tách thành microservices thật phải bổ sung remote service contracts, database ownership, event broker, idempotent consumers, auth nội bộ, retry/timeouts, observability và quy trình migration dữ liệu.
-- Chi tiết vận hành SaaS, tenant provisioning, worker, billing limits và các hạng mục chưa xong xem `docs/SAAS-OPERATIONS.md`.
+- Chi tiết vận hành SaaS, tenant provisioning, worker, billing limits và các hạng mục chưa xong xem `docs/van-hanh/SAAS-OPERATIONS.md`.
 
 ## 1. Sơ đồ tổng thể
 

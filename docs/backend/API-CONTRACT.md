@@ -2,7 +2,7 @@
 
 Tài liệu mô tả mọi API của ChatOS: gọi ở đâu, gửi gì, nhận gì, lỗi nào. Viết từ code thật trong các file `routes.ts` của từng service (`backend/src/svc/*/`, xem [MICROSERVICES.md](MICROSERVICES.md)) (đối chiếu mã nguồn ngày 24/12/2026).
 
-> Bản chuẩn **OpenAPI 3.1** (nhập vào Swagger UI, Postman, Redocly): [`docs/openapi.yaml`](openapi.yaml). Thiết kế cơ sở dữ liệu (ERD): [`docs/DATABASE.md`](DATABASE.md).
+> Bản chuẩn **OpenAPI 3.1** (nhập vào Swagger UI, Postman, Redocly): [`docs/backend/openapi.yaml`](openapi.yaml). Thiết kế cơ sở dữ liệu (ERD): [`docs/backend/DATABASE.md`](DATABASE.md).
 
 - **Web thật:** `https://yourshearth.onrender.com`
 - **Chạy trên máy:** `http://localhost:3000` (`npm run dev`)

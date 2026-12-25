@@ -12,7 +12,7 @@ export const fold = (s: any) =>
     .toLowerCase();
 
 // Khách viết tắt / không dấu / gõ dư chữ ("ko dc j", "bn tiền", "okkk", "mún đặt bàn") → chữ đầy đủ không dấu,
-// để bộ trả lời theo luật và các bộ dò (khiếu nại, giảm giá…) hiểu như khách viết đủ. AI thật đọc bảng tương tự trong docs/AI-HOC.md.
+// để bộ trả lời theo luật và các bộ dò (khiếu nại, giảm giá…) hiểu như khách viết đủ. AI thật đọc bảng tương tự trong docs/backend/AI-HOC.md.
 const SHORT: Record<string, string> = {
   ko: 'khong',
   k: 'khong',

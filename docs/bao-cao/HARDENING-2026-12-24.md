@@ -53,7 +53,7 @@ Ví dụ `AI_MODEL_PRICING_JSON` trong `.env.example` chỉ là cấu trúc mẫ
 - SaaS OpenAPI contract check: đạt; 22 tenant/platform operations được đối chiếu.
 - TypeScript syntax transpile: 94 file backend/frontend/scripts, 0 lỗi cú pháp (global TypeScript compiler; đây không phải typecheck).
 - JavaScript `node --check`: đạt cho backend/frontend/scripts.
-- YAML parse: `docs/openapi.yaml`, `render.yaml`, `compose.yaml`, CI workflow đều hợp lệ.
+- YAML parse: `docs/backend/openapi.yaml`, `render.yaml`, `compose.yaml`, CI workflow đều hợp lệ.
 - Bổ sung regression tests cho outbound idempotency, reconciliation và AI budget ledger.
 
 ## Chưa thể xác nhận trong môi trường hiện tại

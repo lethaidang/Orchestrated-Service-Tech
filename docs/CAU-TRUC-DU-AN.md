@@ -1,6 +1,6 @@
 # Bản đồ dự án ChatOS: file nào làm gì
 
-> Kiến trúc hiện tại là **modular monolith + background worker**, chưa phải 12 microservices độc lập. Các domain dùng module/schema riêng; API vẫn chạy trong một tiến trình Fastify. Xem [MICROSERVICES.md](MICROSERVICES.md).
+> Kiến trúc hiện tại là **modular monolith + background worker**, chưa phải 12 microservices độc lập. Các domain dùng module/schema riêng; API vẫn chạy trong một tiến trình Fastify. Xem [MICROSERVICES.md](backend/MICROSERVICES.md).
 
 Đọc file này trước khi sửa code. Mỗi file code cũng có 1–3 dòng giải thích ở đầu file.
 
@@ -128,7 +128,7 @@ Mỗi service một thư mục, cùng một khuôn:
 | `channel` | Messenger, Instagram, Zalo, web | `meta.ts`, `zalo.ts`, `routes.ts` |
 | `ai` | Trợ lý AI, công cụ AI, AI dự phòng, AI tự học | `agent.ts`, `extract.ts`, `knowledge.ts` |
 
-Chi tiết từng service, dữ liệu và luật ranh giới: [MICROSERVICES.md](MICROSERVICES.md). Bảng database: [DATABASE.md](DATABASE.md). Mọi API: [API-CONTRACT.md](API-CONTRACT.md) và [openapi.yaml](openapi.yaml).
+Chi tiết từng service, dữ liệu và luật ranh giới: [MICROSERVICES.md](backend/MICROSERVICES.md). Bảng database: [DATABASE.md](backend/DATABASE.md). Mọi API: [API-CONTRACT.md](backend/API-CONTRACT.md) và [openapi.yaml](backend/openapi.yaml).
 
 **Ngoài các service:**
 
@@ -160,7 +160,7 @@ Chi tiết từng service, dữ liệu và luật ranh giới: [MICROSERVICES.md
 | Khung chat của khách | `frontend/widget/widget.ts`, rồi `npm run build:widget` |
 | Tài khoản nhân viên | migration mới (xem `backend/supabase/migrations/0034_staff_accounts.sql`) |
 | Giá ship | `SHIP_PRICE` trong `backend/src/svc/shipping/maps.ts` |
-| Lời dặn / kiến thức của AI | `docs/AI-HOC.md` (sửa là có hiệu lực ngay, không cần sửa code) |
+| Lời dặn / kiến thức của AI | `docs/backend/AI-HOC.md` (sửa là có hiệu lực ngay, không cần sửa code) |
 | Công cụ AI (đặt món, đặt bàn…) | `toolDefs` + `executeTool` trong `backend/src/svc/ai/agent.ts` |
 | AI dự phòng (khi không có khoá AI) | `mockAgent` trong `backend/src/svc/ai/agent.ts` |
 | Cách lên đơn, tính tiền | `backend/src/svc/order/order.ts` |

@@ -12,13 +12,13 @@
 
 | AI biết gì | Trạng thái | Lấy từ đâu |
 |---|---|---|
-| Vai trò, quy tắc, cách nói chuyện | ✅ 9 quy tắc + 5 ví dụ trả lời mẫu | `docs/AI-HOC.md` |
+| Vai trò, quy tắc, cách nói chuyện | ✅ 9 quy tắc + 5 ví dụ trả lời mẫu | `docs/backend/AI-HOC.md` |
 | Tên quán, địa chỉ, giờ mở cửa | ✅ | DB, bảng `properties` |
 | Thực đơn + giá | ✅ 10 món | DB `menu_items`, tra bằng công cụ `get_menu` |
 | Bàn trống | ✅ 7 bàn | DB `dining_tables`, công cụ `check_tables` |
 | Phí ship theo km | ✅ 16.000đ cho 2 km đầu + 5.000đ/km | `SHIP_PRICE` trong `backend/src/svc/shipping/maps.ts`, công cụ `quote_delivery` |
 | Câu chủ quán đã dạy | ❌ **0 câu** | DB `kb_chunks` |
-| Quy tắc thêm, thông tin thêm, câu hỏi thường gặp do chủ quán ghi | ❌ **còn trống** | 3 mục cuối của `docs/AI-HOC.md` |
+| Quy tắc thêm, thông tin thêm, câu hỏi thường gặp do chủ quán ghi | ❌ **còn trống** | 3 mục cuối của `docs/backend/AI-HOC.md` |
 | Giảm giá / khuyến mãi | ✅ biết là **không có** | Quy tắc: không giảm giá |
 
 ---
@@ -141,7 +141,7 @@ Trả lời theo luật cố định trong `mockAgent` (`backend/src/svc/ai/agen
 
 | Muốn dạy | Sửa ở đâu |
 |---|---|
-| Quy tắc, cách nói chuyện, thông tin thêm (wifi, gửi xe…), câu hỏi thường gặp | **`docs/AI-HOC.md`**, sửa là có hiệu lực ngay |
+| Quy tắc, cách nói chuyện, thông tin thêm (wifi, gửi xe…), câu hỏi thường gặp | **`docs/backend/AI-HOC.md`**, sửa là có hiệu lực ngay |
 | Món, giá, mô tả | DB `menu_items` |
 | Tên, địa chỉ, giờ mở cửa, tài khoản ngân hàng | DB `properties` |
 | Cách tính phí ship | `SHIP_PRICE` trong `backend/src/svc/shipping/maps.ts` |

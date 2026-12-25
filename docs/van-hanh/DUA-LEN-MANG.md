@@ -14,7 +14,7 @@ Render chạy web, Supabase giữ toàn bộ dữ liệu (chat, đơn, ảnh, ti
 1. Vào https://render.com, đăng nhập bằng **GitHub**.
 2. **New → Blueprint** → chọn repo `Orchestrated-Service-Tech` (cho phép Render đọc repo nếu được hỏi).
 3. Blueprint tạo hai service: `yourshearth` (web) và `chatos-worker` (background worker). Cả hai phải dùng cùng `DATABASE_URL` và `DATABASE_SSL_CA_BASE64` nếu CA riêng được yêu cầu.
-4. Điền `PUBLIC_BASE_URL`, `ALLOWED_ORIGIN`, `CHANNEL_CREDENTIALS_ENCRYPTION_KEY`, `STAFF_TOKEN`, `DATABASE_URL`; thêm các AI provider keys và Maps key nếu dùng. Xem bảng biến tại `docs/SAAS-OPERATIONS.md`.
+4. Điền `PUBLIC_BASE_URL`, `ALLOWED_ORIGIN`, `CHANNEL_CREDENTIALS_ENCRYPTION_KEY`, `STAFF_TOKEN`, `DATABASE_URL`; thêm các AI provider keys và Maps key nếu dùng. Xem bảng biến tại `docs/van-hanh/SAAS-OPERATIONS.md`.
 5. Bấm **Apply**. Cần dùng compute plan trả phí cho web và worker chạy liên tục; đừng chuyển dữ liệu khách thật lên cấu hình preview/free.
 6. Bootstrap Platform Admin bằng CLI từ máy quản trị có quyền truy cập database (`npm run admin:create`), sau đó tạo organization và owner invitation ở `/platform`. Không có đăng ký công khai.
 7. Màn đăng nhập dùng **Tên đăng nhập + Mật khẩu**. Hai tài khoản demo `dang`/`thanh` bị chặn trong production; tạo platform admin và owner thực bằng CLI/lời mời.
@@ -33,7 +33,7 @@ Các endpoint vận hành: `/health` (health check), `/robots.txt` và `/sitemap
 - `KEEP_AWAKE` không thay thế SLA hoặc compute plan; production nên giữ `KEEP_AWAKE=0`.
 - Supabase Free có database 500 MB; vì ứng dụng lưu ảnh/tin thoại trong database, dung lượng media cũng chiếm quota DB. Project Free có thể bị pause sau một tuần hoạt động database thấp. Trước khi đưa dữ liệu thật vào sử dụng, cần có kế hoạch backup/restore và theo dõi dung lượng.
 - Web API và worker là hai tiến trình riêng, dùng chung Postgres. Chưa scale nhiều web/worker replica trước khi kiểm thử concurrency, rate limit, lock semantics, event idempotency và kết nối DB.
-- Đây là modular monolith + worker, chưa phải nhiều microservice độc lập; xem `docs/MICROSERVICES.md`.
+- Đây là modular monolith + worker, chưa phải nhiều microservice độc lập; xem `docs/backend/MICROSERVICES.md`.
 
 Khi vận hành thật: dùng compute plan Render trả phí, Supabase plan có backup/retention phù hợp, đặt `KEEP_AWAKE=0`, kiểm tra backup restore định kỳ và giám sát `/health`. Dữ liệu DB không cần đổi schema chỉ vì nâng compute plan.
 

@@ -4,7 +4,7 @@
 **Source audited:** `Orchestrated-Service-Tech-saas-platform` hardening archive, followed by this audit pass.  
 **Kết luận:** Đã kiểm tra toàn bộ source tree, chạy các kiểm tra tĩnh khả dụng và sửa một số lỗi có bằng chứng. **Chưa đủ cơ sở để kết luận production-ready** vì thiếu PostgreSQL staging, provider sandbox và dependencies đầy đủ để chạy test/typecheck/build.
 
-> **Follow-up reliability patch:** sau báo cáo này, source đã được cập nhật tới migration `0047_expire_legacy_media.sql`: webhook durable acceptance jobs, outbox consumer persist SSE idempotent, DB-backed rate limit, tenant widget origins, expiry/revocation cho media cũ và mới, Zalo App ID/timestamp normalization, và AI pricing unknown-state. Xem `docs/FIXES-2026-12-24.md` để biết kết quả mới nhất và các kiểm chứng còn thiếu.
+> **Follow-up reliability patch:** sau báo cáo này, source đã được cập nhật tới migration `0047_expire_legacy_media.sql`: webhook durable acceptance jobs, outbox consumer persist SSE idempotent, DB-backed rate limit, tenant widget origins, expiry/revocation cho media cũ và mới, Zalo App ID/timestamp normalization, và AI pricing unknown-state. Xem `docs/bao-cao/FIXES-2026-12-24.md` để biết kết quả mới nhất và các kiểm chứng còn thiếu.
 
 ## 1. Phạm vi
 

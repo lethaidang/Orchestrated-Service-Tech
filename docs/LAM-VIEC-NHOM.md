@@ -66,19 +66,19 @@ Sau đó mở Pull Request trên GitHub để người khác xem trước khi g�
 - **Backend** chủ yếu sửa trong `backend/src/svc/<service>/`.
   - Nên chia việc theo service: một người lo order + payment, một người lo inbox, …
 - **Đổi API** (đường dẫn, dữ liệu gửi / nhận):
-  - Cập nhật [API-CONTRACT.md](API-CONTRACT.md) và [openapi.yaml](openapi.yaml) trong cùng Pull Request.
+  - Cập nhật [API-CONTRACT.md](backend/API-CONTRACT.md) và [openapi.yaml](backend/openapi.yaml) trong cùng Pull Request.
   - Báo người làm frontend.
 - **Đổi database:**
   - Luôn tạo migration mới `backend/supabase/migrations/00NN_ten.sql` và thêm tên vào `backend/src/db.ts`.
   - **Không sửa migration cũ**, vì web thật đã chạy nó rồi.
   - Hai người cùng tạo migration thì thống nhất số thứ tự trước.
-  - Cập nhật [DATABASE.md](DATABASE.md).
+  - Cập nhật [DATABASE.md](backend/DATABASE.md).
 
 ## 4. Luật code
 
 - **Service khác chỉ được import qua `index.ts`** của service đó.
   - Mỗi service chỉ đọc / ghi bảng trong schema của mình (`svc_<tên>`).
-  - Test `backend/tests/boundaries.test.ts` sẽ báo lỗi nếu vi phạm. Chi tiết: [MICROSERVICES.md](MICROSERVICES.md).
+  - Test `backend/tests/boundaries.test.ts` sẽ báo lỗi nếu vi phạm. Chi tiết: [MICROSERVICES.md](backend/MICROSERVICES.md).
 - **File mới phải có 1–3 dòng chú thích ở đầu**: file làm gì, thuộc service / màn hình nào.
 - **Đặt tên rõ ràng**: theo việc file / hàm làm (`createOrder`, `09-delivery.js`), tránh tên chung chung như `utils`, `helper2`, `new`.
 - **Frontend không dùng `import`.** Các file được ghép theo thứ tự tên (xem [CAU-TRUC-DU-AN.md](CAU-TRUC-DU-AN.md) mục 2).

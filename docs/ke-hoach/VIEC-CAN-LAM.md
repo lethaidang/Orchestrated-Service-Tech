@@ -25,7 +25,7 @@
 | — | Menu ⋯ của tin nhắn (20/12) | Thu hồi, chỉnh sửa, xoá phía bạn. Migration `0029_message_actions.sql`, test `backend/tests/message-actions.test.ts`. Commit `ccff35e`. |
 | — | Khách gửi tin liên tục (20/12) | Bỏ giới hạn 4 giây, gửi lần lượt đúng thứ tự. Commit `ccff35e`. |
 | — | Tin nhân viên màu xanh trời nhạt (20/12) | `frontend/chatos/css/`. Commit `ccff35e`. |
-| — | Panel Codex / Claude trong Orca (20/12) | Plugin "Claude & Codex Sky", xem `docs/theme-codex/PROMPT-THEME-CODEX.md`. Commit `86a956e`. |
+| — | Panel Codex / Claude trong Orca (20/12) | Plugin "Claude & Codex Sky", xem `docs/cong-cu/theme-codex/PROMPT-THEME-CODEX.md`. Commit `86a956e`. |
 | 2 | Cứu DB cũ | Đã sửa bằng `pg_resetwal`. DB chính `.data/pglite` giờ có **15 hội thoại, 122 tin nhắn, 15 hồ sơ khách** (dữ liệu tới 23:52 ngày 4/12/2026), đã nâng cấp lên migration 0023. |
 | 3 | Lưu code hôm nay | Commit `8745a4d`, đã push lên nhánh **`fnb-local`** trên GitHub. |
 | 4 | So sánh 2 hướng code | Xem mục "So sánh" bên dưới. |

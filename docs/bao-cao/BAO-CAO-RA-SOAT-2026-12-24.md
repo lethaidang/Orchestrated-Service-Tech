@@ -4,7 +4,7 @@
 **Nguồn:** `Orchestrated-Service-Tech-redesigned.zip`  
 **Phạm vi:** backend, frontend, migration, CI/CD, cấu hình triển khai, tài liệu và asset tĩnh.
 
-> **Ghi chú lịch sử:** Báo cáo này phản ánh bản `redesigned` trước khi triển khai SaaS trong tháng 12/2026. Một số cấu hình (ví dụ Render Free) và số lượng migration/test không còn là hiện trạng của source tree hiện tại. Dùng `docs/SAAS-IMPLEMENTATION-REPORT.md` và `docs/SAAS-OPERATIONS.md` làm tài liệu vận hành mới nhất.
+> **Ghi chú lịch sử:** Báo cáo này phản ánh bản `redesigned` trước khi triển khai SaaS trong tháng 12/2026. Một số cấu hình (ví dụ Render Free) và số lượng migration/test không còn là hiện trạng của source tree hiện tại. Dùng `docs/bao-cao/SAAS-IMPLEMENTATION-REPORT.md` và `docs/van-hanh/SAAS-OPERATIONS.md` làm tài liệu vận hành mới nhất.
 
 ## Kết luận
 
@@ -61,6 +61,6 @@ Sau khi cài dependencies thành công, CI trên GitHub sẽ chạy lại `npm r
 - `render.yaml` đang để `plan: free` cho preview/thử nghiệm. Render nêu rõ Free web services không dành cho ứng dụng production; có spin-down, cold start và filesystem tạm. Dùng compute plan trả phí cho ứng dụng mà nhân viên/khách phụ thuộc.
 - Supabase Free có giới hạn database 500 MB và có thể pause project sau một tuần có hoạt động database thấp. Ảnh/tin thoại lưu trong DB sẽ chiếm quota đó; cần kế hoạch backup/restore trước khi lưu dữ liệu thật.
 - Deploy tự động cần cấu hình GitHub Actions secret `RENDER_DEPLOY_HOOK_URL`. Nếu thiếu secret, workflow không thể kích hoạt deploy hook.
-- `API-CONTRACT.pdf` ở thư mục gốc là bản lịch sử; dùng `docs/API-CONTRACT.md` và `docs/openapi.yaml`.
+- `API-CONTRACT.pdf` ở thư mục gốc là bản lịch sử; dùng `docs/backend/API-CONTRACT.md` và `docs/backend/openapi.yaml`.
 
 Tài liệu tham khảo vận hành: [Render Free instances](https://render.com/docs/free), [Render deploy hooks](https://render.com/docs/deploy-hooks), [Supabase SSL database connections](https://supabase.com/docs/guides/database/connecting-to-postgres), [Supabase Free project pausing](https://supabase.com/docs/guides/platform/free-project-pausing).

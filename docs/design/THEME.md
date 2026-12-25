@@ -14,10 +14,10 @@
 | Mẫu bill Giáng Sinh (864×1152) | `frontend/public/brand/bill-christmas.png` |
 | Toạ độ chữ và QR trên bill | `frontend/chatos/js/14-panel/07-order-bill.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
-| Prompt theme Claude chuyển động trong Orca | `docs/theme-claude/PROMPT-THEME-CLAUDE.md` |
-| Prompt panel trời sáng cho Codex, trời đêm cho Claude | `docs/theme-codex/PROMPT-THEME-CODEX.md` |
-| Kiến thức cho AI trả lời khách | `docs/AI-HOC.md` |
-| Việc cần làm / nhật ký | `docs/VIEC-CAN-LAM.md` / `docs/NHAT-KY.md` |
+| Prompt theme Claude chuyển động trong Orca | `docs/cong-cu/theme-claude/PROMPT-THEME-CLAUDE.md` |
+| Prompt panel trời sáng cho Codex, trời đêm cho Claude | `docs/cong-cu/theme-codex/PROMPT-THEME-CODEX.md` |
+| Kiến thức cho AI trả lời khách | `docs/backend/AI-HOC.md` |
+| Việc cần làm / nhật ký | `docs/ke-hoach/VIEC-CAN-LAM.md` / `docs/ke-hoach/NHAT-KY.md` |
 
 Ảnh mới của theme (logo, bill, nền) để trong `frontend/public/brand/`, đặt tên dạng `loai-tentheme.png`, ví dụ `bill-tet.png`.
 
@@ -57,7 +57,7 @@ Mặt thẻ khác nhau: `--co-surface` là `#fbfdff`, còn `--surface` của wid
 Chép, điền chỗ trong ngoặc rồi gửi:
 
 ```
-Đọc docs/THEME.md rồi tạo theme "[tên theme]" cho ChatOS.
+Đọc docs/design/THEME.md rồi tạo theme "[tên theme]" cho ChatOS.
 - Cảm hứng: [vd. Tết, đỏ – vàng, ấm áp / ảnh đính kèm]
 - Màu chính: [mã màu, hoặc "Claude chọn"]
 - Phạm vi: [hộp thư / widget / bill / tất cả]

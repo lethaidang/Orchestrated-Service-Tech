@@ -6,5 +6,5 @@ node_modules
 .data
 *.log
 docs
-!docs/AI-HOC.md
+!docs/backend/AI-HOC.md
 backend/tests

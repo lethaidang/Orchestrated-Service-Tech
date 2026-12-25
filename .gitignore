@@ -6,8 +6,8 @@
 !package.json
 !package-lock.json
 !tsconfig.json
-!docs/theme-claude/sky-garden/**/*.json
-!docs/theme-codex/codex-sky/**/*.json
+!docs/cong-cu/theme-claude/sky-garden/**/*.json
+!docs/cong-cu/theme-codex/codex-sky/**/*.json
 
 # Generated and local files
 .env.*

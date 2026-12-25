@@ -15,7 +15,7 @@
 - Serialized staff takeover/release, text messages, attachments, payment messages/bills/QR, owner knowledge-answer sends, and web-channel staff messages.
 - Serialized worker outbound delivery across the final AI-control check and provider call. This makes the ordering explicit: whichever operation obtains the conversation lock first completes its protected transition before the competing operation proceeds.
 - Added architecture assertions so future changes cannot silently remove these lock integrations.
-- Documented the concurrency model and PGlite limitation in `docs/SAAS-OPERATIONS.md`.
+- Documented the concurrency model and PGlite limitation in `docs/van-hanh/SAAS-OPERATIONS.md`.
 
 ## Verification performed
 

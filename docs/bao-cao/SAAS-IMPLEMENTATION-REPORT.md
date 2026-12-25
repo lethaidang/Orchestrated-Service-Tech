@@ -4,7 +4,7 @@
 **Cơ sở:** `Orchestrated-Service-Tech-audited.zip`  
 **Định hướng:** SaaS F&B multi-tenant; quản trị tài khoản theo lời mời; kiến trúc modular monolith + worker, sẵn sàng tách domain khi đạt điều kiện.
 
-> **Reliability follow-up 24/12/2026:** báo cáo này là snapshot triển khai ban đầu. Source hiện đã tiếp tục tới migration `0047_expire_legacy_media.sql`: webhook nhận event vào durable queue trước ACK, outbox consumer hand-off AI và persist SSE idempotent, rate limit dùng PostgreSQL, widget origins theo tenant, media cũ/mới có expiry, và AI pricing không hợp lệ chuyển sang `unknown`. Xem `docs/FIXES-2026-12-24.md` và `docs/SAAS-OPERATIONS.md` để biết trạng thái mới nhất.
+> **Reliability follow-up 24/12/2026:** báo cáo này là snapshot triển khai ban đầu. Source hiện đã tiếp tục tới migration `0047_expire_legacy_media.sql`: webhook nhận event vào durable queue trước ACK, outbox consumer hand-off AI và persist SSE idempotent, rate limit dùng PostgreSQL, widget origins theo tenant, media cũ/mới có expiry, và AI pricing không hợp lệ chuyển sang `unknown`. Xem `docs/bao-cao/FIXES-2026-12-24.md` và `docs/van-hanh/SAAS-OPERATIONS.md` để biết trạng thái mới nhất.
 
 ## 1. Những gì đã được xây trong source
 
@@ -93,7 +93,7 @@
 - RBAC agent/viewer, quota inbound chạm ngưỡng, entitlement hết hạn, invitation xác thực tài khoản cũ và worker retry/dead-letter đã có test hồi quy; chưa thể thực thi Vitest do thiếu package cục bộ.
 - TypeScript `transpileModule`: 92 tệp backend source + test, 0 lỗi cú pháp/transpile. Có regression assertion yêu cầu tài khoản có subscription còn hiệu lực phải nhận `tenant.subscription_active=true`.
 - Bộ test hiện có 24 tệp; đã bổ sung test hồi quy cho agent role, quota inbound và lease job hết hạn; runtime test chưa chạy được.
-- `docs/openapi.yaml`, `render.yaml`, `compose.yaml`, `.github/workflows/ci-cd.yml`, `.github/dependabot.yml`: parse YAML thành công.
+- `docs/backend/openapi.yaml`, `render.yaml`, `compose.yaml`, `.github/workflows/ci-cd.yml`, `.github/dependabot.yml`: parse YAML thành công.
 - `package.json`, `tsconfig.json`: parse JSON thành công; tổng cộng 8 JSON và 5 YAML được parse thành công. 31 tệp JavaScript backend/frontend/scripts qua `node --check`.
 - YAML workflow đã được đối chiếu cú pháp và xác nhận `actions/checkout@v7`, `actions/setup-node@v7`; Render blueprint dùng `autoDeployTrigger: off` để deploy hook của CI kiểm soát thời điểm triển khai.
 - Thêm test hồi quy cho tenant isolation, invitation re-grant và outbox dead-letter; kiểm tra TypeScript syntax cho các test này.
