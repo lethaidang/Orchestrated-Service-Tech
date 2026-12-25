@@ -267,10 +267,13 @@ export function initDb(options: { memory?: boolean } = {}): Promise<void> {
         query("select 1 from public.hostia_migrations where name='seed.sql'"),
       );
       if (!seedExists.rows.length) {
-        await runWithTenantContext({ source: 'system' }, async () => {
-          await query(await fs.readFile(seedPath, 'utf8'));
-          await query("insert into public.hostia_migrations(name) values('seed.sql')");
-        });
+        const seedSql = await fs.readFile(seedPath, 'utf8');
+        await runWithTenantContext({ source: 'system' }, () => query(seedSql));
+        // Role chatos_app chỉ được ĐỌC sổ migration (0044), nên ghi sổ bằng kết nối chủ database (không qua RLS).
+        const markSeeded =
+          "insert into public.hostia_migrations(name) values('seed.sql') on conflict do nothing";
+        if (pool) await pool.query(markSeeded);
+        else await query(markSeeded);
       }
       migrationSucceeded = true;
     } finally {
