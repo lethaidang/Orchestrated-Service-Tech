@@ -4,9 +4,7 @@
 
 | Tài liệu | Đọc khi |
 |---|---|
-| [CAU-TRUC-DU-AN.md](CAU-TRUC-DU-AN.md) | **Mới vào dự án.** Bản đồ thư mục, file nào làm gì, muốn sửa X thì mở file nào |
-| [LAM-VIEC-NHOM.md](LAM-VIEC-NHOM.md) | **Trước khi sửa code.** Cách lấy code mới, tạo nhánh, kiểm tra, đưa code lên |
-| [NHOM.md](NHOM.md) | **Ai phụ trách thư mục nào** (2 frontend, 2 backend, 1 design) và quy ước khi hai người cùng đụng một chỗ |
+| [HUONG-DAN-NHOM.md](HUONG-DAN-NHOM.md) | **Đọc trước khi sửa code.** Ai phụ trách thư mục nào, file nào làm gì, cách tạo nhánh / kiểm tra / đưa code lên, luật code |
 
 ## Thư mục tài liệu
 
@@ -18,8 +16,6 @@
 | [ke-hoach/](ke-hoach/) | Cả nhóm | Kế hoạch, việc cần làm, nhật ký thay đổi |
 | [bao-cao/](bao-cao/) | Cả nhóm | Báo cáo rà soát, kiểm toán, sửa lỗi theo ngày (chỉ để tra cứu) |
 | [cong-cu/](cong-cu/) | — | Theme của công cụ lập trình (Claude Code / Codex trong Orca), không thuộc web ChatOS |
-
-Hướng dẫn riêng từng phần code: [frontend/README.md](../frontend/README.md), [backend/README.md](../backend/README.md).
 
 ## Kỹ thuật
 
