@@ -23,7 +23,9 @@ export async function staffNote(conversationId: string | null, content: string) 
       [conversationId, content],
     )
   ).rows[0];
-  const propertyId = (await query<any>('select property_id from svc_inbox.conversations where id=$1', [conversationId])).rows[0]?.property_id;
+  const propertyId = (
+    await query<any>('select property_id from svc_inbox.conversations where id=$1', [conversationId])
+  ).rows[0]?.property_id;
   if (propertyId) await broadcast('message.created', m, propertyId);
 }
 
@@ -119,17 +121,17 @@ export async function conversationsByIds(ids: string[]) {
 // Tin nhân viên hiện ngay trong khung chat web (không qua kênh ngoài), vd. thẻ QR thanh toán
 export async function postStaffMessage(c: any, text: string, attachments: any[]) {
   return withConversationLock(c.id, async () => {
-  const message = (
-    await query<any>(
-      `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,attachments,sender_name) values($1,'staff',$2,'out','sent',$3::jsonb,'Nhân viên') returning id,conversation_id,role,content,direction,delivery_status,attachments,sender_name,created_at`,
-      [c.id, text, JSON.stringify(attachments)],
-    )
-  ).rows[0];
-  await query(
-    'update svc_inbox.conversations set last_message_at=now(),last_message_preview=$2 where id=$1',
-    [c.id, text.slice(0, 120)],
-  );
-  if (c.property_id) await broadcast('message.created', message, c.property_id);
-  return message;
+    const message = (
+      await query<any>(
+        `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,attachments,sender_name) values($1,'staff',$2,'out','sent',$3::jsonb,'Nhân viên') returning id,conversation_id,role,content,direction,delivery_status,attachments,sender_name,created_at`,
+        [c.id, text, JSON.stringify(attachments)],
+      )
+    ).rows[0];
+    await query(
+      'update svc_inbox.conversations set last_message_at=now(),last_message_preview=$2 where id=$1',
+      [c.id, text.slice(0, 120)],
+    );
+    if (c.property_id) await broadcast('message.created', message, c.property_id);
+    return message;
   });
 }

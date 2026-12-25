@@ -284,33 +284,43 @@ describe('ChatOS inbox routes', () => {
     expect(await sent()).toHaveLength(1);
   });
   it('reuses the same persisted outbound message for repeated Idempotency-Key requests', async () => {
-    const conversationId = (await query<any>(
-      "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
-      [property.id, 'outbound-idempotency-' + crypto.randomUUID()],
-    )).rows[0].id;
+    const conversationId = (
+      await query<any>(
+        "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
+        [property.id, 'outbound-idempotency-' + crypto.randomUUID()],
+      )
+    ).rows[0].id;
     const key = 'outbound-retry:' + crypto.randomUUID();
     const headers = { 'x-staff-token': 'demo-staff', 'idempotency-key': key };
     const first = await app.inject({
-      method: 'POST', url: `/api/v1/inbox/conversations/${conversationId}/messages`, headers,
+      method: 'POST',
+      url: `/api/v1/inbox/conversations/${conversationId}/messages`,
+      headers,
       payload: { text: 'Tin chỉ được ghi một lần' },
     });
     expect(first.statusCode, first.body).toBe(201);
     const second = await app.inject({
-      method: 'POST', url: `/api/v1/inbox/conversations/${conversationId}/messages`, headers,
+      method: 'POST',
+      url: `/api/v1/inbox/conversations/${conversationId}/messages`,
+      headers,
       payload: { text: 'Tin chỉ được ghi một lần' },
     });
     expect(second.statusCode, second.body).toBe(201);
     expect(second.json().id).toBe(first.json().id);
     const keyInDb = `staff-message:${property.id}:${key}`;
-    const rowCount = (await query<any>(
-      'select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and outbound_idempotency_key=$2',
-      [conversationId, keyInDb],
-    )).rows[0].n;
+    const rowCount = (
+      await query<any>(
+        'select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and outbound_idempotency_key=$2',
+        [conversationId, keyInDb],
+      )
+    ).rows[0].n;
     expect(rowCount).toBe(1);
-    const jobCount = (await query<any>(
-      "select count(*)::int as n from svc_platform.jobs where job_type='inbox.deliver-outbound' and idempotency_key=$1",
-      [`outbound:${conversationId}:${keyInDb}`],
-    )).rows[0].n;
+    const jobCount = (
+      await query<any>(
+        "select count(*)::int as n from svc_platform.jobs where job_type='inbox.deliver-outbound' and idempotency_key=$1",
+        [`outbound:${conversationId}:${keyInDb}`],
+      )
+    ).rows[0].n;
     expect(jobCount).toBe(1);
   });
 
@@ -387,39 +397,54 @@ describe('ChatOS inbox routes', () => {
 
   it('reconciles uncertain outbound messages without sending them again', async () => {
     const H = { 'x-staff-token': 'demo-staff' };
-    const conversationId = (await query<any>(
-      "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
-      [property.id, 'reconcile-' + crypto.randomUUID()],
-    )).rows[0].id;
-    const sentMessageId = (await query<any>(
-      "insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status) values($1,'staff','uncertain sent','out','unknown') returning id",
-      [conversationId],
-    )).rows[0].id;
+    const conversationId = (
+      await query<any>(
+        "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
+        [property.id, 'reconcile-' + crypto.randomUUID()],
+      )
+    ).rows[0].id;
+    const sentMessageId = (
+      await query<any>(
+        "insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status) values($1,'staff','uncertain sent','out','unknown') returning id",
+        [conversationId],
+      )
+    ).rows[0].id;
     const sent = await app.inject({
-      method: 'POST', url: `/api/v1/inbox/messages/${sentMessageId}/reconcile`, headers: H,
+      method: 'POST',
+      url: `/api/v1/inbox/messages/${sentMessageId}/reconcile`,
+      headers: H,
       payload: { resolution: 'sent', provider_message_id: 'provider-message-123' },
     });
     expect(sent.statusCode, sent.body).toBe(200);
-    expect(sent.json().message).toMatchObject({ delivery_status: 'sent', external_message_id: 'provider-message-123' });
+    expect(sent.json().message).toMatchObject({
+      delivery_status: 'sent',
+      external_message_id: 'provider-message-123',
+    });
     const duplicateResolution = await app.inject({
-      method: 'POST', url: `/api/v1/inbox/messages/${sentMessageId}/reconcile`, headers: H,
+      method: 'POST',
+      url: `/api/v1/inbox/messages/${sentMessageId}/reconcile`,
+      headers: H,
       payload: { resolution: 'not_sent' },
     });
     expect(duplicateResolution.statusCode).toBe(409);
 
-    const notSentMessageId = (await query<any>(
-      "insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status) values($1,'staff','uncertain not sent','out','unknown') returning id",
-      [conversationId],
-    )).rows[0].id;
+    const notSentMessageId = (
+      await query<any>(
+        "insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status) values($1,'staff','uncertain not sent','out','unknown') returning id",
+        [conversationId],
+      )
+    ).rows[0].id;
     const notSent = await app.inject({
-      method: 'POST', url: `/api/v1/inbox/messages/${notSentMessageId}/reconcile`, headers: H,
+      method: 'POST',
+      url: `/api/v1/inbox/messages/${notSentMessageId}/reconcile`,
+      headers: H,
       payload: { resolution: 'not_sent' },
     });
     expect(notSent.statusCode, notSent.body).toBe(200);
     expect(notSent.json().message.delivery_status).toBe('failed');
-    const stored = (await query<any>(
-      'select delivery_status,error from svc_inbox.messages where id=$1', [notSentMessageId],
-    )).rows[0];
+    const stored = (
+      await query<any>('select delivery_status,error from svc_inbox.messages where id=$1', [notSentMessageId])
+    ).rows[0];
     expect(stored.delivery_status).toBe('failed');
     expect(stored.error).toMatch(/Operator confirmed provider did not accept/);
   });

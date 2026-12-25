@@ -1,3 +1,464 @@
+// Danh sách chat (cột trái), mở chat, từng tin nhắn và gửi tin.
+// Phụ trách: FE-1. Gồm các phần (theo thứ tự): 06-conversation-list, 07-conversation-view, 08-messages. GHÉP-GỌN
+// Cột trái: vẽ danh sách chat, lọc, tìm, sắp xếp, nút ⋯ (ghim / xoá).
+// File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js theo thứ tự tên.
+// ---------- list ----------
+function visibleRows() {
+  const q = state.q.toLowerCase();
+  return state.rows.filter((c) => {
+    if (state.filter === 'human' && c.mode !== 'human') return false;
+    if (state.filter === 'staff' && !c.needs_staff_at) return false; // chỉ chat AI chưa trả lời được / khách cần nhân viên
+    if (CHANNELS[state.filter] && c.channel !== state.filter) return false;
+    if (q && !(displayName(c) + ' ' + (c.preview || '')).toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function renderList() {
+  list.textContent = '';
+  const pinnedVisible = state.filter === 'all' || state.filter === 'web';
+  if (pinnedVisible && !state.q) list.append(bookingRow());
+  const rows = visibleRows();
+  for (const c of rows) list.append(convRow(c));
+  if (!rows.length && !(pinnedVisible && !state.q))
+    list.append(
+      el('li', 'co-empty', state.q ? 'Không tìm thấy hội thoại phù hợp.' : 'Chưa có hội thoại nào.'),
+    );
+  const unread = state.rows.reduce((n, c) => n + (Number(c.unread_count) || 0), 0);
+  total.hidden = unread === 0;
+  total.textContent = String(unread);
+  drawNote();
+}
+let liveOn = false;
+function setLive(on) {
+  liveOn = on;
+  live.classList.toggle('on', on);
+  drawNote();
+}
+function drawNote() {
+  const unread = state.rows.filter((c) => Number(c.unread_count) > 0).length;
+  note.textContent =
+    (liveOn ? 'Đồng bộ trực tiếp' : 'Đang kết nối…') +
+    ' · ' +
+    state.rows.length +
+    ' hội thoại' +
+    (unread ? ' · ' + unread + ' chưa đọc' : '');
+}
+// Rounded-square avatar for list rows: soft tint normally, solid when the row is open; green dot = unread.
+function rowAvatar(c, selected, label) {
+  const color = colorFor(c.id || displayName(c));
+  const a = el('div', 'co-ravatar' + (selected ? ' on' : ''));
+  a.style.setProperty('--av', color);
+  if (c.guest_avatar_url && /^https:\/\//.test(c.guest_avatar_url)) {
+    const img = el('img');
+    img.alt = '';
+    img.src = c.guest_avatar_url;
+    a.append(img);
+  } else a.append(document.createTextNode(label || initials(displayName(c))));
+  if (Number(c.unread_count) > 0) {
+    const d = el('i', 'co-online');
+    d.title = 'Có tin chưa đọc';
+    a.append(d);
+  }
+  return a;
+}
+function channelTag(channel) {
+  const ch = CHANNELS[channel];
+  if (!ch) return null;
+  const t = el('span', 'co-ch ' + channel);
+  t.append(el('i', 'co-dot ' + channel), document.createTextNode(ch.label));
+  return t;
+}
+function bookingRow() {
+  const sel = state.selected === BOOKING_ID;
+  const li = el('li', 'co-row pinned');
+  li.setAttribute('role', 'option');
+  li.dataset.id = BOOKING_ID;
+  li.setAttribute('aria-selected', String(sel));
+  const a = rowAvatar({ id: 'booking', guest_display_name: 'Trợ lý AI' }, sel, 'AI');
+  a.classList.add('ai');
+  const body = el('div', 'co-body');
+  const l1 = el('div', 'co-line');
+  l1.append(el('span', 'co-name', 'Trợ lý AI'), channelTag('web'), el('span', 'co-time', '📌'));
+  const l2 = el('div', 'co-line');
+  l2.append(el('span', 'co-preview', 'Thực đơn, đặt món, đặt bàn và giao hàng'));
+  body.append(l1, l2);
+  li.append(a, body);
+  return li;
+}
+function convRow(c) {
+  const sel = state.selected === c.id;
+  const li = el('li', 'co-row' + (Number(c.unread_count) > 0 ? ' unread' : ''));
+  li.setAttribute('role', 'option');
+  li.dataset.id = c.id;
+  li.setAttribute('aria-selected', String(sel));
+  const body = el('div', 'co-body');
+  const l1 = el('div', 'co-line');
+  l1.append(el('span', 'co-name', displayName(c)));
+  const tag = channelTag(c.channel);
+  if (tag) l1.append(tag);
+  if (c.is_pinned) {
+    const pin = el('span', 'co-pin', '📌');
+    pin.title = 'Đã ghim lên đầu';
+    pin.setAttribute('aria-label', 'Đã ghim lên đầu');
+    l1.append(pin);
+  }
+  if (c.has_notes) {
+    const n = el('span', 'co-pin', '📝');
+    n.title = 'Có ghi chú & lưu ý trong panel Tích hợp';
+    n.setAttribute('aria-label', 'Có ghi chú');
+    l1.append(n);
+  }
+  l1.append(el('span', 'co-time', fmtTime(c.last_message_at)), rowActions(c));
+  const l2 = el('div', 'co-line');
+  const pv = el('span', 'co-preview');
+  const role = state.lastRole.get(c.id);
+  if (role === 'staff' || role === 'ai') pv.append(el('span', 'co-prefix', role === 'ai' ? 'AI: ' : 'Bạn: '));
+  pv.append(document.createTextNode(c.preview || ''));
+  l2.append(pv);
+  if (c.mode === 'human') l2.append(el('span', 'co-tag', 'Cần người'));
+  // trạng thái đơn món / đặt bàn (cùng dữ liệu với panel Tích hợp)
+  // AI không trả lời được / khách cần người → nhân viên vào xử lý
+  if (c.needs_staff_at) l2.append(el('span', 'co-bk needs-staff', 'Cần nhân viên'));
+  // nhãn trạng thái đơn món / đặt bàn mới nhất của khách
+  if (c.order_status && !['completed', 'cancelled'].includes(c.order_status))
+    l2.append(
+      el(
+        'span',
+        'co-bk ' + (c.order_payment === 'paid' ? 'paid' : c.order_status),
+        (c.order_fulfillment === 'delivery' ? 'Giao · ' : 'Mang về · ') +
+          (c.order_payment === 'paid' ? 'Đã thanh toán' : orderLabel(c.order_status)),
+      ),
+    );
+  if (c.booking_status === 'booked')
+    l2.append(el('span', 'co-bk booked', 'Bàn · ' + bookingTime(c.booking_at)));
+  if (Number(c.unread_count) > 0) l2.append(el('span', 'co-pill', String(c.unread_count)));
+  body.append(l1, l2);
+  li.append(rowAvatar(c, sel), body);
+  return li;
+}
+function rowActions(c) {
+  const details = el('details', 'co-actions');
+  const summary = el('summary', null, '⋯');
+  summary.setAttribute('aria-label', 'Thao tác với đoạn chat');
+  summary.title = 'Thao tác';
+  const menu = el('div', 'co-menu');
+  menu.setAttribute('role', 'menu');
+  const pin = el('button', null, c.is_pinned ? 'Bỏ ghim khỏi đầu' : 'Ghim lên đầu');
+  pin.type = 'button';
+  pin.dataset.action = 'pin';
+  pin.dataset.id = c.id;
+  const del = el('button', 'danger', 'Xóa đoạn chat');
+  del.type = 'button';
+  del.dataset.action = 'delete';
+  del.dataset.id = c.id;
+  menu.append(pin, del);
+  details.append(summary, menu);
+  return details;
+}
+async function loadList() {
+  try {
+    state.rows = await api('/api/v1/inbox/conversations');
+    state.rows.sort(compareRows);
+    status.hidden = true;
+    renderList();
+  } catch (e) {
+    if (e.message !== 'unauthorized') {
+      status.hidden = false;
+      status.textContent = 'Không tải được danh sách: ' + e.message;
+    }
+  }
+}
+function compareRows(a, b) {
+  return (
+    Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) ||
+    new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0)
+  );
+}
+async function loadSuggestions(id) {
+  smart.replaceChildren();
+  try {
+    const data = await api('/api/v1/inbox/conversations/' + encodeURIComponent(id) + '/suggest');
+    if (state.selected !== id) return;
+    const c = current();
+    if (c && data.lead) {
+      c.lead_score = data.lead.score;
+      c.sentiment = data.lead.sentiment;
+      lead.textContent = `${data.lead.label} ${data.lead.score}% · ${data.lead.sentiment}`;
+    }
+    if (data.insights) info.setInsights(data.insights);
+  } catch {
+    /* optional AI enhancement */
+  }
+}
+// Khung giữa: mở 1 chat, đầu chat (tên, AI đang tạm dừng), vẽ danh sách tin nhắn.
+// File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js theo thứ tự tên.
+// ---------- conversation ----------
+function current() {
+  return state.rows.find((c) => c.id === state.selected);
+}
+async function select(id) {
+  stopMic(); // không để bản ghi rơi sang hội thoại khác
+  if (id !== state.selected) resetVoices();
+  translationPreview.hidden = true;
+  endEdit();
+  state.selected = id;
+  drawVoice();
+  drawTray();
+  root.classList.add('open');
+  renderList();
+  info.show(id);
+  if (id === BOOKING_ID) {
+    conv.hidden = true;
+    booking.hidden = false;
+    return;
+  }
+  booking.hidden = true;
+  conv.hidden = false;
+  renderHead();
+  loadSuggestions(id);
+  msgs.textContent = '';
+  msgs.append(el('div', 'co-placeholder', 'Đang tải tin nhắn…'));
+  try {
+    loadSuggestions(id);
+    const items = await api(
+      '/api/v1/inbox/conversations/' + encodeURIComponent(id) + '/messages?limit=' + PAGE,
+    );
+    state.messages.set(id, items);
+    state.hasOlder.set(id, items.length === PAGE);
+    if (items.length) state.lastRole.set(id, items[items.length - 1].role);
+    if (state.selected !== id) return;
+    renderMessages(true);
+    markRead(id);
+  } catch (e) {
+    if (state.selected === id) {
+      msgs.textContent = '';
+      msgs.append(el('div', 'co-placeholder', 'Không tải được tin nhắn.'));
+    }
+  }
+  if (window.matchMedia('(min-width: 761px)').matches) input.focus({ preventScroll: true });
+}
+const PAUSE_MS = 10 * 60 * 1000;
+let aiTimer = null;
+function aiPausedFor(c) {
+  // còn bao lâu AI tạm dừng (0 = AI đang trả lời)
+  if (c.mode === 'human') return Infinity;
+  if (!c.last_staff_at || c.qr_sent) return 0;
+  const staff = Date.parse(c.last_staff_at);
+  if (c.ai_resumed_at && Date.parse(c.ai_resumed_at) >= staff) return 0;
+  return Math.max(0, staff + PAUSE_MS - Date.now());
+}
+aiBack.addEventListener('click', async () => {
+  const c = current();
+  if (!c) return;
+  aiBack.disabled = true;
+  try {
+    Object.assign(
+      c,
+      await api('/api/v1/inbox/conversations/' + encodeURIComponent(c.id) + '/handoff', {
+        method: 'POST',
+        body: JSON.stringify({ to: 'ai' }),
+      }),
+    );
+    say('AI đã trả lời khách tiếp.');
+    renderHead();
+    renderList();
+  } catch (e) {
+    say('Chưa gọi được AI: ' + e.message);
+  } finally {
+    aiBack.disabled = false;
+  }
+});
+function renderHead() {
+  const c = current();
+  if (!c) return;
+  const wait = aiPausedFor(c);
+  aiBack.hidden = !wait;
+  clearTimeout(aiTimer);
+  if (wait && wait !== Infinity)
+    aiTimer = setTimeout(() => {
+      if (current() === c) renderHead();
+    }, wait + 500); // hết 10 phút → AI tự trả lời lại, ẩn nút
+  headAvatarSlot.replaceChildren(avatar(c, 42));
+  headName.textContent = displayName(c);
+  const languageLabel =
+    { vi: 'Tiếng Việt', en: 'English', ko: '한국어', zh: '中文', ja: '日本語' }[c.guest_language] ||
+    'Tiếng Việt';
+  translateBtn.hidden = c.guest_language === 'vi';
+  translateBtn.textContent = 'Dịch sang ' + languageLabel;
+  // dòng tóm tắt dưới tên khách: đơn món đang chờ (đặt bàn chỉ xem ở tab Đặt bàn). Đã thanh toán thì tự ẩn.
+  const parts = [];
+  if (c.order_code && c.order_payment !== 'paid' && !['completed', 'cancelled'].includes(c.order_status))
+    parts.push(
+      (c.order_fulfillment === 'delivery' ? 'Giao hàng · ' : 'Mang về · ') +
+        c.order_code +
+        ' · ' +
+        orderLabel(c.order_status) +
+        ' · ' +
+        Number(c.order_total || 0).toLocaleString('vi-VN') +
+        ' ₫',
+    );
+  if (c.needs_staff_at) parts.unshift(c.needs_staff_reason || 'Cần nhân viên xử lý');
+  res.hidden = !parts.length;
+  res.textContent = parts.join('   ');
+  res.classList.toggle('needs-staff', !!c.needs_staff_at);
+}
+function topicLabel(topic) {
+  if (topic === 'payment') return 'Thanh toán';
+  if (topic === 'policy') return 'Chính sách huỷ/hoàn cọc';
+  if (topic === 'near') return 'Khoảng cách';
+  if (topic.startsWith('amen:')) {
+    const amenity = topic.slice(5);
+    const names = {
+      parking: 'chỗ đậu xe',
+      wifi: 'Wi-Fi',
+      breakfast: 'bữa sáng',
+      kitchen: 'bếp nấu ăn',
+      pool: 'hồ bơi',
+      laundry: 'giặt ủi',
+      smoking: 'việc hút thuốc',
+      heating: 'máy sưởi',
+      'air conditioning': 'điều hoà',
+      'hot water': 'nước nóng',
+      'hair dryer': 'máy sấy tóc',
+      TV: 'TV',
+      elevator: 'thang máy',
+      'EV charging': 'sạc xe điện',
+      'motorbike rental': 'thuê xe máy',
+      BBQ: 'BBQ',
+    };
+    return 'Tiện ích: ' + (names[amenity] || amenity.replaceAll('_', ' '));
+  }
+  return 'Khác';
+}
+async function showOwnerQuestions() {
+  questionsList.replaceChildren(el('div', 'co-placeholder', 'Đang tải câu hỏi…'));
+  questionsOverlay.hidden = false;
+  try {
+    const rows = await api('/api/v1/inbox/open-questions');
+    questionsList.replaceChildren();
+    if (!rows.length)
+      questionsList.append(el('div', 'co-placeholder', 'Chưa có câu hỏi nào cần chủ nhà trả lời.'));
+    for (const q of rows) {
+      const card = el('article', 'co-owner-question');
+      card.append(el('strong', null, topicLabel(q.topic)), el('p', null, q.question));
+      const answer = el('textarea');
+      answer.placeholder = 'Câu trả lời của chủ nhà';
+      answer.setAttribute('aria-label', 'Câu trả lời của chủ nhà');
+      const save = el('button', 'co-btn primary', 'Lưu');
+      save.type = 'button';
+      save.addEventListener('click', async () => {
+        if (!answer.value.trim()) {
+          answer.focus();
+          return;
+        }
+        save.disabled = true;
+        try {
+          await api('/api/v1/inbox/open-questions/' + encodeURIComponent(q.id) + '/answer', {
+            method: 'POST',
+            body: JSON.stringify({ answer: answer.value }),
+          });
+          card.remove();
+          if (!questionsList.children.length)
+            questionsList.append(el('div', 'co-placeholder', 'Đã trả lời hết câu hỏi.'));
+        } catch (e) {
+          status.hidden = false;
+          status.textContent = 'Không lưu được câu trả lời: ' + e.message;
+          save.disabled = false;
+        }
+      });
+      card.append(answer, save);
+      questionsList.append(card);
+    }
+  } catch (e) {
+    questionsList.replaceChildren(el('div', 'co-placeholder', 'Không tải được câu hỏi: ' + e.message));
+  }
+}
+ownerQuestionsBtn.addEventListener('click', showOwnerQuestions);
+questionsClose.addEventListener('click', () => {
+  questionsOverlay.hidden = true;
+});
+questionsOverlay.addEventListener('click', (e) => {
+  if (e.target === questionsOverlay) questionsOverlay.hidden = true;
+});
+function orderLabel(s) {
+  return (
+    {
+      confirmed: 'Đã xác nhận',
+      preparing: 'Đang làm',
+      ready: 'Xong món',
+      delivering: 'Đang giao',
+      completed: 'Hoàn tất',
+      cancelled: 'Đã huỷ',
+    }[s] ||
+    s ||
+    ''
+  );
+}
+function bookingTime(t) {
+  return t
+    ? new Date(t).toLocaleString('vi-VN', {
+        hour: '2-digit',
+        minute: '2-digit',
+        day: '2-digit',
+        month: '2-digit',
+      })
+    : '';
+}
+function renderMessages(stick) {
+  const items = state.messages.get(state.selected) || [];
+  const nearBottom = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
+  const openMenu = msgs.querySelector('.co-msg-menu[open]')?.dataset.id;
+  const voiceFocus = document.activeElement?.closest?.('.co-voice') && document.activeElement;
+  msgs.textContent = '';
+  if (!items.length) {
+    msgs.append(el('div', 'co-placeholder', 'Chưa có tin nhắn.'));
+    return;
+  }
+  if (state.hasOlder.get(state.selected))
+    msgs.append(
+      el('div', 'co-older', state.loadingOlder ? 'Đang tải tin cũ hơn…' : '↑ Kéo lên để xem tin cũ hơn'),
+    );
+  let lastDay = null;
+  let lastGuestText = '';
+  for (const m of items) {
+    if (m.role === 'tool') continue; // internal tool results (room JSON etc.) are not chat messages
+    const d = new Date(m.created_at);
+    if (m.delivery_status === 'draft') continue; // nháp cũ (chế độ Duyệt đã bỏ) không hiện
+    if (!lastDay || !sameDay(lastDay, d)) {
+      msgs.append(el('div', 'co-day', fmtDay(d)));
+      lastDay = d;
+    }
+    if (m.role === 'note') {
+      const n = el(
+        'div',
+        'co-note' + (/^✅/.test(m.content) ? ' ok' : /^❌/.test(m.content) ? ' bad' : ''),
+        m.content || '',
+      );
+      n.append(
+        el(
+          'small',
+          null,
+          'Chỉ nhân viên thấy · ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        ),
+      );
+      msgs.append(n);
+      continue;
+    }
+    msgs.append(bubble(m, lastGuestText));
+    if (m.role === 'guest') lastGuestText = m.content || '';
+  }
+  if (openMenu) {
+    const d = msgs.querySelector('.co-msg-menu[data-id="' + CSS.escape(openMenu) + '"]');
+    if (d) d.open = true;
+  } // tin mới tới không làm đóng menu đang mở
+  if (stick || nearBottom) {
+    msgs.scrollTop = msgs.scrollHeight;
+    state.unseenBelow = 0;
+  }
+  if (voiceFocus && voiceFocus.isConnected) voiceFocus.focus({ preventScroll: true });
+  if (playing && !playing.node.isConnected) pauseVoice(); // tin đang nghe vừa bị xoá / thu hồi
+  updateDown();
+}
 // Từng tin nhắn: bong bóng, menu ⋯ (sửa / thu hồi / xoá), thả cảm xúc, tệp đính kèm, nghe tin thoại, gửi tin.
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js theo thứ tự tên.
 // ---------- menu ⋯ của từng tin ----------
@@ -245,29 +706,46 @@ function bubble(m, guestContext = '') {
       const sent = el('button', 'co-reconcile', 'Xác nhận đã gửi');
       sent.type = 'button';
       sent.addEventListener('click', async () => {
-        if (!confirm('Chỉ xác nhận khi bạn đã kiểm tra trực tiếp trong Messenger/Zalo và thấy tin đã được gửi. ChatOS sẽ không gửi lại tin này.')) return;
+        if (
+          !confirm(
+            'Chỉ xác nhận khi bạn đã kiểm tra trực tiếp trong Messenger/Zalo và thấy tin đã được gửi. ChatOS sẽ không gửi lại tin này.',
+          )
+        )
+          return;
         const providerMessageId = prompt('ID tin nhắn từ nhà cung cấp (không bắt buộc):') || '';
         try {
           const result = await api('/api/v1/inbox/messages/' + encodeURIComponent(m.id) + '/reconcile', {
-            method: 'POST', body: JSON.stringify({ resolution: 'sent', provider_message_id: providerMessageId }),
+            method: 'POST',
+            body: JSON.stringify({ resolution: 'sent', provider_message_id: providerMessageId }),
           });
           upsertMessage(result.message);
-        } catch (e) { status.hidden = false; status.textContent = 'Không đối soát được: ' + e.message; }
+        } catch (e) {
+          status.hidden = false;
+          status.textContent = 'Không đối soát được: ' + e.message;
+        }
       });
       const notSent = el('button', 'co-reconcile', 'Xác nhận chưa gửi');
       notSent.type = 'button';
       notSent.addEventListener('click', async () => {
-        if (!confirm('Chỉ xác nhận khi bạn đã kiểm tra và chắc chắn nhà cung cấp chưa nhận tin. Sau đó bạn có thể gửi lại như một tin nhắn mới.')) return;
+        if (
+          !confirm(
+            'Chỉ xác nhận khi bạn đã kiểm tra và chắc chắn nhà cung cấp chưa nhận tin. Sau đó bạn có thể gửi lại như một tin nhắn mới.',
+          )
+        )
+          return;
         try {
           const result = await api('/api/v1/inbox/messages/' + encodeURIComponent(m.id) + '/reconcile', {
-            method: 'POST', body: JSON.stringify({ resolution: 'not_sent' }),
+            method: 'POST',
+            body: JSON.stringify({ resolution: 'not_sent' }),
           });
           upsertMessage(result.message);
-        } catch (e) { status.hidden = false; status.textContent = 'Không đối soát được: ' + e.message; }
+        } catch (e) {
+          status.hidden = false;
+          status.textContent = 'Không đối soát được: ' + e.message;
+        }
       });
       meta.append(sent, notSent);
-    }
-    else meta.append(el('span', 'co-ticks', m.delivery_status === 'read' ? '✓✓' : '✓'));
+    } else meta.append(el('span', 'co-ticks', m.delivery_status === 'read' ? '✓✓' : '✓'));
   }
   b.append(meta, messageActions(m));
   if (!m.recalled_at) {
@@ -584,7 +1062,11 @@ function sendText(text) {
   const t = String(text || '').trim();
   if (!c || !t) return;
   const fingerprint = c.id + '\u0000' + t;
-  const idempotencyKey = failedSendKeys.get(fingerprint) || (crypto.randomUUID ? crypto.randomUUID() : 'msg-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+  const idempotencyKey =
+    failedSendKeys.get(fingerprint) ||
+    (crypto.randomUUID
+      ? crypto.randomUUID()
+      : 'msg-' + Date.now() + '-' + Math.random().toString(16).slice(2));
   failedSendKeys.set(fingerprint, idempotencyKey);
   sendQueue = sendQueue.then(async () => {
     try {

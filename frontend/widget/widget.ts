@@ -12,7 +12,7 @@ const host = document.createElement('div');
 host.className = (inline ? 'hostia-inline' : 'hostia-floating') + (fill ? ' fill' : '');
 (inline ? target! : document.body).append(host);
 const shadow = host.attachShadow({ mode: 'open' });
-// Bảng màu chung với frontend/index.html + frontend/chatos/css/01-base.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
+// Bảng màu chung với frontend/index.html + frontend/chatos/css/01-ds-mau-va-khung.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
 const colors = `:host{display:block;width:100%;--primary:#2454b4;--primary-2:#306cd8;--primary-hover:#1848a8;--tint:#e9f0fb;--background:#f5f6f8;--surface:#fff;--border:#e1e5ea;--text:#15233a;--muted:#4a586b;--accent:#2454b4;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
 *{box-sizing:border-box}button,input{font:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#ffffff;font-weight:600;transition:background .15s,opacity .15s}
@@ -309,18 +309,31 @@ function readPending(): PendingWidgetMessage[] {
     const parsed = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
     const now = Date.now();
-    return parsed.filter((item: any) =>
-      item && typeof item.id === 'string' && /^[A-Za-z0-9._:-]{8,160}$/.test(item.id) &&
-      typeof item.message === 'string' && item.message.length > 0 && item.message.length <= 4000 &&
-      Number.isFinite(Number(item.createdAt)) && now - Number(item.createdAt) >= 0 && now - Number(item.createdAt) < PENDING_TTL_MS
-    ).slice(-20);
-  } catch { return []; }
+    return parsed
+      .filter(
+        (item: any) =>
+          item &&
+          typeof item.id === 'string' &&
+          /^[A-Za-z0-9._:-]{8,160}$/.test(item.id) &&
+          typeof item.message === 'string' &&
+          item.message.length > 0 &&
+          item.message.length <= 4000 &&
+          Number.isFinite(Number(item.createdAt)) &&
+          now - Number(item.createdAt) >= 0 &&
+          now - Number(item.createdAt) < PENDING_TTL_MS,
+      )
+      .slice(-20);
+  } catch {
+    return [];
+  }
 }
 function writePending(items: PendingWidgetMessage[]) {
   try {
     if (!items.length) localStorage.removeItem(pendingStorageKey);
     else localStorage.setItem(pendingStorageKey, JSON.stringify(items.slice(-20)));
-  } catch { /* private browsing / storage quota: in-memory retry still works */ }
+  } catch {
+    /* private browsing / storage quota: in-memory retry still works */
+  }
 }
 function rememberPending(item: PendingWidgetMessage) {
   const items = readPending().filter((x) => x.id !== item.id);
@@ -395,7 +408,7 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
       } catch (error: any) {
         const retryable = !error?.status || [502, 503, 504].includes(Number(error.status));
         if (!retryable || attempt === 2) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 500 * (2 ** attempt)));
+        await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
       }
     }
     conversation = out.conversation_id;
@@ -427,11 +440,15 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
     if (mine && !terminalClientError) {
       const retry = el('button', 'retry', 'Gửi lại');
       (retry as HTMLButtonElement).type = 'button';
-      retry.addEventListener('click', () => {
-        retry.remove();
-        rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
-        queueSend(message, externalMessageId, mine);
-      }, { once: true });
+      retry.addEventListener(
+        'click',
+        () => {
+          retry.remove();
+          rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
+          queueSend(message, externalMessageId, mine);
+        },
+        { once: true },
+      );
       mine.append(retry);
     }
   }
@@ -443,9 +460,10 @@ function send(message: string) {
   const mine = add(message, 'user');
   const typing = scroll.querySelector('.typing');
   if (typing) scroll.append(typing);
-  const externalMessageId = typeof crypto?.randomUUID === 'function'
-    ? crypto.randomUUID()
-    : `widget-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+  const externalMessageId =
+    typeof crypto?.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `widget-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
   rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
   queueSend(message, externalMessageId, mine);
 }
@@ -467,7 +485,12 @@ function getExternal() {
     }
     return id;
   } catch {
-    if (!fallbackExternalId) fallbackExternalId = 'guest-' + (typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    if (!fallbackExternalId)
+      fallbackExternalId =
+        'guest-' +
+        (typeof crypto?.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
     return fallbackExternalId;
   }
 }
@@ -505,7 +528,6 @@ function showBooking(bk: any) {
   scroll.append(c);
   scroll.scrollTop = scroll.scrollHeight;
 }
-
 
 function renderAssistantAction(message: any) {
   const id = Number(message?.id);

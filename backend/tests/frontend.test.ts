@@ -31,7 +31,7 @@ describe('ghép giao diện ChatOS', () => {
     }
   });
   it('mỗi file nguồn tự đọc được (không cắt ngang giữa một câu lệnh)', () => {
-    // file trong 14-panel là thân hàm buildInfoPanel → kiểm tra bên trong một hàm
+    // file trong 05-fe1-panel là thân hàm buildInfoPanel → kiểm tra bên trong một hàm
     for (const f of jsFiles(DIR + '/js')) {
       const code = fs.readFileSync(f, 'utf8');
       expect(() => new vm.Script(`(function(){\n${code}\n})`), f).not.toThrow();

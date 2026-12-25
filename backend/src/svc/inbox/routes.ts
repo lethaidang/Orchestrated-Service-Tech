@@ -19,7 +19,12 @@ import {
 import { orderBadges } from '../order/index.js';
 import { bookingBadges } from '../booking/index.js';
 import { linkLearnedToMessage } from '../ai/index.js';
-import { consumeAiQuota, reserveAiOperationQuota, recordAiUsage, auditTenantAction } from '../tenant/index.js';
+import {
+  consumeAiQuota,
+  reserveAiOperationQuota,
+  recordAiUsage,
+  auditTenantAction,
+} from '../tenant/index.js';
 import { MEDIA_TYPES, storeMedia, revokeMedia } from './media.js';
 import { translateToLanguage } from './translation.js';
 import { editMessage, hideMessage, reactMessage, recallMessage } from './message-actions.js';
@@ -125,7 +130,8 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
   app.delete('/api/v1/inbox/media/:token', async (req: any, reply) => {
     if (!guard(req, reply)) return;
     const role = req.tenantContext?.role;
-    if (!['owner','admin','manager'].includes(role)) return reply.code(403).send({ error: 'Không đủ quyền thu hồi tệp.' });
+    if (!['owner', 'admin', 'manager'].includes(role))
+      return reply.code(403).send({ error: 'Không đủ quyền thu hồi tệp.' });
     const revoked = await revokeMedia(String(req.params.token || ''), property.id);
     if (!revoked) return reply.code(404).send({ error: 'Không tìm thấy tệp hoặc tệp đã bị thu hồi.' });
     return { revoked: true };
@@ -152,14 +158,17 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     try {
       return await withConversationLock(conversation.id, async () => {
         const rawKey = String(req.headers['idempotency-key'] || '');
-        if (rawKey && !/^[A-Za-z0-9:._-]{8,180}$/.test(rawKey)) return reply.code(400).send({ error: 'Invalid Idempotency-Key.' });
+        if (rawKey && !/^[A-Za-z0-9:._-]{8,180}$/.test(rawKey))
+          return reply.code(400).send({ error: 'Invalid Idempotency-Key.' });
         const idempotencyKey = rawKey ? `staff-attachment:${property.id}:${rawKey}` : undefined;
         if (idempotencyKey) {
-          const prior = (await query<any>(
-            `select id,conversation_id,role,content,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at
+          const prior = (
+            await query<any>(
+              `select id,conversation_id,role,content,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at
                from svc_inbox.messages where conversation_id=$1 and outbound_idempotency_key=$2 limit 1`,
-            [conversation.id,idempotencyKey],
-          )).rows[0];
+              [conversation.id, idempotencyKey],
+            )
+          ).rows[0];
           if (prior) return reply.code(200).send(prior);
         }
         const media = await storeMedia(property.id, conversation.id, data, mime, filename);
@@ -269,14 +278,23 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     }
     // Nhân viên nhắn lúc nào cũng được. AI chỉ tạm dừng (xem STAFF_PAUSE_MINUTES); hội thoại đã chuyển nhân viên thì trả lại cho AI tự tiếp tục.
     return await withConversationLock(conversation.id, async () => {
-      await query("update svc_inbox.conversations set mode='ai' where id=$1 and mode='human'", [conversation.id]);
+      await query("update svc_inbox.conversations set mode='ai' where id=$1 and mode='human'", [
+        conversation.id,
+      ]);
       conversation.mode = conversation.mode === 'human' ? 'ai' : conversation.mode;
       const learned = await learnFromStaff(conversation.id, text).catch((e) =>
         console.error('learnFromStaff failed', e),
       ); // nhân viên tự gõ trả lời câu AI chưa biết → AI học
       const rawKey = String(req.headers['idempotency-key'] || '');
-      if (rawKey && !/^[A-Za-z0-9:._-]{8,180}$/.test(rawKey)) return reply.code(400).send({ error: 'Invalid Idempotency-Key.' });
-      const sent = await sendOutbound(conversation, text, 'staff', replyTo, rawKey ? `staff-message:${property.id}:${rawKey}` : undefined);
+      if (rawKey && !/^[A-Za-z0-9:._-]{8,180}$/.test(rawKey))
+        return reply.code(400).send({ error: 'Invalid Idempotency-Key.' });
+      const sent = await sendOutbound(
+        conversation,
+        text,
+        'staff',
+        replyTo,
+        rawKey ? `staff-message:${property.id}:${rawKey}` : undefined,
+      );
       if (learned) await linkLearnedToMessage(learned, sent.id);
       return reply.code(sent.delivery_status === 'failed' ? 502 : 201).send(sent);
     });
@@ -293,31 +311,75 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     const text = String(req.body?.text || '').trim(),
       language = String(req.body?.language || '');
     if (!text || text.length > 5000 || !['en', 'ko', 'zh', 'ja'].includes(language))
-      return reply.code(400).send({ error: 'Nội dung dịch phải từ 1 đến 5.000 ký tự và ngôn ngữ phải hợp lệ.' });
-    if (!(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GCP_API_KEY))
+      return reply
+        .code(400)
+        .send({ error: 'Nội dung dịch phải từ 1 đến 5.000 ký tự và ngôn ngữ phải hợp lệ.' });
+    if (!(
+      process.env.ANTHROPIC_API_KEY ||
+      process.env.OPENAI_API_KEY ||
+      process.env.GEMINI_API_KEY ||
+      process.env.GCP_API_KEY
+    ))
       return reply.code(503).send({ error: 'Chưa cấu hình nhà cung cấp AI để dịch.' });
     const requestKey = String(req.headers['idempotency-key'] || randomUUID());
-    if (!/^[A-Za-z0-9:._-]{8,180}$/.test(requestKey)) return reply.code(400).send({ error: 'Invalid Idempotency-Key.' });
+    if (!/^[A-Za-z0-9:._-]{8,180}$/.test(requestKey))
+      return reply.code(400).send({ error: 'Invalid Idempotency-Key.' });
     const idempotencyKey = `ai_translation_manual:${property.id}:${c.id}:${requestKey}`;
     const allowed = await reserveAiOperationQuota(property.id, 'translation', idempotencyKey, {
-      conversationId: c.id, language, manual: true, sourceCharacters: text.length,
+      conversationId: c.id,
+      language,
+      manual: true,
+      sourceCharacters: text.length,
     });
-    if (!allowed) return reply.code(402).send({ error: 'Doanh nghiệp đã đạt hạn mức AI hoặc ngân sách tháng.' , code: 'ai_quota_exceeded' });
-    const provider = process.env.ANTHROPIC_API_KEY ? 'anthropic' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini';
-    const model = process.env.LLM_MODEL || (provider === 'openai' ? 'gpt-4o-mini' : provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'claude-haiku-5-5');
+    if (!allowed)
+      return reply
+        .code(402)
+        .send({ error: 'Doanh nghiệp đã đạt hạn mức AI hoặc ngân sách tháng.', code: 'ai_quota_exceeded' });
+    const provider = process.env.ANTHROPIC_API_KEY
+      ? 'anthropic'
+      : process.env.OPENAI_API_KEY
+        ? 'openai'
+        : 'gemini';
+    const model =
+      process.env.LLM_MODEL ||
+      (provider === 'openai'
+        ? 'gpt-4o-mini'
+        : provider === 'gemini'
+          ? 'gemini-3.5-flash-lite'
+          : 'claude-haiku-5-5');
     try {
       const translation = await translateToLanguage(text, language);
       if (!translation) {
-        await recordAiUsage({ propertyId: property.id, idempotencyKey, provider, model, status: 'unknown', metadata: { reason: 'empty_translation_or_provider_outcome_unknown' } });
+        await recordAiUsage({
+          propertyId: property.id,
+          idempotencyKey,
+          provider,
+          model,
+          status: 'unknown',
+          metadata: { reason: 'empty_translation_or_provider_outcome_unknown' },
+        });
         return reply.code(502).send({ error: 'Nhà cung cấp AI không trả về bản dịch.' });
       }
-      await recordAiUsage({ propertyId: property.id, idempotencyKey, provider, model,
-        inputTokens: Math.ceil(text.length / 4), outputTokens: Math.ceil(String(translation).length / 4),
-        conversationId: c.id, metadata: { metering: 'character_based_estimate', manual: true },
+      await recordAiUsage({
+        propertyId: property.id,
+        idempotencyKey,
+        provider,
+        model,
+        inputTokens: Math.ceil(text.length / 4),
+        outputTokens: Math.ceil(String(translation).length / 4),
+        conversationId: c.id,
+        metadata: { metering: 'character_based_estimate', manual: true },
       });
       return { translation };
     } catch (e: any) {
-      await recordAiUsage({ propertyId: property.id, idempotencyKey, provider, model, status: 'unknown', metadata: { error: String(e).slice(0, 500) } }).catch(() => {});
+      await recordAiUsage({
+        propertyId: property.id,
+        idempotencyKey,
+        provider,
+        model,
+        status: 'unknown',
+        metadata: { error: String(e).slice(0, 500) },
+      }).catch(() => {});
       return reply.code(502).send({ error: e.message });
     }
   });
@@ -390,7 +452,10 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     if (!['sent', 'not_sent'].includes(resolution)) {
       return reply.code(400).send({ error: 'resolution must be sent or not_sent.' });
     }
-    const providerMessageId = String(req.body?.provider_message_id || '').trim().slice(0, 255) || null;
+    const providerMessageId =
+      String(req.body?.provider_message_id || '')
+        .trim()
+        .slice(0, 255) || null;
     if (resolution === 'not_sent' && providerMessageId) {
       return reply.code(400).send({ error: 'provider_message_id is only valid when resolution is sent.' });
     }
@@ -408,7 +473,11 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
       );
       return result.rows[0] || null;
     });
-    if (!updated) return reply.code(409).send({ error: 'Message is not an uncertain outbound message in this workspace, or it was already reconciled.' });
+    if (!updated)
+      return reply.code(409).send({
+        error:
+          'Message is not an uncertain outbound message in this workspace, or it was already reconciled.',
+      });
     await auditTenantAction({
       organizationId: ctx.organizationId || property.organization_id || null,
       propertyId: property.id,
@@ -421,9 +490,14 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
       userAgent: String(req.headers['user-agent'] || '').slice(0, 500),
     });
     await broadcast('message.updated', updated, property.id);
-    return { ok: true, message: updated, note: resolution === 'sent'
-      ? 'Marked as sent after provider verification; no message was sent by this action.'
-      : 'Marked as not sent; send a new message explicitly after checking the conversation.' };
+    return {
+      ok: true,
+      message: updated,
+      note:
+        resolution === 'sent'
+          ? 'Marked as sent after provider verification; no message was sent by this action.'
+          : 'Marked as not sent; send a new message explicitly after checking the conversation.',
+    };
   });
   app.post('/api/v1/inbox/conversations/:id/pin', async (req: any, reply) => {
     if (!guard(req, reply)) return;
@@ -463,8 +537,12 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     let heartbeat: any;
     let poller: any;
     let polling = false;
-    const streamPropertyId = req.tenantContext?.propertyId || (req.tenantContext?.source === 'development' ? property.id : '');
-    if (!streamPropertyId) { raw.end(); return; }
+    const streamPropertyId =
+      req.tenantContext?.propertyId || (req.tenantContext?.source === 'development' ? property.id : '');
+    if (!streamPropertyId) {
+      raw.end();
+      return;
+    }
     const listener = (event: any) => {
       if (ended || !once || !eventBelongsToProperty(event, streamPropertyId)) return;
       raw.write('event: ' + event.name + '\ndata: ' + JSON.stringify(event.data) + '\n\n');
@@ -486,7 +564,10 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
       const lastHeader = Number(req.headers['last-event-id'] || 0);
       let cursor = Number.isSafeInteger(lastHeader) && lastHeader > 0 ? lastHeader : 0;
       if (!cursor) {
-        const latest = await query<any>('select coalesce(max(id),0)::bigint as id from svc_platform.realtime_events where property_id=$1', [streamPropertyId]);
+        const latest = await query<any>(
+          'select coalesce(max(id),0)::bigint as id from svc_platform.realtime_events where property_id=$1',
+          [streamPropertyId],
+        );
         cursor = Number(latest.rows[0]?.id || 0);
       }
       // The client may disconnect while the initial cursor query is in flight.
@@ -497,22 +578,31 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
         try {
           const batch = await query<any>(
             `select id,event_name,payload from svc_platform.realtime_events
-              where property_id=$1 and id>$2 order by id asc limit 100`, [streamPropertyId, cursor],
+              where property_id=$1 and id>$2 order by id asc limit 100`,
+            [streamPropertyId, cursor],
           );
           for (const event of batch.rows) {
             if (ended) break;
-            raw.write(`id: ${event.id}\nevent: ${event.event_name}\ndata: ${JSON.stringify(event.payload)}\n\n`);
+            raw.write(
+              `id: ${event.id}\nevent: ${event.event_name}\ndata: ${JSON.stringify(event.payload)}\n\n`,
+            );
             cursor = Number(event.id);
           }
         } catch (error) {
           console.error('[realtime] SSE poll failed', error);
           raw.write(': temporarily unavailable\n\n');
-        } finally { polling = false; }
+        } finally {
+          polling = false;
+        }
       };
       await poll();
       if (ended || raw.destroyed) return;
-      poller = setInterval(() => { void poll(); }, 750);
-      heartbeat = setInterval(() => { if (!ended && !raw.destroyed) raw.write(': heartbeat\n\n'); }, 25_000);
+      poller = setInterval(() => {
+        void poll();
+      }, 750);
+      heartbeat = setInterval(() => {
+        if (!ended && !raw.destroyed) raw.write(': heartbeat\n\n');
+      }, 25_000);
     }
     // The IncomingMessage 'close' event can fire as soon as the GET request body is complete.
     raw.on('close', cleanup);
@@ -560,17 +650,32 @@ const handoffPayload = (r: any) => ({ ...r, handled_by: r.mode === 'human' ? 'st
 async function handoff(req: any, reply: any, property: any, to: 'staff' | 'ai', guard: any, reason: string) {
   return withConversationLock(req.params.id, () => handoffUnlocked(req, reply, property, to, guard, reason));
 }
-async function handoffUnlocked(req: any, reply: any, property: any, to: 'staff' | 'ai', guard: any, reason: string) {
+async function handoffUnlocked(
+  req: any,
+  reply: any,
+  property: any,
+  to: 'staff' | 'ai',
+  guard: any,
+  reason: string,
+) {
   if (!guard(req, reply)) return;
   let lastGuest: any = null;
   if (to === 'ai') {
-    lastGuest = (await query<any>(
-      "select m.id,m.role,m.content from svc_inbox.messages m join svc_inbox.conversations c on c.id=m.conversation_id where m.conversation_id=$1 and c.property_id=$2 and m.role in ('guest','ai','staff') order by m.created_at desc,m.id desc limit 1",
-      [req.params.id, property.id],
-    )).rows[0];
+    lastGuest = (
+      await query<any>(
+        "select m.id,m.role,m.content from svc_inbox.messages m join svc_inbox.conversations c on c.id=m.conversation_id where m.conversation_id=$1 and c.property_id=$2 and m.role in ('guest','ai','staff') order by m.created_at desc,m.id desc limit 1",
+        [req.params.id, property.id],
+      )
+    ).rows[0];
     if (lastGuest?.role === 'guest' && String(lastGuest.content || '').trim()) {
-      const reserved = await consumeAiQuota(property.id, `ai_reply:${property.id}:${lastGuest.id}`, { channel: 'manual_resume' });
-      if (!reserved) return reply.code(402).send({ error: 'Doanh nghiệp đã đạt giới hạn lượt AI hoặc gói dịch vụ đã hết hạn.', code: 'ai_quota_exceeded' });
+      const reserved = await consumeAiQuota(property.id, `ai_reply:${property.id}:${lastGuest.id}`, {
+        channel: 'manual_resume',
+      });
+      if (!reserved)
+        return reply.code(402).send({
+          error: 'Doanh nghiệp đã đạt giới hạn lượt AI hoặc gói dịch vụ đã hết hạn.',
+          code: 'ai_quota_exceeded',
+        });
     }
   }
   const sql =
@@ -587,10 +692,12 @@ async function handoffUnlocked(req: any, reply: any, property: any, to: 'staff' 
   ).rows[0];
   if (!r && to === 'ai') {
     // Repeated/concurrent release requests must not generate a second AI reply for the same message.
-    const current = (await query<any>(
-      `select ${HANDOFF_FIELDS} from svc_inbox.conversations where id=$1 and property_id=$2`,
-      [req.params.id, property.id],
-    )).rows[0];
+    const current = (
+      await query<any>(
+        `select ${HANDOFF_FIELDS} from svc_inbox.conversations where id=$1 and property_id=$2`,
+        [req.params.id, property.id],
+      )
+    ).rows[0];
     if (!current) return reply.code(404).send({ error: 'Conversation not found' });
     return handoffPayload(current);
   }
@@ -599,8 +706,21 @@ async function handoffUnlocked(req: any, reply: any, property: any, to: 'staff' 
   await broadcast('conversation.updated', out, property.id);
   // gọi AI trở lại mà khách đang chờ trả lời → AI trả lời tin cuối của khách ngay (chạy nền, nút không phải chờ)
   if (to === 'ai' && lastGuest?.role === 'guest' && String(lastGuest.content || '').trim()) {
-    const conv = (await query<any>('select * from svc_inbox.conversations where id=$1 and property_id=$2', [r.id, property.id])).rows[0];
-    if (conv) void replyAsAi(conv, lastGuest.content, property.id, `ai-resume:${property.id}:${lastGuest.id}`, `ai_reply:${property.id}:${lastGuest.id}`, lastGuest.id).catch((e) => console.error('AI trả lời tiếp lỗi', e));
+    const conv = (
+      await query<any>('select * from svc_inbox.conversations where id=$1 and property_id=$2', [
+        r.id,
+        property.id,
+      ])
+    ).rows[0];
+    if (conv)
+      void replyAsAi(
+        conv,
+        lastGuest.content,
+        property.id,
+        `ai-resume:${property.id}:${lastGuest.id}`,
+        `ai_reply:${property.id}:${lastGuest.id}`,
+        lastGuest.id,
+      ).catch((e) => console.error('AI trả lời tiếp lỗi', e));
   }
   return out;
 }

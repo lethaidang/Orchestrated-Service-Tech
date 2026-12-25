@@ -12,5 +12,10 @@ export async function activeAccount(id: string | null | undefined): Promise<Chan
     )
   ).rows[0];
   if (!account) return undefined;
-  return { ...account, access_token: decryptSecret(account.access_token), app_secret: decryptSecret(account.app_secret), verify_token: decryptSecret(account.verify_token) };
+  return {
+    ...account,
+    access_token: decryptSecret(account.access_token),
+    app_secret: decryptSecret(account.app_secret),
+    verify_token: decryptSecret(account.verify_token),
+  };
 }

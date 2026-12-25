@@ -131,7 +131,7 @@ function inIpv6Subnet(ip: bigint, subnet: string, prefix: number): boolean {
   const base = ipv6ToBigInt(subnet);
   if (base === null) return false;
   const shift = 128n - BigInt(prefix);
-  return (ip >> shift) === (base >> shift);
+  return ip >> shift === base >> shift;
 }
 
 function isPrivateOrReservedIp(ip: string): boolean {
@@ -144,23 +144,28 @@ function isPrivateOrReservedIp(ip: string): boolean {
   if (value === null) return true;
 
   // IPv4-mapped IPv6 phải chịu cùng quy tắc với IPv4 (ví dụ ::ffff:127.0.0.1).
-  if ((value >> 32n) === 0xffffn) {
+  if (value >> 32n === 0xffffn) {
     const mapped = Number(value & 0xffffffffn);
     const mappedIp = [24, 16, 8, 0].map((shift) => (mapped >>> shift) & 255).join('.');
     return isPrivateOrReservedIpv4(mappedIp);
   }
   // IPv4-compatible IPv6 (::/96) đã lỗi thời và không phải địa chỉ đích công khai hợp lệ.
-  if ((value >> 32n) === 0n) return true;
+  if (value >> 32n === 0n) return true;
 
   return ipv6Reserved.some(([subnet, prefix]) => inIpv6Subnet(value, subnet, prefix));
 }
 
 // Chỉ tải file từ URL HTTPS công khai: chặn localhost, mạng nội bộ và mọi địa chỉ IP dành riêng (chống SSRF).
-async function resolveSafeExternalUrl(rawUrl: string): Promise<{ url: URL; addresses: Array<{ address: string; family: number }> }> {
+async function resolveSafeExternalUrl(
+  rawUrl: string,
+): Promise<{ url: URL; addresses: Array<{ address: string; family: number }> }> {
   const url = new URL(rawUrl);
   if (url.protocol !== 'https:') throw new Error('Only HTTPS attachment URLs are allowed');
   if (url.username || url.password) throw new Error('URLs with embedded credentials are not allowed');
-  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  const host = url.hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.+$/, '');
   if (!host || host === 'localhost' || /\.(localhost|local|internal)$/.test(host))
     throw new Error('Local or internal hostnames are not allowed');
 
@@ -202,39 +207,45 @@ export async function fetchSafeExternalRedirect(
   });
 
   try {
-    return await new Promise<{ statusCode: number; location: string | null; body: Buffer }>((resolve, reject) => {
-      const request = https.get(url, {
-        agent,
-        timeout: timeoutMs,
-        headers: options.headers,
-      }, (response) => {
-        const chunks: Buffer[] = [];
-        let total = 0;
-        const statusCode = response.statusCode || 0;
-        const location = typeof response.headers.location === 'string' ? response.headers.location : null;
-        const declaredLength = Number(response.headers['content-length'] || 0);
-        if (declaredLength > maxBytes) {
-          response.destroy(new Error('External redirect response exceeds the allowed size'));
-          reject(new Error('External redirect response exceeds the allowed size'));
-          return;
-        }
-        response.on('data', (chunk: Buffer | string) => {
-          const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-          total += bytes.length;
-          if (total > maxBytes) {
-            response.destroy(new Error('External redirect response exceeds the allowed size'));
-            reject(new Error('External redirect response exceeds the allowed size'));
-            return;
-          }
-          chunks.push(bytes);
-        });
-        response.once('end', () => resolve({ statusCode, location, body: Buffer.concat(chunks, total) }));
-        response.once('error', reject);
-        response.resume();
-      });
-      request.once('timeout', () => request.destroy(new Error('External redirect request timed out')));
-      request.once('error', reject);
-    });
+    return await new Promise<{ statusCode: number; location: string | null; body: Buffer }>(
+      (resolve, reject) => {
+        const request = https.get(
+          url,
+          {
+            agent,
+            timeout: timeoutMs,
+            headers: options.headers,
+          },
+          (response) => {
+            const chunks: Buffer[] = [];
+            let total = 0;
+            const statusCode = response.statusCode || 0;
+            const location = typeof response.headers.location === 'string' ? response.headers.location : null;
+            const declaredLength = Number(response.headers['content-length'] || 0);
+            if (declaredLength > maxBytes) {
+              response.destroy(new Error('External redirect response exceeds the allowed size'));
+              reject(new Error('External redirect response exceeds the allowed size'));
+              return;
+            }
+            response.on('data', (chunk: Buffer | string) => {
+              const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+              total += bytes.length;
+              if (total > maxBytes) {
+                response.destroy(new Error('External redirect response exceeds the allowed size'));
+                reject(new Error('External redirect response exceeds the allowed size'));
+                return;
+              }
+              chunks.push(bytes);
+            });
+            response.once('end', () => resolve({ statusCode, location, body: Buffer.concat(chunks, total) }));
+            response.once('error', reject);
+            response.resume();
+          },
+        );
+        request.once('timeout', () => request.destroy(new Error('External redirect request timed out')));
+        request.once('error', reject);
+      },
+    );
   } finally {
     agent.destroy();
   }

@@ -182,7 +182,13 @@ async function googleSuggest(q: string) {
 export function coordsIn(text: string) {
   const raw = String(text || '');
   // A malformed percent escape in a customer-supplied URL must not turn address lookup into HTTP 500.
-  const t = (() => { try { return decodeURIComponent(raw); } catch { return raw; } })();
+  const t = (() => {
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  })();
   const m =
     /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(t) ||
     /[?&](?:q|query|ll|destination|daddr)=(?:loc:)?(-?\d+\.\d+),\s*(-?\d+\.\d+)/.exec(t) ||
@@ -195,12 +201,24 @@ export function coordsIn(text: string) {
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null; // mọi nơi trên thế giới
 }
 const GOOGLE_MAPS_HOSTS = new Set([
-  'maps.app.goo.gl', 'goo.gl', 'g.co',
-  'google.com', 'www.google.com', 'maps.google.com',
-  'google.com.vn', 'www.google.com.vn', 'maps.google.com.vn',
-  'google.co.uk', 'www.google.co.uk', 'maps.google.co.uk',
-  'google.co.jp', 'www.google.co.jp', 'maps.google.co.jp',
-  'google.com.au', 'www.google.com.au', 'maps.google.com.au',
+  'maps.app.goo.gl',
+  'goo.gl',
+  'g.co',
+  'google.com',
+  'www.google.com',
+  'maps.google.com',
+  'google.com.vn',
+  'www.google.com.vn',
+  'maps.google.com.vn',
+  'google.co.uk',
+  'www.google.co.uk',
+  'maps.google.co.uk',
+  'google.co.jp',
+  'www.google.co.jp',
+  'maps.google.co.jp',
+  'google.com.au',
+  'www.google.com.au',
+  'maps.google.com.au',
 ]);
 
 // Only accept real HTTPS Google Maps hosts. Parsing hostname (rather than matching the raw URL)
@@ -209,7 +227,9 @@ export function isGoogleMapsUrl(rawUrl: string) {
   try {
     const url = new URL(rawUrl);
     const host = url.hostname.toLowerCase().replace(/\.+$/, '');
-    return url.protocol === 'https:' && !url.username && !url.password && !url.port && GOOGLE_MAPS_HOSTS.has(host);
+    return (
+      url.protocol === 'https:' && !url.username && !url.password && !url.port && GOOGLE_MAPS_HOSTS.has(host)
+    );
   } catch {
     return false;
   }
@@ -221,9 +241,11 @@ export async function expandGoogleMapsLink(
 ) {
   let url = initialUrl;
   for (let i = 0; i < 4 && isGoogleMapsUrl(url) && !coordsIn(url); i++) {
-    const response = await requestRedirect(url, { timeoutMs: 8_000, maxBytes: 1024 * 1024, headers: UA }).catch(
-      () => null,
-    );
+    const response = await requestRedirect(url, {
+      timeoutMs: 8_000,
+      maxBytes: 1024 * 1024,
+      headers: UA,
+    }).catch(() => null);
     if (!response) return url;
     if (!response.location) {
       const html = response.statusCode === 200 ? response.body.toString('utf8') : '';

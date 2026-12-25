@@ -36,16 +36,21 @@ export function verifyZaloSignature(headers: any, body: any, rawBody: string, ac
     .trim();
   const appId = String(body?.app_id || '');
   const timestamp = String(body?.timestamp || '');
-  if (!header || !account.app_secret || !account.app_id || !/^\d{1,32}$/.test(appId) || appId !== String(account.app_id) || !/^\d{10,13}$/.test(timestamp)) return false;
+  if (
+    !header ||
+    !account.app_secret ||
+    !account.app_id ||
+    !/^\d{1,32}$/.test(appId) ||
+    appId !== String(account.app_id) ||
+    !/^\d{10,13}$/.test(timestamp)
+  )
+    return false;
   const numericTimestamp = Number(timestamp);
   const timestampMs = timestamp.length <= 10 ? numericTimestamp * 1000 : numericTimestamp;
   const skewRaw = Number(process.env.ZALO_WEBHOOK_MAX_SKEW_MS || 300_000);
   const maxSkewMs = Number.isFinite(skewRaw) ? Math.max(30_000, Math.min(900_000, skewRaw)) : 300_000;
   if (!Number.isFinite(timestampMs) || Math.abs(Date.now() - timestampMs) > maxSkewMs) return false;
-  return safeEqual(
-    zaloSignature(appId, rawBody, timestamp, account.app_secret),
-    header,
-  );
+  return safeEqual(zaloSignature(appId, rawBody, timestamp, account.app_secret), header);
 }
 export class ZaloAdapter implements ChannelAdapter {
   readonly channel = 'zalo' as const;
@@ -106,7 +111,8 @@ export class ZaloAdapter implements ChannelAdapter {
         if (response.status >= 500) return { status: 'unknown' as const, error };
         return { status: 'failed' as const, error };
       }
-      if (data.error !== 0) return { status: 'failed' as const, error: data.message || 'Zalo rejected the message' };
+      if (data.error !== 0)
+        return { status: 'failed' as const, error: data.message || 'Zalo rejected the message' };
       return { status: 'sent' as const, externalMessageId: data.data?.message_id };
     } catch (error: any) {
       return { status: 'unknown' as const, error: error.message };
@@ -142,7 +148,8 @@ export class ZaloAdapter implements ChannelAdapter {
         if (response.status >= 500) return { status: 'unknown' as const, error };
         return { status: 'failed' as const, error };
       }
-      if (data.error !== 0) return { status: 'failed' as const, error: data.message || 'Zalo rejected the message' };
+      if (data.error !== 0)
+        return { status: 'failed' as const, error: data.message || 'Zalo rejected the message' };
       return { status: 'sent' as const, externalMessageId: data.data?.message_id };
     } catch (error: any) {
       return { status: 'unknown' as const, error: error.message };
@@ -161,7 +168,10 @@ export class ZaloAdapter implements ChannelAdapter {
     // otherwise the worker may send the image a second time on retry.
     if (text.status !== 'sent') {
       console.error('Zalo attachment caption failed after image was sent', text.error || text.status);
-      return { status: 'unknown' as const, error: 'Image delivered; caption delivery is incomplete: ' + (text.error || text.status) };
+      return {
+        status: 'unknown' as const,
+        error: 'Image delivered; caption delivery is incomplete: ' + (text.error || text.status),
+      };
     }
     return image;
   }

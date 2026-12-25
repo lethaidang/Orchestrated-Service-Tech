@@ -27,10 +27,12 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
     if (!staff(r, p)) return;
     return run(p, async () => {
       const result = await markOrderPaid(property.id, r.params.id);
-      const c = result.newlyPaid && result.order.conversation_id
-        ? await conv(result.order.conversation_id)
-        : null;
-      if (c) await withConversationLock(c.id, () => sendOutbound(c, paidMessage(result.order.code, result.order.guest_name), 'staff', null));
+      const c =
+        result.newlyPaid && result.order.conversation_id ? await conv(result.order.conversation_id) : null;
+      if (c)
+        await withConversationLock(c.id, () =>
+          sendOutbound(c, paidMessage(result.order.code, result.order.guest_name), 'staff', null),
+        );
       return result.order;
     });
   });
@@ -55,11 +57,19 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
       const c = o.conversation_id ? await conv(o.conversation_id) : null;
       if (!c) throw new FnbError('Đơn không gắn với cuộc chat nào.', 409);
       const billKey = `payment-bill:${property.id}:${o.id}:${createHash('sha256').update(data).digest('hex')}`;
-      const prior = (await query<any>(
-        `select id,conversation_id,role,content,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at
-           from svc_inbox.messages where conversation_id=$1 and outbound_idempotency_key=$2 limit 1`, [c.id,billKey],
-      )).rows[0];
-      if (prior) return { message: prior, order: await getOrder(property.id, o.id), delivery_pending: prior.delivery_status === 'queued' || prior.delivery_status === 'sending' };
+      const prior = (
+        await query<any>(
+          `select id,conversation_id,role,content,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at
+           from svc_inbox.messages where conversation_id=$1 and outbound_idempotency_key=$2 limit 1`,
+          [c.id, billKey],
+        )
+      ).rows[0];
+      if (prior)
+        return {
+          message: prior,
+          order: await getOrder(property.id, o.id),
+          delivery_pending: prior.delivery_status === 'queued' || prior.delivery_status === 'sending',
+        };
       const media = await storeMedia(
         property.id,
         c.id,
@@ -67,7 +77,9 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
         mime,
         `bill-${o.code}.${mime === 'image/png' ? 'png' : 'jpg'}`,
       );
-      const message = await withConversationLock(c.id, () => sendStaffAttachment(c, media, BILL_CAPTION, { orderId: o.id, status: 'qr_sent' }, billKey));
+      const message = await withConversationLock(c.id, () =>
+        sendStaffAttachment(c, media, BILL_CAPTION, { orderId: o.id, status: 'qr_sent' }, billKey),
+      );
       if (message.delivery_status === 'failed')
         throw new FnbError('Gửi bill cho khách không thành công: ' + (message.error || 'lỗi kênh'), 502);
       return { message, order: await getOrder(property.id, o.id), delivery_pending: true };
@@ -98,15 +110,20 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
         ];
         message = await postStaffMessage(c, text, att);
       } else
-        message = await withConversationLock(c.id, () => sendOutbound(
-          c,
-          `${text} ${qr.bank.name || ''} ${qr.bank.account || ''} ${qr.bank.holder || ''}`.trim(),
-          'staff',
-          null,
-          `payment-qr:${property.id}:${qr.order_id}`,
-          { orderId: qr.order_id, status: 'qr_sent' },
-        ));
-      const order = c.channel === 'web' ? await markOrder(property.id, qr.order_id, 'qr_sent') : await getOrder(property.id, qr.order_id);
+        message = await withConversationLock(c.id, () =>
+          sendOutbound(
+            c,
+            `${text} ${qr.bank.name || ''} ${qr.bank.account || ''} ${qr.bank.holder || ''}`.trim(),
+            'staff',
+            null,
+            `payment-qr:${property.id}:${qr.order_id}`,
+            { orderId: qr.order_id, status: 'qr_sent' },
+          ),
+        );
+      const order =
+        c.channel === 'web'
+          ? await markOrder(property.id, qr.order_id, 'qr_sent')
+          : await getOrder(property.id, qr.order_id);
       return { message, order, delivery_pending: c.channel !== 'web' };
     });
   });

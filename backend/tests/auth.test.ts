@@ -7,28 +7,44 @@ let app: any;
 beforeAll(async () => {
   await initDb({ memory: true });
   app = await buildApp({ initialize: false } as any);
-  const testUser = (await query<any>('insert into svc_auth.staff_users(username,email,password_hash,display_name) values($1,$2,$3,$4) returning id', [
-    'thu',
-    'thu@yourshearth.com',
-    await hashPassword('mat-khau-thu'),
-    'Thử',
-  ])).rows[0];
-  const testProperty = (await query<any>('select organization_id,property_id from svc_tenant.organization_properties order by is_primary desc limit 1')).rows[0];
-  const membership = (await query<any>(
-    `insert into svc_tenant.memberships(organization_id,user_id,role,status) values($1,$2,'agent','active') returning id`,
-    [testProperty.organization_id, testUser.id],
-  )).rows[0];
-  await query('insert into svc_tenant.membership_properties(membership_id,property_id) values($1,$2)', [membership.id, testProperty.property_id]);
+  const testUser = (
+    await query<any>(
+      'insert into svc_auth.staff_users(username,email,password_hash,display_name) values($1,$2,$3,$4) returning id',
+      ['thu', 'thu@yourshearth.com', await hashPassword('mat-khau-thu'), 'Thử'],
+    )
+  ).rows[0];
+  const testProperty = (
+    await query<any>(
+      'select organization_id,property_id from svc_tenant.organization_properties order by is_primary desc limit 1',
+    )
+  ).rows[0];
+  const membership = (
+    await query<any>(
+      `insert into svc_tenant.memberships(organization_id,user_id,role,status) values($1,$2,'agent','active') returning id`,
+      [testProperty.organization_id, testUser.id],
+    )
+  ).rows[0];
+  await query('insert into svc_tenant.membership_properties(membership_id,property_id) values($1,$2)', [
+    membership.id,
+    testProperty.property_id,
+  ]);
 
-  const viewerUser = (await query<any>(
-    'insert into svc_auth.staff_users(username,email,password_hash,display_name) values($1,$2,$3,$4) returning id',
-    ['viewer', 'viewer@yourshearth.com', await hashPassword('viewer-password'), 'Viewer'],
-  )).rows[0];
-  const viewerMembership = (await query<any>(
-    `insert into svc_tenant.memberships(organization_id,user_id,role,status) values($1,$2,'viewer','active') returning id`,
-    [testProperty.organization_id, viewerUser.id],
-  )).rows[0];
-  await query('insert into svc_tenant.membership_properties(membership_id,property_id) values($1,$2)', [viewerMembership.id, testProperty.property_id]);
+  const viewerUser = (
+    await query<any>(
+      'insert into svc_auth.staff_users(username,email,password_hash,display_name) values($1,$2,$3,$4) returning id',
+      ['viewer', 'viewer@yourshearth.com', await hashPassword('viewer-password'), 'Viewer'],
+    )
+  ).rows[0];
+  const viewerMembership = (
+    await query<any>(
+      `insert into svc_tenant.memberships(organization_id,user_id,role,status) values($1,$2,'viewer','active') returning id`,
+      [testProperty.organization_id, viewerUser.id],
+    )
+  ).rows[0];
+  await query('insert into svc_tenant.membership_properties(membership_id,property_id) values($1,$2)', [
+    viewerMembership.id,
+    testProperty.property_id,
+  ]);
 });
 afterAll(async () => {
   await app?.close();
@@ -93,7 +109,9 @@ describe('đăng nhập nhân viên bằng tên đăng nhập + mật khẩu', (
       expect(response.statusCode).toBe(200);
     }
     expect((await app.inject({ url: '/api/v1/tenant/context' })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: {} })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: {} })).statusCode).toBe(
+      404,
+    );
   });
   it('cung cấp robots.txt và sitemap.xml theo domain công khai', async () => {
     const robots = await app.inject({ url: '/robots.txt', headers: { host: 'localhost:3000' } });
@@ -109,7 +127,9 @@ describe('đăng nhập nhân viên bằng tên đăng nhập + mật khẩu', (
   it('từ chối hash sai định dạng trước khi chạy scrypt', async () => {
     expect(await verifyPassword('secret', 'scrypt$999999999$bad$bad')).toBe(false);
     expect(await verifyPassword('secret', 'scrypt$16384$not-base64!$bad')).toBe(false);
-    expect(await verifyPassword('secret', 'scrypt$16384$YWJjZGVmZ2hpamtsbW5vcA$' + 'A'.repeat(86) + '$extra')).toBe(false);
+    expect(
+      await verifyPassword('secret', 'scrypt$16384$YWJjZGVmZ2hpamtsbW5vcA$' + 'A'.repeat(86) + '$extra'),
+    ).toBe(false);
     expect(await verifyPassword('secret', 'plain-text')).toBe(false);
   });
   it('có sẵn 2 tài khoản cũ, username được backfill và mật khẩu chỉ lưu dạng băm', async () => {
@@ -160,50 +180,78 @@ describe('đăng nhập nhân viên bằng tên đăng nhập + mật khẩu', (
     const response = await login('thu', 'mat-khau-thu');
     expect(response.statusCode).toBe(200);
     const headers = { 'x-staff-token': response.json().token };
-    expect((await app.inject({
-      method: 'POST',
-      url: '/api/v1/inbox/conversations/10000000-0000-4000-8000-000000000001/messages',
-      headers: { ...headers, 'content-type': 'application/json' },
-      payload: { text: 'Xin chào' },
-    })).statusCode).not.toBe(403);
-    expect((await app.inject({
-      method: 'POST',
-      url: '/api/v1/tenant/channels',
-      headers: { ...headers, 'content-type': 'application/json' },
-      payload: { channel: 'messenger' },
-    })).statusCode).toBe(403);
-    expect((await app.inject({
-      method: 'DELETE',
-      url: '/api/v1/inbox/conversations/10000000-0000-4000-8000-000000000001',
-      headers,
-    })).statusCode).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/inbox/conversations/10000000-0000-4000-8000-000000000001/messages',
+          headers: { ...headers, 'content-type': 'application/json' },
+          payload: { text: 'Xin chào' },
+        })
+      ).statusCode,
+    ).not.toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/v1/tenant/channels',
+          headers: { ...headers, 'content-type': 'application/json' },
+          payload: { channel: 'messenger' },
+        })
+      ).statusCode,
+    ).toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: '/api/v1/inbox/conversations/10000000-0000-4000-8000-000000000001',
+          headers,
+        })
+      ).statusCode,
+    ).toBe(403);
   });
   it('giữ quyền xem billing nhưng chặn ghi dữ liệu khi gói thuê bao đã hết hạn', async () => {
     const response = await login('thu', 'mat-khau-thu');
     expect(response.statusCode).toBe(200);
     const headers = { 'x-staff-token': response.json().token };
     expect(response.json().tenant.subscription_active).toBe(true);
-    const organizationId = (await query<any>(
-      `select organization_id from svc_tenant.memberships m join svc_auth.staff_users u on u.id=m.user_id where u.username='thu' limit 1`,
-    )).rows[0].organization_id;
-    const original = (await query<any>(
-      'select status,trial_ends_at,current_period_end,cancel_at_period_end from svc_platform.subscriptions where organization_id=$1', [organizationId],
-    )).rows[0];
+    const organizationId = (
+      await query<any>(
+        `select organization_id from svc_tenant.memberships m join svc_auth.staff_users u on u.id=m.user_id where u.username='thu' limit 1`,
+      )
+    ).rows[0].organization_id;
+    const original = (
+      await query<any>(
+        'select status,trial_ends_at,current_period_end,cancel_at_period_end from svc_platform.subscriptions where organization_id=$1',
+        [organizationId],
+      )
+    ).rows[0];
     try {
-      await query("update svc_platform.subscriptions set status='expired',trial_ends_at=now()-interval '1 day' where organization_id=$1", [organizationId]);
+      await query(
+        "update svc_platform.subscriptions set status='expired',trial_ends_at=now()-interval '1 day' where organization_id=$1",
+        [organizationId],
+      );
       const context = await app.inject({ url: '/api/v1/tenant/context', headers });
       expect(context.statusCode).toBe(200);
       expect(context.json().billing.subscription.status).toBe('expired');
       const mutation = await app.inject({
-        method: 'POST', url: '/api/v1/inbox/conversations/10000000-0000-4000-8000-000000000001/messages',
-        headers: { ...headers, 'content-type': 'application/json' }, payload: { text: 'Không được ghi khi hết hạn' },
+        method: 'POST',
+        url: '/api/v1/inbox/conversations/10000000-0000-4000-8000-000000000001/messages',
+        headers: { ...headers, 'content-type': 'application/json' },
+        payload: { text: 'Không được ghi khi hết hạn' },
       });
       expect(mutation.statusCode).toBe(402);
       expect(mutation.json().code).toBe('subscription_inactive');
     } finally {
       await query(
         'update svc_platform.subscriptions set status=$2,trial_ends_at=$3,current_period_end=$4,cancel_at_period_end=$5 where organization_id=$1',
-        [organizationId, original.status, original.trial_ends_at, original.current_period_end, original.cancel_at_period_end],
+        [
+          organizationId,
+          original.status,
+          original.trial_ends_at,
+          original.current_period_end,
+          original.cancel_at_period_end,
+        ],
       );
       await app.inject({ method: 'POST', url: '/api/v1/auth/logout', headers });
     }

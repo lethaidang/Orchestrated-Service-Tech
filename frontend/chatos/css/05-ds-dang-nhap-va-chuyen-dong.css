@@ -1,3 +1,69 @@
+/* Màn đăng nhập, chuyển động.
+   Phụ trách: DS (design). Gồm các phần (theo thứ tự): 10-login, 11-motion. GHÉP-GỌN */
+/* Màn đăng nhập. Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
+/* Đăng nhập bằng email + mật khẩu */
+.co-login strong {
+  color: var(--co-ink);
+  font-size: 17px;
+}
+.co-login small {
+  margin-top: -6px;
+  color: var(--co-sub);
+  font-size: 12.5px;
+}
+.co-login input:focus {
+  outline: 0;
+  border-color: var(--co-brand-2);
+  box-shadow: 0 0 0 3px var(--co-focus);
+}
+.co-login button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.co-login-err {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--co-danger-bg);
+  color: var(--co-danger);
+  font-size: 13px;
+}
+.co .co-logout {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--co-sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+.co .co-logout:hover {
+  border-color: var(--co-danger);
+  color: var(--co-danger);
+}
+/* màn đăng nhập phủ cả ứng dụng, khung ở giữa */
+.co-login-wrap {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(12, 48, 108, 0.35);
+  backdrop-filter: blur(3px);
+}
+.co-login-wrap .co-login {
+  margin: 0;
+  width: min(360px, 100%);
+  gap: 12px;
+  padding: 28px 24px;
+  box-shadow: 0 18px 48px rgba(12, 48, 108, 0.25);
+}
+.co-login-wrap .co-login input,
+.co-login-wrap .co-login button {
+  height: 44px;
+}
 /* Chuyển động 3D nhẹ toàn giao diện: rê chuột thì nổi lên, bấm thì nhún xuống, tin nhắn mới nghiêng lên.
    Panel phải chỉ có hiệu ứng khi rê chuột (nội dung vẽ lại sau mỗi lần bấm nên không chạy hiệu ứng xuất hiện).
    Máy bật "giảm chuyển động" thì không có gì chạy. */

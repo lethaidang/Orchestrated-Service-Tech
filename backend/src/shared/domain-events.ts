@@ -1,7 +1,12 @@
 import { EventEmitter } from 'node:events';
 export type DomainEvent = {
-  id: number; organization_id?: string | null; property_id?: string | null;
-  aggregate_type: string; aggregate_id: string; event_type: string; payload: Record<string, any>;
+  id: number;
+  organization_id?: string | null;
+  property_id?: string | null;
+  aggregate_type: string;
+  aggregate_id: string;
+  event_type: string;
+  payload: Record<string, any>;
 };
 export const domainEvents = new EventEmitter();
 domainEvents.setMaxListeners(0);
@@ -13,7 +18,9 @@ export function onDomainEvent(type: string, handler: (event: DomainEvent) => Pro
 }
 export async function dispatchDomainEvent(event: DomainEvent) {
   const consumers = handlers.get(event.event_type) || [];
-  const genericListeners = domainEvents.rawListeners('event') as Array<(event: DomainEvent) => Promise<void> | void>;
+  const genericListeners = domainEvents.rawListeners('event') as Array<
+    (event: DomainEvent) => Promise<void> | void
+  >;
   if (!consumers.length && !genericListeners.length)
     throw new Error(`No consumer registered for domain event: ${event.event_type}`);
   // Await generic listeners explicitly: EventEmitter.emit() does not await async consumers,

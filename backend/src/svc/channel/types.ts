@@ -41,15 +41,30 @@ export interface ChannelAdapter {
   send(
     conversation: any,
     text: string,
-  ): Promise<{ status: 'sent' | 'failed' | 'unknown'; externalMessageId?: string; error?: string; retryable?: boolean }>;
+  ): Promise<{
+    status: 'sent' | 'failed' | 'unknown';
+    externalMessageId?: string;
+    error?: string;
+    retryable?: boolean;
+  }>;
   sendImage?(
     conversation: any,
     imageUrl: string,
-  ): Promise<{ status: 'sent' | 'failed' | 'unknown'; externalMessageId?: string; error?: string; retryable?: boolean }>;
+  ): Promise<{
+    status: 'sent' | 'failed' | 'unknown';
+    externalMessageId?: string;
+    error?: string;
+    retryable?: boolean;
+  }>;
   sendAttachment?(
     conversation: any,
     attachment: { url: string; name: string; mime: string; caption?: string },
-  ): Promise<{ status: 'sent' | 'failed' | 'unknown'; externalMessageId?: string; error?: string; retryable?: boolean }>;
+  ): Promise<{
+    status: 'sent' | 'failed' | 'unknown';
+    externalMessageId?: string;
+    error?: string;
+    retryable?: boolean;
+  }>;
   // Thả cảm xúc: đọc cảm xúc khách thả từ webhook, và gửi cảm xúc của quán lên một tin (emoji null = bỏ).
   parseReactions?(req: any, account: ChannelAccount): NormalizedReaction[];
   react?(

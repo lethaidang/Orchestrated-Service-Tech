@@ -70,41 +70,66 @@ describe('production channel delivery safety', () => {
 
 describe('AI handoff delivery race', () => {
   it('cancels a queued AI reply when staff take over before the channel worker sends it', async () => {
-    const conversation = (await query<any>(
-      `insert into svc_inbox.conversations(property_id,channel,external_user_id,mode)
+    const conversation = (
+      await query<any>(
+        `insert into svc_inbox.conversations(property_id,channel,external_user_id,mode)
        values($1,'web',$2,'human') returning id`,
-      [property.id, 'handoff-delivery-' + crypto.randomUUID()],
-    )).rows[0];
-    const message = (await query<any>(
-      `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,assistant_action)
+        [property.id, 'handoff-delivery-' + crypto.randomUUID()],
+      )
+    ).rows[0];
+    const message = (
+      await query<any>(
+        `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,assistant_action)
        values($1,'ai','Stale AI reply','out','queued','{"type":"NONE"}'::jsonb) returning id`,
-      [conversation.id],
-    )).rows[0];
-    await deliverOutbound({ messageId: message.id, conversationId: conversation.id, propertyId: property.id });
-    const saved = (await query<any>('select delivery_status,error from svc_inbox.messages where id=$1', [message.id])).rows[0];
+        [conversation.id],
+      )
+    ).rows[0];
+    await deliverOutbound({
+      messageId: message.id,
+      conversationId: conversation.id,
+      propertyId: property.id,
+    });
+    const saved = (
+      await query<any>('select delivery_status,error from svc_inbox.messages where id=$1', [message.id])
+    ).rows[0];
     expect(saved.delivery_status).toBe('failed');
     expect(saved.error).toMatch(/staff took over/i);
   });
   it('cancels a queued AI reply when staff have already replied to its source guest message', async () => {
-    const conversation = (await query<any>(
-      `insert into svc_inbox.conversations(property_id,channel,external_user_id,mode)
+    const conversation = (
+      await query<any>(
+        `insert into svc_inbox.conversations(property_id,channel,external_user_id,mode)
        values($1,'web',$2,'ai') returning id`,
-      [property.id, 'staff-before-ai-send-' + crypto.randomUUID()],
-    )).rows[0];
-    const guest = (await query<any>(
-      `insert into svc_inbox.messages(conversation_id,role,content,direction)
-       values($1,'guest','Question','in') returning id`, [conversation.id],
-    )).rows[0];
+        [property.id, 'staff-before-ai-send-' + crypto.randomUUID()],
+      )
+    ).rows[0];
+    const guest = (
+      await query<any>(
+        `insert into svc_inbox.messages(conversation_id,role,content,direction)
+       values($1,'guest','Question','in') returning id`,
+        [conversation.id],
+      )
+    ).rows[0];
     await query(
       `insert into svc_inbox.messages(conversation_id,role,content,direction)
-       values($1,'staff','I will handle this','out')`, [conversation.id],
+       values($1,'staff','I will handle this','out')`,
+      [conversation.id],
     );
-    const message = (await query<any>(
-      `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,reply_to_message_id)
-       values($1,'ai','Stale AI reply','out','queued',$2) returning id`, [conversation.id, guest.id],
-    )).rows[0];
-    await deliverOutbound({ messageId: message.id, conversationId: conversation.id, propertyId: property.id });
-    const saved = (await query<any>('select delivery_status,error from svc_inbox.messages where id=$1', [message.id])).rows[0];
+    const message = (
+      await query<any>(
+        `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,reply_to_message_id)
+       values($1,'ai','Stale AI reply','out','queued',$2) returning id`,
+        [conversation.id, guest.id],
+      )
+    ).rows[0];
+    await deliverOutbound({
+      messageId: message.id,
+      conversationId: conversation.id,
+      propertyId: property.id,
+    });
+    const saved = (
+      await query<any>('select delivery_status,error from svc_inbox.messages where id=$1', [message.id])
+    ).rows[0];
     expect(saved.delivery_status).toBe('failed');
     expect(saved.error).toMatch(/staff took over/i);
   });
@@ -126,7 +151,10 @@ describe('webhook inbound idempotency without provider IDs', () => {
     };
     const first = await processInbound(base, { deferAi: true, inboundMessageKey: 'persisted-key:first' });
     const retry = await processInbound(base, { deferAi: true, inboundMessageKey: 'persisted-key:first' });
-    const secondUserAction = await processInbound(base, { deferAi: true, inboundMessageKey: 'persisted-key:second' });
+    const secondUserAction = await processInbound(base, {
+      deferAi: true,
+      inboundMessageKey: 'persisted-key:second',
+    });
     // processInbound has a union return type because non-deferred calls may return
     // processStoredInbound results, where `duplicate` is not part of every branch.
     // These calls use deferAi:true, so assert the runtime contract without directly
@@ -194,8 +222,14 @@ describe('Meta webhooks', () => {
       "select id,payload from svc_platform.jobs where job_type='channel.accept-inbound' and payload->'event'->>'externalMessageId' in ('mid-page','mid-ig') order by id",
     );
     expect(queued.rows).toHaveLength(2); // webhook duplicate chỉ tạo một job cho cùng provider message
-    expect(queued.rows.every((job: any) => /^[a-z0-9:_-]{20,200}$/i.test(job.payload.inboundMessageKey))).toBe(true);
-    for (const job of queued.rows) await processInbound(job.payload.event, { deferAi: true, inboundMessageKey: job.payload.inboundMessageKey }); // same key as the worker
+    expect(
+      queued.rows.every((job: any) => /^[a-z0-9:_-]{20,200}$/i.test(job.payload.inboundMessageKey)),
+    ).toBe(true);
+    for (const job of queued.rows)
+      await processInbound(job.payload.event, {
+        deferAi: true,
+        inboundMessageKey: job.payload.inboundMessageKey,
+      }); // same key as the worker
     const count = await query<any>(
       "select count(*)::int n from svc_inbox.messages where external_message_id in ('mid-page','mid-ig')",
     );
@@ -399,7 +433,8 @@ describe('Zalo and inbox pipeline', () => {
   });
   it('parses Zalo webhook timestamps and verifies the documented raw-body signature formula', async () => {
     await account('zalo', 'oa-1', 'z-secret', '123');
-    const secret = 'z-secret', timestamp = String(Date.now()),
+    const secret = 'z-secret',
+      timestamp = String(Date.now()),
       raw = JSON.stringify({
         oa_id: 'oa-1',
         app_id: '123',
@@ -422,9 +457,15 @@ describe('Zalo and inbox pipeline', () => {
     };
     const signature = zaloSignature('123', raw, timestamp, secret);
     const secondsTimestamp = String(Math.floor(Date.now() / 1000));
-    const secondsEvent = new ZaloAdapter().parseWebhook({ body: {
-      ...JSON.parse(raw), timestamp: secondsTimestamp,
-    } }, accountRow)[0];
+    const secondsEvent = new ZaloAdapter().parseWebhook(
+      {
+        body: {
+          ...JSON.parse(raw),
+          timestamp: secondsTimestamp,
+        },
+      },
+      accountRow,
+    )[0];
     const secondsEventCreatedAt = secondsEvent.createdAt;
     const secondsEventCreatedAtMs =
       secondsEventCreatedAt instanceof Date
@@ -432,20 +473,10 @@ describe('Zalo and inbox pipeline', () => {
         : Date.parse(secondsEventCreatedAt ?? '');
     expect(secondsEventCreatedAtMs).toBe(Number(secondsTimestamp) * 1000);
     expect(
-      verifyZaloSignature(
-        { 'x-zevent-signature': signature },
-        { app_id: '123', timestamp },
-        raw,
-        accountRow,
-      ),
+      verifyZaloSignature({ 'x-zevent-signature': signature }, { app_id: '123', timestamp }, raw, accountRow),
     ).toBe(true);
     expect(
-      verifyZaloSignature(
-        { 'x-zevent-signature': 'bad' },
-        { app_id: '123', timestamp },
-        raw,
-        accountRow,
-      ),
+      verifyZaloSignature({ 'x-zevent-signature': 'bad' }, { app_id: '123', timestamp }, raw, accountRow),
     ).toBe(false);
     const res = await app.inject({
       method: 'POST',
@@ -546,9 +577,14 @@ describe('Zalo and inbox pipeline', () => {
     expect(
       (await simulate('web', 'Handoff Guest', 'Còn bàn không?', 'handoff-user')).json().ai_reply,
     ).toBeNull();
-    const aiRepliesBeforeResume = Number((await query<any>(
-      `select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and role='ai'`, [id],
-    )).rows[0].n);
+    const aiRepliesBeforeResume = Number(
+      (
+        await query<any>(
+          `select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and role='ai'`,
+          [id],
+        )
+      ).rows[0].n,
+    );
     const toAiResponses = await Promise.all([
       app.inject({ method: 'POST', url, headers: staff, payload: { to: 'ai' } }),
       app.inject({ method: 'POST', url, headers: staff, payload: { to: 'ai' } }),
@@ -563,9 +599,14 @@ describe('Zalo and inbox pipeline', () => {
     });
     let resumedAiReplies = 0;
     for (let attempt = 0; attempt < 40; attempt++) {
-      resumedAiReplies = Number((await query<any>(
-        `select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and role='ai'`, [id],
-      )).rows[0].n);
+      resumedAiReplies = Number(
+        (
+          await query<any>(
+            `select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and role='ai'`,
+            [id],
+          )
+        ).rows[0].n,
+      );
       if (resumedAiReplies >= 2) break;
       await new Promise((r) => setTimeout(r, 25));
     }

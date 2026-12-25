@@ -60,8 +60,14 @@ export async function transcribeAudio(data: Buffer, mime: string, name: string):
 }
 
 const isAudio = (a: any) => a && (a.type === 'audio' || /^audio\//.test(String(a.mime || '')));
-async function persistUncertainTranscript(rowId: number, conversationId: string, propertyId: string | undefined) {
-  const current = (await query<any>('select attachments from svc_inbox.messages where id=$1 and transcript is null', [rowId])).rows[0];
+async function persistUncertainTranscript(
+  rowId: number,
+  conversationId: string,
+  propertyId: string | undefined,
+) {
+  const current = (
+    await query<any>('select attachments from svc_inbox.messages where id=$1 and transcript is null', [rowId])
+  ).rows[0];
   if (!current) return;
   const parts = (Array.isArray(current.attachments) ? current.attachments : [])
     .filter(isAudio)
@@ -97,7 +103,9 @@ async function audioBytes(a: any): Promise<{ data: Buffer; mime: string; name: s
 
 // Chép lời mọi tin thoại chưa có lời trong hội thoại. Kết quả provider không chắc chắn được giữ trạng thái unknown; không tự gọi lại mù để tránh tính phí trùng.
 export async function transcribePending(conversationId: string, transcribe = transcribeAudio) {
-  const propertyId = (await query<any>('select property_id from svc_inbox.conversations where id=$1', [conversationId])).rows[0]?.property_id;
+  const propertyId = (
+    await query<any>('select property_id from svc_inbox.conversations where id=$1', [conversationId])
+  ).rows[0]?.property_id;
   const rows = (
     await query<any>(
       "select id,attachments from svc_inbox.messages where conversation_id=$1 and direction='in' and role='guest' and transcript is null and attachments::text ilike '%audio%' order by created_at,id",
@@ -132,14 +140,22 @@ export async function transcribePending(conversationId: string, transcribe = tra
         const audio = await audioBytes(a);
         if (!audio) throw new Error('audio not found');
         const idempotencyKey = `ai_transcription:${conversationId}:${row.id}:${currentAudioIndex}`;
-        const allowed = propertyId && await reserveAiOperationQuota(propertyId, 'transcription', idempotencyKey, {
-          conversationId, messageId: row.id, audioBytes: audio.data.length,
-        });
+        const allowed =
+          propertyId &&
+          (await reserveAiOperationQuota(propertyId, 'transcription', idempotencyKey, {
+            conversationId,
+            messageId: row.id,
+            audioBytes: audio.data.length,
+          }));
         if (!allowed) {
-          const prior = propertyId ? (await query<any>(
-            'select status from svc_platform.ai_usage_events where property_id=$1 and idempotency_key=$2 limit 1',
-            [propertyId, idempotencyKey],
-          )).rows[0] : null;
+          const prior = propertyId
+            ? (
+                await query<any>(
+                  'select status from svc_platform.ai_usage_events where property_id=$1 and idempotency_key=$2 limit 1',
+                  [propertyId, idempotencyKey],
+                )
+              ).rows[0]
+            : null;
           if (prior?.status === 'unknown' || prior?.status === 'settled' || prior?.status === 'reserved') {
             // Do not repeat an uncertain/previously completed provider request. Surface the partial result.
             terminalUnknown = true;
@@ -151,12 +167,28 @@ export async function transcribePending(conversationId: string, transcribe = tra
         }
         activeReservation = idempotencyKey;
         const text = await transcribe(audio.data, audio.mime, audio.name);
-        const provider = process.env.OPENAI_API_KEY ? 'openai' : process.env.GEMINI_API_KEY || process.env.GCP_API_KEY ? 'gemini' : 'none';
-        const model = process.env.TRANSCRIBE_MODEL || (provider === 'openai' ? 'whisper-1' : 'gemini-3.5-flash-lite');
+        const provider = process.env.OPENAI_API_KEY
+          ? 'openai'
+          : process.env.GEMINI_API_KEY || process.env.GCP_API_KEY
+            ? 'gemini'
+            : 'none';
+        const model =
+          process.env.TRANSCRIBE_MODEL || (provider === 'openai' ? 'whisper-1' : 'gemini-3.5-flash-lite');
         if (text === null) {
-          await recordAiUsage({ propertyId: propertyId!, idempotencyKey, provider, model,
-            audioBytes: audio.data.length, conversationId, messageId: row.id, status: 'unknown',
-            metadata: { metering: 'audio_bytes', mime: audio.mime, reason: 'empty_or_uncertain_provider_result' },
+          await recordAiUsage({
+            propertyId: propertyId!,
+            idempotencyKey,
+            provider,
+            model,
+            audioBytes: audio.data.length,
+            conversationId,
+            messageId: row.id,
+            status: 'unknown',
+            metadata: {
+              metering: 'audio_bytes',
+              mime: audio.mime,
+              reason: 'empty_or_uncertain_provider_result',
+            },
           });
           activeReservation = null;
           terminalUnknown = true;
@@ -170,10 +202,22 @@ export async function transcribePending(conversationId: string, transcribe = tra
             where id=$1 and transcript is null returning id`,
           [row.id, String(attachmentIndex), text],
         );
-        if (!persisted.rows[0]) throw new Error('Audio attachment changed before transcript could be persisted');
-        await recordAiUsage({ propertyId: propertyId!, idempotencyKey, provider, model,
-          audioBytes: audio.data.length, conversationId, messageId: row.id,
-          metadata: { metering: 'audio_bytes', mime: audio.mime, attachment_index: attachmentIndex, result_persisted: true },
+        if (!persisted.rows[0])
+          throw new Error('Audio attachment changed before transcript could be persisted');
+        await recordAiUsage({
+          propertyId: propertyId!,
+          idempotencyKey,
+          provider,
+          model,
+          audioBytes: audio.data.length,
+          conversationId,
+          messageId: row.id,
+          metadata: {
+            metering: 'audio_bytes',
+            mime: audio.mime,
+            attachment_index: attachmentIndex,
+            result_persisted: true,
+          },
         });
         activeReservation = null;
         if (text.trim()) parts.push(text.trim());
@@ -196,15 +240,28 @@ export async function transcribePending(conversationId: string, transcribe = tra
       console.error('Voice transcription failed', error);
       if (propertyId && activeReservation) {
         try {
-          const prior = (await query<any>(
-            'select status from svc_platform.ai_usage_events where property_id=$1 and idempotency_key=$2 limit 1',
-            [propertyId, activeReservation],
-          )).rows[0];
+          const prior = (
+            await query<any>(
+              'select status from svc_platform.ai_usage_events where property_id=$1 and idempotency_key=$2 limit 1',
+              [propertyId, activeReservation],
+            )
+          ).rows[0];
           if (prior?.status === 'reserved') {
-            const provider = process.env.OPENAI_API_KEY ? 'openai' : process.env.GEMINI_API_KEY || process.env.GCP_API_KEY ? 'gemini' : 'unknown';
-            await recordAiUsage({ propertyId, idempotencyKey: activeReservation, provider,
-              model: process.env.TRANSCRIBE_MODEL || 'provider-default', conversationId, messageId: row.id,
-              status: 'unknown', metadata: { error: String(error).slice(0, 500), outcome: 'provider_or_pipeline_uncertain' } });
+            const provider = process.env.OPENAI_API_KEY
+              ? 'openai'
+              : process.env.GEMINI_API_KEY || process.env.GCP_API_KEY
+                ? 'gemini'
+                : 'unknown';
+            await recordAiUsage({
+              propertyId,
+              idempotencyKey: activeReservation,
+              provider,
+              model: process.env.TRANSCRIBE_MODEL || 'provider-default',
+              conversationId,
+              messageId: row.id,
+              status: 'unknown',
+              metadata: { error: String(error).slice(0, 500), outcome: 'provider_or_pipeline_uncertain' },
+            });
           }
         } catch (ledgerError) {
           console.error('Transcription usage uncertainty write failed', ledgerError);

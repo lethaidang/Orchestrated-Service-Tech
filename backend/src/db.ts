@@ -96,8 +96,15 @@ async function applyPostgresContext(client: pg.PoolClient) {
             set_config('app.is_system',$5,true),
             set_config('app.widget_key',$6,true),
             set_config('app.role',$7,true)`,
-    [context?.propertyId || '', context?.organizationId || '', context?.userId || '',
-      context?.isPlatformAdmin ? 'true' : 'false', context?.source === 'system' ? 'true' : 'false', context?.widgetKey || '', context?.role || ''],
+    [
+      context?.propertyId || '',
+      context?.organizationId || '',
+      context?.userId || '',
+      context?.isPlatformAdmin ? 'true' : 'false',
+      context?.source === 'system' ? 'true' : 'false',
+      context?.widgetKey || '',
+      context?.role || '',
+    ],
   );
 }
 export function usesPostgres() {
@@ -147,7 +154,11 @@ function openConversationLockPool(connectionString: string) {
   const url = new URL(connectionString);
   url.searchParams.delete('sslmode');
   url.searchParams.delete('sslrootcert');
-  const p = new pg.Pool({ connectionString: url.toString(), max: 2, ssl: databaseSslOptions(connectionString) });
+  const p = new pg.Pool({
+    connectionString: url.toString(),
+    max: 2,
+    ssl: databaseSslOptions(connectionString),
+  });
   p.on('error', (error) => console.error('Conversation lock connection error:', error.message));
   return p;
 }
@@ -155,7 +166,9 @@ function openConversationLockPool(connectionString: string) {
 export function initDb(options: { memory?: boolean } = {}): Promise<void> {
   // Bản chạy thật phải có Postgres: không lặng lẽ dùng DB tạm (mất hết dữ liệu khi khởi động lại), kể cả worker / CLI.
   if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL && !options.memory)
-    return Promise.reject(new Error('DATABASE_URL is required in production (chưa đặt link Postgres/Supabase).'));
+    return Promise.reject(
+      new Error('DATABASE_URL is required in production (chưa đặt link Postgres/Supabase).'),
+    );
   if (initialization) return initialization;
   if (local || pool) return Promise.resolve();
 
@@ -163,103 +176,103 @@ export function initDb(options: { memory?: boolean } = {}): Promise<void> {
     let migrationLock: pg.PoolClient | null = null;
     let migrationSucceeded = false;
     try {
-    if (process.env.DATABASE_URL && !options.memory) {
-      pool = openPool(process.env.DATABASE_URL);
-      lockPool = openConversationLockPool(process.env.DATABASE_URL);
-      migrationLock = await pool.connect();
-      await migrationLock.query('begin');
-      await migrationLock.query('select pg_advisory_xact_lock(120032, 1)');
-    } else {
-      if (options.memory || process.env.PGLITE_MEMORY === '1')
-        local = new PGlite({ extensions: { vector, btree_gist, pgcrypto } });
-      else {
-        const dataDir = process.env.PGLITE_DATA_DIR || path.join(root, '.data', 'pglite');
-        await fs.mkdir(dataDir, { recursive: true });
-        await lockDataDir(dataDir);
-        local = new PGlite(dataDir, { extensions: { vector, btree_gist, pgcrypto } });
+      if (process.env.DATABASE_URL && !options.memory) {
+        pool = openPool(process.env.DATABASE_URL);
+        lockPool = openConversationLockPool(process.env.DATABASE_URL);
+        migrationLock = await pool.connect();
+        await migrationLock.query('begin');
+        await migrationLock.query('select pg_advisory_xact_lock(120032, 1)');
+      } else {
+        if (options.memory || process.env.PGLITE_MEMORY === '1')
+          local = new PGlite({ extensions: { vector, btree_gist, pgcrypto } });
+        else {
+          const dataDir = process.env.PGLITE_DATA_DIR || path.join(root, '.data', 'pglite');
+          await fs.mkdir(dataDir, { recursive: true });
+          await lockDataDir(dataDir);
+          local = new PGlite(dataDir, { extensions: { vector, btree_gist, pgcrypto } });
+        }
       }
-    }
-    // Supabase có sẵn auth.* và không cho sửa → chỉ tạo khi chưa có
-    if (!(await query("select to_regclass('auth.users') as t")).rows[0].t)
+      // Supabase có sẵn auth.* và không cho sửa → chỉ tạo khi chưa có
+      if (!(await query("select to_regclass('auth.users') as t")).rows[0].t)
+        await query(
+          `create schema if not exists auth; create table if not exists auth.users(id uuid primary key); create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;`,
+        );
+      if (!(await query("select 1 from pg_roles where rolname='authenticated'")).rows.length)
+        await query('create role authenticated');
       await query(
-        `create schema if not exists auth; create table if not exists auth.users(id uuid primary key); create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;`,
+        'create table if not exists public.hostia_migrations(name text primary key, applied_at timestamptz not null default now())',
       );
-    if (!(await query("select 1 from pg_roles where rolname='authenticated'")).rows.length)
-      await query('create role authenticated');
-    await query(
-      'create table if not exists public.hostia_migrations(name text primary key, applied_at timestamptz not null default now())',
-    );
-    for (const name of [
-      '0001_init.sql',
-      '0002_phase1.sql',
-      '0003_inbox.sql',
-      '0004_inbox_actions.sql',
-      '0005_integration.sql',
-      '0006_agreement_audit.sql',
-      '0007_deposit_send.sql',
-      '0008_conversation_summaries.sql',
-      '0009_deposit_send_repair.sql',
-      '0010_payment_card_images.sql',
-      '0011_media_files.sql',
-      '0012_profile_stay_dates.sql',
-      '0013_room_guests_companions.sql',
-      '0014_review_and_owner_questions.sql',
-      '0015_message_translation.sql',
-      '0016_quick_replies.sql',
-      '0017_voice_transcript.sql',
-      '0018_profile_notes.sql',
-      '0019_profile_integrated.sql',
-      '0020_profile_integrated_backfill.sql',
-      '0021_fnb.sql',
-      '0022_needs_staff.sql',
-      '0023_staff_notes.sql',
-      '0024_shop_bank_mb.sql',
-      '0025_shop_address_hcm.sql',
-      '0026_order_delivery_km.sql',
-      '0027_default_ship_fee.sql',
-      '0028_rename_chatos.sql',
-      '0029_message_actions.sql',
-      '0030_files_in_db.sql',
-      '0031_total_food_only.sql',
-      '0032_ai_resume.sql',
-      '0033_ai_shorthand.sql',
-      '0034_staff_accounts.sql',
-      '0035_shop_name.sql',
-      '0036_service_schemas.sql',
-      '0037_message_reactions.sql',
-      '0038_guest_reactions.sql',
-      '0039_staff_usernames.sql',
-      '0040_saas_platform.sql',
-      '0041_saas_security_hardening.sql',
-      '0042_outbox_dead_letters.sql',
-      '0043_outbox_lease_owner.sql',
-      '0044_tenant_rls_ai_delivery.sql',
-      '0045_fix_recursive_tenant_rls.sql',
-      '0046_runtime_reliability.sql',
-      '0047_expire_legacy_media.sql',
-      '0048_widget_async_actions.sql',
-      '0049_booking_no_overlap.sql',
-    ]) {
-      const exists = await query('select 1 from public.hostia_migrations where name=$1', [name]);
-      if (!exists.rows.length) {
-        await query(await fs.readFile(path.join(migrationsRoot, name), 'utf8'));
-        await query('insert into public.hostia_migrations(name) values($1)', [name]);
+      for (const name of [
+        '0001_init.sql',
+        '0002_phase1.sql',
+        '0003_inbox.sql',
+        '0004_inbox_actions.sql',
+        '0005_integration.sql',
+        '0006_agreement_audit.sql',
+        '0007_deposit_send.sql',
+        '0008_conversation_summaries.sql',
+        '0009_deposit_send_repair.sql',
+        '0010_payment_card_images.sql',
+        '0011_media_files.sql',
+        '0012_profile_stay_dates.sql',
+        '0013_room_guests_companions.sql',
+        '0014_review_and_owner_questions.sql',
+        '0015_message_translation.sql',
+        '0016_quick_replies.sql',
+        '0017_voice_transcript.sql',
+        '0018_profile_notes.sql',
+        '0019_profile_integrated.sql',
+        '0020_profile_integrated_backfill.sql',
+        '0021_fnb.sql',
+        '0022_needs_staff.sql',
+        '0023_staff_notes.sql',
+        '0024_shop_bank_mb.sql',
+        '0025_shop_address_hcm.sql',
+        '0026_order_delivery_km.sql',
+        '0027_default_ship_fee.sql',
+        '0028_rename_chatos.sql',
+        '0029_message_actions.sql',
+        '0030_files_in_db.sql',
+        '0031_total_food_only.sql',
+        '0032_ai_resume.sql',
+        '0033_ai_shorthand.sql',
+        '0034_staff_accounts.sql',
+        '0035_shop_name.sql',
+        '0036_service_schemas.sql',
+        '0037_message_reactions.sql',
+        '0038_guest_reactions.sql',
+        '0039_staff_usernames.sql',
+        '0040_saas_platform.sql',
+        '0041_saas_security_hardening.sql',
+        '0042_outbox_dead_letters.sql',
+        '0043_outbox_lease_owner.sql',
+        '0044_tenant_rls_ai_delivery.sql',
+        '0045_fix_recursive_tenant_rls.sql',
+        '0046_runtime_reliability.sql',
+        '0047_expire_legacy_media.sql',
+        '0048_widget_async_actions.sql',
+        '0049_booking_no_overlap.sql',
+      ]) {
+        const exists = await query('select 1 from public.hostia_migrations where name=$1', [name]);
+        if (!exists.rows.length) {
+          await query(await fs.readFile(path.join(migrationsRoot, name), 'utf8'));
+          await query('insert into public.hostia_migrations(name) values($1)', [name]);
+        }
       }
-    }
-    // Migration registry is an unscoped bootstrap table. All application seed data after
-    // migrations 0044–0046 must run through the restricted role and trusted system context because
-    // FORCE RLS is already active on tenant tables.
-    postgresRlsReady = !!pool;
-    const seedExists = await runWithTenantContext({ source: 'system' }, () =>
-      query("select 1 from public.hostia_migrations where name='seed.sql'"),
-    );
-    if (!seedExists.rows.length) {
-      await runWithTenantContext({ source: 'system' }, async () => {
-        await query(await fs.readFile(seedPath, 'utf8'));
-        await query("insert into public.hostia_migrations(name) values('seed.sql')");
-      });
-    }
-    migrationSucceeded = true;
+      // Migration registry is an unscoped bootstrap table. All application seed data after
+      // migrations 0044–0046 must run through the restricted role and trusted system context because
+      // FORCE RLS is already active on tenant tables.
+      postgresRlsReady = !!pool;
+      const seedExists = await runWithTenantContext({ source: 'system' }, () =>
+        query("select 1 from public.hostia_migrations where name='seed.sql'"),
+      );
+      if (!seedExists.rows.length) {
+        await runWithTenantContext({ source: 'system' }, async () => {
+          await query(await fs.readFile(seedPath, 'utf8'));
+          await query("insert into public.hostia_migrations(name) values('seed.sql')");
+        });
+      }
+      migrationSucceeded = true;
     } finally {
       if (migrationLock) {
         try {
@@ -306,7 +319,11 @@ export async function query<T extends pg.QueryResultRow = any>(
       await client.query('commit');
       return { rows: r.rows, rowCount: r.rowCount ?? 0 };
     } catch (error) {
-      try { await client.query('rollback'); } catch { /* giữ lỗi gốc */ }
+      try {
+        await client.query('rollback');
+      } catch {
+        /* giữ lỗi gốc */
+      }
       throw error;
     } finally {
       client.release();
@@ -319,7 +336,10 @@ export async function query<T extends pg.QueryResultRow = any>(
 // PostgreSQL uses a session advisory lock held on a dedicated pool client; PGlite uses a
 // process-local keyed mutex (single-process development/test mode only).
 const localConversationLocks = new Map<string, Promise<void>>();
-export async function withConversationLock<T>(conversationId: string | number, fn: () => Promise<T>): Promise<T> {
+export async function withConversationLock<T>(
+  conversationId: string | number,
+  fn: () => Promise<T>,
+): Promise<T> {
   const key = `chatos:conversation:${String(conversationId)}`;
   if (pool) {
     if (!lockPool) throw new Error('Conversation lock pool is not initialized');
@@ -332,8 +352,12 @@ export async function withConversationLock<T>(conversationId: string | number, f
       return await fn();
     } finally {
       if (acquired) {
-        try { await client.query('select pg_advisory_unlock(hashtextextended($1, 0))', [key]); }
-        catch (error) { console.error('Failed to release conversation advisory lock', error); destroyClient = true; }
+        try {
+          await client.query('select pg_advisory_unlock(hashtextextended($1, 0))', [key]);
+        } catch (error) {
+          console.error('Failed to release conversation advisory lock', error);
+          destroyClient = true;
+        }
       }
       client.release(destroyClient);
     }
@@ -341,12 +365,15 @@ export async function withConversationLock<T>(conversationId: string | number, f
   if (!local) throw new Error('Database not initialized');
   const previous = localConversationLocks.get(key) || Promise.resolve();
   let release!: () => void;
-  const current = new Promise<void>((resolve) => { release = resolve; });
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const queued = previous.then(() => current);
   localConversationLocks.set(key, queued);
   await previous;
-  try { return await fn(); }
-  finally {
+  try {
+    return await fn();
+  } finally {
     release();
     if (localConversationLocks.get(key) === queued) localConversationLocks.delete(key);
   }
@@ -420,4 +447,6 @@ export async function transaction<T>(
   throw new Error('Database not initialized');
 }
 
-export function isDbInitialized() { return !!(local || pool); }
+export function isDbInitialized() {
+  return !!(local || pool);
+}

@@ -358,14 +358,21 @@ async function chatHistory(ctx: any, message: string) {
   const rawTurns = (await loadHistory(ctx?.conversation_id))
     .filter((t) => (t.role === 'guest' || t.role === 'ai' || t.role === 'staff') && t.content.trim())
     .slice(-20);
-  const contextLimit = Math.max(4_000, Math.min(40_000, Math.floor(Number(process.env.AI_MAX_CONTEXT_CHARS) || 16_000)));
+  const contextLimit = Math.max(
+    4_000,
+    Math.min(40_000, Math.floor(Number(process.env.AI_MAX_CONTEXT_CHARS) || 16_000)),
+  );
   let remaining = contextLimit;
-  const turns = rawTurns.slice().reverse().flatMap((t) => {
-    if (remaining <= 0) return [];
-    const content = String(t.content).slice(-remaining);
-    remaining -= content.length;
-    return [{ role: t.role === 'guest' ? 'user' : 'assistant', content }];
-  }).reverse();
+  const turns = rawTurns
+    .slice()
+    .reverse()
+    .flatMap((t) => {
+      if (remaining <= 0) return [];
+      const content = String(t.content).slice(-remaining);
+      remaining -= content.length;
+      return [{ role: t.role === 'guest' ? 'user' : 'assistant', content }];
+    })
+    .reverse();
   if (turns.length && turns.at(-1)!.role === 'user' && turns.at(-1)!.content.trim() === message.trim())
     turns.pop();
   // khách viết tắt / không dấu → gửi kèm bản đã giải nghĩa để AI khỏi đoán ("cf sua da" = cà phê sữa đá)
@@ -611,16 +618,18 @@ async function needConfirm(ctx: any, args: any) {
 }
 async function conversationStillAiControlled(ctx: any): Promise<boolean> {
   if (!ctx?.conversation_id || !ctx?.property?.id) return false;
-  const row = (await query<any>(
-    `select c.mode,c.property_id,
+  const row = (
+    await query<any>(
+      `select c.mode,c.property_id,
             case when $2::bigint is null then false else exists(
               select 1 from svc_inbox.messages staff
                where staff.conversation_id=c.id and staff.role='staff' and staff.direction='out'
                  and staff.id>$2
             ) end as staff_replied_after
        from svc_inbox.conversations c where c.id=$1 limit 1`,
-    [ctx.conversation_id, ctx.messageId || null],
-  )).rows[0];
+      [ctx.conversation_id, ctx.messageId || null],
+    )
+  ).rows[0];
   return !!row && row.property_id === ctx.property.id && row.mode === 'ai' && !row.staff_replied_after;
 }
 
@@ -710,33 +719,36 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
         if (dishes.length) {
           // Re-check before creating the separate preorder: a staff takeover may occur after booking.
           if (!(await conversationStillAiControlled(ctx))) {
-            await flagStaff(ctx.conversation_id, 'Bàn đã được giữ nhưng AI dừng tạo đơn món vì nhân viên vừa tiếp quản hội thoại.');
+            await flagStaff(
+              ctx.conversation_id,
+              'Bàn đã được giữ nhưng AI dừng tạo đơn món vì nhân viên vừa tiếp quản hội thoại.',
+            );
             result = { ...result, preorder_not_created: true };
           } else {
-          // món đặt trước → đơn ăn tại quán, hiện ở tab Món
-          const order = {
-            fulfillment: 'dine_in',
-            items: dishes,
-            guest_name: booking.guest_name,
-            guest_phone: booking.guest_phone,
-            date: booking.date,
-            time: booking.time,
-          };
-          const saved =
-            (await sameOrder(ctx.property.id, ctx.conversation_id, order)) ||
-            (await createOrder(ctx.property.id, {
-              ...order,
-              conversation_id: ctx.conversation_id,
-              source: 'ai_chat',
-            }));
-          result = {
-            ...result,
-            preorder: {
-              code: saved.code,
-              items: dishes.map((x) => ({ name: x.name, qty: x.qty })),
-              total: saved.total,
-            },
-          };
+            // món đặt trước → đơn ăn tại quán, hiện ở tab Món
+            const order = {
+              fulfillment: 'dine_in',
+              items: dishes,
+              guest_name: booking.guest_name,
+              guest_phone: booking.guest_phone,
+              date: booking.date,
+              time: booking.time,
+            };
+            const saved =
+              (await sameOrder(ctx.property.id, ctx.conversation_id, order)) ||
+              (await createOrder(ctx.property.id, {
+                ...order,
+                conversation_id: ctx.conversation_id,
+                source: 'ai_chat',
+              }));
+            result = {
+              ...result,
+              preorder: {
+                code: saved.code,
+                items: dishes.map((x) => ({ name: x.name, qty: x.qty })),
+                total: saved.total,
+              },
+            };
           }
         }
       }
@@ -1191,13 +1203,23 @@ export async function providerAgent(message: string, ctx: any) {
   let inputTokens = 0;
   let outputTokens = 0;
   let usedModel = process.env.LLM_MODEL || 'provider-default';
-  const provider = process.env.ANTHROPIC_API_KEY ? 'anthropic' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini';
+  const provider = process.env.ANTHROPIC_API_KEY
+    ? 'anthropic'
+    : process.env.OPENAI_API_KEY
+      ? 'openai'
+      : 'gemini';
   const finish = async (result: any) => {
     if (ctx.property?.id && ctx.usageKey) {
       await recordAiUsage({
-        propertyId: ctx.property.id, idempotencyKey: ctx.usageKey, provider, model: usedModel,
-        inputTokens, outputTokens, conversationId: ctx.conversation_id || null,
-        messageId: ctx.messageId || null, status: 'settled',
+        propertyId: ctx.property.id,
+        idempotencyKey: ctx.usageKey,
+        provider,
+        model: usedModel,
+        inputTokens,
+        outputTokens,
+        conversationId: ctx.conversation_id || null,
+        messageId: ctx.messageId || null,
+        status: 'settled',
         metadata: { provider_calls: ctx.providerCalls || 1, metering: 'provider_usage_metadata' },
       }).catch((error) => console.error('AI usage ledger write failed', error));
     }
@@ -1323,7 +1345,11 @@ export async function providerAgent(message: string, ctx: any) {
       for (let i = 0; i < MAX_PROVIDER_ROUNDS_PER_REPLY; i++) {
         const r = await geminiGenerate(client, {
           contents,
-          config: { systemInstruction: prompt, maxOutputTokens: 900, tools: [{ functionDeclarations: defs as any }] },
+          config: {
+            systemInstruction: prompt,
+            maxOutputTokens: 900,
+            tools: [{ functionDeclarations: defs as any }],
+          },
         });
         inputTokens += Number(r.usageMetadata?.promptTokenCount || 0);
         outputTokens += Number(r.usageMetadata?.candidatesTokenCount || 0);
@@ -1352,9 +1378,15 @@ export async function providerAgent(message: string, ctx: any) {
       console.error('Gemini provider unavailable, using fallback', error);
       if (ctx.property?.id && ctx.usageKey) {
         await recordAiUsage({
-          propertyId: ctx.property.id, idempotencyKey: ctx.usageKey, provider: 'gemini',
-          model: usedModel, inputTokens, outputTokens, conversationId: ctx.conversation_id || null,
-          messageId: ctx.messageId || null, status: 'unknown',
+          propertyId: ctx.property.id,
+          idempotencyKey: ctx.usageKey,
+          provider: 'gemini',
+          model: usedModel,
+          inputTokens,
+          outputTokens,
+          conversationId: ctx.conversation_id || null,
+          messageId: ctx.messageId || null,
+          status: 'unknown',
           metadata: { provider_calls: ctx.providerCalls || 0, outcome: 'provider_response_uncertain' },
         }).catch((ledgerError) => console.error('AI usage uncertainty write failed', ledgerError));
       }

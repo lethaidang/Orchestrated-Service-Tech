@@ -1,3 +1,96 @@
+/* Màu chi tiết theo logo, ghi chú, tab Món.
+   Phụ trách: DS (design). Gồm các phần (theo thứ tự): 07-theme-details, 08-notes, 09-menu-tab. GHÉP-GỌN */
+/* Chi tiết màu theo logo (vàng, xanh), nút AI trả lời tiếp. Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
+/* =================================================================
+   Chi tiết "trời xanh – lá xanh": ánh sáng, mây, chiều sâu — để giao diện không bị đơn điệu
+   ================================================================= */
+.co-mark,
+.co-me {
+  background: var(--co-brand);
+  box-shadow: none;
+}
+.co-msg.staff.failed {
+  background: var(--co-danger-bg);
+}
+.co-msg.staff.recalled,
+.co-msg.ai.recalled {
+  background: transparent;
+  box-shadow: none;
+}
+.co-msg.staff.failed .co-who,
+.co-msg.staff.failed .co-meta {
+  color: var(--co-danger);
+}
+.co .co-send,
+.co .co-btn.primary {
+  background: var(--co-accent);
+  box-shadow: none;
+}
+.co .co-send:hover:not(:disabled),
+.co .co-btn.primary:hover:not(:disabled) {
+  background: var(--co-brand-hover);
+}
+/* vàng của logo (ngọn lửa, chữ Hearth): số tin chưa đọc, chat đang chọn */
+.co-total,
+.co-pill,
+.co-badge {
+  background: #fcd860;
+  color: #0c306c;
+}
+
+/* Nút gọi AI trả lời tiếp (đầu khung chat, chỉ hiện khi AI đang tạm dừng vì nhân viên can thiệp) */
+.co-ai-back {
+  flex: none;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #ff8a3d;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.co-ai-back:hover {
+  filter: brightness(1.05);
+}
+.co-ai-back:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+@media (max-width: 720px) {
+  .co-ai-back {
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+}
+/* vòng sáng khi chọn bằng bàn phím: để cuối cùng cho luôn thắng */
+.co :focus-visible {
+  outline-color: #306cd8;
+  box-shadow: 0 0 0 4px rgba(48, 108, 216, 0.35);
+}
+/* Ghi chú (tab Món). Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
+/* 📌 ghi chú (tab Món): xanh lá tươi · cam tươi · xanh bầu trời */
+.co-sec.order .co-notes-field {
+  padding: 12px !important;
+  border: 1px solid #ffe0bf;
+  border-left: 4px solid var(--co-fresh-orange);
+  border-radius: 12px;
+  background: #fffaf3;
+  margin: 0 0 12px;
+}
+.co-sec.order .co-notes-field .co-label {
+  color: #b35400;
+}
+.co-sec.order .co-notes {
+  background: #fff;
+  border-color: #ffe0bf;
+}
+.co-sec.order .co-notes:focus {
+  border-color: var(--co-fresh-orange);
+  box-shadow: 0 0 0 3px rgba(255, 138, 31, 0.18);
+}
 /* Tab Món (kiểu thực đơn app đặt đồ ăn). Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
 /* đầu thẻ xanh than + ô tìm món → nhóm món → lưới thẻ món 2 cột (nổi nhẹ khi rê chuột) → phiếu gọi món dính đáy + nút vàng */
 .co-pick {

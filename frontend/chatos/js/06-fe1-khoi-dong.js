@@ -1,3 +1,5 @@
+// Khởi động trang.
+// Phụ trách: FE-1. Gồm các phần (theo thứ tự): 15-start. GHÉP-GỌN
 // Khởi động trang: bản chạy thử làm lại demo, rồi tải danh sách chat và kết nối trực tiếp.
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js theo thứ tự tên.
 

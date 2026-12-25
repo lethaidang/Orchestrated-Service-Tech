@@ -180,55 +180,55 @@ Giao diện được chia thành nhiều file nhỏ. Khi trang tải, server (`b
 
 | File | Phần giao diện |
 |---|---|
-| `01-config.js` | Hằng số (kênh, bộ lọc, màu avatar), trạng thái chung `state` |
-| `02-helpers.js` | Hàm dùng chung: `el()` tạo thẻ, `icon()`, định dạng giờ, `api()` gọi máy chủ (tự gửi mã đăng nhập), avatar |
-| `03-layout.js` | Dựng khung: cột trái (tìm, lọc, danh sách, tài khoản) + khung giữa (đầu chat, tin nhắn, ô soạn) |
-| `04-voice-record.js` | Ghi âm tin nhắn thoại |
-| `05-layout-mount.js` | Gắn khung vào trang, tạo panel phải, hộp "Câu cần chủ nhà trả lời" |
-| `06-conversation-list.js` | Cột trái: vẽ danh sách chat, lọc, tìm, sắp xếp, ⋯ ghim / xoá |
-| `07-conversation-view.js` | Khung giữa: mở một chat, đầu chat, vẽ tin nhắn |
-| `08-messages.js` | Từng tin: bong bóng, ⋯ sửa / thu hồi / xoá, ☺ thả cảm xúc, tệp, nghe tin thoại, gửi tin |
-| `09-live-updates.js` | Cập nhật trực tiếp (SSE): tin mới, đơn / bàn đổi từ máy khác |
-| `10-dev-simulator.js` | Bản chạy thử: giả lập khách nhắn |
-| `11-login.js` | Màn đăng nhập email + mật khẩu |
-| `12-events.js` | Bấm / gõ ở cột trái và khung giữa |
-| `13-attachments.js` | Gửi ảnh / tệp cho khách, cuộn xem tin cũ |
-| `14-panel/` | Panel phải "Tích Hợp ChatOS", nằm trong hàm `buildInfoPanel()` (bảng dưới) |
-| `15-start.js` | Khởi động trang |
+| `01-fe1-nen-tang.js` | Hằng số (kênh, bộ lọc, màu avatar), trạng thái chung `state` |
+| `01-fe1-nen-tang.js` | Hàm dùng chung: `el()` tạo thẻ, `icon()`, định dạng giờ, `api()` gọi máy chủ (tự gửi mã đăng nhập), avatar |
+| `02-fe1-khung-trang.js` | Dựng khung: cột trái (tìm, lọc, danh sách, tài khoản) + khung giữa (đầu chat, tin nhắn, ô soạn) |
+| `02-fe1-khung-trang.js` | Ghi âm tin nhắn thoại |
+| `02-fe1-khung-trang.js` | Gắn khung vào trang, tạo panel phải, hộp "Câu cần chủ nhà trả lời" |
+| `03-fe1-danh-sach-va-tin-nhan.js` | Cột trái: vẽ danh sách chat, lọc, tìm, sắp xếp, ⋯ ghim / xoá |
+| `03-fe1-danh-sach-va-tin-nhan.js` | Khung giữa: mở một chat, đầu chat, vẽ tin nhắn |
+| `03-fe1-danh-sach-va-tin-nhan.js` | Từng tin: bong bóng, ⋯ sửa / thu hồi / xoá, ☺ thả cảm xúc, tệp, nghe tin thoại, gửi tin |
+| `04-fe1-cap-nhat-dang-nhap-tep.js` | Cập nhật trực tiếp (SSE): tin mới, đơn / bàn đổi từ máy khác |
+| `04-fe1-cap-nhat-dang-nhap-tep.js` | Bản chạy thử: giả lập khách nhắn |
+| `04-fe1-cap-nhat-dang-nhap-tep.js` | Màn đăng nhập email + mật khẩu |
+| `04-fe1-cap-nhat-dang-nhap-tep.js` | Bấm / gõ ở cột trái và khung giữa |
+| `04-fe1-cap-nhat-dang-nhap-tep.js` | Gửi ảnh / tệp cho khách, cuộn xem tin cũ |
+| `05-fe1-panel/` | Panel phải "Tích Hợp ChatOS", nằm trong hàm `buildInfoPanel()` (bảng dưới) |
+| `06-fe1-khoi-dong.js` | Khởi động trang |
 
-**Panel phải: `frontend/chatos/js/14-panel/`.** Các file này là thân của hàm `buildInfoPanel()`. Biến ở đây chỉ dùng trong panel; phần còn lại của trang gọi panel qua `info.show()`, `info.onEvent()`… (khai báo `panelApi` ở file cuối).
+**Panel phải: `frontend/chatos/js/05-fe1-panel/`.** Các file này là thân của hàm `buildInfoPanel()`. Biến ở đây chỉ dùng trong panel; phần còn lại của trang gọi panel qua `info.show()`, `info.onEvent()`… (khai báo `panelApi` ở file cuối).
 
 | File | Phần |
 |---|---|
-| `01-countries-phone.js` | Quốc gia, mã điện thoại +84…, dữ liệu từng chat (`forms`) |
-| `02-header-quick-replies.js` | Đầu panel (✦ Tích hợp, ⋯) + mẫu trả lời nhanh |
-| `03-guest-form.js` | Thẻ tóm tắt AI + ô thông tin khách, chọn mã quốc gia |
-| `04-tabs.js` | 4 tab Khách · Món · Giao hàng · Đặt bàn, ghi chú, giỏ món lưu trên máy |
-| `05-server-sync.js` | Tải / tự lưu hồ sơ khách, đơn, đặt bàn |
-| `06-render.js` | Vẽ lại panel theo tab đang mở |
-| `07-order-bill.js` | Tab Món: đơn đã lên, bill QR (vẽ ảnh bill), gửi bill, đã nhận tiền |
-| `08-menu-cart.js` | Tab Món: tìm món, chọn món, giỏ, "Lên đơn & tạo QR" |
-| `09-delivery.js` | Tab Giao hàng: tìm địa chỉ → bảng địa chỉ · km · phí ship (riêng, không cần đơn) |
-| `10-booking.js` | Tab Đặt bàn |
-| `11-events.js` | Bấm / gõ trong panel |
-| `12-summary-ai.js` | Tóm tắt AI, ✦ Tích hợp, cập nhật trực tiếp, `panelApi` |
+| `01-khach-va-tab.js` | Quốc gia, mã điện thoại +84…, dữ liệu từng chat (`forms`) |
+| `01-khach-va-tab.js` | Đầu panel (✦ Tích hợp, ⋯) + mẫu trả lời nhanh |
+| `01-khach-va-tab.js` | Thẻ tóm tắt AI + ô thông tin khách, chọn mã quốc gia |
+| `01-khach-va-tab.js` | 4 tab Khách · Món · Giao hàng · Đặt bàn, ghi chú, giỏ món lưu trên máy |
+| `01-khach-va-tab.js` | Tải / tự lưu hồ sơ khách, đơn, đặt bàn |
+| `01-khach-va-tab.js` | Vẽ lại panel theo tab đang mở |
+| `02-mon-giao-hang-dat-ban.js` | Tab Món: đơn đã lên, bill QR (vẽ ảnh bill), gửi bill, đã nhận tiền |
+| `02-mon-giao-hang-dat-ban.js` | Tab Món: tìm món, chọn món, giỏ, "Lên đơn & tạo QR" |
+| `02-mon-giao-hang-dat-ban.js` | Tab Giao hàng: tìm địa chỉ → bảng địa chỉ · km · phí ship (riêng, không cần đơn) |
+| `02-mon-giao-hang-dat-ban.js` | Tab Đặt bàn |
+| `03-su-kien-va-ai.js` | Bấm / gõ trong panel |
+| `03-su-kien-va-ai.js` | Tóm tắt AI, ✦ Tích hợp, cập nhật trực tiếp, `panelApi` |
 
 #### CSS: `frontend/chatos/css/`
 
 | File | Phần |
 |---|---|
-| `01-base.css` | **Biến màu `--co-*`**, phông chữ, khung 3 cột |
-| `02-conversation-list.css` | Cột trái |
-| `03-conversation-view.css` | Cột giữa: tin nhắn, ô soạn, ghi âm |
-| `04-panel.css` | Cột phải: thông tin khách, QR, mẫu trả lời |
-| `05-small-screens.css` | Máy tính bảng, điện thoại |
-| `06-panel-fnb.css` | Đơn món, giao hàng, đặt bàn, bill, 4 tab |
-| `07-theme-details.css` | Màu theo logo (vàng, xanh) |
-| `08-notes.css` | Ghi chú (tab Món) |
-| `09-menu-tab.css` | Tab Món gọn |
-| `10-login.css` | Màn đăng nhập |
+| `01-ds-mau-va-khung.css` | **Biến màu `--co-*`**, phông chữ, khung 3 cột |
+| `02-ds-danh-sach-va-khung-chat.css` | Cột trái |
+| `02-ds-danh-sach-va-khung-chat.css` | Cột giữa: tin nhắn, ô soạn, ghi âm |
+| `03-ds-panel-va-man-hinh-nho.css` | Cột phải: thông tin khách, QR, mẫu trả lời |
+| `03-ds-panel-va-man-hinh-nho.css` | Máy tính bảng, điện thoại |
+| `03-ds-panel-va-man-hinh-nho.css` | Đơn món, giao hàng, đặt bàn, bill, 4 tab |
+| `04-ds-mau-chi-tiet-ghi-chu-mon.css` | Màu theo logo (vàng, xanh) |
+| `04-ds-mau-chi-tiet-ghi-chu-mon.css` | Ghi chú (tab Món) |
+| `04-ds-mau-chi-tiet-ghi-chu-mon.css` | Tab Món gọn |
+| `05-ds-dang-nhap-va-chuyen-dong.css` | Màn đăng nhập |
 
-CSS ghép theo thứ tự nên **file sau đè file trước**. Muốn đổi màu chung thì sửa biến ở `01-base.css`, đừng thêm luật đè ở cuối.
+CSS ghép theo thứ tự nên **file sau đè file trước**. Muốn đổi màu chung thì sửa biến ở `01-ds-mau-va-khung.css`, đừng thêm luật đè ở cuối.
 
 #### Khung chat của khách (widget)
 
@@ -294,14 +294,14 @@ Chi tiết từng service, dữ liệu và luật ranh giới: [mục "Kiến tr
 
 | Muốn sửa | Mở file |
 |---|---|
-| Màu giao diện nhân viên | `frontend/chatos/css/01-base.css` (+ `frontend/index.html`, `frontend/widget/widget.ts` nếu đổi màu chung) |
-| Danh sách chat bên trái | `frontend/chatos/js/06-conversation-list.js`, CSS `02-conversation-list.css` |
-| Bong bóng tin nhắn | `frontend/chatos/js/08-messages.js`, CSS `03-conversation-view.css` |
-| Tab Món / giỏ hàng | `frontend/chatos/js/14-panel/08-menu-cart.js`, CSS `09-menu-tab.css` |
-| Bill QR (toạ độ chữ, mẫu ảnh) | `frontend/chatos/js/14-panel/07-order-bill.js` (`BILL_BOX`), ảnh `frontend/public/brand/bill-christmas.png` |
-| Tab Giao hàng (tìm địa chỉ, phí ship) | `frontend/chatos/js/14-panel/09-delivery.js` |
-| Tab Đặt bàn | `frontend/chatos/js/14-panel/10-booking.js` |
-| Màn đăng nhập | `frontend/chatos/js/11-login.js`, CSS `10-login.css` |
+| Màu giao diện nhân viên | `frontend/chatos/css/01-ds-mau-va-khung.css` (+ `frontend/index.html`, `frontend/widget/widget.ts` nếu đổi màu chung) |
+| Danh sách chat bên trái | `frontend/chatos/js/03-fe1-danh-sach-va-tin-nhan.js`, CSS `02-ds-danh-sach-va-khung-chat.css` |
+| Bong bóng tin nhắn | `frontend/chatos/js/03-fe1-danh-sach-va-tin-nhan.js`, CSS `02-ds-danh-sach-va-khung-chat.css` |
+| Tab Món / giỏ hàng | `frontend/chatos/js/05-fe1-panel/02-mon-giao-hang-dat-ban.js`, CSS `04-ds-mau-chi-tiet-ghi-chu-mon.css` |
+| Bill QR (toạ độ chữ, mẫu ảnh) | `frontend/chatos/js/05-fe1-panel/02-mon-giao-hang-dat-ban.js` (`BILL_BOX`), ảnh `frontend/public/brand/bill-christmas.png` |
+| Tab Giao hàng (tìm địa chỉ, phí ship) | `frontend/chatos/js/05-fe1-panel/02-mon-giao-hang-dat-ban.js` |
+| Tab Đặt bàn | `frontend/chatos/js/05-fe1-panel/02-mon-giao-hang-dat-ban.js` |
+| Màn đăng nhập | `frontend/chatos/js/04-fe1-cap-nhat-dang-nhap-tep.js`, CSS `05-ds-dang-nhap-va-chuyen-dong.css` |
 | Khung chat của khách | `frontend/widget/widget.ts`, rồi `npm run build:widget` |
 | Tài khoản nhân viên | migration mới (xem `backend/supabase/migrations/0034_staff_accounts.sql`) |
 | Giá ship | `SHIP_PRICE` trong `backend/src/svc/shipping/maps.ts` |
@@ -399,7 +399,7 @@ Sau đó mở Pull Request trên GitHub để người khác xem trước khi g�
   - Mỗi service chỉ đọc / ghi bảng trong schema của mình (`svc_<tên>`).
   - Test `backend/tests/boundaries.test.ts` sẽ báo lỗi nếu vi phạm. Chi tiết: [mục "Kiến trúc micro-service"](#microservices).
 - **File mới phải có 1–3 dòng chú thích ở đầu**: file làm gì, thuộc service / màn hình nào.
-- **Đặt tên rõ ràng**: theo việc file / hàm làm (`createOrder`, `09-delivery.js`), tránh tên chung chung như `utils`, `helper2`, `new`.
+- **Đặt tên rõ ràng**: theo việc file / hàm làm (`createOrder`, `02-mon-giao-hang-dat-ban.js`), tránh tên chung chung như `utils`, `helper2`, `new`.
 - **Frontend không dùng `import`.** Các file được ghép theo thứ tự tên (xem [mục "Bản đồ dự án"](#ban-do) mục 2).
   - Thêm file mới thì đặt số đúng chỗ.
   - Hiện chữ của khách bằng `textContent` / `el()`, không dùng `innerHTML`.
@@ -1553,13 +1553,13 @@ Trả lời theo luật cố định trong `mockAgent` (`backend/src/svc/ai/agen
 
 | Cần tìm | File |
 |---|---|
-| Màu và giao diện hộp thư (chính) | `frontend/chatos/css/` (biến `--co-*` ở `01-base.css`; mỗi file một phần giao diện) |
+| Màu và giao diện hộp thư (chính) | `frontend/chatos/css/` (biến `--co-*` ở `01-ds-mau-va-khung.css`; mỗi file một phần giao diện) |
 | Màu nền trang, thanh đầu trang, font | `frontend/index.html` (khối `:root`, thẻ `theme-color`) |
 | Màu khung chat của khách (widget) | `frontend/widget/widget.ts` (biến `colors`) |
 | Widget đã build, **không sửa tay** | `frontend/public/widget.js` |
 | Logo, icon tab | `frontend/public/brand/chatos-yours-hearth.png`, `frontend/public/brand/chatos-icon.png` |
 | Mẫu bill Giáng Sinh (864×1152) | `frontend/public/brand/bill-christmas.png` |
-| Toạ độ chữ và QR trên bill | `frontend/chatos/js/14-panel/07-order-bill.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
+| Toạ độ chữ và QR trên bill | `frontend/chatos/js/05-fe1-panel/02-mon-giao-hang-dat-ban.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
 | Prompt theme Claude chuyển động trong Orca | `tools/orca-theme/claude/PROMPT-THEME-CLAUDE.md` |
 | Prompt panel trời sáng cho Codex, trời đêm cho Claude | `C:\Users\PC\.orca\codex-sky-tai-lieu\PROMPT-THEME-CODEX.md` (giữ trong Orca, không nằm trong dự án) |
@@ -1592,7 +1592,7 @@ Mặt thẻ khác nhau: `--co-surface` là `#fbfdff`, còn `--surface` của wid
 
 ### 3. Khi đổi theme
 
-1. Đổi màu ở **cả 3 file**: `frontend/chatos/css/01-base.css`, `frontend/index.html`, `frontend/widget/widget.ts`.
+1. Đổi màu ở **cả 3 file**: `frontend/chatos/css/01-ds-mau-va-khung.css`, `frontend/index.html`, `frontend/widget/widget.ts`.
 2. Tìm thêm màu ghi thẳng, không qua biến: `#2f8f2f` (nút khi rê chuột), `#3d93db` và `#16408f` (dải màu), `#d6eeff` và `#b3defd` (dải màu bong bóng nhân viên), thẻ `theme-color`.
 3. Build lại widget: `npm run build:widget`.
 4. Kiểm tra: `npx tsc --noEmit -p .` và `npm test`.
@@ -1777,7 +1777,7 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 
 #### Mẫu trả lời nhanh về lại nút ⋯
 - Bỏ khối "⚡ Mẫu trả lời nhanh" trong tab Khách. Mẫu trả lời chỉ còn ở nút ⋯ trên đầu panel, như trước 21/12.
-- File CSS đổi tên thành `08-notes.css` (chỉ còn phần ghi chú).
+- File CSS đổi tên thành `04-ds-mau-chi-tiet-ghi-chu-mon.css` (chỉ còn phần ghi chú).
 - Đã chụp màn hình kiểm tra. 107/107 test qua.
 
 #### Xoá code của bản khách sạn cũ

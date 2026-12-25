@@ -1,3 +1,5 @@
+/* Biến màu --co-*, phông chữ, khung 3 cột. Đổi màu chung thì sửa ở đây.
+   Phụ trách: DS (design). Gồm các phần (theo thứ tự): 01-base. GHÉP-GỌN */
 /* Biến màu, phông chữ, khung 3 cột của ChatOS. Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
 /* ChatOS — hộp thư hợp nhất (Messenger · Instagram · Zalo · Telegram · Web).
    Một bộ giao diện duy nhất cho 3 phần: danh sách ChatOS · đoạn chat · panel Tích hợp AI.

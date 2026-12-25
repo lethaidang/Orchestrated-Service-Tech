@@ -42,15 +42,22 @@ export async function storeMedia(
 }
 export async function findMedia(token: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  return (await query<any>("select * from svc_inbox.media_files where token=$1 and revoked_at is null and expires_at>now()", [token])).rows[0] || null;
+  return (
+    (
+      await query<any>(
+        'select * from svc_inbox.media_files where token=$1 and revoked_at is null and expires_at>now()',
+        [token],
+      )
+    ).rows[0] || null
+  );
 }
-
 
 export async function revokeMedia(token: string, propertyId: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return false;
   const result = await query(
     `update svc_inbox.media_files set revoked_at=coalesce(revoked_at,now())
-      where token=$1 and property_id=$2 and revoked_at is null returning token`, [token, propertyId],
+      where token=$1 and property_id=$2 and revoked_at is null returning token`,
+    [token, propertyId],
   );
   return result.rowCount > 0;
 }
@@ -59,7 +66,8 @@ export async function purgeExpiredMedia(limit = 200) {
   const rows = await query<any>(
     `select token,storage_path from svc_inbox.media_files
       where (expires_at is not null and expires_at<now()) or (revoked_at is not null and revoked_at<now()-interval '30 days')
-      order by coalesce(expires_at,revoked_at) limit $1`, [Math.max(1,Math.min(1000,limit))],
+      order by coalesce(expires_at,revoked_at) limit $1`,
+    [Math.max(1, Math.min(1000, limit))],
   );
   for (const row of rows.rows) {
     await removeStored(row.storage_path);

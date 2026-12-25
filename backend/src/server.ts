@@ -89,7 +89,10 @@ export async function buildApp(
       const cached = originCache.get(origin);
       if (cached && cached.expiresAt > Date.now()) return cached.allowed;
       const found = await runWithTenantContext({ source: 'system' }, () =>
-        query<any>(`select 1 from svc_shop.properties where $1=any(coalesce(allowed_origins,'{}'::text[])) limit 1`, [origin]),
+        query<any>(
+          `select 1 from svc_shop.properties where $1=any(coalesce(allowed_origins,'{}'::text[])) limit 1`,
+          [origin],
+        ),
       );
       const allowed = found.rows.length > 0;
       originCache.set(origin, { allowed, expiresAt: Date.now() + 15_000 });
@@ -98,15 +101,22 @@ export async function buildApp(
         for (const [key, value] of originCache) if (value.expiresAt <= now) originCache.delete(key);
       }
       return allowed;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   };
   await app.register(cors, {
     origin: (origin, cb) => {
       if (!origin) return cb(null, true);
       if (process.env.NODE_ENV !== 'production') return cb(null, true);
-      const configured = (process.env.ALLOWED_ORIGIN || '').split(',').map((v) => v.trim()).filter(Boolean);
+      const configured = (process.env.ALLOWED_ORIGIN || '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean);
       if (configured.includes(origin)) return cb(null, true);
-      void isTenantWidgetOrigin(origin).then((allowed) => cb(null, allowed)).catch(() => cb(null, false));
+      void isTenantWidgetOrigin(origin)
+        .then((allowed) => cb(null, allowed))
+        .catch(() => cb(null, false));
     },
   });
   const sourceRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -134,39 +144,66 @@ export async function buildApp(
 
   app.get('/platform', async (_request, reply) => {
     const platformRoot = path.resolve(sourceRoot, '../../frontend/platform');
-    return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(await readFile(path.join(platformRoot, 'index.html')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/html; charset=utf-8')
+      .send(await readFile(path.join(platformRoot, 'index.html')));
   });
   app.get('/platform.js', async (_request, reply) => {
     const platformRoot = path.resolve(sourceRoot, '../../frontend/platform');
-    return reply.header('cache-control', 'no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(platformRoot, 'platform.js')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/javascript; charset=utf-8')
+      .send(await readFile(path.join(platformRoot, 'platform.js')));
   });
   app.get('/platform.css', async (_request, reply) => {
     const platformRoot = path.resolve(sourceRoot, '../../frontend/platform');
-    return reply.header('cache-control', 'no-cache').type('text/css; charset=utf-8').send(await readFile(path.join(platformRoot, 'platform.css')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/css; charset=utf-8')
+      .send(await readFile(path.join(platformRoot, 'platform.css')));
   });
   app.get('/invite', async (_request, reply) => {
     const inviteRoot = path.resolve(sourceRoot, '../../frontend/invite');
-    return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(await readFile(path.join(inviteRoot, 'index.html')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/html; charset=utf-8')
+      .send(await readFile(path.join(inviteRoot, 'index.html')));
   });
   app.get('/invite.js', async (_request, reply) => {
     const inviteRoot = path.resolve(sourceRoot, '../../frontend/invite');
-    return reply.header('cache-control', 'no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(inviteRoot, 'invite.js')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/javascript; charset=utf-8')
+      .send(await readFile(path.join(inviteRoot, 'invite.js')));
   });
   app.get('/invite.css', async (_request, reply) => {
     const inviteRoot = path.resolve(sourceRoot, '../../frontend/invite');
-    return reply.header('cache-control', 'no-cache').type('text/css; charset=utf-8').send(await readFile(path.join(inviteRoot, 'invite.css')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/css; charset=utf-8')
+      .send(await readFile(path.join(inviteRoot, 'invite.css')));
   });
   app.get('/workspace', async (_request, reply) => {
     const workspaceRoot = path.resolve(sourceRoot, '../../frontend/workspace');
-    return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(await readFile(path.join(workspaceRoot, 'index.html')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/html; charset=utf-8')
+      .send(await readFile(path.join(workspaceRoot, 'index.html')));
   });
   app.get('/workspace.js', async (_request, reply) => {
     const workspaceRoot = path.resolve(sourceRoot, '../../frontend/workspace');
-    return reply.header('cache-control', 'no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(workspaceRoot, 'workspace.js')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/javascript; charset=utf-8')
+      .send(await readFile(path.join(workspaceRoot, 'workspace.js')));
   });
   app.get('/workspace.css', async (_request, reply) => {
     const workspaceRoot = path.resolve(sourceRoot, '../../frontend/workspace');
-    return reply.header('cache-control', 'no-cache').type('text/css; charset=utf-8').send(await readFile(path.join(workspaceRoot, 'workspace.css')));
+    return reply
+      .header('cache-control', 'no-cache')
+      .type('text/css; charset=utf-8')
+      .send(await readFile(path.join(workspaceRoot, 'workspace.css')));
   });
   app.get('/brand/:name', async (req: any, reply) => {
     const name = path.basename(String((req.params as any).name || ''));
@@ -195,7 +232,9 @@ export async function buildApp(
   });
   app.get('/media/:name', async (req: any, reply) => {
     // The URL token is a 256-bit bearer capability; resolve only that token in trusted context.
-    const media = await runWithTenantContext({ source: 'system' }, () => findMedia(String(req.params.name || '')));
+    const media = await runWithTenantContext({ source: 'system' }, () =>
+      findMedia(String(req.params.name || '')),
+    );
     if (!media) return reply.code(404).send({ error: 'Not found' });
     try {
       const ascii = String(media.original_filename)
@@ -217,9 +256,9 @@ export async function buildApp(
       return reply.code(404).send({ error: 'Not found' });
     }
   });
-  const baseProperty = options.property || (await runWithTenantContext({ source: 'system' }, () =>
-    getPropertyBySlug('hostia-demo-homestay'),
-  ));
+  const baseProperty =
+    options.property ||
+    (await runWithTenantContext({ source: 'system' }, () => getPropertyBySlug('hostia-demo-homestay')));
   if (!baseProperty) throw new Error('Demo property missing');
   // Legacy business routes keep their existing `property` argument; its getters resolve against
   // the authenticated organization/branch stored in AsyncLocalStorage for the current request.
@@ -267,7 +306,10 @@ export async function buildApp(
   app.get('/sitemap.xml', async (request: any, reply) => {
     const baseUrl = publicSiteUrl(request);
     const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${baseUrl}/</loc></url></urlset>`;
-    return reply.header('cache-control', 'public, max-age=3600').type('application/xml; charset=utf-8').send(body);
+    return reply
+      .header('cache-control', 'public, max-age=3600')
+      .type('application/xml; charset=utf-8')
+      .send(body);
   });
   app.get('/', async (_request, reply) =>
     reply
@@ -302,7 +344,8 @@ function publicSiteUrl(request: any) {
       : `${request.protocol || 'http'}://${request.hostname || 'localhost'}`;
   try {
     const url = new URL(configured || fallback);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Unsupported public URL protocol');
+    if (url.protocol !== 'https:' && url.protocol !== 'http:')
+      throw new Error('Unsupported public URL protocol');
     return url.origin.replace(/\/$/, '');
   } catch {
     return 'http://localhost:3000';
@@ -376,6 +419,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     ).unref();
   // bring every existing conversation up to the current rules (runs once, in the background)
   void import('./svc/inbox/index.js')
-    .then((m) => runWithTenantContext({ source: 'system' }, () => m.runBackfillOnce((msg) => app.log.info(msg))))
+    .then((m) =>
+      runWithTenantContext({ source: 'system' }, () => m.runBackfillOnce((msg) => app.log.info(msg))),
+    )
     .catch((error) => app.log.error(error));
 }

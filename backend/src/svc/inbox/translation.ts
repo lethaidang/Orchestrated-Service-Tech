@@ -63,7 +63,10 @@ export async function translateToLanguage(text: string, language: string): Promi
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
         signal: AbortSignal.timeout(30_000),
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 900 } }),
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 900 },
+        }),
       },
     );
     if (!r.ok) throw new Error('Translation provider failed');
@@ -81,13 +84,19 @@ export function translateMessageInBackground(
   if (
     language === 'vi' ||
     !(
-      process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GCP_API_KEY
+      process.env.ANTHROPIC_API_KEY ||
+      process.env.OPENAI_API_KEY ||
+      process.env.GEMINI_API_KEY ||
+      process.env.GCP_API_KEY
     )
-  ) return Promise.resolve();
+  )
+    return Promise.resolve();
   return (async () => {
-    const propertyId = (await query<any>(
-      'select property_id from svc_inbox.conversations where id=$1', [message.conversation_id],
-    )).rows[0]?.property_id;
+    const propertyId = (
+      await query<any>('select property_id from svc_inbox.conversations where id=$1', [
+        message.conversation_id,
+      ])
+    ).rows[0]?.property_id;
     if (!propertyId) return;
     const revision = message.edited_at ? new Date(message.edited_at).toISOString() : 'initial';
     const idempotencyKey = `ai_translation:${message.conversation_id}:${message.id}:vi:${revision}`;
@@ -103,20 +112,41 @@ export function translateMessageInBackground(
     );
     if (!existing.rows[0] || String(existing.rows[0].translation_vi || '').trim()) return;
     const allowed = await reserveAiOperationQuota(propertyId, 'translation', idempotencyKey, {
-      conversationId: message.conversation_id, messageId: message.id, language,
+      conversationId: message.conversation_id,
+      messageId: message.id,
+      language,
     });
     if (!allowed) {
-      console.warn('Translation skipped: AI credit or monthly budget limit reached', { conversationId: message.conversation_id });
+      console.warn('Translation skipped: AI credit or monthly budget limit reached', {
+        conversationId: message.conversation_id,
+      });
       return;
     }
     try {
       const translation = await translate(source);
       if (!translation) {
-        await recordAiUsage({ propertyId, idempotencyKey, provider: 'none', model: 'translation-unavailable', status: 'unknown', metadata: { reason: 'empty_translation_or_provider_outcome_unknown' } });
+        await recordAiUsage({
+          propertyId,
+          idempotencyKey,
+          provider: 'none',
+          model: 'translation-unavailable',
+          status: 'unknown',
+          metadata: { reason: 'empty_translation_or_provider_outcome_unknown' },
+        });
         return;
       }
-      const provider = process.env.ANTHROPIC_API_KEY ? 'anthropic' : process.env.OPENAI_API_KEY ? 'openai' : 'gemini';
-      const model = process.env.LLM_MODEL || (provider === 'openai' ? 'gpt-4o-mini' : provider === 'gemini' ? 'gemini-3.5-flash-lite' : 'claude-haiku-5-5');
+      const provider = process.env.ANTHROPIC_API_KEY
+        ? 'anthropic'
+        : process.env.OPENAI_API_KEY
+          ? 'openai'
+          : 'gemini';
+      const model =
+        process.env.LLM_MODEL ||
+        (provider === 'openai'
+          ? 'gpt-4o-mini'
+          : provider === 'gemini'
+            ? 'gemini-3.5-flash-lite'
+            : 'claude-haiku-5-5');
       // Persist the provider result before settling its usage reservation. If the worker
       // crashes after this write, a retry sees translation_vi and won't pay for a duplicate call.
       const saved = await query<any>(
@@ -124,15 +154,35 @@ export function translateMessageInBackground(
         [message.id, translation, message.content, message.transcript ?? null, message.edited_at ?? null],
       );
       // Provider adapters do not expose token usage uniformly here; these are conservative text-token estimates.
-      await recordAiUsage({ propertyId, idempotencyKey, provider, model,
-        inputTokens: Math.ceil(source.length / 4), outputTokens: Math.ceil(String(translation).length / 4),
-        conversationId: message.conversation_id, messageId: message.id,
-        metadata: { metering: 'character_based_estimate', source_characters: source.length, output_characters: String(translation).length, result_persisted: !!saved.rows[0] },
+      await recordAiUsage({
+        propertyId,
+        idempotencyKey,
+        provider,
+        model,
+        inputTokens: Math.ceil(source.length / 4),
+        outputTokens: Math.ceil(String(translation).length / 4),
+        conversationId: message.conversation_id,
+        messageId: message.id,
+        metadata: {
+          metering: 'character_based_estimate',
+          source_characters: source.length,
+          output_characters: String(translation).length,
+          result_persisted: !!saved.rows[0],
+        },
       });
       if (saved.rows[0]) await broadcast('message.updated', saved.rows[0], propertyId);
     } catch (error) {
-      await recordAiUsage({ propertyId, idempotencyKey, provider: 'unknown', model: process.env.LLM_MODEL || 'provider-default', status: 'unknown', metadata: { error: String(error).slice(0, 500) } }).catch(() => {});
+      await recordAiUsage({
+        propertyId,
+        idempotencyKey,
+        provider: 'unknown',
+        model: process.env.LLM_MODEL || 'provider-default',
+        status: 'unknown',
+        metadata: { error: String(error).slice(0, 500) },
+      }).catch(() => {});
       throw error;
     }
-  })().catch((error) => { console.error('Message translation failed', error); });
+  })().catch((error) => {
+    console.error('Message translation failed', error);
+  });
 }

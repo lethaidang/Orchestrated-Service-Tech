@@ -4,32 +4,57 @@ import { randomUUID } from 'node:crypto';
 import { query, transaction } from '../db.js';
 
 export type Job = {
-  id: number; queue: string; job_type: string; payload: Record<string, any>;
-  attempts: number; max_attempts: number; organization_id?: string | null;
+  id: number;
+  queue: string;
+  job_type: string;
+  payload: Record<string, any>;
+  attempts: number;
+  max_attempts: number;
+  organization_id?: string | null;
 };
 export type JobHandler = (job: Job) => Promise<void>;
 export type OutboxEvent = {
-  id: number; organization_id?: string | null; property_id?: string | null;
-  aggregate_type: string; aggregate_id: string; event_type: string; payload: Record<string, any>;
-  attempts: number; max_attempts: number;
+  id: number;
+  organization_id?: string | null;
+  property_id?: string | null;
+  aggregate_type: string;
+  aggregate_id: string;
+  event_type: string;
+  payload: Record<string, any>;
+  attempts: number;
+  max_attempts: number;
 };
 const handlers = new Map<string, JobHandler>();
 
 export function registerJobHandler(type: string, handler: JobHandler) {
   handlers.set(type, handler);
 }
-export function getJobHandler(type: string) { return handlers.get(type); }
+export function getJobHandler(type: string) {
+  return handlers.get(type);
+}
 
 export async function enqueueJob(data: {
-  type: string; payload?: Record<string, any>; organizationId?: string | null;
-  queue?: string; runAt?: Date; idempotencyKey?: string | null; maxAttempts?: number;
+  type: string;
+  payload?: Record<string, any>;
+  organizationId?: string | null;
+  queue?: string;
+  runAt?: Date;
+  idempotencyKey?: string | null;
+  maxAttempts?: number;
 }) {
   const result = await query<any>(
     `insert into svc_platform.jobs(organization_id,queue,job_type,payload,idempotency_key,run_at,max_attempts)
      values($1,$2,$3,$4::jsonb,$5,coalesce($6,now()),$7)
      on conflict (idempotency_key) do nothing returning id`,
-    [data.organizationId || null, data.queue || 'default', data.type, JSON.stringify(data.payload || {}),
-      data.idempotencyKey || null, data.runAt || null, data.maxAttempts || 8],
+    [
+      data.organizationId || null,
+      data.queue || 'default',
+      data.type,
+      JSON.stringify(data.payload || {}),
+      data.idempotencyKey || null,
+      data.runAt || null,
+      data.maxAttempts || 8,
+    ],
   );
   return result.rows[0]?.id ?? null;
 }
@@ -104,7 +129,8 @@ export async function renewJobLease(id: number, workerId: string, leaseMs = 60_0
   const safeLeaseMs = Math.max(5_000, Math.min(300_000, Math.floor(leaseMs)));
   const result = await query(
     `update svc_platform.jobs set locked_until=now()+($3::text||' milliseconds')::interval
-      where id=$1 and status='processing' and locked_by=$2 returning id`, [id, workerId, safeLeaseMs]
+      where id=$1 and status='processing' and locked_by=$2 returning id`,
+    [id, workerId, safeLeaseMs],
   );
   return result.rowCount > 0;
 }
@@ -112,7 +138,8 @@ export async function renewJobLease(id: number, workerId: string, leaseMs = 60_0
 export async function completeJob(id: number, workerId: string) {
   await query(
     `update svc_platform.jobs set status='succeeded',completed_at=now(),locked_until=null,locked_by=null,last_error=null
-      where id=$1 and status='processing' and locked_by=$2`, [id, workerId]
+      where id=$1 and status='processing' and locked_by=$2`,
+    [id, workerId],
   );
 }
 
@@ -129,16 +156,33 @@ export async function failJob(job: Job, workerId: string, error: unknown) {
 }
 
 export async function writeOutboxEvent(data: {
-  propertyId?: string | null; aggregateType: string; aggregateId: string; eventType: string;
-  payload: Record<string, any>; idempotencyKey?: string | null;
+  propertyId?: string | null;
+  aggregateType: string;
+  aggregateId: string;
+  eventType: string;
+  payload: Record<string, any>;
+  idempotencyKey?: string | null;
 }) {
   const organizationId = data.propertyId
-    ? (await query<any>('select organization_id from svc_tenant.organization_properties where property_id=$1', [data.propertyId])).rows[0]?.organization_id
+    ? (
+        await query<any>(
+          'select organization_id from svc_tenant.organization_properties where property_id=$1',
+          [data.propertyId],
+        )
+      ).rows[0]?.organization_id
     : null;
   await query(
     `insert into svc_platform.outbox_events(organization_id,property_id,aggregate_type,aggregate_id,event_type,payload,idempotency_key)
      values($1,$2,$3,$4,$5,$6::jsonb,$7) on conflict (idempotency_key) do nothing`,
-    [organizationId || null, data.propertyId || null, data.aggregateType, data.aggregateId, data.eventType, JSON.stringify(data.payload), data.idempotencyKey || null],
+    [
+      organizationId || null,
+      data.propertyId || null,
+      data.aggregateType,
+      data.aggregateId,
+      data.eventType,
+      JSON.stringify(data.payload),
+      data.idempotencyKey || null,
+    ],
   );
 }
 
@@ -182,7 +226,8 @@ export async function renewOutboxLease(id: number, workerId: string, leaseMs = 6
   const safeLeaseMs = Math.max(5_000, Math.min(300_000, Math.floor(leaseMs)));
   const result = await query(
     `update svc_platform.outbox_events set locked_until=now()+($3::text||' milliseconds')::interval
-      where id=$1 and locked_by=$2 and published_at is null and dead_at is null returning id`, [id, workerId, safeLeaseMs]
+      where id=$1 and locked_by=$2 and published_at is null and dead_at is null returning id`,
+    [id, workerId, safeLeaseMs],
   );
   return result.rowCount > 0;
 }
@@ -190,7 +235,8 @@ export async function renewOutboxLease(id: number, workerId: string, leaseMs = 6
 export async function markOutboxPublished(id: number, workerId: string) {
   await query(
     `update svc_platform.outbox_events set published_at=now(),locked_until=null,locked_by=null,last_error=null
-      where id=$1 and locked_by=$2 and published_at is null`, [id, workerId]
+      where id=$1 and locked_by=$2 and published_at is null`,
+    [id, workerId],
   );
 }
 export async function retryOutbox(id: number, attempts: number, error: unknown, workerId: string) {
@@ -207,4 +253,6 @@ export async function retryOutbox(id: number, attempts: number, error: unknown, 
   );
 }
 
-export function workerId() { return `${process.pid}-${randomUUID().slice(0, 8)}`; }
+export function workerId() {
+  return `${process.pid}-${randomUUID().slice(0, 8)}`;
+}

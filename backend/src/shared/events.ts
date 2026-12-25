@@ -4,8 +4,15 @@ import { randomUUID } from 'node:crypto';
 import { query, isDbInitialized } from '../db.js';
 import { currentTenantContext, runWithTenantContext } from './request-context.js';
 export type InboxEventName =
-  | 'message.created' | 'message.updated' | 'message.deleted' | 'conversation.updated'
-  | 'conversation.deleted' | 'profile.updated' | 'summary.updated' | 'order.updated' | 'booking.updated';
+  | 'message.created'
+  | 'message.updated'
+  | 'message.deleted'
+  | 'conversation.updated'
+  | 'conversation.deleted'
+  | 'profile.updated'
+  | 'summary.updated'
+  | 'order.updated'
+  | 'booking.updated';
 export type InboxEvent = { name: InboxEventName; data: any; propertyId: string; eventKey: string };
 export const inboxEvents = new EventEmitter();
 inboxEvents.setMaxListeners(0);
@@ -26,7 +33,13 @@ export async function persistRealtimeEvent(
     await query(
       `insert into svc_platform.realtime_events(event_key,organization_id,property_id,event_name,payload)
        values($1,$2,$3,$4,$5::jsonb) on conflict(event_key) do nothing`,
-      [eventKey, organizationId ?? context.organizationId ?? null, propertyId, name, JSON.stringify(data ?? {})],
+      [
+        eventKey,
+        organizationId ?? context.organizationId ?? null,
+        propertyId,
+        name,
+        JSON.stringify(data ?? {}),
+      ],
     );
   });
 }
@@ -52,6 +65,10 @@ export function broadcast(name: InboxEventName, data: any, propertyId: string): 
     // Realtime is a projection; it must not turn an already-committed business operation or
     // verified webhook into a retry storm. Inbound webhook events use the transactional outbox
     // consumer and strict persistence path below; other changes are recovered by refetch.
-    console.error('[realtime] failed to persist inbox event after retries', { name, propertyId, error: lastError });
+    console.error('[realtime] failed to persist inbox event after retries', {
+      name,
+      propertyId,
+      error: lastError,
+    });
   });
 }

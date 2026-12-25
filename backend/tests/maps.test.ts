@@ -312,7 +312,8 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     });
   });
   it('miễn phí mà chính xác: dán link Google Maps / toạ độ → đúng vị trí ghim; số nhà chưa có → ước lượng giữa 2 số cùng dãy', async () => {
-    const { suggestPlaces, coordsIn, expandGoogleMapsLink, isGoogleMapsUrl } = await import('../src/svc/shipping/maps.js');
+    const { suggestPlaces, coordsIn, expandGoogleMapsLink, isGoogleMapsUrl } =
+      await import('../src/svc/shipping/maps.js');
     expect(
       coordsIn(
         'https://www.google.com/maps/place/X/@10.77,106.69,17z/data=!4m6!3m5!8m2!3d10.772542!4d106.698021',
@@ -375,7 +376,9 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
         });
       return new Response('{}', { status: 404 });
     }) as any;
-    const pin = await suggestPlaces('khách gửi nè https://www.google.com/maps/place/Nha/data=!3d10.761!4d106.682');
+    const pin = await suggestPlaces(
+      'khách gửi nè https://www.google.com/maps/place/Nha/data=!3d10.761!4d106.682',
+    );
     expect(pin).toEqual([
       {
         place_id: 'osm:10.761,106.682',

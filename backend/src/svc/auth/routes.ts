@@ -5,7 +5,8 @@ import { runWithTenantContext } from '../../shared/request-context.js';
 import { login, logout, resolveSessionContext, sessionUser } from './staff-auth.js';
 import { propertyByPublicKey } from '../tenant/index.js';
 
-export const staffKey = () => process.env.STAFF_TOKEN || (process.env.NODE_ENV === 'production' ? '' : 'demo-staff');
+export const staffKey = () =>
+  process.env.STAFF_TOKEN || (process.env.NODE_ENV === 'production' ? '' : 'demo-staff');
 
 // Agents may carry out day-to-day conversation work, but cannot administer channels,
 // workspace settings, staff, quick replies, or destructive inbox operations.
@@ -20,7 +21,6 @@ function canAgentMutate(method: string, path: string) {
 }
 
 export async function registerAuthRoutes(app: FastifyInstance) {
-
   // Run the rest of the Fastify lifecycle inside AsyncLocalStorage. Legacy route modules receive a
   // request-scoped `property` proxy, so the same route definitions work for every tenant/branch.
   app.addHook('onRequest', (req: any, reply: any, done: (error?: Error) => void) => {
@@ -59,7 +59,12 @@ export async function registerAuthRoutes(app: FastifyInstance) {
           ]);
           const method = String(req.method).toUpperCase();
           const isMutation = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method);
-          if (isMutation && !context.isPlatformAdmin && !context.subscriptionActive && !viewerWriteExceptions.has(path)) {
+          if (
+            isMutation &&
+            !context.isPlatformAdmin &&
+            !context.subscriptionActive &&
+            !viewerWriteExceptions.has(path)
+          ) {
             reply.code(402).send({
               error: 'Gói dịch vụ đã hết hạn. Vui lòng gia hạn để tiếp tục thao tác.',
               code: 'subscription_inactive',
@@ -73,7 +78,10 @@ export async function registerAuthRoutes(app: FastifyInstance) {
               return;
             }
             if (context.role === 'agent' && !canAgentMutate(method, path)) {
-              reply.code(403).send({ error: 'Tài khoản nhân viên chỉ được xử lý hội thoại, đơn hàng và đặt bàn trong chi nhánh được cấp quyền.' });
+              reply.code(403).send({
+                error:
+                  'Tài khoản nhân viên chỉ được xử lý hội thoại, đơn hàng và đặt bàn trong chi nhánh được cấp quyền.',
+              });
               return;
             }
           }
@@ -81,7 +89,10 @@ export async function registerAuthRoutes(app: FastifyInstance) {
           if (req.url.startsWith('/api/v1/inbox/')) req.headers['x-staff-token'] = staffKey();
         }
       } else if (
-        token && process.env.NODE_ENV !== 'production' && process.env.CHATOS_DEV_BYPASS === '1' && token === staffKey()
+        token &&
+        process.env.NODE_ENV !== 'production' &&
+        process.env.CHATOS_DEV_BYPASS === '1' &&
+        token === staffKey()
       ) {
         context = { source: 'development', role: 'owner' };
         req.tenantContext = context;
@@ -90,7 +101,13 @@ export async function registerAuthRoutes(app: FastifyInstance) {
       if (!context.property && publicKey) {
         const property = await propertyByPublicKey(publicKey);
         if (property) {
-          context = { ...context, propertyId: property.id, organizationId: property.organization_id || undefined, property, source: 'widget' };
+          context = {
+            ...context,
+            propertyId: property.id,
+            organizationId: property.organization_id || undefined,
+            property,
+            source: 'widget',
+          };
           req.tenantContext = context;
         }
       }
@@ -99,12 +116,16 @@ export async function registerAuthRoutes(app: FastifyInstance) {
   });
 
   app.post('/api/v1/auth/login', async (req: any, reply) => {
-    const username = String(req.body?.username ?? '').trim().toLowerCase();
+    const username = String(req.body?.username ?? '')
+      .trim()
+      .toLowerCase();
     const password = String(req.body?.password || '');
     if (!username || !password || username.length > 80 || password.length > 1024)
       return reply.code(400).send({ error: 'Vui lòng nhập tên đăng nhập và mật khẩu hợp lệ.' });
-    if (!(await distributedRateLimit('auth.login.ip', String(req.ip), 10, 15 * 60_000)) ||
-        !(await distributedRateLimit('auth.login.username', username, 5, 15 * 60_000)))
+    if (
+      !(await distributedRateLimit('auth.login.ip', String(req.ip), 10, 15 * 60_000)) ||
+      !(await distributedRateLimit('auth.login.username', username, 5, 15 * 60_000))
+    )
       return reply.code(429).send({ error: 'Thử sai quá nhiều lần, vui lòng đợi 15 phút rồi thử lại.' });
     const result = await login(username, password);
     if (!result) return reply.code(401).send({ error: 'Tên đăng nhập hoặc mật khẩu không đúng.' });

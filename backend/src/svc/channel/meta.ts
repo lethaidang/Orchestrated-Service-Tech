@@ -278,17 +278,23 @@ export async function verifyMetaHandshake(queryParams: any) {
   );
   const supplied = String(queryParams['hub.verify_token']);
   return matches.rows.some((row: any) => decryptSecret(row.verify_token) === supplied)
-    ? String(queryParams['hub.challenge']) : null;
+    ? String(queryParams['hub.challenge'])
+    : null;
 }
 export async function metaAccounts(body: any) {
   const objectChannel = body?.object === 'instagram' ? 'instagram' : 'messenger';
   const ids = [...new Set((body?.entry || []).map((e: any) => String(e.id)))];
   if (!ids.length) return [];
-  const rows = (await query<ChannelAccount>(
-    `select id,property_id,channel,external_account_id,display_name,access_token,app_secret,verify_token,app_id,status from svc_channel.channel_accounts where channel=$1 and external_account_id=any($2::text[]) and status='active'`,
-    [objectChannel, ids],
-  )).rows;
-  return rows.map((account) => ({ ...account,
-    access_token: decryptSecret(account.access_token), app_secret: decryptSecret(account.app_secret), verify_token: decryptSecret(account.verify_token),
+  const rows = (
+    await query<ChannelAccount>(
+      `select id,property_id,channel,external_account_id,display_name,access_token,app_secret,verify_token,app_id,status from svc_channel.channel_accounts where channel=$1 and external_account_id=any($2::text[]) and status='active'`,
+      [objectChannel, ids],
+    )
+  ).rows;
+  return rows.map((account) => ({
+    ...account,
+    access_token: decryptSecret(account.access_token),
+    app_secret: decryptSecret(account.app_secret),
+    verify_token: decryptSecret(account.verify_token),
   }));
 }

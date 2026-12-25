@@ -1,6 +1,6 @@
 // Ghép giao diện nhân viên ChatOS từ nhiều file nhỏ thành /chatos.js và /chatos.css.
 // Nguồn: frontend/chatos/js/*.js và frontend/chatos/css/*.css, ghép theo THỨ TỰ TÊN FILE (01-, 02-, …).
-// Thư mục js/14-panel được đặt bên trong hàm buildInfoPanel() (panel phải "Tích Hợp ChatOS"), file cuối của nó khai báo panelApi.
+// Thư mục js/05-fe1-panel được đặt bên trong hàm buildInfoPanel() (panel phải "Tích Hợp ChatOS"), file cuối của nó khai báo panelApi.
 // Bản chạy thử: ghép lại mỗi lần tải trang (sửa file là thấy ngay). Bản chính thức: ghép 1 lần rồi giữ trong bộ nhớ.
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';

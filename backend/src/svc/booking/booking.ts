@@ -75,8 +75,7 @@ export async function bookTable(propertyId: string, b: any) {
         [propertyId, partySize, when.toISOString(), area],
       )
     ).rows[0];
-    if (!table)
-      throw new FnbError('Khung giờ này đã hết bàn phù hợp, anh/chị chọn giờ khác giúp em ạ.', 409);
+    if (!table) throw new FnbError('Khung giờ này đã hết bàn phù hợp, anh/chị chọn giờ khác giúp em ạ.', 409);
     const row = (
       await run<any>(
         `insert into svc_booking.table_bookings(property_id,conversation_id,code,guest_name,guest_phone,party_size,booked_at,table_id,area,notes,source)

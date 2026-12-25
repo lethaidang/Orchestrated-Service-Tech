@@ -110,7 +110,12 @@ paths:
                 type: object
                 required: [commit, ai]
                 properties:
-                  commit: { type: string, examples: ['26b26ef'], description: '7 ký tự đầu của commit, hoặc "local"' }
+                  commit:
+                    {
+                      type: string,
+                      examples: ['26b26ef'],
+                      description: '7 ký tự đầu của commit, hoặc "local"',
+                    }
                   ai: { type: string, enum: [gemini, none], description: '"none" = chưa có khoá AI' }
                   last_error: { type: [string, 'null'] }
                   last_ok: { type: [string, 'null'], format: date-time }
@@ -262,7 +267,12 @@ paths:
         - { name: conversation_id, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: external_user_id, in: query, required: true, schema: { type: string } }
         - { name: after, in: query, description: Id tin cuối đã có, schema: { type: integer, default: 0 } }
-        - { name: changed_after, in: query, description: Lấy thêm tin cũ vừa bị sửa / thu hồi / thả cảm xúc sau mốc này (kể cả tin của khách), schema: { type: string, format: date-time } }
+        - {
+            name: changed_after,
+            in: query,
+            description: Lấy thêm tin cũ vừa bị sửa / thu hồi / thả cảm xúc sau mốc này (kể cả tin của khách),
+            schema: { type: string, format: date-time },
+          }
       responses:
         '200':
           description: Tối đa 50 tin quán gửi
@@ -331,7 +341,12 @@ paths:
         - { name: channel, in: query, schema: { type: string, enum: [all, messenger, instagram, zalo, web] } }
         - { name: status, in: query, schema: { type: string, enum: [ai, human] } }
         - { name: q, in: query, description: 'Tìm theo tên, SĐT, nội dung', schema: { type: string } }
-        - { name: cursor, in: query, description: last_message_at của dòng cuối trang trước, schema: { type: string, format: date-time } }
+        - {
+            name: cursor,
+            in: query,
+            description: last_message_at của dòng cuối trang trước,
+            schema: { type: string, format: date-time },
+          }
       responses:
         '200':
           description: OK
@@ -447,7 +462,12 @@ paths:
       summary: Tin nhắn của cuộc chat (cũ → mới)
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
-        - { name: before, in: query, description: Tải tin cũ hơn mốc này, schema: { type: string, format: date-time } }
+        - {
+            name: before,
+            in: query,
+            description: Tải tin cũ hơn mốc này,
+            schema: { type: string, format: date-time },
+          }
       responses:
         '200':
           description: OK
@@ -462,7 +482,12 @@ paths:
       summary: Nhân viên tạo tin outbound để worker gửi cho khách
       description: API lưu tin và durable job trước khi trả về. Client phải gửi Idempotency-Key cố định cho retries của cùng một thao tác; status ban đầu thường là queued, không đồng nghĩa provider đã giao.
       parameters:
-        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 180 } }
+        - {
+            name: Idempotency-Key,
+            in: header,
+            required: false,
+            schema: { type: string, minLength: 8, maxLength: 180 },
+          }
       requestBody:
         required: true
         content:
@@ -497,7 +522,12 @@ paths:
       parameters:
         - { name: filename, in: query, schema: { type: string } }
         - { name: caption, in: query, schema: { type: string, maxLength: 2000 } }
-        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 180 } }
+        - {
+            name: Idempotency-Key,
+            in: header,
+            required: false,
+            schema: { type: string, minLength: 8, maxLength: 180 },
+          }
       requestBody:
         required: true
         content:
@@ -587,7 +617,12 @@ paths:
               required: [resolution]
               properties:
                 resolution: { type: string, enum: [sent, not_sent] }
-                provider_message_id: { type: string, maxLength: 255, description: ID nhà cung cấp nếu đã xác nhận tin gửi thành công }
+                provider_message_id:
+                  {
+                    type: string,
+                    maxLength: 255,
+                    description: ID nhà cung cấp nếu đã xác nhận tin gửi thành công,
+                  }
       responses:
         '200': { description: Đã ghi nhận kết quả đối soát }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -1678,7 +1713,11 @@ paths:
                 monthly_limit_usd: { type: number, minimum: 0, maximum: 1000000, nullable: true }
                 hard_limit: { type: boolean }
       responses:
-        '200': { description: Updated AI budget; reservation_cost_usd is the maximum reserve for one reply (up to five provider rounds), provider_round_reservation_usd is the per-round reserve }
+        '200':
+          {
+            description: Updated AI budget; reservation_cost_usd is the maximum reserve for one reply (up to five provider rounds),
+            provider_round_reservation_usd is the per-round reserve,
+          }
         '400': { description: Ngân sách không hợp lệ hoặc thiếu cấu hình giá tối đa mỗi request }
         '403': { description: Chỉ owner/admin được cấu hình }
   /api/v1/tenant/invoices:
@@ -1910,7 +1949,12 @@ components:
         created_at: { type: string, format: date-time }
         recalled_at: { type: [string, 'null'], format: date-time }
         edited_at: { type: [string, 'null'], format: date-time }
-        reaction: { type: [string, 'null'], enum: ['❤️', '😆', '😮', '😢', '😠', '👍', null], description: Cảm xúc quán đã thả }
+        reaction:
+          {
+            type: [string, 'null'],
+            enum: ['❤️', '😆', '😮', '😢', '😠', '👍', null],
+            description: Cảm xúc quán đã thả,
+          }
         guest_reaction: { type: [string, 'null'], description: Cảm xúc khách đã thả }
 
     Handoff:

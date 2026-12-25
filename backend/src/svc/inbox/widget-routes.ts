@@ -20,7 +20,9 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
       if (parsed.origin !== origin || parsed.protocol !== 'https:') return false;
       const allowed = Array.isArray(property.allowed_origins) ? property.allowed_origins : [];
       return allowed.includes(parsed.origin);
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   };
   const guard = (req: any, reply: any) => {
     if (!auth(req) || !originAllowed(req)) {
@@ -49,8 +51,15 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
     const b = req.body || {};
     if (!b.message || !b.external_user_id)
       return reply.code(400).send({ error: 'Vui lòng nhập nội dung và mã phiên khách.' });
-    if (!(await distributedRateLimit('widget.chat.ip', String(req.ip), 120, 60_000)) ||
-        !(await distributedRateLimit('widget.chat.guest', `${property.id}:${String(b.external_user_id)}`, 30, 60_000)))
+    if (
+      !(await distributedRateLimit('widget.chat.ip', String(req.ip), 120, 60_000)) ||
+      !(await distributedRateLimit(
+        'widget.chat.guest',
+        `${property.id}:${String(b.external_user_id)}`,
+        30,
+        60_000,
+      ))
+    )
       return reply.code(429).send({ error: 'Bạn gửi hơi nhanh, vui lòng đợi một phút rồi gửi lại ạ.' });
     try {
       const result = await processInbound({

@@ -2,7 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { closeDb, databaseSslOptions, initDb, query } from '../src/db.js';
 import { buildApp } from '../src/server.js';
-import { assertSafeExternalUrl, fetchSafeExternalRedirect, fetchSafeExternalUrl, isIsoDate, rateLimiter, safeEqual } from '../src/shared/security.js';
+import {
+  assertSafeExternalUrl,
+  fetchSafeExternalRedirect,
+  fetchSafeExternalUrl,
+  isIsoDate,
+  rateLimiter,
+  safeEqual,
+} from '../src/shared/security.js';
 import { vnTime } from '../src/svc/shop/index.js';
 import { distributedRateLimit } from '../src/shared/database-rate-limit.js';
 
@@ -100,9 +107,14 @@ describe('bảo mật: đầu vào và token', () => {
     expect(await distributedRateLimit(scope, subject, 2, 60_000)).toBe(false);
     const row = await query<any>('select hits from svc_platform.rate_limit_buckets where scope=$1', [scope]);
     expect(row.rows[0]?.hits).toBe(3);
-    await query("update svc_platform.rate_limit_buckets set expires_at=now()-interval '1 second' where scope=$1", [scope]);
+    await query(
+      "update svc_platform.rate_limit_buckets set expires_at=now()-interval '1 second' where scope=$1",
+      [scope],
+    );
     expect(await distributedRateLimit(scope, subject, 2, 60_000)).toBe(true);
-    const reset = await query<any>('select hits from svc_platform.rate_limit_buckets where scope=$1', [scope]);
+    const reset = await query<any>('select hits from svc_platform.rate_limit_buckets where scope=$1', [
+      scope,
+    ]);
     expect(reset.rows[0]?.hits).toBe(1);
     await query('delete from svc_platform.rate_limit_buckets where scope=$1', [scope]);
     expect(await distributedRateLimit('invalid scope', subject, 1, 60_000)).toBe(false);

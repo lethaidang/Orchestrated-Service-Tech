@@ -43,12 +43,20 @@ export type AuthTenantContext = {
   isPlatformAdmin: boolean;
   subscriptionActive?: boolean;
   subscriptionStatus?: string | null;
-  memberships: Array<{ organization_id: string; organization_name: string; role: string; property_id: string; property_name: string; property_slug: string }>;
+  memberships: Array<{
+    organization_id: string;
+    organization_name: string;
+    role: string;
+    property_id: string;
+    property_name: string;
+    property_slug: string;
+  }>;
 };
 
 export async function membershipsForUser(userId: string) {
-  return (await query<any>(
-    `select m.organization_id,o.name as organization_name,m.role,op.property_id,
+  return (
+    await query<any>(
+      `select m.organization_id,o.name as organization_name,m.role,op.property_id,
             p.name as property_name,p.slug as property_slug,op.is_primary
        from svc_tenant.memberships m
        join svc_tenant.organizations o on o.id=m.organization_id and o.status='active'
@@ -57,8 +65,10 @@ export async function membershipsForUser(userId: string) {
        left join svc_tenant.membership_properties mp on mp.membership_id=m.id and mp.property_id=op.property_id
       where m.user_id=$1 and m.status='active'
         and (m.role in ('owner','admin') or mp.property_id is not null)
-      order by op.is_primary desc,o.name,p.name`, [userId]
-  )).rows;
+      order by op.is_primary desc,o.name,p.name`,
+      [userId],
+    )
+  ).rows;
 }
 
 // Resolves the session to one authorized organization/branch. The selected branch is stored on the session;
@@ -68,9 +78,10 @@ export async function resolveSessionContext(token: string): Promise<AuthTenantCo
   // Auth resolution must discover the tenant before the request scope is installed. It runs
   // in an explicit trusted system context, then the request hook installs the resolved tenant.
   return runWithTenantContext({ source: 'system' }, async () => {
-  const tokenHash = sha(token);
-  const row = (await query<any>(
-    `select u.id,u.username,u.email,coalesce(u.display_name,u.username) as name,
+    const tokenHash = sha(token);
+    const row = (
+      await query<any>(
+        `select u.id,u.username,u.email,coalesce(u.display_name,u.username) as name,
             exists(select 1 from svc_platform.platform_admins pa where pa.user_id=u.id) as is_platform_admin,
             chosen.membership_id,chosen.organization_id,chosen.organization_name,chosen.role,chosen.property_id,chosen.property,
             chosen.subscription_status,chosen.subscription_active
@@ -97,62 +108,69 @@ export async function resolveSessionContext(token: string): Promise<AuthTenantCo
           limit 1
        ) chosen on true
       where s.token_hash=$1 and s.expires_at>now()
-      limit 1`, [tokenHash]
-  )).rows[0];
-  if (!row) return null;
-  const memberships = await membershipsForUser(row.id);
-  if (!row.property && !row.is_platform_admin) return null;
-  return {
-    user: { id: row.id, username: row.username, email: row.email, name: row.name },
-    organizationId: row.organization_id || undefined,
-    organizationName: row.organization_name || undefined,
-    role: row.role || (row.is_platform_admin ? 'platform_admin' : undefined),
-    propertyId: row.property_id || undefined,
-    membershipId: row.membership_id || undefined,
-    property: row.property || null,
-    isPlatformAdmin: !!row.is_platform_admin,
-    subscriptionActive: !!row.subscription_active || !!row.is_platform_admin,
-    subscriptionStatus: row.subscription_status || null,
-    memberships,
-  };
+      limit 1`,
+        [tokenHash],
+      )
+    ).rows[0];
+    if (!row) return null;
+    const memberships = await membershipsForUser(row.id);
+    if (!row.property && !row.is_platform_admin) return null;
+    return {
+      user: { id: row.id, username: row.username, email: row.email, name: row.name },
+      organizationId: row.organization_id || undefined,
+      organizationName: row.organization_name || undefined,
+      role: row.role || (row.is_platform_admin ? 'platform_admin' : undefined),
+      propertyId: row.property_id || undefined,
+      membershipId: row.membership_id || undefined,
+      property: row.property || null,
+      isPlatformAdmin: !!row.is_platform_admin,
+      subscriptionActive: !!row.subscription_active || !!row.is_platform_admin,
+      subscriptionStatus: row.subscription_status || null,
+      memberships,
+    };
   });
 }
 
 // Tên đăng nhập + mật khẩu đúng → mã phiên mới; sai → null (không nói sai mục nào).
 export async function login(username: string, password: string) {
   return runWithTenantContext({ source: 'system' }, async () => {
-  const u = (
-    await query<any>(
-      'select id,username,email,display_name,password_hash,is_demo from svc_auth.staff_users where lower(username)=lower($1)',
-      [String(username || '').trim()],
+    const u = (
+      await query<any>(
+        'select id,username,email,display_name,password_hash,is_demo from svc_auth.staff_users where lower(username)=lower($1)',
+        [String(username || '').trim()],
+      )
+    ).rows[0];
+    if (
+      !u ||
+      (process.env.NODE_ENV === 'production' && u.is_demo) ||
+      !(await verifyPassword(String(password || ''), u.password_hash))
     )
-  ).rows[0];
-  if (!u || (process.env.NODE_ENV === 'production' && u.is_demo) || !(await verifyPassword(String(password || ''), u.password_hash))) return null;
-  // No implicit tenant provisioning: every environment requires an explicit active membership.
-  const token = randomBytes(32).toString('base64url');
-  await query(
-    `insert into svc_auth.staff_sessions(token_hash,user_id,expires_at) values($1,$2,now()+interval '${SESSION_DAYS} days')`,
-    [sha(token), u.id],
-  );
-  const context = await resolveSessionContext(token);
-  if (!context) {
-    await logout(token);
-    return null;
-  }
-  return {
-    token,
-    user: { username: u.username, email: u.email, name: u.display_name || u.username },
-    tenant: {
-      organization_id: context.organizationId || null,
-      organization_name: context.organizationName || null,
-      role: context.role || null,
-      property_id: context.propertyId || null,
-      is_platform_admin: context.isPlatformAdmin,
-      subscription_active: context.subscriptionActive,
-      subscription_status: context.subscriptionStatus || null,
-      memberships: context.memberships,
-    },
-  };
+      return null;
+    // No implicit tenant provisioning: every environment requires an explicit active membership.
+    const token = randomBytes(32).toString('base64url');
+    await query(
+      `insert into svc_auth.staff_sessions(token_hash,user_id,expires_at) values($1,$2,now()+interval '${SESSION_DAYS} days')`,
+      [sha(token), u.id],
+    );
+    const context = await resolveSessionContext(token);
+    if (!context) {
+      await logout(token);
+      return null;
+    }
+    return {
+      token,
+      user: { username: u.username, email: u.email, name: u.display_name || u.username },
+      tenant: {
+        organization_id: context.organizationId || null,
+        organization_name: context.organizationName || null,
+        role: context.role || null,
+        property_id: context.propertyId || null,
+        is_platform_admin: context.isPlatformAdmin,
+        subscription_active: context.subscriptionActive,
+        subscription_status: context.subscriptionStatus || null,
+        memberships: context.memberships,
+      },
+    };
   });
 }
 export async function sessionUser(token: string) {
