@@ -125,7 +125,7 @@ export async function createOrder(
     )
   ).rows[0];
   const out = orderPayload(r);
-  broadcast('order.updated', out);
+  await broadcast('order.updated', out, propertyId);
   return out;
 }
 
@@ -217,21 +217,40 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
     )
   ).rows[0];
   const out = orderPayload(r);
-  broadcast('order.updated', out);
+  await broadcast('order.updated', out, propertyId);
   return out;
 }
+export async function markOrderPaid(propertyId: string, id: string) {
+  const transitioned = (
+    await query<any>(
+      `update svc_order.orders
+          set payment_status='paid',paid_at=now(),updated_at=now()
+        where id=$1 and property_id=$2 and payment_status <> 'paid'
+        returning *`,
+      [id, propertyId],
+    )
+  ).rows[0];
+  if (transitioned) {
+    const order = orderPayload(transitioned);
+    await broadcast('order.updated', order, propertyId);
+    return { order, newlyPaid: true };
+  }
+  const existing = await getOrder(propertyId, id);
+  if (!existing) throw new FnbError('Không tìm thấy đơn.', 404);
+  return { order: existing, newlyPaid: false };
+}
+
 export async function markOrder(propertyId: string, id: string, field: 'qr_sent' | 'paid') {
+  if (field === 'paid') return (await markOrderPaid(propertyId, id)).order;
   const r = (
     await query<any>(
-      field === 'paid'
-        ? "update svc_order.orders set payment_status='paid',paid_at=now(),updated_at=now() where id=$1 and property_id=$2 returning *"
-        : "update svc_order.orders set payment_status=case when payment_status='paid' then 'paid' else 'qr_sent' end,qr_sent_at=now(),updated_at=now() where id=$1 and property_id=$2 returning *",
+      "update svc_order.orders set payment_status=case when payment_status='paid' then 'paid' else 'qr_sent' end,qr_sent_at=now(),updated_at=now() where id=$1 and property_id=$2 returning *",
       [id, propertyId],
     )
   ).rows[0];
   if (!r) throw new FnbError('Không tìm thấy đơn.', 404);
   const out = orderPayload(r);
-  broadcast('order.updated', out);
+  await broadcast('order.updated', out, propertyId);
   return out;
 }
 

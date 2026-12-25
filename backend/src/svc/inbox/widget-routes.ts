@@ -1,6 +1,7 @@
 // Inbox-service: API cho khung chat trên web quán (widget): cấu hình, khách gửi tin, tải tin mới, thả cảm xúc.
 // Bảo vệ bằng khoá công khai x-hostia-key và giới hạn 30 tin / phút mỗi khách.
-import { rateLimiter, safeEqual } from '../../shared/security.js';
+import { safeEqual } from '../../shared/security.js';
+import { distributedRateLimit } from '../../shared/database-rate-limit.js';
 import type { FastifyInstance } from 'fastify';
 import { query } from '../../db.js';
 import { processInbound } from './pipeline.js';
@@ -8,12 +9,22 @@ import { guestReactOnWeb } from './message-actions.js';
 
 export async function registerApiRoutes(app: FastifyInstance, property: any) {
   // Mỗi tin của khách có thể gọi AI (tốn phí): chặn gửi dồn dập theo khách và theo IP
-  const perGuest = rateLimiter(30, 60_000),
-    perIp = rateLimiter(120, 60_000);
   const auth = (req: any) => safeEqual(req.headers['x-hostia-key'], property.public_api_key);
+  const originAllowed = (req: any) => {
+    const origin = req.headers.origin;
+    // Non-browser clients may use the public key directly; browsers must match this branch's allowlist.
+    if (!origin) return true;
+    if (process.env.NODE_ENV !== 'production') return true;
+    try {
+      const parsed = new URL(String(origin));
+      if (parsed.origin !== origin || parsed.protocol !== 'https:') return false;
+      const allowed = Array.isArray(property.allowed_origins) ? property.allowed_origins : [];
+      return allowed.includes(parsed.origin);
+    } catch { return false; }
+  };
   const guard = (req: any, reply: any) => {
-    if (!auth(req)) {
-      reply.code(401).send({ error: 'Unauthorized' });
+    if (!auth(req) || !originAllowed(req)) {
+      reply.code(401).send({ error: 'Unauthorized or widget origin is not allowed for this branch.' });
       return false;
     }
     return true;
@@ -38,7 +49,8 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
     const b = req.body || {};
     if (!b.message || !b.external_user_id)
       return reply.code(400).send({ error: 'Vui lòng nhập nội dung và mã phiên khách.' });
-    if (!perIp(req.ip) || !perGuest(String(b.external_user_id)))
+    if (!(await distributedRateLimit('widget.chat.ip', String(req.ip), 120, 60_000)) ||
+        !(await distributedRateLimit('widget.chat.guest', `${property.id}:${String(b.external_user_id)}`, 30, 60_000)))
       return reply.code(429).send({ error: 'Bạn gửi hơi nhanh, vui lòng đợi một phút rồi gửi lại ạ.' });
     try {
       const result = await processInbound({
@@ -106,7 +118,7 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
     const b = req.body || {};
     if (!b.conversation_id || !b.external_user_id)
       return reply.code(400).send({ error: 'conversation_id and external_user_id are required' });
-    if (!perIp(req.ip))
+    if (!(await distributedRateLimit('widget.reaction.ip', String(req.ip), 120, 60_000)))
       return reply.code(429).send({ error: 'Bạn thao tác hơi nhanh, vui lòng thử lại sau.' });
     try {
       const m = await guestReactOnWeb(

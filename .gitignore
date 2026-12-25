@@ -6,5 +6,10 @@
 !package.json
 !package-lock.json
 !tsconfig.json
-!docs/theme-claude/sky-garden/**/*.json
-!docs/theme-codex/codex-sky/**/*.json
+!tools/orca-theme/claude/sky-garden/**/*.json
+!tools/orca-theme/codex/codex-sky/**/*.json
+
+# Generated and local files
+.env.*
+*.zip
+dist/

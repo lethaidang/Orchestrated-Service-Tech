@@ -190,7 +190,7 @@ export async function refreshSummary(conversationId: string) {
       ],
     )
   ).rows[0];
-  broadcast('summary.updated', saved);
+  if (c?.property_id) await broadcast('summary.updated', saved, c.property_id);
   return saved as ConversationSummary;
 }
 export async function getSummary(conversationId: string) {

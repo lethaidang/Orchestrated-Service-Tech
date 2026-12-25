@@ -1,17 +1,17 @@
 // Inbox-service: hội thoại cho service khác gọi: tìm hội thoại, ghim, ghi chú nội bộ, cờ "Cần nhân viên", chế độ AI / nhân viên,
 // tin mới nhất, lịch sử chat, ghi lần AI gọi công cụ, tin nhân viên hiện trong khung chat web.
-import { query } from '../../db.js';
+import { query, withConversationLock } from '../../db.js';
 import { broadcast } from '../../shared/events.js';
 
 export async function pinConversation(conversationId: string | null, pinned: boolean) {
   if (!conversationId) return;
   const c = (
     await query<any>(
-      'update svc_inbox.conversations set is_pinned=$2 where id=$1 returning id,is_pinned,last_message_at',
+      'update svc_inbox.conversations set is_pinned=$2 where id=$1 returning id,is_pinned,last_message_at,property_id',
       [conversationId, pinned],
     )
   ).rows[0];
-  if (c) broadcast('conversation.updated', c);
+  if (c) await broadcast('conversation.updated', c, c.property_id);
 }
 
 // Ghi chú nội bộ: chỉ hiện trong inbox của nhân viên. Không gửi qua kênh nào, widget của khách không thấy, AI không đọc.
@@ -23,7 +23,8 @@ export async function staffNote(conversationId: string | null, content: string) 
       [conversationId, content],
     )
   ).rows[0];
-  broadcast('message.created', m);
+  const propertyId = (await query<any>('select property_id from svc_inbox.conversations where id=$1', [conversationId])).rows[0]?.property_id;
+  if (propertyId) await broadcast('message.created', m, propertyId);
 }
 
 export async function getConversation(id: string) {
@@ -38,11 +39,11 @@ export async function listConversationIds() {
 export async function setNeedsStaff(conversationId: string, reason: string) {
   const r = (
     await query<any>(
-      'update svc_inbox.conversations set needs_staff_at=now(),needs_staff_reason=$2 where id=$1 returning id,needs_staff_at,needs_staff_reason',
+      'update svc_inbox.conversations set needs_staff_at=now(),needs_staff_reason=$2 where id=$1 returning id,needs_staff_at,needs_staff_reason,property_id',
       [conversationId, reason.slice(0, 200)],
     )
   ).rows[0];
-  if (r) broadcast('conversation.updated', r);
+  if (r) await broadcast('conversation.updated', r, r.property_id);
 }
 export async function setMode(conversationId: string, mode: 'ai' | 'human') {
   await query('update svc_inbox.conversations set mode=$2 where id=$1', [conversationId, mode]);
@@ -73,7 +74,7 @@ export async function recentGuestTexts(conversationId: string, limit = 8): Promi
 export async function transcript(conversationId: string, since?: Date | string | null) {
   return (
     await query<any>(
-      "select role,trim(concat_ws(' ',nullif(content,''),nullif(transcript,''))) as content,tool_name,tool_payload,created_at from svc_inbox.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and recalled_at is null and delivery_status is distinct from 'draft' and ($2::timestamptz is null or created_at>$2) order by created_at,id",
+      "select role,trim(concat_ws(' ',nullif(content,''),case when transcript like '%Không thể xác nhận đầy đủ lời chép%' then null else nullif(transcript,'') end)) as content,tool_name,tool_payload,created_at from svc_inbox.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and recalled_at is null and delivery_status is distinct from 'draft' and ($2::timestamptz is null or created_at>$2) order by created_at,id",
       [conversationId, since || null],
     )
   ).rows;
@@ -117,6 +118,7 @@ export async function conversationsByIds(ids: string[]) {
 }
 // Tin nhân viên hiện ngay trong khung chat web (không qua kênh ngoài), vd. thẻ QR thanh toán
 export async function postStaffMessage(c: any, text: string, attachments: any[]) {
+  return withConversationLock(c.id, async () => {
   const message = (
     await query<any>(
       `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,attachments,sender_name) values($1,'staff',$2,'out','sent',$3::jsonb,'Nhân viên') returning id,conversation_id,role,content,direction,delivery_status,attachments,sender_name,created_at`,
@@ -127,6 +129,7 @@ export async function postStaffMessage(c: any, text: string, attachments: any[])
     'update svc_inbox.conversations set last_message_at=now(),last_message_preview=$2 where id=$1',
     [c.id, text.slice(0, 120)],
   );
-  broadcast('message.created', message);
+  if (c.property_id) await broadcast('message.created', message, c.property_id);
   return message;
+  });
 }

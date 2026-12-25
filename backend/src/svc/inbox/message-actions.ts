@@ -17,7 +17,7 @@ async function findMessage(propertyId: string, id: string) {
   if (!/^\d{1,18}$/.test(id)) throw fail('Mã tin nhắn không hợp lệ.', 400);
   const m = (
     await query<any>(
-      'select m.*,c.channel,c.channel_account_id from svc_inbox.messages m join svc_inbox.conversations c on c.id=m.conversation_id where m.id=$1 and c.property_id=$2 and m.hidden_at is null',
+      'select m.*,c.channel,c.channel_account_id,c.property_id from svc_inbox.messages m join svc_inbox.conversations c on c.id=m.conversation_id where m.id=$1 and c.property_id=$2 and m.hidden_at is null',
       [id, propertyId],
     )
   ).rows[0];
@@ -39,7 +39,7 @@ const latestVisible = async (conversationId: string) =>
       [conversationId],
     )
   ).rows[0];
-async function refreshPreview(conversationId: string) {
+async function refreshPreview(conversationId: string, propertyId: string) {
   const m = await latestVisible(conversationId),
     a = m?.attachments?.[0];
   const preview = !m
@@ -53,7 +53,7 @@ async function refreshPreview(conversationId: string) {
       [conversationId, preview.slice(0, 500)],
     )
   ).rows[0];
-  broadcast('conversation.updated', c);
+  await broadcast('conversation.updated', c, propertyId);
 }
 async function apply(m: any, sql: string, params: any[]) {
   const wasLatest = String((await latestVisible(m.conversation_id))?.id) === String(m.id);
@@ -71,8 +71,8 @@ export async function recallMessage(propertyId: string, id: string) {
     [id],
   );
   await forgetLearnedFrom(id);
-  broadcast('message.updated', saved);
-  if (wasLatest) await refreshPreview(m.conversation_id);
+  await broadcast('message.updated', saved, m.property_id);
+  if (wasLatest) await refreshPreview(m.conversation_id, m.property_id);
   return saved;
 }
 export async function editMessage(propertyId: string, id: string, text: string) {
@@ -88,8 +88,8 @@ export async function editMessage(propertyId: string, id: string, text: string) 
     [id, text],
   );
   await editLearnedFrom(id, m.content.trim(), text);
-  broadcast('message.updated', saved);
-  if (wasLatest) await refreshPreview(m.conversation_id);
+  await broadcast('message.updated', saved, m.property_id);
+  if (wasLatest) await refreshPreview(m.conversation_id, m.property_id);
   if (m.role === 'ai') void translateMessageInBackground(saved, await guestLanguage(m.conversation_id));
   return saved;
 }
@@ -100,8 +100,8 @@ export async function hideMessage(propertyId: string, id: string) {
     'update svc_inbox.messages set hidden_at=now() where id=$1 returning id',
     [id],
   );
-  broadcast('message.deleted', { id: m.id, conversation_id: m.conversation_id });
-  if (wasLatest) await refreshPreview(m.conversation_id);
+  await broadcast('message.deleted', { id: m.id, conversation_id: m.conversation_id }, m.property_id);
+  if (wasLatest) await refreshPreview(m.conversation_id, m.property_id);
   return { deleted: true, id: m.id };
 }
 
@@ -124,13 +124,13 @@ export async function reactMessage(propertyId: string, id: string, emoji: unknow
       [id, next],
     )
   ).rows[0];
-  broadcast('message.updated', saved);
+  await broadcast('message.updated', saved, m.property_id);
   if (m.channel === 'web' || !m.channel_account_id || !m.external_message_id) return saved;
   const channelError = await reactOnChannel(m.conversation_id, m.external_message_id, next);
   return channelError ? { ...saved, channel_error: channelError } : saved;
 }
 // Khách thả: lưu, báo mọi màn hình, và hiện "Khách đã thả ❤️ …" ở danh sách chat
-async function setGuestReaction(id: string, emoji: string | null) {
+async function setGuestReaction(propertyId: string, id: string, emoji: string | null) {
   const saved = (
     await query<any>(
       `update svc_inbox.messages set guest_reaction=$2,reaction_at=now() where id=$1 and recalled_at is null returning ${COLS}`,
@@ -138,7 +138,7 @@ async function setGuestReaction(id: string, emoji: string | null) {
     )
   ).rows[0];
   if (!saved) throw fail('Tin nhắn này đã được thu hồi.', 409);
-  broadcast('message.updated', saved);
+  await broadcast('message.updated', saved, propertyId);
   if (emoji) {
     const c = (
       await query<any>(
@@ -146,7 +146,7 @@ async function setGuestReaction(id: string, emoji: string | null) {
         [saved.conversation_id, 'Khách đã thả ' + emoji + ' vào một tin nhắn'],
       )
     ).rows[0];
-    broadcast('conversation.updated', c);
+    await broadcast('conversation.updated', c, propertyId);
   }
   return saved;
 }
@@ -158,7 +158,7 @@ export async function applyGuestReaction(r: NormalizedReaction) {
       [r.propertyId, r.channel, r.externalUserId, r.externalMessageId],
     )
   ).rows[0];
-  return m ? setGuestReaction(m.id, r.emoji) : null;
+  return m ? setGuestReaction(r.propertyId, m.id, r.emoji) : null;
 }
 // Khách thả trên khung chat web: chỉ thả được vào tin trong cuộc chat của chính mình
 export async function guestReactOnWeb(
@@ -177,5 +177,5 @@ export async function guestReactOnWeb(
     )
   ).rows[0];
   if (!m) throw fail('Không tìm thấy tin nhắn.', 404);
-  return setGuestReaction(m.id, next);
+  return setGuestReaction(propertyId, m.id, next);
 }

@@ -1,0 +1,36 @@
+# Người duyệt mặc định cho từng thư mục (phân công: docs/README.md phần 1).
+# Cách bật: thay @fe-1, @fe-2, @ds, @be-1, @be-2 bằng tên GitHub thật của từng người
+# (vd. @nguyenvana), rồi bỏ dấu "# " ở đầu các dòng bên dưới. Dòng sau ghi đè dòng trước.
+
+# Mặc định: hai bạn backend
+# *                                   @be-1 @be-2
+
+# Frontend
+# /frontend/chatos/js/                @fe-1
+# /frontend/index.html                @fe-1
+# /frontend/widget/                   @fe-2
+# /frontend/public/widget.js          @fe-2
+# /frontend/platform/                 @fe-2
+# /frontend/workspace/                @fe-2
+# /frontend/invite/                   @fe-2
+
+# Design (đặt sau frontend để CSS thuộc design)
+# /frontend/chatos/css/               @ds
+# /frontend/platform/*.css            @ds
+# /frontend/workspace/*.css           @ds
+# /frontend/invite/*.css              @ds
+# /frontend/public/brand/             @ds
+
+# Backend: AI và hội thoại
+# /backend/src/svc/ai/                @be-1
+# /backend/src/svc/inbox/             @be-1
+# /backend/src/svc/customer/          @be-1
+# /docs/AI-HOC.md             @be-1
+
+# Backend: nền tảng, nghiệp vụ, DB, triển khai (còn lại do dòng mặc định * ở trên)
+# /backend/supabase/                  @be-2
+# /backend/src/db.ts                  @be-2
+
+# API thay đổi thì cả frontend và backend cùng duyệt
+# /docs/README.md       @be-1 @be-2 @fe-1 @fe-2
+# /backend/openapi.yaml          @be-1 @be-2 @fe-1 @fe-2

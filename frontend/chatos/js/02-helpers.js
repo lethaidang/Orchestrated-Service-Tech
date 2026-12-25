@@ -104,7 +104,11 @@ function colorFor(s) {
 // Tên hiển thị ở danh sách + tiêu đề chat = tên khách trên kênh (Messenger / Instagram / Zalo / Web).
 // Họ tên nhân viên điền trong panel Tích hợp chỉ nằm trong panel, không đổi tên này.
 function displayName(c) {
-  return c.guest_display_name || c.external_user_id || 'Khách';
+  if (c.guest_display_name) return c.guest_display_name;
+  const ext = String(c.external_user_id || '');
+  // khách web chưa có tên: mã ẩn danh dạng UUID → "Khách web #ABCD" thay vì hiện cả chuỗi mã
+  if (c.channel === 'web' && /^[0-9a-f-]{16,}$/i.test(ext)) return 'Khách web #' + ext.slice(0, 4).toUpperCase();
+  return ext || 'Khách';
 }
 // panel Tích hợp lưu thông tin khách (sự kiện profile.updated) → cập nhật ngay dữ liệu dòng (tìm theo họ tên/SĐT, nhãn 📝 có ghi chú)
 function syncProfileToRow(p) {

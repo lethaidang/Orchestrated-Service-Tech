@@ -72,11 +72,12 @@ async function sendFiles(caption) {
     for (const p of items) {
       const q = new URLSearchParams({ filename: p.file.name });
       if (sent === 0 && text) q.set('caption', text);
+      p.idempotencyKey ||= (crypto.randomUUID ? crypto.randomUUID() : 'file-' + Date.now() + '-' + Math.random().toString(16).slice(2));
       const res = await fetch(
         '/api/v1/inbox/conversations/' + encodeURIComponent(c.id) + '/attachments?' + q,
         {
           method: 'POST',
-          headers: { 'content-type': p.file.type, 'x-staff-token': state.token },
+          headers: { 'content-type': p.file.type, 'x-staff-token': state.token, 'idempotency-key': p.idempotencyKey },
           body: p.file,
         },
       );

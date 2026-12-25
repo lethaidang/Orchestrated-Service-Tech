@@ -2,18 +2,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server.js';
 import { closeDb, initDb, query } from '../src/db.js';
-import { metaSignature } from '../src/svc/channel/meta.js';
-import { zaloSignature, verifyZaloSignature } from '../src/svc/channel/zalo.js';
+import { metaSignature, MetaAdapter } from '../src/svc/channel/meta.js';
+import { zaloSignature, verifyZaloSignature, ZaloAdapter } from '../src/svc/channel/zalo.js';
 import { providerAgent } from '../src/svc/ai/agent.js';
+import { broadcast } from '../src/shared/events.js';
+import { deliverOutbound, processInbound } from '../src/svc/inbox/pipeline.js';
 
 let app: FastifyInstance;
 let property: any;
 const staff = { 'x-staff-token': 'demo-staff' };
-async function account(channel: string, id: string, secret: string) {
+async function account(channel: string, id: string, secret: string, appId: string | null = null) {
   return (
     await query<any>(
-      `insert into svc_channel.channel_accounts(property_id,channel,external_account_id,display_name,app_secret,verify_token) values($1,$2,$3,$4,$5,$6) returning id`,
-      [property.id, channel, id, id, secret, 'verify-' + id],
+      `insert into svc_channel.channel_accounts(property_id,channel,external_account_id,display_name,app_secret,verify_token,app_id) values($1,$2,$3,$4,$5,$6,$7) returning id`,
+      [property.id, channel, id, id, secret, 'verify-' + id, appId],
     )
   ).rows[0].id;
 }
@@ -37,8 +39,107 @@ beforeAll(async () => {
   app = await buildApp({ initialize: false, property });
 });
 afterAll(async () => {
-  await app.close();
-  await closeDb();
+  try {
+    await app?.close();
+  } finally {
+    await closeDb();
+  }
+});
+
+describe('production channel delivery safety', () => {
+  it('does not report a Meta/Zalo message as sent when credentials are missing in production', async () => {
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    const conversation = {
+      external_user_id: 'guest-1',
+      channel_account: { access_token: null },
+    };
+    try {
+      const meta = await new MetaAdapter('messenger').send(conversation, 'hello');
+      const zalo = await new ZaloAdapter().send(conversation, 'hello');
+      expect(meta).toMatchObject({ status: 'failed' });
+      expect(zalo).toMatchObject({ status: 'failed' });
+      expect(meta.error).toMatch(/access token/i);
+      expect(zalo.error).toMatch(/access token/i);
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+    }
+  });
+});
+
+describe('AI handoff delivery race', () => {
+  it('cancels a queued AI reply when staff take over before the channel worker sends it', async () => {
+    const conversation = (await query<any>(
+      `insert into svc_inbox.conversations(property_id,channel,external_user_id,mode)
+       values($1,'web',$2,'human') returning id`,
+      [property.id, 'handoff-delivery-' + crypto.randomUUID()],
+    )).rows[0];
+    const message = (await query<any>(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,assistant_action)
+       values($1,'ai','Stale AI reply','out','queued','{"type":"NONE"}'::jsonb) returning id`,
+      [conversation.id],
+    )).rows[0];
+    await deliverOutbound({ messageId: message.id, conversationId: conversation.id, propertyId: property.id });
+    const saved = (await query<any>('select delivery_status,error from svc_inbox.messages where id=$1', [message.id])).rows[0];
+    expect(saved.delivery_status).toBe('failed');
+    expect(saved.error).toMatch(/staff took over/i);
+  });
+  it('cancels a queued AI reply when staff have already replied to its source guest message', async () => {
+    const conversation = (await query<any>(
+      `insert into svc_inbox.conversations(property_id,channel,external_user_id,mode)
+       values($1,'web',$2,'ai') returning id`,
+      [property.id, 'staff-before-ai-send-' + crypto.randomUUID()],
+    )).rows[0];
+    const guest = (await query<any>(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction)
+       values($1,'guest','Question','in') returning id`, [conversation.id],
+    )).rows[0];
+    await query(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction)
+       values($1,'staff','I will handle this','out')`, [conversation.id],
+    );
+    const message = (await query<any>(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,reply_to_message_id)
+       values($1,'ai','Stale AI reply','out','queued',$2) returning id`, [conversation.id, guest.id],
+    )).rows[0];
+    await deliverOutbound({ messageId: message.id, conversationId: conversation.id, propertyId: property.id });
+    const saved = (await query<any>('select delivery_status,error from svc_inbox.messages where id=$1', [message.id])).rows[0];
+    expect(saved.delivery_status).toBe('failed');
+    expect(saved.error).toMatch(/staff took over/i);
+  });
+});
+
+describe('webhook inbound idempotency without provider IDs', () => {
+  it('keeps the same durable key across worker retries but does not collapse separate identical messages', async () => {
+    const base = {
+      propertyId: property.id,
+      channel: 'messenger' as const,
+      channelAccountId: null,
+      externalUserId: 'same-text-' + crypto.randomUUID(),
+      externalMessageId: null,
+      text: 'Cho mình hỏi còn bàn không?',
+      senderName: 'Guest',
+      avatarUrl: null,
+      attachments: [],
+      // Deliberately no provider message ID and no timestamp.
+    };
+    const first = await processInbound(base, { deferAi: true, inboundMessageKey: 'persisted-key:first' });
+    const retry = await processInbound(base, { deferAi: true, inboundMessageKey: 'persisted-key:first' });
+    const secondUserAction = await processInbound(base, { deferAi: true, inboundMessageKey: 'persisted-key:second' });
+    // processInbound has a union return type because non-deferred calls may return
+    // processStoredInbound results, where `duplicate` is not part of every branch.
+    // These calls use deferAi:true, so assert the runtime contract without directly
+    // accessing a property that is absent from the wider TypeScript union.
+    expect(first).toHaveProperty('duplicate', false);
+    expect(retry).toHaveProperty('duplicate', true);
+    expect(secondUserAction).toHaveProperty('duplicate', false);
+    const count = await query<any>(
+      `select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and direction='in' and content=$2`,
+      [first.conversation.id, base.text],
+    );
+    expect(count.rows[0].n).toBe(2);
+  });
 });
 
 describe('Meta webhooks', () => {
@@ -86,9 +187,15 @@ describe('Meta webhooks', () => {
     const first = await send(mp, 'secret-m');
     expect(first.statusCode).toBe(200);
     const duplicate = await send(mp, 'secret-m');
-    expect(duplicate.json().processed).toBe(1);
+    expect(duplicate.json().queued).toBe(1);
     const ip = messagePayload('instagram', 'ig-a', 'mid-ig', 'Phòng vườn còn không?');
     expect((await send(ip, 'secret-i')).statusCode).toBe(200);
+    const queued = await query<any>(
+      "select id,payload from svc_platform.jobs where job_type='channel.accept-inbound' and payload->'event'->>'externalMessageId' in ('mid-page','mid-ig') order by id",
+    );
+    expect(queued.rows).toHaveLength(2); // webhook duplicate chỉ tạo một job cho cùng provider message
+    expect(queued.rows.every((job: any) => /^[a-z0-9:_-]{20,200}$/i.test(job.payload.inboundMessageKey))).toBe(true);
+    for (const job of queued.rows) await processInbound(job.payload.event, { deferAi: true, inboundMessageKey: job.payload.inboundMessageKey }); // same key as the worker
     const count = await query<any>(
       "select count(*)::int n from svc_inbox.messages where external_message_id in ('mid-page','mid-ig')",
     );
@@ -290,13 +397,13 @@ describe('Zalo and inbox pipeline', () => {
       else process.env.ANTHROPIC_API_KEY = oldKey;
     }
   });
-  it('parses and verifies the explicitly assumed Zalo raw-body signature formula', async () => {
-    await account('zalo', 'oa-1', 'z-secret');
-    const secret = 'z-secret',
+  it('parses Zalo webhook timestamps and verifies the documented raw-body signature formula', async () => {
+    await account('zalo', 'oa-1', 'z-secret', '123');
+    const secret = 'z-secret', timestamp = String(Date.now()),
       raw = JSON.stringify({
         oa_id: 'oa-1',
         app_id: '123',
-        timestamp: '123456',
+        timestamp,
         event_name: 'user_send_text',
         sender: { id: 'zu-1', name: 'Zalo guest' },
         message: { msg_id: 'z-mid', text: 'Còn phòng không?' },
@@ -309,14 +416,25 @@ describe('Zalo and inbox pipeline', () => {
       display_name: 'Zalo',
       access_token: null,
       app_secret: secret,
+      app_id: '123',
       verify_token: null,
       status: 'active',
     };
-    const signature = zaloSignature('123', raw, '123456', secret);
+    const signature = zaloSignature('123', raw, timestamp, secret);
+    const secondsTimestamp = String(Math.floor(Date.now() / 1000));
+    const secondsEvent = new ZaloAdapter().parseWebhook({ body: {
+      ...JSON.parse(raw), timestamp: secondsTimestamp,
+    } }, accountRow)[0];
+    const secondsEventCreatedAt = secondsEvent.createdAt;
+    const secondsEventCreatedAtMs =
+      secondsEventCreatedAt instanceof Date
+        ? secondsEventCreatedAt.getTime()
+        : Date.parse(secondsEventCreatedAt ?? '');
+    expect(secondsEventCreatedAtMs).toBe(Number(secondsTimestamp) * 1000);
     expect(
       verifyZaloSignature(
         { 'x-zevent-signature': signature },
-        { app_id: '123', timestamp: '123456' },
+        { app_id: '123', timestamp },
         raw,
         accountRow,
       ),
@@ -324,7 +442,7 @@ describe('Zalo and inbox pipeline', () => {
     expect(
       verifyZaloSignature(
         { 'x-zevent-signature': 'bad' },
-        { app_id: '123', timestamp: '123456' },
+        { app_id: '123', timestamp },
         raw,
         accountRow,
       ),
@@ -336,11 +454,20 @@ describe('Zalo and inbox pipeline', () => {
       payload: raw,
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().processed).toBe(1);
+    expect(res.json().queued).toBe(1);
+    const queued = await query<any>(
+      "select id,payload from svc_platform.jobs where job_type='channel.accept-inbound' and payload->'event'->>'externalMessageId'='z-mid' order by id desc limit 1",
+    );
+    expect(queued.rows[0]).toBeTruthy();
+    await processInbound(queued.rows[0].payload.event, { deferAi: true }); // same continuation the worker executes
     expect(
       (await query<any>("select count(*)::int n from svc_inbox.messages where external_message_id='z-mid'"))
         .rows[0].n,
     ).toBe(1);
+    const durableEvent = await query<any>(
+      "select count(*)::int n from svc_platform.outbox_events where event_type='inbox.message.received' and payload->>'messageId' = (select id::text from svc_inbox.messages where external_message_id='z-mid' limit 1)",
+    );
+    expect(durableEvent.rows[0].n).toBe(1);
   });
   it('simulates Messenger, Instagram and Zalo inbound, lists unread chats, replies, and takes over/releases', async () => {
     for (const [channel, name] of [
@@ -419,13 +546,30 @@ describe('Zalo and inbox pipeline', () => {
     expect(
       (await simulate('web', 'Handoff Guest', 'Còn bàn không?', 'handoff-user')).json().ai_reply,
     ).toBeNull();
-    const toAi = (await app.inject({ method: 'POST', url, headers: staff, payload: { to: 'ai' } })).json();
+    const aiRepliesBeforeResume = Number((await query<any>(
+      `select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and role='ai'`, [id],
+    )).rows[0].n);
+    const toAiResponses = await Promise.all([
+      app.inject({ method: 'POST', url, headers: staff, payload: { to: 'ai' } }),
+      app.inject({ method: 'POST', url, headers: staff, payload: { to: 'ai' } }),
+    ]);
+    const toAi = toAiResponses[0].json();
+    expect(toAiResponses.every((response) => response.statusCode === 200)).toBe(true);
     expect(toAi).toMatchObject({
       mode: 'ai',
       handled_by: 'ai',
       needs_staff_at: null,
       needs_staff_reason: null,
     });
+    let resumedAiReplies = 0;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      resumedAiReplies = Number((await query<any>(
+        `select count(*)::int as n from svc_inbox.messages where conversation_id=$1 and role='ai'`, [id],
+      )).rows[0].n);
+      if (resumedAiReplies >= 2) break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(resumedAiReplies - aiRepliesBeforeResume).toBe(1); // Exactly one reply after concurrent resume requests.
     expect(
       (await simulate('web', 'Handoff Guest', 'Còn bàn không?', 'handoff-user')).json().ai_reply,
     ).toBeTruthy();
@@ -434,10 +578,13 @@ describe('Zalo and inbox pipeline', () => {
     expect((await app.inject({ url: '/api/v1/inbox/conversations' })).statusCode).toBe(401);
     const streamPromise = app.inject({ url: '/api/v1/inbox/stream?once=1', headers: staff });
     await new Promise((r) => setTimeout(r, 20));
+    broadcast('conversation.updated', { marker: 'foreign-property-event' }, 'foreign-property-id');
+    await new Promise((r) => setTimeout(r, 10));
     const sim = await simulate('web', 'SSE Guest', 'Hello', 'sse-user');
     expect(sim.statusCode).toBe(200);
     const stream = await streamPromise;
     expect(stream.body).toContain('event: message.created');
+    expect(stream.body).not.toContain('foreign-property-event');
     expect(sim.json().ai_reply).toBeTruthy();
     const row = (
       await app.inject({ url: '/api/v1/inbox/conversations?channel=web&status=ai', headers: staff })
@@ -451,20 +598,34 @@ describe('Zalo and inbox pipeline', () => {
     });
     const human = await simulate('web', 'SSE Guest', 'Another question', 'sse-user');
     expect(human.json().ai_reply).toBeNull();
-    const old = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
-    process.env.STAFF_TOKEN = 'ma-rieng';
-    const production = await buildApp({ initialize: false, property });
-    const denied = await production.inject({
-      method: 'POST',
-      url: '/api/v1/inbox/dev/simulate',
-      headers: staff,
-      payload: { channel: 'web', text: 'no' },
-    });
-    expect(denied.statusCode).toBe(404);
-    await production.close();
-    process.env.NODE_ENV = old;
-    process.env.STAFF_TOKEN = 'demo-staff';
+    const old = {
+      e: process.env.NODE_ENV,
+      d: process.env.DATABASE_URL,
+      t: process.env.STAFF_TOKEN,
+    };
+    let production: any;
+    try {
+      process.env.NODE_ENV = 'production';
+      // buildApp kiểm tra cấu hình production trước khi tạo instance, nhưng test vẫn dùng DB memory đã khởi tạo.
+      process.env.DATABASE_URL = 'postgres://localhost/test';
+      process.env.STAFF_TOKEN = 'ma-rieng';
+      production = await buildApp({ initialize: false, property });
+      const denied = await production.inject({
+        method: 'POST',
+        url: '/api/v1/inbox/dev/simulate',
+        headers: staff,
+        payload: { channel: 'web', text: 'no' },
+      });
+      expect(denied.statusCode).toBe(404);
+    } finally {
+      await production?.close();
+      if (old.e === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = old.e;
+      if (old.d === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = old.d;
+      if (old.t === undefined) delete process.env.STAFF_TOKEN;
+      else process.env.STAFF_TOKEN = old.t;
+    }
   });
   // chạy cuối file: xoá toàn bộ hộp thư
   it('dev reset (F5) clears every chat and its orders, then restores the 5 sample chats', async () => {

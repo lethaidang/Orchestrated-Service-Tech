@@ -95,9 +95,10 @@ async function sendVoice(convId) {
     ext = type === 'audio/mp4' ? 'm4a' : type.split('/')[1];
   try {
     const q = new URLSearchParams({ filename: 'tin-nhan-thoai-' + v.seconds + 's.' + ext });
+    v.idempotencyKey ||= (crypto.randomUUID ? crypto.randomUUID() : 'voice-' + Date.now() + '-' + Math.random().toString(16).slice(2));
     const res = await fetch(
       '/api/v1/inbox/conversations/' + encodeURIComponent(convId) + '/attachments?' + q,
-      { method: 'POST', headers: { 'content-type': type, 'x-staff-token': state.token }, body: v.blob },
+      { method: 'POST', headers: { 'content-type': type, 'x-staff-token': state.token, 'idempotency-key': v.idempotencyKey }, body: v.blob },
     );
     if (res.status === 401) {
       showLogin();

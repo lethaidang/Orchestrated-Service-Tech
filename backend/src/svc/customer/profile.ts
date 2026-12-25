@@ -137,7 +137,7 @@ export async function mergeProfile(
       [next[k], JSON.stringify(filled), id],
     );
   const row = await getProfile(id);
-  broadcast('profile.updated', profilePayload(row));
+  await broadcast('profile.updated', profilePayload(row), propertyId);
   return row;
 }
 export function missingProfile(p: any) {
@@ -224,7 +224,7 @@ export async function storeImage({
     conversationId,
   ]);
   const fresh = await getProfile(conversationId);
-  broadcast('profile.updated', profilePayload(fresh));
+  await broadcast('profile.updated', profilePayload(fresh), propertyId);
   return id;
 }
 export async function purgePrivateFiles() {

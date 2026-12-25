@@ -1,4 +1,4 @@
-// Màn đăng nhập: tên đăng nhập (user, hoặc email) + mật khẩu.
+// Màn đăng nhập: tên đăng nhập + mật khẩu (giao diện theo OST AI).
 // File này là một phần của chatos.js: server ghép các file trong frontend/chatos/js theo thứ tự tên.
 // ---------- login (production without dev token) ----------
 function showLogin() {
@@ -18,7 +18,7 @@ function showLogin() {
   mail.autocomplete = 'username';
   mail.autocapitalize = 'none';
   mail.spellcheck = false;
-  mail.maxLength = 254;
+  mail.maxLength = 80;
   mail.required = true;
   const pass = el('input');
   pass.type = 'password';
@@ -26,7 +26,7 @@ function showLogin() {
   pass.setAttribute('aria-label', 'Mật khẩu');
   pass.name = 'password';
   pass.autocomplete = 'current-password';
-  pass.maxLength = 256;
+  pass.maxLength = 1024;
   pass.required = true;
   const err = el('p', 'co-login-err');
   err.setAttribute('role', 'alert');
@@ -55,13 +55,17 @@ function showLogin() {
       const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ user: mail.value.trim(), password: pass.value }),
+        body: JSON.stringify({ username: mail.value.trim().toLowerCase(), password: pass.value }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || 'Không đăng nhập được.');
       state.token = body.token;
       writeKeep('chatos.token', state.token);
       wrap.remove();
+      if (body.tenant?.is_platform_admin && !body.tenant?.property_id) {
+        location.href = '/platform'; // tài khoản quản trị nền tảng không thuộc quán nào
+        return;
+      }
       start();
     } catch (x) {
       err.textContent =

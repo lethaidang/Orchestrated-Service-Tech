@@ -4,11 +4,11 @@ info:
   version: 1.0.0
   summary: Hộp thư chung có trợ lý AI cho quán ăn (Messenger, Instagram, Zalo, chat website).
   description: |
-    API contract của ChatOS, viết từ code thật trong `src/routes/` (21/12/2026).
+    API contract của ChatOS, đối chiếu từ mã nguồn backend (24/12/2026).
 
     **Xác thực**
     - Widget chat của khách: header `x-hostia-key` (mã công khai của quán).
-    - Hộp thư nhân viên (`/api/v1/inbox/*`): header `x-staff-token`. Bản chạy thử trên máy: `demo-staff`.
+    - Hộp thư nhân viên (`/api/v1/inbox/*`): header `x-staff-token` lấy từ `POST /api/v1/auth/login`; demo bypass local chỉ bật rõ ràng bằng `CHATOS_DEV_BYPASS=1`.
     - Webhook Meta / Zalo: chữ ký của nền tảng.
 
     **Quy ước**: JSON; tiền là số nguyên đồng (VND); giờ là ISO 8601; ngày `YYYY-MM-DD`, giờ `HH:MM` theo giờ Việt Nam.
@@ -35,10 +35,66 @@ tags:
   - name: Đặt bàn
   - name: Webhook
   - name: Chạy thử
+  - name: Tenant & Workspace
+  - name: Lời mời
+  - name: Platform Admin
+  - name: Billing SaaS
 security:
   - staffToken: []
 
 paths:
+  /health:
+    get:
+      tags: [Hệ thống]
+      operationId: getHealth
+      summary: Kiểm tra ứng dụng và kết nối database
+      security: []
+      responses:
+        '200':
+          description: Database sẵn sàng
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+        '503':
+          description: Database chưa sẵn sàng
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: unavailable }
+
+  /robots.txt:
+    get:
+      tags: [Hệ thống]
+      operationId: getRobots
+      summary: Quy tắc crawler
+      security: []
+      responses:
+        '200':
+          description: Robots directives
+          content:
+            text/plain:
+              schema: { type: string }
+
+  /sitemap.xml:
+    get:
+      tags: [Hệ thống]
+      operationId: getSitemap
+      summary: Sitemap XML của trang gốc
+      security: []
+      responses:
+        '200':
+          description: Sitemap XML
+          content:
+            application/xml:
+              schema: { type: string }
+
   /version:
     get:
       tags: [Hệ thống]
@@ -59,30 +115,12 @@ paths:
                   last_error: { type: [string, 'null'] }
                   last_ok: { type: [string, 'null'], format: date-time }
 
-  /robots.txt:
-    get:
-      tags: [Hệ thống]
-      operationId: robots
-      summary: Cho Google tìm trang chủ, chặn /api/, /media/, /inbox
-      security: []
-      responses:
-        '200': { description: robots.txt, content: { text/plain: { schema: { type: string } } } }
-
-  /sitemap.xml:
-    get:
-      tags: [Hệ thống]
-      operationId: sitemap
-      summary: Sơ đồ trang (trang chủ theo PUBLIC_BASE_URL)
-      security: []
-      responses:
-        '200': { description: sitemap.xml, content: { application/xml: { schema: { type: string } } } }
-
   /api/v1/auth/login:
     post:
       tags: [Đăng nhập]
       operationId: login
-      summary: Nhân viên đăng nhập bằng tên đăng nhập (hoặc email) + mật khẩu
-      description: 'Trả mã phiên (hạn 30 ngày); gửi mã này trong header x-staff-token cho mọi API hộp thư. Giới hạn 10 lần / 15 phút mỗi IP, 5 lần / 15 phút mỗi tài khoản. Tên đăng nhập ≤ 254 ký tự, mật khẩu ≤ 256 ký tự (dài hơn → 400). Vẫn nhận trường email của bản cũ.'
+      summary: Nhân viên đăng nhập bằng username + mật khẩu
+      description: 'Trả mã phiên (hạn 30 ngày); gửi mã này trong header x-staff-token cho mọi API hộp thư. Tài khoản do quản trị viên cấp, không có đăng ký công khai. Giới hạn 10 lần / 15 phút mỗi IP, 5 lần / 15 phút mỗi username.'
       security: []
       requestBody:
         required: true
@@ -90,11 +128,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [user, password]
+              required: [username, password]
               properties:
-                user: { type: string, maxLength: 254, description: 'Tên đăng nhập (vd. dang) hoặc email; không phân biệt hoa thường' }
-                email: { type: string, deprecated: true, description: 'Tên cũ của trường user' }
-                password: { type: string, format: password, maxLength: 256 }
+                username: { type: string, minLength: 1, maxLength: 80 }
+                password: { type: string, format: password, maxLength: 1024 }
       responses:
         '200':
           description: Đăng nhập thành công
@@ -422,8 +459,10 @@ paths:
     post:
       tags: [Tin nhắn]
       operationId: sendStaffMessage
-      summary: Nhân viên gửi tin cho khách
-      description: AI tạm dừng ở cuộc chat này một lúc sau khi nhân viên gửi.
+      summary: Nhân viên tạo tin outbound để worker gửi cho khách
+      description: API lưu tin và durable job trước khi trả về. Client phải gửi Idempotency-Key cố định cho retries của cùng một thao tác; status ban đầu thường là queued, không đồng nghĩa provider đã giao.
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 180 } }
       requestBody:
         required: true
         content:
@@ -458,6 +497,7 @@ paths:
       parameters:
         - { name: filename, in: query, schema: { type: string } }
         - { name: caption, in: query, schema: { type: string, maxLength: 2000 } }
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 180 } }
       requestBody:
         required: true
         content:
@@ -480,6 +520,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Message' }
+
+  /api/v1/inbox/media/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+    delete:
+      tags: [Tin nhắn]
+      operationId: revokeMediaUrl
+      summary: Thu hồi URL bearer của tệp media
+      description: Chỉ owner/admin/manager của chi nhánh chứa tệp được phép thu hồi.
+      responses:
+        '200': { description: Đã thu hồi URL media }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Không đủ quyền }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/v1/inbox/messages/{messageId}:
     parameters: [{ $ref: '#/components/parameters/MessageId' }]
@@ -513,6 +570,30 @@ paths:
         '200': { description: Đã ẩn }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/inbox/messages/{messageId}/reconcile:
+    parameters: [{ $ref: '#/components/parameters/MessageId' }]
+    post:
+      tags: [Tin nhắn]
+      operationId: reconcileOutboundMessage
+      summary: Đối soát tin outbound có trạng thái chưa xác định
+      description: Chỉ owner/admin/manager được dùng. Endpoint chỉ cập nhật trạng thái sau khi kiểm tra trực tiếp trên kênh; tuyệt đối không gửi lại tin nhắn.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolution]
+              properties:
+                resolution: { type: string, enum: [sent, not_sent] }
+                provider_message_id: { type: string, maxLength: 255, description: ID nhà cung cấp nếu đã xác nhận tin gửi thành công }
+      responses:
+        '200': { description: Đã ghi nhận kết quả đối soát }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Không đủ quyền đối soát }
+        '409': { description: Tin không ở trạng thái unknown hoặc đã được đối soát }
 
   /api/v1/inbox/messages/{messageId}/recall:
     parameters: [{ $ref: '#/components/parameters/MessageId' }]
@@ -1269,7 +1350,7 @@ paths:
       tags: [Webhook]
       operationId: receiveMetaWebhook
       summary: Tin nhắn Messenger / Instagram gửi vào
-      description: Kiểm chữ ký `x-hub-signature-256`.
+      description: Kiểm chữ ký `x-hub-signature-256`; ghi normalized event vào PostgreSQL durable job rồi trả ACK, worker xử lý message/AI ở nền.
       security: []
       requestBody:
         required: true
@@ -1286,6 +1367,7 @@ paths:
       tags: [Webhook]
       operationId: receiveZaloWebhook
       summary: Tin nhắn Zalo OA gửi vào
+      description: Xác minh App ID, chữ ký và timestamp; ghi normalized event vào PostgreSQL durable job rồi trả ACK, worker xử lý message/AI ở nền.
       security: []
       requestBody:
         required: true
@@ -1350,6 +1432,327 @@ paths:
                     name: { type: string }
                     applied_at: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/tenant/context:
+    get:
+      tags: [Tenant & Workspace]
+      operationId: getTenantContext
+      summary: Workspace, membership, chi nhánh hiện tại và hạn mức
+      responses:
+        '200': { description: Tenant context }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/tenant/switch-property:
+    post:
+      tags: [Tenant & Workspace]
+      operationId: switchTenantProperty
+      summary: Chuyển workspace hoặc chi nhánh trong phạm vi được cấp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [property_id]
+              properties:
+                organization_id: { type: string, format: uuid }
+                property_id: { type: string, format: uuid }
+      responses:
+        '200': { description: Chuyển ngữ cảnh thành công; cần tải lại ứng dụng }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { description: Không có quyền với workspace hoặc chi nhánh }
+  /api/v1/tenant/members:
+    get:
+      tags: [Tenant & Workspace]
+      operationId: listTenantMembers
+      summary: Danh sách nhân viên trong workspace
+      responses:
+        '200': { description: Membership list }
+        '403': { description: Vai trò không đủ quyền }
+  /api/v1/tenant/invitations:
+    post:
+      tags: [Lời mời]
+      operationId: createTenantInvitation
+      summary: Tạo lời mời một lần cho nhân viên hoặc quản trị viên
+      description: Không có đăng ký công khai. Token chỉ trả về một lần để chia sẻ thủ công; tích hợp gửi email cần cấu hình provider riêng.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                role: { type: string, enum: [admin, manager, agent, viewer], default: agent }
+                property_ids: { type: array, items: { type: string, format: uuid } }
+      responses:
+        '201': { description: Invitation and one-time token }
+        '403': { description: Vai trò không đủ quyền }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/invitations/accept:
+    post:
+      tags: [Lời mời]
+      operationId: acceptTenantInvitation
+      summary: Chấp nhận lời mời và tạo tài khoản hoặc gắn membership
+      description: Tài khoản mới đặt username/password; tài khoản đã có phải nhập đúng username và mật khẩu hiện tại để xác nhận nhận membership.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, username, password]
+              properties:
+                token: { type: string }
+                username: { type: string, minLength: 3, maxLength: 80 }
+                password: { type: string, format: password, minLength: 10, maxLength: 1024 }
+                display_name: { type: string, maxLength: 120 }
+      responses:
+        '201': { description: Invitation accepted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/tenant/members/{id}:
+    patch:
+      tags: [Tenant & Workspace]
+      operationId: updateTenantMember
+      summary: Cập nhật vai trò hoặc trạng thái thành viên
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: { type: string, enum: [owner, admin, manager, agent, viewer] }
+                status: { type: string, enum: [active, suspended, removed] }
+      responses:
+        '200': { description: Updated }
+        '403': { description: Không đủ quyền }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/tenant/properties:
+    get:
+      tags: [Tenant & Workspace]
+      operationId: listTenantProperties
+      summary: Danh sách chi nhánh được phép truy cập
+      responses:
+        '200': { description: Property list }
+    post:
+      tags: [Tenant & Workspace]
+      operationId: createTenantProperty
+      summary: Tạo chi nhánh mới trong giới hạn gói
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, address]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+                slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,62}$' }
+                address: { type: string, minLength: 5, maxLength: 240 }
+      responses:
+        '201': { description: Created property }
+        '402': { description: Đã đạt hạn mức chi nhánh }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/tenant/settings:
+    get:
+      tags: [Tenant & Workspace]
+      operationId: getTenantPropertySettings
+      summary: Cài đặt chi nhánh hiện tại
+      responses:
+        '200': { description: Property settings }
+    put:
+      tags: [Tenant & Workspace]
+      operationId: updateTenantPropertySettings
+      summary: Cập nhật cài đặt chi nhánh và allowlist origin widget
+      description: allowed_origins chỉ được Owner/Admin thay đổi; mỗi giá trị là origin HTTPS chính xác, không có path/query/hash.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, address]
+              properties:
+                name: { type: string }
+                address: { type: string }
+                open_time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                close_time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+                delivery_fee: { type: integer, minimum: 0 }
+                allowed_origins:
+                  description: Danh sách origin HTTPS được phép nhúng widget; chấp nhận mảng hoặc chuỗi phân tách dòng/dấu phẩy; mảng rỗng để xóa allowlist.
+                  oneOf:
+                    - type: array
+                      maxItems: 50
+                      uniqueItems: true
+                      items: { type: string, format: uri, pattern: '^https://[^/]+$' }
+                    - type: string
+      responses:
+        '200': { description: Updated settings }
+        '403': { description: Không đủ quyền }
+  /api/v1/tenant/channels:
+    get:
+      tags: [Tenant & Workspace]
+      operationId: listTenantChannels
+      summary: Danh sách kênh đã kết nối của chi nhánh
+      responses:
+        '200': { description: Channel accounts without secret material }
+    post:
+      tags: [Tenant & Workspace]
+      operationId: connectTenantChannel
+      summary: Kết nối Messenger, Instagram hoặc Zalo OA
+      description: Credential được mã hóa khi lưu; dữ liệu secret không được trả về trong response. Kênh Zalo bắt buộc có app_id dạng số.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel, external_account_id, display_name, access_token, app_secret]
+              properties:
+                channel: { type: string, enum: [messenger, instagram, zalo] }
+                external_account_id: { type: string, maxLength: 160 }
+                display_name: { type: string, maxLength: 160 }
+                access_token: { type: string, writeOnly: true }
+                app_secret: { type: string, writeOnly: true }
+                verify_token: { type: string, writeOnly: true }
+                app_id: { type: string, pattern: '^[0-9]{1,32}$', description: Bắt buộc khi channel=zalo. }
+      responses:
+        '201': { description: Channel connected }
+        '402': { description: Đã đạt hạn mức kênh }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/tenant/channels/{id}:
+    patch:
+      tags: [Tenant & Workspace]
+      operationId: updateTenantChannel
+      summary: Bật/tắt kênh hoặc cập nhật Zalo App ID
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                status: { type: string, enum: [active, disabled] }
+                app_id: { type: string, pattern: '^[0-9]{1,32}$', description: Chỉ áp dụng cho kênh Zalo. }
+      responses:
+        '200': { description: Updated channel }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/tenant/billing:
+    get:
+      tags: [Billing SaaS]
+      operationId: getTenantBilling
+      summary: Gói, trạng thái thuê bao, hạn mức và mức sử dụng
+      responses:
+        '200': { description: Billing snapshot }
+  /api/v1/tenant/ai-budget:
+    get:
+      tags: [Billing SaaS]
+      operationId: getTenantAiBudget
+      summary: Xem ngân sách chi phí AI hàng tháng và mức đã sử dụng
+      responses:
+        '200': { description: AI budget and usage summary }
+        '403': { description: Chỉ owner/admin được xem }
+    put:
+      tags: [Billing SaaS]
+      operationId: updateTenantAiBudget
+      summary: Cấu hình trần chi phí AI của doanh nghiệp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [monthly_limit_usd, hard_limit]
+              properties:
+                monthly_limit_usd: { type: number, minimum: 0, maximum: 1000000, nullable: true }
+                hard_limit: { type: boolean }
+      responses:
+        '200': { description: Updated AI budget; reservation_cost_usd is the maximum reserve for one reply (up to five provider rounds), provider_round_reservation_usd is the per-round reserve }
+        '400': { description: Ngân sách không hợp lệ hoặc thiếu cấu hình giá tối đa mỗi request }
+        '403': { description: Chỉ owner/admin được cấu hình }
+  /api/v1/tenant/invoices:
+    get:
+      tags: [Billing SaaS]
+      operationId: listTenantInvoices
+      summary: Danh sách hóa đơn của doanh nghiệp
+      responses:
+        '200': { description: Invoice list }
+        '403': { description: Chỉ owner/admin được xem }
+  /api/v1/platform/organizations:
+    get:
+      tags: [Platform Admin]
+      operationId: listPlatformOrganizations
+      summary: Danh sách doanh nghiệp toàn nền tảng
+      responses:
+        '200': { description: Organization list }
+        '403': { description: Platform Admin required }
+    post:
+      tags: [Platform Admin]
+      operationId: createPlatformOrganization
+      summary: Tạo doanh nghiệp và tùy chọn mời owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, slug, address]
+              properties:
+                name: { type: string }
+                slug: { type: string }
+                address: { type: string }
+                owner_email: { type: string, format: email }
+      responses:
+        '201': { description: Organization, first property and optional owner invite }
+        '403': { description: Platform Admin required }
+  /api/v1/platform/metrics:
+    get:
+      tags: [Platform Admin]
+      operationId: getPlatformMetrics
+      summary: Metrics tổng hợp toàn nền tảng
+      responses:
+        '200': { description: Platform metrics }
+        '403': { description: Platform Admin required }
+  /api/v1/platform/plans:
+    get:
+      tags: [Platform Admin]
+      operationId: listPlatformPlans
+      summary: Danh sách gói dịch vụ
+      responses:
+        '200': { description: Plans }
+        '403': { description: Platform Admin required }
+  /api/v1/platform/organizations/{id}/subscription:
+    patch:
+      tags: [Platform Admin]
+      operationId: updatePlatformSubscription
+      summary: Cập nhật gói và trạng thái thuê bao
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_code]
+              properties:
+                plan_code: { type: string }
+                status: { type: string, enum: [trialing, active, past_due, canceled, expired] }
+      responses:
+        '200': { description: Updated subscription }
+        '403': { description: Platform Admin required }
+        '404': { $ref: '#/components/responses/NotFound' }
 
 components:
   securitySchemes:
@@ -1436,21 +1839,22 @@ components:
               error: { type: string }
               need: { type: array, items: { type: string, format: uri } }
     WebhookProcessed:
-      description: Đã xử lý
+      description: Event đã được lưu vào durable job queue; không có nghĩa AI đã hoàn tất trả lời.
       content:
         application/json:
           schema:
             type: object
             properties:
               success: { type: boolean, const: true }
-              processed: { type: integer }
+              queued: { type: integer, description: Số message event đã được nhận vào queue. }
+              reactions: { type: integer, description: Số reaction event đã được nhận vào queue. }
 
   schemas:
     StaffUser:
       type: object
       properties:
+        username: { type: string }
         email: { type: string, format: email }
-        username: { type: string, maxLength: 80, description: 'Tên đăng nhập; mặc định lấy phần trước @ của email, trùng thì thêm -2, -3…' }
         name: { type: string }
 
     Error:

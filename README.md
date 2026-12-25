@@ -4,9 +4,9 @@ Mọi tài liệu của dự án nằm trong file này. Ba file riêng vẫn gi�
 
 - `docs/AI-HOC.md`: AI đọc mỗi lần trả lời khách. **Muốn dạy AI thì sửa file này.**
 - `CLAUDE.md`: quy tắc cho Claude khi sửa code.
-- `docs/openapi.yaml`: API dạng OpenAPI 3.1 cho Swagger / Postman.
+- `backend/openapi.yaml`: API dạng OpenAPI 3.1 cho Swagger / Postman.
 
-(`docs/theme-claude/` là theme của công cụ lập trình Orca, không thuộc website.)
+(`tools/orca-theme/claude/` là theme của công cụ lập trình Orca, không thuộc website.)
 
 <a id="muc-luc"></a>
 
@@ -273,7 +273,7 @@ File phụ trong service (mỗi file có 1–2 dòng giải thích ở đầu):
 | `channel/types.ts` | Kiểu dữ liệu chung của các kênh (tin đến, cảm xúc, adapter gửi tin) |
 | `payment/payment-card.ts` | Lưu ảnh thẻ thanh toán (PNG) thành tệp đính kèm |
 
-Chi tiết từng service, dữ liệu và luật ranh giới: [mục "Kiến trúc micro-service"](#microservices). Bảng database: [mục "Cơ sở dữ liệu"](#database). Mọi API: [mục "API"](#api) và [openapi.yaml](docs/openapi.yaml).
+Chi tiết từng service, dữ liệu và luật ranh giới: [mục "Kiến trúc micro-service"](#microservices). Bảng database: [mục "Cơ sở dữ liệu"](#database). Mọi API: [mục "API"](#api) và [openapi.yaml](backend/openapi.yaml).
 
 **Ngoài các service:**
 
@@ -385,7 +385,7 @@ Sau đó mở Pull Request trên GitHub để người khác xem trước khi g�
 - **Backend** chủ yếu sửa trong `backend/src/svc/<service>/`.
   - Nên chia việc theo service: một người lo order + payment, một người lo inbox, …
 - **Đổi API** (đường dẫn, dữ liệu gửi / nhận):
-  - Cập nhật [mục "API"](#api) và [openapi.yaml](docs/openapi.yaml) trong cùng Pull Request.
+  - Cập nhật [mục "API"](#api) và [openapi.yaml](backend/openapi.yaml) trong cùng Pull Request.
   - Báo người làm frontend.
 - **Đổi database:**
   - Luôn tạo migration mới `backend/supabase/migrations/00NN_ten.sql` và thêm tên vào `backend/src/db.ts`.
@@ -475,45 +475,14 @@ Khi có vốn: nâng gói Render để web không ngủ, nâng gói Supabase đ�
 ### Biến khác (không bắt buộc)
 | Biến | Khi nào cần |
 |---|---|
-| `PUBLIC_BASE_URL` | Dùng tên miền riêng, vd. `https://chat.example.com`. Trên Render tự lấy địa chỉ `onrender.com`. Cũng là địa chỉ ghi trong `sitemap.xml`. |
-| `ALLOWED_ORIGIN` | Gắn khung chat vào web khác: điền địa chỉ web đó (nhiều web thì cách nhau bằng dấu phẩy). Bản chạy thật **chỉ** cho tên miền của chính web và các web ghi ở đây gọi API; web lạ bị chặn. |
-| `DATABASE_CA_CERT` | Bật kiểm tra chứng chỉ khi nối Supabase (xem "Bảo mật kết nối database" bên dưới). |
+| `PUBLIC_BASE_URL` | Dùng tên miền riêng, vd. `https://chat.example.com`. Trên Render tự lấy địa chỉ `onrender.com`. |
+| `ALLOWED_ORIGIN` | Gắn khung chat vào web khác: điền địa chỉ web đó. |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Dùng AI khác Gemini. |
 
 Không đưa mật khẩu hay khoá nào lên GitHub hoặc gửi qua chat.
 
 ### Giới hạn gửi tin
 Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút. Sửa trong `backend/src/svc/inbox/widget-routes.ts`.
-Bộ đếm có trần bộ nhớ (10.000 khách/IP cùng lúc): quá thì bỏ người cũ nhất, máy chủ không bị đầy RAM khi bị spam.
-
-### Bắt buộc khi chạy thật
-- Thiếu `DATABASE_URL` thì web **không khởi động** (báo lỗi rõ), để không lặng lẽ dùng DB tạm rồi mất hết dữ liệu.
-- Thiếu `STAFF_TOKEN` (hoặc vẫn để `demo-staff`) cũng không khởi động.
-- Kênh Messenger / Instagram / Zalo chưa có access token thì tin gửi đi báo **lỗi** (bấm gửi lại sau khi kết nối), không giả vờ "đã gửi". Trên máy thì vẫn giả lập để chạy thử.
-
-### Bảo mật kết nối database (TLS)
-Kết nối tới Supabase luôn được mã hoá. Để server **kiểm tra chứng chỉ** (chống bị nghe lén giả danh Supabase):
-1. Supabase → Project Settings → Database → SSL Configuration → **Download certificate**.
-2. Render → Environment → thêm biến `DATABASE_CA_CERT`, dán toàn bộ nội dung file (gồm dòng `-----BEGIN CERTIFICATE-----`).
-3. Lưu, Render tự chạy lại. Nhật ký không còn dòng "CHƯA kiểm tra chứng chỉ" là xong.
-
-Chưa đặt biến này thì web vẫn chạy như cũ (mã hoá, chưa kiểm tra chứng chỉ) và nhật ký có cảnh báo. Thêm `?sslmode=verify-full` vào `DATABASE_URL` thì kiểm tra bằng chứng chỉ có sẵn của hệ thống (dùng cho Postgres có chứng chỉ công khai). `sslmode=disable` hoặc `localhost` thì không dùng TLS.
-
-### Tải file từ ngoài (chống SSRF)
-Tin thoại / tệp khách gửi qua link chỉ được tải từ `https` công khai. Chặn localhost, mạng nội bộ, IP dành riêng (IPv4 và IPv6, kể cả dạng `::ffff:127.0.0.1`, NAT64, 6to4), link có mật khẩu và chuyển hướng. IP được kiểm tra **ngay lúc kết nối** nên tên miền không thể đổi sang IP nội bộ sau khi kiểm tra (DNS rebinding). Tối đa 25 MB, 30 giây.
-
-### Chạy bằng Docker
-```bash
-docker build -t chatos .
-docker run -p 3000:3000 -e DATABASE_URL=... -e STAFF_TOKEN=... -e GEMINI_API_KEY=... chatos
-```
-Image chạy bản thật (`NODE_ENV=production`), nên phải có `DATABASE_URL` và `STAFF_TOKEN`. Có sẵn kiểm tra sức khoẻ qua `/version`.
-
-### Kiểm tra tự động (CI)
-Mỗi lần đẩy lên `main` hoặc mở pull request, GitHub Actions (`.github/workflows/ci.yml`) chạy: kiểm tra kiểu, kiểm tra định dạng, toàn bộ test (2 phần song song) và build Docker. Xem kết quả ở tab **Actions** trên GitHub.
-
-### Google: robots.txt và sitemap.xml
-`/robots.txt` cho Google tìm trang chủ, chặn `/api/`, `/media/` (file khách gửi) và `/inbox`. `/sitemap.xml` liệt kê trang chủ theo `PUBLIC_BASE_URL`.
 
 ---
 
@@ -595,7 +564,7 @@ flowchart LR
 
 | Service | Lo việc gì | Dữ liệu riêng (schema.bảng) | API của service | Gọi tới service |
 |---|---|---|---|---|
-| **auth** | Đăng nhập nhân viên bằng tên đăng nhập (hoặc email) + mật khẩu, phiên đăng nhập 30 ngày, chặn dò mật khẩu | `svc_auth.staff_users`, `svc_auth.staff_sessions` | `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout` | (không) |
+| **auth** | Đăng nhập nhân viên bằng email + mật khẩu, phiên đăng nhập 30 ngày, chặn dò mật khẩu | `svc_auth.staff_users`, `svc_auth.staff_sessions` | `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout` | (không) |
 | **shop** | Thông tin quán (giờ mở cửa, tiền ship mặc định, tài khoản ngân hàng), thực đơn, tính giá món ở server | `svc_shop.properties`, `svc_shop.menu_items` | `GET /api/v1/inbox/menu`, `GET /api/v1/inbox/shop` | shipping |
 | **order** | Đơn món (mang về / giao / tại quán), trạng thái đơn, trạng thái thanh toán của đơn, đọc món từ lời khách | `svc_order.orders` | `POST /api/v1/inbox/conversations/:id/orders`, `PATCH /api/v1/inbox/orders/:id` | shop, inbox |
 | **payment** | Mã VietQR + bill, nội dung chuyển khoản, gửi bill / QR cho khách, đánh dấu đã nhận tiền | (chưa có bảng riêng) | `GET /api/v1/inbox/orders/:id/qr`, `POST …/send-bill`, `POST …/send-qr`, `POST …/paid` | order, customer, shop, inbox |
@@ -1074,7 +1043,7 @@ Giữ để không vỡ dữ liệu cũ. Backend mới không nên ghi vào các
 
 Tài liệu mô tả mọi API của ChatOS: gọi ở đâu, gửi gì, nhận gì, lỗi nào. Viết từ code thật trong các file `routes.ts` của từng service (`backend/src/svc/*/`, xem [mục "Kiến trúc micro-service"](#microservices)) (bản `26b26ef`, 21/12/2026).
 
-> Bản chuẩn **OpenAPI 3.1** (nhập vào Swagger UI, Postman, Redocly): [`docs/openapi.yaml`](docs/openapi.yaml). Thiết kế cơ sở dữ liệu (ERD): [mục "Cơ sở dữ liệu"](#database).
+> Bản chuẩn **OpenAPI 3.1** (nhập vào Swagger UI, Postman, Redocly): [`backend/openapi.yaml`](backend/openapi.yaml). Thiết kế cơ sở dữ liệu (ERD): [mục "Cơ sở dữ liệu"](#database).
 
 - **Web thật:** `https://yourshearth.onrender.com`
 - **Chạy trên máy:** `http://localhost:3000` (`npm run dev`)
@@ -1089,7 +1058,7 @@ Tài liệu mô tả mọi API của ChatOS: gọi ở đâu, gửi gì, nhận 
 | Nhóm | Header | Lấy ở đâu |
 |---|---|---|
 | Widget chat của khách (`/api/v1/widget/*`, `/api/v1/chat/*`) | `x-hostia-key: <public_api_key>` | Mã công khai của quán, server tự điền vào trang |
-| Hộp thư nhân viên (`/api/v1/inbox/*`) | `x-staff-token: <mã phiên hoặc STAFF_TOKEN>` | Mã phiên từ `POST /api/v1/auth/login` (tên đăng nhập + mật khẩu), hoặc biến `STAFF_TOKEN` trên Render. Bản chạy thử trên máy: `demo-staff` |
+| Hộp thư nhân viên (`/api/v1/inbox/*`) | `x-staff-token: <STAFF_TOKEN>` | Biến môi trường `STAFF_TOKEN` trên Render. Bản chạy thử trên máy: `demo-staff` |
 | Webhook kênh (`/api/v1/webhooks/*`) | Chữ ký của Meta / Zalo | Meta: `x-hub-signature-256`; Zalo: chữ ký OA |
 
 Sai hoặc thiếu mã → `401 {"error":"Unauthorized"}`.
@@ -1592,7 +1561,7 @@ Trả lời theo luật cố định trong `mockAgent` (`backend/src/svc/ai/agen
 | Mẫu bill Giáng Sinh (864×1152) | `frontend/public/brand/bill-christmas.png` |
 | Toạ độ chữ và QR trên bill | `frontend/chatos/js/14-panel/07-order-bill.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
-| Prompt theme Claude chuyển động trong Orca | `docs/theme-claude/PROMPT-THEME-CLAUDE.md` |
+| Prompt theme Claude chuyển động trong Orca | `tools/orca-theme/claude/PROMPT-THEME-CLAUDE.md` |
 | Prompt panel trời sáng cho Codex, trời đêm cho Claude | `C:\Users\PC\.orca\codex-sky-tai-lieu\PROMPT-THEME-CODEX.md` (giữ trong Orca, không nằm trong dự án) |
 | Kiến thức cho AI trả lời khách | `docs/AI-HOC.md` |
 | Việc cần làm / nhật ký | mục "Việc cần làm" / "Nhật ký" trong README.md |
@@ -1854,7 +1823,7 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 - Database: mỗi service một schema riêng (`svc_order`, `svc_booking`…), migration 0036 chuyển bảng về đúng service. Bản khách sạn cũ giữ ở `public` (`src/legacy/`).
 - Bỏ hết truy vấn chéo: ví dụ payment hỏi order và customer thay vì join bảng; danh sách chat lấy hội thoại ở inbox rồi hỏi theo lô đơn / đặt bàn / hồ sơ khách.
 - Gateway (`src/server.ts` + `src/gateway/`) không đọc database, chỉ định tuyến và gộp dữ liệu.
-- Test `tests/boundaries.test.ts` khoá ranh giới (service đọc bảng của service khác → test báo lỗi). Tài liệu: `docs/MICROSERVICES.md`.
+- Test `tests/boundaries.test.ts` khoá ranh giới (service đọc bảng của service khác → test báo lỗi). Tài liệu: `docs/README.md`.
 - Giai đoạn 2 (tách hẳn ra server / database riêng) đã có lộ trình trong tài liệu; chưa làm vì tốn thêm tiền máy chủ.
 
 ---
@@ -1931,7 +1900,7 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 - Đã thử qua giao thức Postgres với quyền giới hạn như Supabase. Chưa thử trên Supabase và Render thật.
 
 #### Chuẩn bị đưa web lên mạng
-- Thêm `npm start`: luôn chạy bản chính thức, từ chối mã `demo-staff`. Hướng dẫn: `docs/DUA-LEN-MANG.md`.
+- Thêm `npm start`: luôn chạy bản chính thức, từ chối mã `demo-staff`. Hướng dẫn: `docs/README.md`.
 - Sửa lỗi thực đơn trống ngay sau lần đăng nhập đầu tiên.
 - Giới hạn gửi tin của khách: 30 tin/phút mỗi khách, 120 tin/phút mỗi IP.
 - Cập nhật thư viện có lỗ hổng (`@fastify/static` 11, `cross-spawn`). Icon tab dùng biểu tượng mới.
@@ -1950,14 +1919,14 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 |---|---|
 | Lưu toàn bộ code web ChatOS (44 file) và theme Claude / Codex (27 file) | ✅ Commit `8025020`, `86a956e` |
 | Panel trời sáng cho Codex, trời đêm cho Claude trong Orca | ✅ Đã cài, đã commit |
-| Dọn tài liệu: prompt theme vào `docs/theme-claude/` và `docs/theme-codex/`, sửa lại link | ✅ Đã commit |
+| Dọn tài liệu: prompt theme vào `tools/orca-theme/claude/` và `tools/orca-theme/codex/`, sửa lại link | ✅ Đã commit |
 | Bong bóng tin nhân viên màu xanh trời nhạt | ✅ Commit `ccff35e` |
 | Menu ⋯ của tin nhắn: thu hồi, sửa, xoá phía bạn | ✅ Commit `ccff35e` |
 | Khách gửi tin liên tục, bỏ giới hạn 4 giây | ✅ Commit `ccff35e` |
 
 Tất cả nằm trên nhánh `chatos-cap-nhat-12-2026`, đã đẩy lên GitHub; chưa gộp vào `main`.
 
-Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Việc còn mở: `docs/VIEC-CAN-LAM.md`.
+Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Việc còn mở: `docs/README.md`.
 
 #### Logo mới trên thanh đầu trang
 - Góc trái: logo "ChatOS by Yours Hearth" thay logo cũ in sai chữ "ChatOST". Góc phải: logo Yours Hearth. Cả hai nền trong suốt; màn hình nhỏ chỉ hiện biểu tượng.
@@ -1982,7 +1951,7 @@ Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Vi�
 - Bỏ giới hạn 4 giây ở cả máy chủ (xoá `src/services/send-cooldown.ts`) và khung chat khách. Nút gửi không bị khoá lúc chờ AI; tin hiện ngay, rồi gửi lần lượt theo đúng thứ tự. Một tin lỗi mạng không làm kẹt tin sau.
 - Sửa thêm: tin nhân viên gửi sát lúc AI trả lời có thể không hiện bên khách (đã tái hiện được, giờ hiện đủ). Dấu "đang trả lời…" luôn nằm cuối đoạn chat.
 - Không đổi: nhân viên vừa nhắn thì AI nghỉ 10 phút, trừ chat đã gửi QR thanh toán.
-- Rủi ro: khung chat web không còn lớp chống gửi dồn dập (L11 trong `docs/VIEC-CAN-LAM.md`).
+- Rủi ro: khung chat web không còn lớp chống gửi dồn dập (L11 trong `docs/README.md`).
 - File: `src/routes/api.ts`, `src/widget.ts`, `public/widget.js`, `tests/routes.test.ts`. Đã commit `ccff35e`.
 
 #### Bong bóng tin nhân viên màu xanh trời nhạt
@@ -2003,7 +1972,7 @@ Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Vi�
 - Sửa lỗi panel kẹt ở "đang làm" khi phiên còn lệnh chạy nền (vd. `npm run dev`): giờ theo trạng thái riêng của agent.
 - Chuyển plugin từ nạp kiểu dev sang **cài chính thức** để dùng lâu dài; quyền giữ nguyên (chỉ đọc workspace và trạng thái agent). Chưa thử tắt mở lại hoặc cập nhật Orca.
 - Đã thử với Codex và Claude thật từ lúc làm tới lúc xong. Chưa thử lúc bấm dừng và lúc agent chờ trả lời.
-- Prompt, ảnh, cách cài lại, bảng chỉnh nhanh: `docs/theme-codex/PROMPT-THEME-CODEX.md`. Đã commit `86a956e`.
+- Prompt, ảnh, cách cài lại, bảng chỉnh nhanh: `tools/orca-theme/codex/PROMPT-THEME-CODEX.md`. Đã commit `86a956e`.
 
 ---
 
@@ -2013,10 +1982,10 @@ Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Vi�
 - **Lúc Claude làm:** trời đêm full bề ngang, hiện thẳng, sắc nét giống ảnh mẫu: trăng, mây ô vuông, sao, cây. Làm xong thì tan thành sao (1,2 giây).
 - **Làm xong:** cụm gọn ở giữa (64 cột, 8 dòng): nhân vật cam nhún nhảy, pháo bông hai màu, 16 bông hoa, dòng chúc mừng cầu vồng. Gửi tin mới thì tan biến.
 - Bản to full bề ngang gây khó chịu nên đã thu gọn. Vẽ bằng Raster + blit cho nhẹ. 12/12 test qua.
-- Cài ở `C:\Users\PC\.claude\skills\sky-garden`; bản lưu code trong dự án: `docs/theme-claude/sky-garden/`; các bản cũ ở `C:\Users\PC\.claude\backups\`.
-- Prompt, ảnh, bảng chỉnh nhanh: `docs/theme-claude/PROMPT-THEME-CLAUDE.md`. Bảng màu web: `docs/THEME.md`.
+- Cài ở `C:\Users\PC\.claude\skills\sky-garden`; bản lưu code trong dự án: `tools/orca-theme/claude/sky-garden/`; các bản cũ ở `C:\Users\PC\.claude\backups\`.
+- Prompt, ảnh, bảng chỉnh nhanh: `tools/orca-theme/claude/PROMPT-THEME-CLAUDE.md`. Bảng màu web: `docs/README.md`.
 - Web có thử full bề ngang do hiểu nhầm, đã hoàn tác hết.
-- **Codex:** plugin Orca "Claude & Codex Sky", hai panel bên phải (trời đêm cho Claude, trời sáng cho Codex), cài ở `C:\Users\PC\.orca\codex-sky`, bản lưu `docs/theme-codex/`.
+- **Codex:** plugin Orca "Claude & Codex Sky", hai panel bên phải (trời đêm cho Claude, trời sáng cho Codex), cài ở `C:\Users\PC\.orca\codex-sky`, bản lưu `tools/orca-theme/codex/`.
 - Còn lại: chủ quán xem thử trong Orca thật (gõ `/reload-plugins`).
 
 #### Đổi tên dự án HostIA → OSTAI
@@ -2068,7 +2037,7 @@ Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Vi�
 #### Đã có khoá Gemini
 - Điền `GEMINI_API_KEY` vào `.env`, khởi động lại server. Thử 5 câu: báo giá, giờ mở cửa, từ chối giảm giá, địa chỉ, nhận món rồi hỏi mang về hay giao — đều đúng và ngắn (0,6–2,7 giây).
 
-#### Cập nhật `docs/KIEN-THUC-AI.md` (AI đã học gì)
+#### Cập nhật `docs/README.md` (AI đã học gì)
 - Viết lại theo dữ liệu đang chạy: 9 quy tắc + 5 ví dụ (từ `AI-HOC.md`), 7 công cụ, 10 món, 7 bàn, phí ship theo km, 0 câu chủ quán dạy, AI dự phòng. Ghi rõ `.env` chưa có khoá AI nên đang chạy AI dự phòng.
 
 #### File kiến thức cho AI: `docs/AI-HOC.md`

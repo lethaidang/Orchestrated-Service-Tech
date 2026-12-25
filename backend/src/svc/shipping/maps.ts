@@ -1,6 +1,7 @@
 // Bản đồ giao hàng (OpenStreetMap, miễn phí, không cần khoá): gợi ý địa chỉ khách (Photon), quãng đường quán → khách (OSRM),
 // tiền ship tính theo kiểu Grab. Dùng ở phần "Lên món" (khi chọn Giao tận nơi) và khung "Đặt shipper giao hàng".
 import { FnbError } from '../../shared/errors.js';
+import { fetchSafeExternalRedirect } from '../../shared/security.js';
 import { fold } from '../ai/index.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
@@ -179,7 +180,9 @@ async function googleSuggest(q: string) {
 }
 // Toạ độ trong link Google Maps / chuỗi "lat, lng" (khách gửi vị trí, nhân viên bấm Chia sẻ → dán). Link rút gọn thì mở ra để lấy link đầy đủ.
 export function coordsIn(text: string) {
-  const t = decodeURIComponent(String(text || ''));
+  const raw = String(text || '');
+  // A malformed percent escape in a customer-supplied URL must not turn address lookup into HTTP 500.
+  const t = (() => { try { return decodeURIComponent(raw); } catch { return raw; } })();
   const m =
     /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(t) ||
     /[?&](?:q|query|ll|destination|daddr)=(?:loc:)?(-?\d+\.\d+),\s*(-?\d+\.\d+)/.exec(t) ||
@@ -191,30 +194,57 @@ export function coordsIn(text: string) {
     lon = Number(m[2]);
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null; // mọi nơi trên thế giới
 }
-async function expandLink(url: string) {
-  for (
-    let i = 0;
-    i < 4 &&
-    /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl|g\.co|maps\.google\.|www\.google\.|google\.)/i.test(url) &&
-    !coordsIn(url);
-    i++
-  ) {
-    const r = await fetch(url, { redirect: 'manual', headers: UA, signal: AbortSignal.timeout(8_000) }).catch(
+const GOOGLE_MAPS_HOSTS = new Set([
+  'maps.app.goo.gl', 'goo.gl', 'g.co',
+  'google.com', 'www.google.com', 'maps.google.com',
+  'google.com.vn', 'www.google.com.vn', 'maps.google.com.vn',
+  'google.co.uk', 'www.google.co.uk', 'maps.google.co.uk',
+  'google.co.jp', 'www.google.co.jp', 'maps.google.co.jp',
+  'google.com.au', 'www.google.com.au', 'maps.google.com.au',
+]);
+
+// Only accept real HTTPS Google Maps hosts. Parsing hostname (rather than matching the raw URL)
+// blocks lookalikes such as google.com@127.0.0.1, google.com.evil.test and credential tricks.
+export function isGoogleMapsUrl(rawUrl: string) {
+  try {
+    const url = new URL(rawUrl);
+    const host = url.hostname.toLowerCase().replace(/\.+$/, '');
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port && GOOGLE_MAPS_HOSTS.has(host);
+  } catch {
+    return false;
+  }
+}
+
+export async function expandGoogleMapsLink(
+  initialUrl: string,
+  requestRedirect: typeof fetchSafeExternalRedirect = fetchSafeExternalRedirect,
+) {
+  let url = initialUrl;
+  for (let i = 0; i < 4 && isGoogleMapsUrl(url) && !coordsIn(url); i++) {
+    const response = await requestRedirect(url, { timeoutMs: 8_000, maxBytes: 1024 * 1024, headers: UA }).catch(
       () => null,
     );
-    const next = r?.headers.get('location');
-    if (!next) {
-      const html = r && r.status === 200 ? await r.text().catch(() => '') : '';
+    if (!response) return url;
+    if (!response.location) {
+      const html = response.statusCode === 200 ? response.body.toString('utf8') : '';
       const c = /@(-?\d+\.\d+),(-?\d+\.\d+)|center=(-?\d+\.\d+)%2C(-?\d+\.\d+)/.exec(html);
       return c ? `@${c[1] || c[3]},${c[2] || c[4]}` : url;
     }
-    url = new URL(next, url).toString();
+    let next: string;
+    try {
+      next = new URL(response.location, url).toString();
+    } catch {
+      return url;
+    }
+    if (!isGoogleMapsUrl(next)) return url;
+    url = next;
   }
   return url;
 }
 async function pinnedPlace(q: string) {
   const link = /https?:\/\/\S+/.exec(q)?.[0];
-  const c = coordsIn(link ? await expandLink(link) : q);
+  if (link && !isGoogleMapsUrl(link)) return [];
+  const c = coordsIn(link ? await expandGoogleMapsLink(link) : q);
   if (!c) return link ? [] : null;
   const r = await osmJson(
     'https://nominatim.openstreetmap.org/reverse?' +

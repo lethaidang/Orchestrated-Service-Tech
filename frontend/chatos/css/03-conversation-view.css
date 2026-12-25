@@ -1043,3 +1043,18 @@
 .co-msg.staff:has(+ .co-msg.staff) > .co-msg-av {
   visibility: hidden;
 }
+/* Tin chưa rõ đã gửi hay chưa (nhà cung cấp không trả lời): nhân viên đối soát bằng tay */
+.co-delivery-unknown {
+  color: var(--co-warn-text);
+  font-weight: 700;
+}
+.co-reconcile {
+  margin-left: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--co-line);
+  border-radius: 6px;
+  background: var(--co-surface);
+  color: var(--co-ink);
+  font-size: 10px;
+  line-height: 1.35;
+}

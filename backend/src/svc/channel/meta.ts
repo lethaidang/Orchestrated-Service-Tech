@@ -2,7 +2,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { query } from '../../db.js';
 import type { ChannelAccount, ChannelAdapter, NormalizedInbound, NormalizedReaction } from './types.js';
-import { NO_TOKEN, noMockSend } from './types.js';
+import { decryptSecret } from '../../shared/secrets.js';
 
 // Cảm xúc Meta gửi về có thể chỉ ghi tên (love, like…) mà không kèm emoji
 const META_REACTIONS: Record<string, string> = {
@@ -73,7 +73,8 @@ export class MetaAdapter implements ChannelAdapter {
   async send(conversation: any, text: string) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
-      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
+      if (process.env.NODE_ENV === 'production')
+        return { status: 'failed' as const, error: 'Meta access token is not configured.' };
       console.info(`[MOCK ${this.channel}] -> ${conversation.external_user_id}: ${text}`);
       return { status: 'sent' as const };
     }
@@ -88,6 +89,7 @@ export class MetaAdapter implements ChannelAdapter {
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(30_000),
           body: JSON.stringify({
             recipient: { id: conversation.external_user_id },
             messaging_type: 'RESPONSE',
@@ -95,17 +97,23 @@ export class MetaAdapter implements ChannelAdapter {
           }),
         },
       );
-      const data: any = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || `Meta HTTP ${response.status}`);
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = data.error?.message || `Meta HTTP ${response.status}`;
+        if (response.status === 429) return { status: 'failed' as const, retryable: true, error };
+        if (response.status >= 500) return { status: 'unknown' as const, error };
+        return { status: 'failed' as const, error };
+      }
       return { status: 'sent' as const, externalMessageId: data.message_id };
     } catch (error: any) {
-      return { status: 'failed' as const, error: error.message };
+      return { status: 'unknown' as const, error: error.message };
     }
   }
   async sendImage(conversation: any, imageUrl: string) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
-      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
+      if (process.env.NODE_ENV === 'production')
+        return { status: 'failed' as const, error: 'Meta access token is not configured.' };
       console.info(`[MOCK ${this.channel}] image -> ${conversation.external_user_id}: ${imageUrl}`);
       return { status: 'sent' as const };
     }
@@ -120,6 +128,7 @@ export class MetaAdapter implements ChannelAdapter {
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(30_000),
           body: JSON.stringify({
             recipient: { id: conversation.external_user_id },
             messaging_type: 'RESPONSE',
@@ -127,11 +136,16 @@ export class MetaAdapter implements ChannelAdapter {
           }),
         },
       );
-      const data: any = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || `Meta HTTP ${response.status}`);
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = data.error?.message || `Meta HTTP ${response.status}`;
+        if (response.status === 429) return { status: 'failed' as const, retryable: true, error };
+        if (response.status >= 500) return { status: 'unknown' as const, error };
+        return { status: 'failed' as const, error };
+      }
       return { status: 'sent' as const, externalMessageId: data.message_id };
     } catch (error: any) {
-      return { status: 'failed' as const, error: error.message };
+      return { status: 'unknown' as const, error: error.message };
     }
   }
   async sendAttachment(
@@ -140,7 +154,8 @@ export class MetaAdapter implements ChannelAdapter {
   ) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
-      if (noMockSend()) return { status: 'failed' as const, error: NO_TOKEN };
+      if (process.env.NODE_ENV === 'production')
+        return { status: 'failed' as const, error: 'Meta access token is not configured.' };
       console.info(
         `[MOCK ${this.channel}] attachment -> ${conversation.external_user_id}: ${attachment.url}`,
       );
@@ -162,6 +177,7 @@ export class MetaAdapter implements ChannelAdapter {
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(30_000),
           body: JSON.stringify({
             recipient: { id: conversation.external_user_id },
             messaging_type: 'RESPONSE',
@@ -172,11 +188,16 @@ export class MetaAdapter implements ChannelAdapter {
           }),
         },
       );
-      const data: any = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || `Meta HTTP ${response.status}`);
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = data.error?.message || `Meta HTTP ${response.status}`;
+        if (response.status === 429) return { status: 'failed' as const, retryable: true, error };
+        if (response.status >= 500) return { status: 'unknown' as const, error };
+        return { status: 'failed' as const, error };
+      }
       return { status: 'sent' as const, externalMessageId: data.message_id };
     } catch (error: any) {
-      return { status: 'failed' as const, error: error.message };
+      return { status: 'unknown' as const, error: error.message };
     }
   }
   // Khách thả / bỏ cảm xúc (webhook message_reactions: phải bật mục này trong cài đặt webhook của ứng dụng Meta)
@@ -210,7 +231,8 @@ export class MetaAdapter implements ChannelAdapter {
   async react(conversation: any, externalMessageId: string, emoji: string | null) {
     const account = conversation.channel_account as ChannelAccount | undefined;
     if (!account?.access_token) {
-      if (noMockSend()) return { ok: false, error: NO_TOKEN };
+      if (process.env.NODE_ENV === 'production')
+        return { ok: false, error: 'Meta access token is not configured.' };
       console.info(`[MOCK ${this.channel}] react ${emoji ?? '(bỏ)'} -> ${externalMessageId}`);
       return { ok: true };
     }
@@ -225,6 +247,7 @@ export class MetaAdapter implements ChannelAdapter {
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(30_000),
           body: JSON.stringify({
             recipient: { id: conversation.external_user_id },
             sender_action: emoji ? 'react' : 'unreact',
@@ -251,19 +274,21 @@ export async function verifyMetaHandshake(queryParams: any) {
   )
     return null;
   const matches = await query<any>(
-    `select id from svc_channel.channel_accounts where channel in ('messenger','instagram') and status='active' and verify_token=$1 limit 1`,
-    [String(queryParams['hub.verify_token'])],
+    `select verify_token from svc_channel.channel_accounts where channel in ('messenger','instagram') and status='active'`,
   );
-  return matches.rows.length ? String(queryParams['hub.challenge']) : null;
+  const supplied = String(queryParams['hub.verify_token']);
+  return matches.rows.some((row: any) => decryptSecret(row.verify_token) === supplied)
+    ? String(queryParams['hub.challenge']) : null;
 }
 export async function metaAccounts(body: any) {
   const objectChannel = body?.object === 'instagram' ? 'instagram' : 'messenger';
   const ids = [...new Set((body?.entry || []).map((e: any) => String(e.id)))];
   if (!ids.length) return [];
-  return (
-    await query<ChannelAccount>(
-      `select id,property_id,channel,external_account_id,display_name,access_token,app_secret,verify_token,status from svc_channel.channel_accounts where channel=$1 and external_account_id=any($2::text[]) and status='active'`,
-      [objectChannel, ids],
-    )
-  ).rows;
+  const rows = (await query<ChannelAccount>(
+    `select id,property_id,channel,external_account_id,display_name,access_token,app_secret,verify_token,app_id,status from svc_channel.channel_accounts where channel=$1 and external_account_id=any($2::text[]) and status='active'`,
+    [objectChannel, ids],
+  )).rows;
+  return rows.map((account) => ({ ...account,
+    access_token: decryptSecret(account.access_token), app_secret: decryptSecret(account.app_secret), verify_token: decryptSecret(account.verify_token),
+  }));
 }
