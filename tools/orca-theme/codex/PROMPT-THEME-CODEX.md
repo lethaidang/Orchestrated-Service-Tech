@@ -18,7 +18,7 @@ Một plugin, hai panel ở thanh bên phải của Orca. Mỗi panel chỉ theo
 | Ảnh | File |
 |---|---|
 | Mẫu trời sáng | [`mau-troi-sang.png`](mau-troi-sang.png) |
-| Mẫu nhân vật Codex | [`mau-nhan-vat-codex.png`](mau-nhan-vat-codex.png) |
+| Mẫu nhân vật Codex | [`codex-sky/panel/codex.png`](codex-sky/panel/codex.png) |
 | Mẫu dòng chúc mừng | [`mau-dong-chuc-mung.png`](mau-dong-chuc-mung.png) |
 | Kết quả: Codex đang làm | [`ket-qua-codex-dang-lam.png`](ket-qua-codex-dang-lam.png) |
 | Kết quả: Codex làm xong | [`ket-qua-codex-xong.png`](ket-qua-codex-xong.png) |
@@ -60,7 +60,7 @@ Làm một plugin Orca tên "codex-sky" có hai panel HTML ở thanh bên phải
 4. CODEX LÀM XONG: mặt trời ở lại, to lên và tỏa nắng vàng khắp trời. Hoa nhiều màu rơi nhẹ
    và một vườn hoa. KHÔNG có pháo hoa. Nhân vật nhảy thẳng lên xuống. Dưới cùng một dòng
    "✦ Chúc mừng bạn đã hoàn thành! ✦" giống ảnh mau-dong-chuc-mung.png, không có bong bóng.
-5. NHÂN VẬT CODEX: dùng đúng ảnh mau-nhan-vat-codex.png. Lúc rảnh thì ngủ, có chữ z bay lên.
+5. NHÂN VẬT CODEX: dùng đúng ảnh codex-sky/panel/codex.png. Lúc rảnh thì ngủ, có chữ z bay lên.
 6. PANEL CLAUDE: trời đêm pixel có trăng, mây, sao ở MỌI cảnh, giữ nguyên chỗ khi đổi cảnh.
    Xong thì ăn mừng bằng pháo hoa và vườn hoa. Nhân vật cam.
 7. Xuất hiện là đủ cảnh ngay. Bị dừng hoặc lỗi thì tan đi, không ăn mừng.

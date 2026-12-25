@@ -3964,3 +3964,85 @@ The checks above do not establish that the project is production-ready.
 #### Important deployment note
 
 When applying the patch through GitHub's web UI, upload `backend/supabase/migrations/0048_widget_async_actions.sql` as a real tracked file. The CI error indicates that the commit being tested did not contain this file at the path used by `initDb()`.
+
+---
+
+## Phần 4: Bổ sung từ README gốc
+
+Các đoạn dưới đây trước nằm trong `README.md` ngoài cùng và chưa có ở các phần trên; chuyển về đây để README ngoài cùng không trùng tài liệu.
+
+### Đưa lên mạng (Render + Supabase)
+
+#### Bước 2 — Render (nơi chạy web)
+1. Vào https://render.com, đăng nhập bằng **GitHub**.
+2. **New → Blueprint** → chọn repo `Orchestrated-Service-Tech` (cho phép Render đọc repo nếu được hỏi).
+3. Điền hai ô:
+   - `DATABASE_URL`: chuỗi ở bước 1.
+   - `GEMINI_API_KEY`: khoá AI trong file `.env` trên máy. Chưa có thì để trống, AI trả lời bằng câu soạn sẵn.
+   - `GOOGLE_MAPS_API_KEY` (không bắt buộc): khoá Google Maps để tìm đúng số nhà khi đặt shipper. Để trống thì dùng bản đồ miễn phí OpenStreetMap.
+4. Bấm **Apply**, chờ vài phút. Xong sẽ có địa chỉ dạng `https://yourshearth.onrender.com`.
+5. Mã đăng nhập nhân viên: mở dịch vụ **yourshearth → Environment → `STAFF_TOKEN`** (Render tự tạo).
+
+**Đừng tạo Postgres trên Render:** bản miễn phí ở đó hết hạn sau 30 ngày.
+
+#### Giới hạn của bản miễn phí
+- Render cho web ngủ sau 15 phút không có ai vào. Web tự gọi chính mình 10 phút một lần để khỏi ngủ (tắt bằng biến `KEEP_AWAKE=0`). Chỉ giữ **một** dịch vụ web, vì một web chạy suốt tháng dùng khoảng 744 trong 750 giờ miễn phí.
+- Supabase: 500 MB, gồm cả ảnh và tin thoại. 1 tuần không hoạt động thì bị tạm dừng, vào trang Supabase bật lại.
+- Chỉ chạy **một** máy chủ, không nhân nhiều bản.
+
+Khi có vốn: nâng gói Render để web không ngủ, nâng gói Supabase để thêm dung lượng. Dữ liệu giữ nguyên, không phải sửa code.
+
+#### Cập nhật web
+Đẩy code lên nhánh `main` là Render tự cập nhật.
+
+### Kiến trúc micro-service
+
+#### Tổng quan
+
+ChatOS được chia thành **10 service**. Mỗi service có dữ liệu riêng (*service-per-database*) và tự giữ các API của mình. Service này không được đọc dữ liệu của service khác. Cần dữ liệu thì gọi hàm ở cổng `index.ts` của service sở hữu.
+
+**Giai đoạn 1 (đang chạy):**
+- Các service vẫn chạy chung một server và một Postgres.
+- **Mỗi service có một schema riêng** (`svc_order`, `svc_booking`…), đóng vai trò database riêng của service đó.
+- Ranh giới được khoá bằng test `backend/tests/boundaries.test.ts`. Code vi phạm thì test báo lỗi.
+- Nhờ vậy, tách một service ra server và database riêng sau này chỉ cần đổi cách gọi hàm, không phải viết lại logic (xem mục 5).
+
+#### Giai đoạn 2: tách hẳn từng service
+
+Khi lượng khách tăng, tách dần **từng service một**, bắt đầu từ service ít phụ thuộc nhất:
+
+| Thứ tự | Service | Lý do |
+|---|---|---|
+| 1 | auth | Không gọi service nào, dữ liệu nhỏ |
+| 2 | shipping | Không có dữ liệu, chỉ gọi bản đồ |
+| 3 | payment | Thêm bảng riêng `svc_payment.payments` (lịch sử QR, đối soát ngân hàng), lấy trạng thái tiền ra khỏi bảng đơn |
+| 4 | channel | Nhận webhook độc lập, đẩy tin vào hàng đợi cho inbox |
+| 5 | ai | Tốn tài nguyên nhất (gọi mô hình AI), nên chạy riêng |
+| 6 | order, booking, shop, customer, inbox | Sau khi đã có hàng đợi sự kiện |
+
+Các bước cho mỗi service:
+1. **Tạo database riêng:** chép schema `svc_<tên>` sang Postgres mới, đổi chuỗi kết nối của service đó.
+2. **Bỏ khoá ngoại chéo schema:** hiện các bảng vẫn nối khoá ngoại tới `svc_shop.properties` và `svc_inbox.conversations`. Khi tách thì chỉ giữ mã (`property_id`, `conversation_id`), không ràng buộc khoá ngoại; dọn dữ liệu bằng sự kiện "hội thoại đã xoá".
+3. **Đổi cách gọi:** hàm ở `index.ts` thành gọi HTTP (hoặc gRPC) tới service mới. Bên gọi không phải sửa vì vẫn gọi đúng tên hàm.
+4. **Sự kiện thay cho gọi trực tiếp:** `order.updated`, `booking.updated`, `message.created` (đã có trong `shared/events.ts`) chuyển sang hàng đợi (Redis / NATS) để service khác nghe.
+5. **Đăng nhập giữa các service:** gateway kiểm tra phiên ở auth, rồi gửi kèm mã nội bộ cho service phía sau.
+
+**Chi phí:** mỗi service tách ra cần một server chạy liên tục (Render gói trả phí từ khoảng 7 USD/tháng/service) và database riêng (Supabase gói Pro từ khoảng 25 USD/tháng). Với lượng khách hiện tại, giai đoạn 1 đủ dùng và không tốn thêm tiền.
+
+
+### API
+
+#### `POST /api/v1/inbox/conversations/:id/attachments`
+Gửi ảnh / tệp. Body là **dữ liệu tệp thô**, `content-type` là loại tệp (vd. `image/png`). Query: `filename`, `caption`. Tối đa 20 MB. Nhận `201` với tin vừa gửi.
+
+
+### Nhật ký thay đổi
+
+#### 24/12/2026
+
+- **AI chỉ trả lời chuyện của quán**: câu ngoài lề (thời tiết, tình cảm, bài tập, lập trình, tin tức…) xin phép một câu; câu vừa ngoài lề vừa hỏi quán thì trả lời phần quán.
+- **AI trả lời như nhân viên thật, giọng nghiêm túc**: ngắn, đúng ý, không văn máy, emoji chỉ ở câu chào / cảm ơn; không tự nhắc mình là AI, bị hỏi thẳng thì không nói dối. Khách tự nói giới tính ("mình là con gái") thì gọi theo. Thêm mục "Hiểu khách quán ăn" trong `docs/AI-HOC.md`.
+- **Giao diện**: biểu tượng nét mảnh thay emoji; màu theo logo (xanh bong bóng cho nút chính, vàng ngọn lửa cho điểm nhấn, xanh lá chỉ cho trạng thái); nhãn thông tin khách đậm, rõ.
+- **Điện thoại / iPad**: chạm tin nhắn mới hiện nút; khung chat tràn màn hình; chừa tai thỏ; cài được thành app (manifest + biểu tượng 192/512/180).
+- **Cấu trúc**: CSS hết khai báo chồng nhau (gộp 41 chỗ, đã so hiển thị 7 màn hình); bỏ câu hỏi khách sạn cũ; gom 12 file tài liệu vào README.md này.
+- Kiểm tra: tsc qua, 126/126 test qua, chụp màn hình máy tính, điện thoại, iPad.
