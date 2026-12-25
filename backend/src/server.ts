@@ -373,6 +373,19 @@ function chatosAttrs() {
   return ` data-dev="1" data-staff-token="${escapeAttr(String(process.env.STAFF_TOKEN || 'demo-staff'))}"`;
 }
 
+/** Các cấu hình bắt buộc khi chạy thật; trả danh sách mục thiếu (rỗng = đủ). */
+export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): string[] {
+  if (env.NODE_ENV !== 'production') return [];
+  const problems: string[] = [];
+  if (!env.DATABASE_URL)
+    problems.push(
+      'DATABASE_URL: chưa có link database. Dán chuỗi "Session pooler" của Supabase (Supabase → Connect → Session pooler).',
+    );
+  if (!env.STAFF_TOKEN || env.STAFF_TOKEN === 'demo-staff')
+    problems.push('STAFF_TOKEN: chưa đặt hoặc đang là "demo-staff". Đặt một chuỗi ngẫu nhiên dài.');
+  return problems;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   if (process.argv.includes('--production')) process.env.NODE_ENV = 'production'; // npm start: luôn là bản chính thức
   try {
@@ -380,14 +393,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   } catch {
     /* chưa có file .env → chạy không có khoá AI */
   }
+  // Bản chạy thật thiếu cấu hình thì báo một lần, đủ mọi mục thiếu và cách sửa, rồi dừng (không in stack trace).
   // Render dùng filesystem tạm: không cho production chạy PGlite cục bộ rồi mất dữ liệu khi restart/deploy.
-  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL)
-    throw new Error('DATABASE_URL is required in production (cấu hình Supabase/Postgres trước khi deploy)');
-  if (
-    process.env.NODE_ENV === 'production' &&
-    (!process.env.STAFF_TOKEN || process.env.STAFF_TOKEN === 'demo-staff')
-  )
-    throw new Error('STAFF_TOKEN is required in production (đặt mã riêng, không dùng demo-staff)');
+  const problems = productionConfigProblems();
+  if (problems.length) {
+    console.error(
+      [
+        'ChatOS không khởi động được: bản chạy thật (production) còn thiếu cấu hình.',
+        ...problems.map((p) => '  - ' + p),
+        'Cách sửa trên Render: dashboard.render.com → service web → Environment → thêm biến → Save Changes → Manual Deploy.',
+      ].join('\n'),
+    );
+    process.exit(1);
+  }
   if (!process.env.PUBLIC_BASE_URL && process.env.RENDER_EXTERNAL_URL)
     process.env.PUBLIC_BASE_URL = process.env.RENDER_EXTERNAL_URL; // Render tự cho biết địa chỉ web
   await initDb();

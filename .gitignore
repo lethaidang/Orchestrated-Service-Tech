@@ -11,5 +11,7 @@
 
 # Generated and local files
 .env.*
+!.env.example
+!.env.docker.example
 *.zip
 dist/
