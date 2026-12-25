@@ -1,7 +1,7 @@
 # Hướng dẫn nhóm ChatOS
 
 Một file cho cả nhóm (2 frontend, 2 backend, 1 design): ai phụ trách gì, file nào làm gì, cách làm việc và kiểm tra.
-Mỗi file code cũng có 1–3 dòng chú thích ở đầu nói nó làm gì. Tài liệu kỹ thuật khác: [docs/README.md](README.md).
+Mỗi file code cũng có 1–3 dòng chú thích ở đầu nói nó làm gì. Tài liệu kỹ thuật: [KY-THUAT.md](KY-THUAT.md); kế hoạch, nhật ký, báo cáo: [LICH-SU.md](LICH-SU.md).
 
 ## 1. Phân công
 
@@ -11,8 +11,8 @@ Mỗi thư mục có **một người phụ trách**, người đó review mọi
 |---|---|---|
 | **FE-1** | Hộp thư nhân viên, panel "Tích hợp ChatOS", đăng nhập | `frontend/chatos/js/` (cả `14-panel/`), `frontend/index.html` |
 | **FE-2** | Widget chat của khách, các trang SaaS | `frontend/widget/`, `frontend/public/widget.js`, phần `.js` / `.html` của `frontend/platform/`, `workspace/`, `invite/` |
-| **DS** | Màu, chữ, khoảng cách, chuyển động, logo, bill | `frontend/chatos/css/`, các file `.css` trong `platform/`, `workspace/`, `invite/`, `frontend/public/brand/`, [design/THEME.md](design/THEME.md) |
-| **BE-1** | AI và hội thoại | `backend/src/svc/ai/`, `inbox/`, `customer/`, [backend/AI-HOC.md](backend/AI-HOC.md) |
+| **DS** | Màu, chữ, khoảng cách, chuyển động, logo, bill | `frontend/chatos/css/`, các file `.css` trong `platform/`, `workspace/`, `invite/`, `frontend/public/brand/`, [THEME](KY-THUAT.md#giao-diện-màu-theme) |
+| **BE-1** | AI và hội thoại | `backend/src/svc/ai/`, `inbox/`, `customer/`, [AI-HOC.md](AI-HOC.md) |
 | **BE-2** | Đăng nhập, doanh nghiệp, kênh, đơn, đặt bàn, thanh toán, DB, triển khai | `backend/src/svc/` còn lại, `backend/src/shared/`, `db.ts`, `server.ts`, `worker.ts`, `gateway/`, `cli/`, `backend/supabase/`, `Dockerfile`, `render.yaml`, `.github/` |
 
 Test trong `backend/tests/` thuộc người phụ trách phần code mà test đó kiểm tra.
@@ -23,7 +23,7 @@ Test trong `backend/tests/` thuộc người phụ trách phần code mà test �
 |---|---|
 | CSS khung chat | DS sửa hình thức. FE-1 thêm class mới thì báo DS. Biến màu `--co-*` chỉ khai báo ở `01-base.css`. |
 | Màu widget | Nằm trong chuỗi CSS đầu `frontend/widget/widget.ts`: DS đổi màu, FE-2 build lại `widget.js`. |
-| API | BE cập nhật [API-CONTRACT.md](backend/API-CONTRACT.md) và [openapi.yaml](backend/openapi.yaml) **trong cùng nhánh**, FE review. |
+| API | BE cập nhật [API-CONTRACT.md](KY-THUAT.md#api) và [openapi.yaml](openapi.yaml) **trong cùng nhánh**, FE review. |
 | Database | Chỉ BE-2 thêm migration. BE-1 cần bảng / cột mới thì nhờ BE-2. |
 | `AI-HOC.md` | Chủ quán cũng được sửa; BE-1 review để không phá các mục code đọc theo tên. |
 
@@ -127,13 +127,13 @@ Mỗi service: `index.ts` là **cổng vào** (service khác chỉ import từ �
 | `shipping` | Bản đồ, quãng đường, tiền ship | `maps.ts` (`SHIP_PRICE`) |
 | `booking` | Bàn trống, giữ bàn (chặn trùng giờ) | `booking.ts` |
 
-Chi tiết: [MICROSERVICES.md](backend/MICROSERVICES.md), [DATABASE.md](backend/DATABASE.md), [API-CONTRACT.md](backend/API-CONTRACT.md).
+Chi tiết: [MICROSERVICES.md](KY-THUAT.md#kiến-trúc-service), [DATABASE.md](KY-THUAT.md#cơ-sở-dữ-liệu), [API-CONTRACT.md](KY-THUAT.md#api).
 
 ### Muốn sửa X thì mở file nào
 
 | Muốn sửa | Mở file |
 |---|---|
-| Màu chung | `frontend/chatos/css/01-base.css` + `frontend/index.html` + `frontend/widget/widget.ts` (xem [THEME.md](design/THEME.md)) |
+| Màu chung | `frontend/chatos/css/01-base.css` + `frontend/index.html` + `frontend/widget/widget.ts` (xem [THEME.md](KY-THUAT.md#giao-diện-màu-theme)) |
 | Danh sách chat | `chatos/js/06-conversation-list.js`, CSS `02-conversation-list.css` |
 | Bong bóng tin nhắn | `chatos/js/08-messages.js`, CSS `03-conversation-view.css` |
 | Tab Món / giỏ | `14-panel/08-menu-cart.js`, CSS `09-menu-tab.css` |
@@ -141,7 +141,7 @@ Chi tiết: [MICROSERVICES.md](backend/MICROSERVICES.md), [DATABASE.md](backend/
 | Giao hàng / Đặt bàn | `14-panel/09-delivery.js` / `10-booking.js` |
 | Màn đăng nhập | `chatos/js/11-login.js`, CSS `10-login.css` |
 | Khung chat của khách | `frontend/widget/widget.ts`, rồi `npm run build:widget` |
-| Lời dặn / kiến thức AI | [backend/AI-HOC.md](backend/AI-HOC.md) (có hiệu lực ngay, không cần sửa code) |
+| Lời dặn / kiến thức AI | [AI-HOC.md](AI-HOC.md) (có hiệu lực ngay, không cần sửa code) |
 | Công cụ AI / AI dự phòng | `toolDefs`, `executeTool`, `mockAgent` trong `backend/src/svc/ai/agent.ts` |
 | Lên đơn, tính tiền | `backend/src/svc/order/order.ts` |
 | Tin "đã nhận tiền", bill | `backend/src/svc/payment/routes.ts` |
@@ -181,7 +181,7 @@ Rồi mở Pull Request để người phụ trách duyệt. **Không đưa code
 ## 4. Luật code
 
 - **Service khác chỉ import qua `index.ts`** của service đó; mỗi service chỉ đọc / ghi bảng trong schema `svc_<tên>` của mình (`backend/tests/boundaries.test.ts` kiểm tra).
-- **Database:** luôn tạo migration mới `backend/supabase/migrations/00NN_ten.sql` và thêm tên vào `backend/src/db.ts`. **Không sửa migration cũ** (web thật đã chạy). Hai người cùng tạo thì thống nhất số trước. Cập nhật [DATABASE.md](backend/DATABASE.md).
+- **Database:** luôn tạo migration mới `backend/supabase/migrations/00NN_ten.sql` và thêm tên vào `backend/src/db.ts`. **Không sửa migration cũ** (web thật đã chạy). Hai người cùng tạo thì thống nhất số trước. Cập nhật [DATABASE.md](KY-THUAT.md#cơ-sở-dữ-liệu).
 - **File mới có 1–3 dòng chú thích đầu file**: làm gì, thuộc service / màn hình nào.
 - **Đặt tên theo việc file / hàm làm** (`createOrder`, `09-delivery.js`), tránh `utils`, `helper2`, `new`.
 - **Frontend:** hiện chữ của khách bằng `textContent` / `el()`, không dùng `innerHTML`.

@@ -899,7 +899,7 @@ async function modelFacts(history: any[], conversationId: string, propertyId?: s
 Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc không chắc thì để null, tuyệt đối không đoán.` +
     (() => {
       const t = aiSection('Đọc tên và số điện thoại khách');
-      return t ? '\nCách đọc tên và số điện thoại (chủ quán dạy, trong docs/backend/AI-HOC.md):\n' + t : '';
+      return t ? '\nCách đọc tên và số điện thoại (chủ quán dạy, trong docs/AI-HOC.md):\n' + t : '';
     })();
   const p = propertyId ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'contact_facts') : null;
   if (!p) return {};

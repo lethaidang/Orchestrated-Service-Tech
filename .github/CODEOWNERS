@@ -20,18 +20,17 @@
 # /frontend/workspace/*.css           @ds
 # /frontend/invite/*.css              @ds
 # /frontend/public/brand/             @ds
-# /docs/design/                       @ds
 
 # Backend: AI và hội thoại
 # /backend/src/svc/ai/                @be-1
 # /backend/src/svc/inbox/             @be-1
 # /backend/src/svc/customer/          @be-1
-# /docs/backend/AI-HOC.md             @be-1
+# /docs/AI-HOC.md             @be-1
 
 # Backend: nền tảng, nghiệp vụ, DB, triển khai (còn lại do dòng mặc định * ở trên)
 # /backend/supabase/                  @be-2
 # /backend/src/db.ts                  @be-2
 
 # API thay đổi thì cả frontend và backend cùng duyệt
-# /docs/backend/API-CONTRACT.md       @be-1 @be-2 @fe-1 @fe-2
-# /docs/backend/openapi.yaml          @be-1 @be-2 @fe-1 @fe-2
+# /docs/KY-THUAT.md       @be-1 @be-2 @fe-1 @fe-2
+# /docs/openapi.yaml          @be-1 @be-2 @fe-1 @fe-2

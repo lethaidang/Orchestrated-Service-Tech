@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 const routesFile = 'backend/src/svc/tenant/routes.ts';
-const openApiFile = 'docs/backend/openapi.yaml';
+const openApiFile = 'docs/openapi.yaml';
 const routesSource = fs.readFileSync(routesFile, 'utf8');
 const openApi = fs.readFileSync(openApiFile, 'utf8');
 const pattern = /app\.(get|post|put|patch|delete)\('([^']+)'/g;

@@ -1,6 +1,6 @@
 # Prompt làm theme Codex chuyển động (trời sáng) và panel trời đêm cho Claude
 
-*Lưu 20/12/2026. Đây là plugin **Orca** tên "Claude & Codex Sky" (`local.codex-sky`), không phải giao diện web ChatOS. Cảnh trời đêm nằm trên ô nhập của Claude là thứ khác, xem [`PROMPT-THEME-CLAUDE.md`](../theme-claude/PROMPT-THEME-CLAUDE.md).*
+*Lưu 20/12/2026. Đây là plugin **Orca** tên "Claude & Codex Sky" (`local.codex-sky`), không phải giao diện web ChatOS. Cảnh trời đêm nằm trên ô nhập của Claude là thứ khác, xem [`PROMPT-THEME-CLAUDE.md`](../claude/PROMPT-THEME-CLAUDE.md).*
 
 ## 1. Theme này làm gì
 
@@ -32,12 +32,12 @@ Một plugin, hai panel ở thanh bên phải của Orca. Mỗi panel chỉ theo
 - **Tắt / bật:** `orca plugin disable local.codex-sky` / `orca plugin enable local.codex-sky`.
 - **Màu terminal:** plugin kèm bảng màu "Pixel Night", tự chọn trong cài đặt Orca nếu thích.
 - **Dùng lâu dài:** từ 20/12/2026 plugin được cài chính thức (không còn nạp kiểu dev). Orca giữ bản sao riêng trong thư mục dữ liệu người dùng `AppData\Roaming\orca\plugins\local.codex-sky`, nằm ngoài chỗ cài app.
-- Bản gốc để sửa: `C:\Users\PC\.orca\codex-sky`, **đừng xoá thư mục này**. Bản lưu: `docs/cong-cu/theme-codex/codex-sky/`.
+- Bản gốc để sửa: `C:\Users\PC\.orca\codex-sky`, **đừng xoá thư mục này**. Bản lưu: `tools/orca-theme/codex/codex-sky/`.
 - Sau khi cập nhật Orca mà không thấy panel: chạy `orca plugin list`. Chưa bật hoặc chờ duyệt thì chạy `orca plugin enable local.codex-sky`; không có trong danh sách thì cài lại như dưới đây.
 
 **Cài lại khi đổi máy hoặc mất plugin:**
 
-1. Chép `docs/cong-cu/theme-codex/codex-sky/` vào `C:\Users\PC\.orca\`.
+1. Chép `tools/orca-theme/codex/codex-sky/` vào `C:\Users\PC\.orca\`.
 2. Chạy `orca plugin install C:/Users/PC/.orca/codex-sky`. Orca in ra danh sách quyền và một mã duyệt.
 3. Đọc quyền, đồng ý thì chạy lại lệnh trên kèm `--approve <mã>`.
 
@@ -47,7 +47,7 @@ Plugin chỉ xin hai quyền đọc: thông tin workspace và trạng thái agen
 
 ```
 Làm một plugin Orca tên "codex-sky" có hai panel HTML ở thanh bên phải.
-Đọc docs/cong-cu/theme-codex/PROMPT-THEME-CODEX.md, xem ảnh trong docs/cong-cu/theme-codex/ và chạy
+Đọc tools/orca-theme/codex/PROMPT-THEME-CODEX.md, xem ảnh trong tools/orca-theme/codex/ và chạy
 "orca skills get orca-plugin-authoring" trước.
 
 1. HAI PANEL: "Codex · Trời sáng" chỉ theo dõi Codex, "Claude · Trời đêm" chỉ theo dõi
@@ -79,7 +79,7 @@ duyệt. Dựng ảnh mọi trạng thái, rồi thử với Codex thật bằng
 Sửa plugin ở C:\Users\PC\.orca\codex-sky, phần của [Codex / Claude].
 Muốn đổi: [vd. mây bay nhanh hơn / thêm chim bay / đổi dòng chúc mừng]
 Giữ nguyên các phần khác. Sao lưu trước, dựng ảnh kiểm tra, chạy `orca plugin update local.codex-sky`
-để Orca nhận bản mới, rồi chép cả vào docs/cong-cu/theme-codex/codex-sky/.
+để Orca nhận bản mới, rồi chép cả vào tools/orca-theme/codex/codex-sky/.
 ```
 
 ## 5. Chỗ chỉnh nhanh trong code
