@@ -2,7 +2,8 @@ import { initialsOf } from '../../shared/lib/format';
 import { CHANNELS, displayName } from '../inbox/labels';
 import type { Conversation } from '../inbox/types';
 
-const COLORS = ['#1e6fd0', '#1a4fae', '#1a4fae', '#3c8f3a', '#1858b0', '#3d93db', '#5aa33c', '#2c4660'];
+// Mọi màu đều đủ đậm để chữ trắng đạt tương phản 4.5:1.
+const COLORS = ['#1e6fd0', '#1a4fae', '#1a4fae', '#2f7d2a', '#1858b0', '#2470b3', '#467a2e', '#2c4660'];
 
 /** Màu nền cố định theo mã khách, để cùng một khách luôn cùng màu. */
 export function avatarColor(seed: string) {

@@ -47,17 +47,15 @@ export function CartSummary() {
             <span>Phiếu gọi món</span>
             <span className="co-cart-count">{portions} phần</span>
           </div>
-          {cart.map((line) => (
-            <div key={line.menu_item_id} className="co-cart-row">
-              <span>
-                {line.qty} × {line.name}
-              </span>
-              <b>{formatMoney(line.price * line.qty)}</b>
-            </div>
-          ))}
-          <div className="co-cart-sum">
-            <span>Tổng tiền món</span>
-            <b>{formatMoney(subtotal)}</b>
+          <div className="co-cart-lines">
+            {cart.map((line) => (
+              <div key={line.menu_item_id} className="co-cart-row">
+                <span>
+                  {line.qty} × {line.name}
+                </span>
+                <b>{formatMoney(line.price * line.qty)}</b>
+              </div>
+            ))}
           </div>
         </>
       ) : (

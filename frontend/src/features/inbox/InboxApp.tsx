@@ -59,7 +59,7 @@ export function InboxApp({ isDev }: { isDev: boolean }) {
   };
 
   const selectConversation = useCallback(
-    async (id: string) => {
+    async (id: string, { keepFocus = false } = {}) => {
       composer.current?.leaveConversation();
       selectedIdRef.current = id;
       setSelectedId(id);
@@ -72,7 +72,7 @@ export function InboxApp({ isDev }: { isDev: boolean }) {
       );
       if (selectedIdRef.current !== id) return;
       if (isLoaded) void data.markRead(id);
-      if (isDesktop()) composer.current?.focus();
+      if (isDesktop() && !keepFocus) composer.current?.focus();
     },
     [data],
   );
@@ -129,7 +129,7 @@ export function InboxApp({ isDev }: { isDev: boolean }) {
           onShowQuestions={() => setAreQuestionsOpen(true)}
           onDropConversation={dropConversation}
         />
-        <section className="co-main">
+        <section className="co-main" inert={!isSignedIn}>
           <div className="co-status" role="status" hidden={!statusText}>
             {statusText}
           </div>

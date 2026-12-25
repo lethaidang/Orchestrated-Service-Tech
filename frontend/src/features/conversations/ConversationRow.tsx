@@ -7,27 +7,45 @@ import { GuestPicture, avatarColor } from './GuestAvatar';
 
 export function AssistantRow({ isSelected, onSelect }: { isSelected: boolean; onSelect: () => void }) {
   return (
-    <li
-      className="co-row pinned"
-      role="option"
-      data-id={ASSISTANT_ID}
-      aria-selected={isSelected}
-      onClick={onSelect}
-    >
+    <li className={`co-row pinned${isSelected ? ' selected' : ''}`} data-id={ASSISTANT_ID} onClick={onSelect}>
       <RowAvatar seed="booking" isSelected={isSelected} className="ai">
         AI
       </RowAvatar>
       <div className="co-body">
         <div className="co-line">
-          <span className="co-name">Trợ lý AI</span>
+          <RowOpenButton isSelected={isSelected} describedBy="co-row-assistant">
+            Trợ lý AI
+          </RowOpenButton>
           <ChannelTag channel="web" />
-          <span className="co-time">📌</span>
+          <span className="co-time" aria-hidden="true">
+            📌
+          </span>
         </div>
-        <div className="co-line">
+        <div className="co-line" id="co-row-assistant">
           <span className="co-preview">Thực đơn, đặt món, đặt bàn và giao hàng</span>
         </div>
       </div>
     </li>
+  );
+}
+
+interface RowOpenButtonProps {
+  isSelected: boolean;
+  describedBy: string;
+  children: ReactNode;
+}
+
+/** Nút mở chat cho bàn phím và trình đọc màn hình. Bấm chuột ở đâu trong dòng cũng mở, do thẻ li xử lý. */
+function RowOpenButton({ isSelected, describedBy, children }: RowOpenButtonProps) {
+  return (
+    <button
+      type="button"
+      className="co-name co-row-open"
+      aria-current={isSelected || undefined}
+      aria-describedby={describedBy}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -43,28 +61,34 @@ interface ConversationRowProps {
 export function ConversationRow(props: ConversationRowProps) {
   const { conversation, lastRole, isSelected, onSelect, onTogglePin, onDelete } = props;
   const unread = Number(conversation.unread_count);
+  const summaryId = `co-row-${conversation.id}`;
   return (
     <li
-      className={`co-row${unread > 0 ? ' unread' : ''}`}
-      role="option"
+      className={['co-row', unread > 0 && 'unread', isSelected && 'selected'].filter(Boolean).join(' ')}
       data-id={conversation.id}
-      aria-selected={isSelected}
       onClick={(event) => !(event.target as Element).closest('.co-actions') && onSelect()}
     >
-      <RowAvatar seed={conversation.id} isSelected={isSelected} isUnread={unread > 0}>
+      <RowAvatar seed={conversation.id} isSelected={isSelected}>
         <GuestPicture conversation={conversation} />
       </RowAvatar>
       <div className="co-body">
         <div className="co-line">
-          <span className="co-name">{displayName(conversation)}</span>
+          <RowOpenButton isSelected={isSelected} describedBy={summaryId}>
+            {displayName(conversation)}
+          </RowOpenButton>
           <ChannelTag channel={conversation.channel} />
           {conversation.is_pinned && (
-            <span className="co-pin" title="Đã ghim lên đầu" aria-label="Đã ghim lên đầu">
+            <span className="co-pin" role="img" title="Đã ghim lên đầu" aria-label="Đã ghim lên đầu">
               📌
             </span>
           )}
           {conversation.has_notes && (
-            <span className="co-pin" title="Có ghi chú & lưu ý trong panel Tích hợp" aria-label="Có ghi chú">
+            <span
+              className="co-pin"
+              role="img"
+              title="Có ghi chú & lưu ý trong panel Tích hợp"
+              aria-label="Có ghi chú"
+            >
               📝
             </span>
           )}
@@ -80,14 +104,19 @@ export function ConversationRow(props: ConversationRowProps) {
             </div>
           </ActionMenu>
         </div>
-        <div className="co-line">
+        <div className="co-line" id={summaryId}>
           <span className="co-preview">
             {lastRole === 'ai' && <span className="co-prefix">AI: </span>}
             {lastRole === 'staff' && <span className="co-prefix">Bạn: </span>}
             {conversation.preview}
           </span>
           <StatusTags conversation={conversation} />
-          {unread > 0 && <span className="co-pill">{unread}</span>}
+          {unread > 0 && (
+            <span className="co-pill">
+              {unread}
+              <span className="co-sr"> tin chưa đọc</span>
+            </span>
+          )}
         </div>
       </div>
     </li>
@@ -99,8 +128,11 @@ function StatusTags({ conversation }: { conversation: Conversation }) {
   const isPaid = order_payment === 'paid';
   return (
     <>
-      {conversation.mode === 'human' && <span className="co-tag">Cần người</span>}
-      {conversation.needs_staff_at && <span className="co-bk needs-staff">Cần nhân viên</span>}
+      {conversation.needs_staff_at ? (
+        <span className="co-bk needs-staff">Cần nhân viên</span>
+      ) : (
+        conversation.mode === 'human' && <span className="co-tag">AI tạm dừng</span>
+      )}
       {order_status && isOrderOpen(order_status) && (
         <span className={`co-bk ${isPaid ? 'paid' : order_status}`}>
           {order_fulfillment === 'delivery' ? 'Giao' : 'Mang về'} ·{' '}
@@ -128,19 +160,17 @@ function ChannelTag({ channel }: { channel: ChannelName }) {
 interface RowAvatarProps {
   seed: string;
   isSelected: boolean;
-  isUnread?: boolean;
   className?: string;
   children: ReactNode;
 }
 
-function RowAvatar({ seed, isSelected, isUnread, className, children }: RowAvatarProps) {
+function RowAvatar({ seed, isSelected, className, children }: RowAvatarProps) {
   return (
     <div
       className={['co-ravatar', isSelected && 'on', className].filter(Boolean).join(' ')}
       style={{ '--av': avatarColor(seed) } as CSSProperties}
     >
       {children}
-      {isUnread && <i className="co-online" title="Có tin chưa đọc" />}
     </div>
   );
 }

@@ -222,7 +222,7 @@ export function Composer({ ref, conversation }: ComposerProps) {
         <textarea
           ref={input}
           rows={1}
-          placeholder="Nhập tin nhắn trả lời khách…"
+          placeholder="Trả lời khách…"
           aria-label="Tin nhắn"
           value={text}
           onChange={(event) => setText(event.target.value)}

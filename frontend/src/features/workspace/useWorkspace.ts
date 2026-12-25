@@ -68,6 +68,8 @@ export function useWorkspace() {
   return {
     workspace: query.data ?? null,
     error: query.error,
+    isFetching: query.isFetching,
+    reload: query.refetch,
     setSettings: (settings: Settings) => patch({ settings }),
     reloadMembers: async () => patch({ members: await fetchMembers() }),
     reloadChannels: async () => patch({ channels: await fetchChannels() }),

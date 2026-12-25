@@ -18,7 +18,7 @@ export function NotesField({ profile: { values, edit } }: { profile: GuestProfil
       <textarea
         className="co-input co-notes"
         name="notes"
-        rows={3}
+        rows={2}
         maxLength={2000}
         placeholder="Vd. Ít cay · không hành · dị ứng đậu phộng · khách quen…"
         aria-label="Ghi chú và lưu ý về khách"

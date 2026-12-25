@@ -45,7 +45,7 @@
   border: 0;
   border-radius: 999px;
   background: #ff8a3d;
-  color: #fff;
+  color: #3d1d00;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -102,8 +102,10 @@
   position: relative;
   overflow: hidden;
   display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
   gap: 12px;
-  padding: 14px;
+  padding: 10px 12px;
   border-bottom: 2px solid var(--co-flame);
   border-radius: 10px;
   background: var(--co-night);
@@ -125,11 +127,6 @@
 .co-menu-title strong {
   color: var(--co-flame);
   font-size: 16px;
-}
-.co-menu-title span {
-  margin-left: auto;
-  color: #c9d3e6;
-  font-size: 12px;
 }
 .co .co-dish-find {
   position: relative;
@@ -203,7 +200,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--co-faint);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -235,9 +232,10 @@
   text-align: center;
 }
 .co .co-food-qty .co-btn {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
   padding: 0;
   justify-content: center;
   border: 1px solid var(--co-line);
@@ -270,6 +268,13 @@
 .co-pick .co-cart.empty {
   position: static;
   box-shadow: none;
+}
+/* nhiều món thì cuộn trong phiếu, không che hết thực đơn phía sau */
+.co-cart-lines {
+  display: grid;
+  gap: inherit;
+  max-height: 84px;
+  overflow-y: auto;
 }
 .co-cart.empty .co-cart-head {
   color: var(--co-sub);

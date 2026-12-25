@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { api } from '../../shared/api/client';
 import type { Notify } from '../../shared/ui/notice';
-import { isWorkspaceAdmin, type Channel } from './types';
+import { StatusPill } from '../../shared/ui/StatusPill';
+import { LimitWarning } from './LimitWarning';
+import { planQuotas } from './planLimits';
+import { CHANNEL_LABELS, isWorkspaceAdmin, type Channel } from './types';
 import { useSubmit, useTask } from './useTask';
 import type { Workspace } from './useWorkspace';
 
@@ -15,41 +18,41 @@ export function ChannelsPanel({ workspace, notify, reloadChannels }: ChannelsPan
   const canManage = isWorkspaceAdmin(workspace.context.membership?.role);
   return (
     <>
-      <div className="section-head">
-        <div>
-          <span className="eyebrow">OMNICHANNEL</span>
-          <h2>Kết nối kênh chăm sóc khách</h2>
-          <p>
-            Thông tin xác thực được mã hóa AES-256-GCM trước khi lưu. Không nhập token demo hoặc token hết
-            hạn.
-          </p>
+      <section className="card">
+        <div className="card-head">
+          <h2>Kênh đã kết nối</h2>
         </div>
-      </div>
-      <div className="channel-list">
-        {!workspace.channels.length && <p className="field-help">Chưa kết nối kênh nào.</p>}
-        {workspace.channels.map((channel) => (
-          <ChannelCard
-            key={channel.id}
-            channel={channel}
-            canManage={canManage}
-            notify={notify}
-            reloadChannels={reloadChannels}
-          />
-        ))}
-      </div>
-      {canManage && <ChannelForm notify={notify} reloadChannels={reloadChannels} />}
+        {workspace.channels.length ? (
+          <ul className="channel-list">
+            {workspace.channels.map((channel) => (
+              <ChannelItem
+                key={channel.id}
+                channel={channel}
+                canManage={canManage}
+                notify={notify}
+                reloadChannels={reloadChannels}
+              />
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">
+            Chưa kết nối kênh nào. Tin nhắn từ Messenger, Instagram và Zalo sẽ về hộp thư sau khi kết nối.
+          </p>
+        )}
+      </section>
+      {canManage && <ChannelForm workspace={workspace} notify={notify} reloadChannels={reloadChannels} />}
     </>
   );
 }
 
-interface ChannelCardProps {
+interface ChannelItemProps {
   channel: Channel;
   canManage: boolean;
   notify: Notify;
   reloadChannels: () => Promise<unknown>;
 }
 
-function ChannelCard({ channel, canManage, notify, reloadChannels }: ChannelCardProps) {
+function ChannelItem({ channel, canManage, notify, reloadChannels }: ChannelItemProps) {
   const [appId, setAppId] = useState(channel.app_id ?? '');
   const { isBusy, run } = useTask(notify);
   const isActive = channel.status === 'active';
@@ -65,108 +68,129 @@ function ChannelCard({ channel, canManage, notify, reloadChannels }: ChannelCard
     });
 
   return (
-    <article className="channel-card">
-      <strong>
-        {channel.display_name} · {channel.channel}
-      </strong>
-      <small>
-        {channel.external_account_id} · {channel.status}
-      </small>
-      {canManage && channel.channel === 'zalo' && (
-        <>
-          <label>
-            Zalo App ID
-            <input
-              inputMode="numeric"
-              maxLength={32}
-              placeholder="Nhập App ID để xác minh webhook"
-              value={appId}
-              onChange={(event) => setAppId(event.target.value)}
-            />
-          </label>
+    <li className="channel">
+      <div>
+        <strong>{channel.display_name}</strong>
+        <small>
+          {CHANNEL_LABELS[channel.channel] ?? channel.channel} · ID {channel.external_account_id}
+        </small>
+      </div>
+      <StatusPill label={isActive ? 'Đang bật' : 'Đã tắt'} tone={isActive ? 'ok' : 'warn'} />
+      {canManage && (
+        <div className="channel-actions">
+          {channel.channel === 'zalo' && (
+            <>
+              <label className="field">
+                Zalo App ID
+                <input
+                  inputMode="numeric"
+                  maxLength={32}
+                  value={appId}
+                  onChange={(event) => setAppId(event.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={isBusy || !appId.trim() || appId.trim() === channel.app_id}
+                onClick={() => update({ app_id: appId.trim() }, 'Đã cập nhật App ID của Zalo OA.')}
+              >
+                Lưu App ID
+              </button>
+            </>
+          )}
           <button
             type="button"
-            className="button button-ghost"
+            className="button secondary"
             disabled={isBusy}
-            onClick={() => update({ app_id: appId.trim() }, 'Đã cập nhật App ID của Zalo OA.')}
+            onClick={() =>
+              update(
+                { status: isActive ? 'disabled' : 'active' },
+                `${isActive ? 'Đã tắt' : 'Đã bật'} ${channel.display_name}.`,
+              )
+            }
           >
-            Lưu App ID
+            {isActive ? 'Tắt kết nối' : 'Bật kết nối'}
           </button>
-        </>
+        </div>
       )}
-      {canManage && (
-        <button
-          type="button"
-          className="button button-ghost"
-          disabled={isBusy}
-          onClick={() => update({ status: isActive ? 'disabled' : 'active' }, 'Đã cập nhật trạng thái kênh.')}
-        >
-          {isActive ? 'Tắt kết nối' : 'Kích hoạt'}
-        </button>
-      )}
-    </article>
+    </li>
   );
 }
 
-function ChannelForm({ notify, reloadChannels }: Omit<ChannelsPanelProps, 'workspace'>) {
+function ChannelForm({ workspace, notify, reloadChannels }: ChannelsPanelProps) {
+  const [type, setType] = useState<Channel['channel']>('messenger');
+  const isZalo = type === 'zalo';
   const { isBusy, onSubmit } = useSubmit(notify, async (form) => {
-    // Ô không bắt buộc mà để trống thì không gửi: hợp đồng API chỉ nhận app_id dạng số.
-    const filledFields = [...new FormData(form)].filter(([, value]) => value !== '');
-    await api('/api/v1/tenant/channels', { method: 'POST', json: Object.fromEntries(filledFields) });
+    await api('/api/v1/tenant/channels', { method: 'POST', json: Object.fromEntries(new FormData(form)) });
     form.reset();
+    setType('messenger');
     await reloadChannels();
-    notify('Đã lưu thông tin kết nối. Hãy cấu hình webhook callback ở Meta/Zalo để nhận sự kiện.');
+    notify('Đã lưu kết nối. Bước tiếp theo: khai báo webhook ở Meta hoặc Zalo để bắt đầu nhận tin.');
   });
 
   return (
-    <form className="form-card" onSubmit={onSubmit}>
-      <div className="form-title">
-        <strong>Thêm tài khoản kênh</strong>
-        <span>Website Widget dùng API key riêng ở mục Cửa hàng</span>
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Kết nối kênh mới</h2>
+          <p className="muted">
+            Lấy các mã bên dưới ở trang {isZalo ? 'Zalo for Developers' : 'Meta for Developers'}. Mã bí mật
+            được mã hoá trước khi lưu.
+          </p>
+        </div>
       </div>
-      <div className="form-row">
-        <label>
-          Nền tảng
-          <select name="channel">
-            <option value="messenger">Facebook Messenger</option>
-            <option value="instagram">Instagram</option>
-            <option value="zalo">Zalo OA</option>
-          </select>
-        </label>
-        <label>
-          ID Page / OA
-          <input name="external_account_id" maxLength={160} required />
-        </label>
-      </div>
-      <label>
-        Tên hiển thị
-        <input name="display_name" maxLength={160} placeholder="Fanpage Nhà hàng" required />
-      </label>
-      <label>
-        Access token
-        <input name="access_token" type="password" autoComplete="off" required />
-      </label>
-      <div className="form-row">
-        <label>
-          App secret
-          <input name="app_secret" type="password" autoComplete="off" required />
-        </label>
-        <label>
-          Verify token
-          <input name="verify_token" type="password" autoComplete="off" />
-        </label>
-        <label>
-          Zalo App ID
-          <input name="app_id" inputMode="numeric" pattern="[0-9]{1,32}" maxLength={32} />
-        </label>
-      </div>
-      <p className="field-help">
-        Messenger/Instagram cần Verify token để xác nhận webhook. Zalo OA cần App ID và xác minh chữ ký bằng
-        App secret; khi đổi sang Zalo phải nhập App ID. Cấu hình callback URL theo tài liệu tích hợp kênh.
-      </p>
-      <button type="submit" className="button button-primary" disabled={isBusy}>
-        Lưu kết nối
-      </button>
-    </form>
+      <form className="stack" onSubmit={onSubmit}>
+        <LimitWarning quota={planQuotas(workspace).channels} unit="kênh" />
+        <div className="form-grid">
+          <label className="field">
+            Nền tảng
+            <select
+              name="channel"
+              value={type}
+              onChange={(event) => setType(event.target.value as Channel['channel'])}
+            >
+              {Object.entries(CHANNEL_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Tên hiển thị
+            <input name="display_name" maxLength={160} placeholder="Ví dụ: Fanpage nhà hàng" required />
+          </label>
+          <label className="field">
+            {isZalo ? 'ID Zalo OA' : 'ID trang'}
+            <input name="external_account_id" maxLength={160} required />
+          </label>
+          {isZalo ? (
+            <label key="app_id" className="field">
+              Zalo App ID (chỉ gồm số)
+              <input name="app_id" inputMode="numeric" pattern="[0-9]{1,32}" maxLength={32} required />
+            </label>
+          ) : (
+            <label key="verify_token" className="field">
+              Verify token
+              <input name="verify_token" type="password" autoComplete="off" required />
+            </label>
+          )}
+          <label className="field">
+            Access token
+            <input name="access_token" type="password" autoComplete="off" required />
+          </label>
+          <label className="field">
+            App secret
+            <input name="app_secret" type="password" autoComplete="off" required />
+          </label>
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={isBusy}>
+            Lưu kết nối
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }

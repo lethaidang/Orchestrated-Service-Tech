@@ -115,7 +115,7 @@
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.88);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -189,7 +189,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
   font-weight: 800;
 }
@@ -210,7 +210,7 @@
   align-items: center;
   gap: 10px;
   color: rgba(238, 248, 255, 0.72);
-  font-size: 11px;
+  font-size: 12px;
 }
 .co-login-availability i {
   display: inline-block;
@@ -270,7 +270,7 @@
 }
 .co-login-cardtitle p {
   margin: 8px 0 0;
-  color: #718398;
+  color: var(--co-sub);
   font-size: 12.5px;
   line-height: 1.6;
 }
@@ -304,7 +304,7 @@
     transform 180ms ease;
 }
 .co-login .co-login-input::placeholder {
-  color: #9aa9b8;
+  color: var(--co-faint);
   font-weight: 400;
 }
 .co-login .co-login-input:hover {
@@ -381,9 +381,9 @@
   min-height: 54px;
   margin-top: 4px;
   padding: 0 18px 0 21px;
-  border: 1px solid #18507c;
+  border: 1px solid var(--co-brand);
   border-radius: 13px;
-  background: linear-gradient(112deg, #15558a 0%, #2072a2 56%, #258b83 100%);
+  background: var(--co-brand);
   color: #fff;
   font:
     700 13px/1 'Be Vietnam Pro',
@@ -432,15 +432,15 @@
 }
 .co-login-help {
   margin: 0;
-  color: #8494a4;
-  font-size: 10.5px;
+  color: var(--co-faint);
+  font-size: 12px;
   line-height: 1.7;
   text-align: center;
 }
 .co-login-copyright {
   margin: 36px 0 0;
-  color: #9aa8b6;
-  font-size: 10px;
+  color: var(--co-faint);
+  font-size: 12px;
   text-align: center;
 }
 @keyframes co-login-fade-in {
@@ -525,7 +525,7 @@
   }
   .co-login-secure {
     padding: 7px 9px;
-    font-size: 10px;
+    font-size: 12px;
   }
   .co-login-panel {
     padding: 25px 20px 22px;

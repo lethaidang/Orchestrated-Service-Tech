@@ -33,6 +33,7 @@ export function AccountFooter({ isSignedIn, isLive }: { isSignedIn: boolean; isL
   });
   const user = me?.user;
   const tenant = me?.tenant;
+  const connectionLabel = isLive ? 'Đang nhận tin trực tiếp' : 'Đang kết nối lại…';
   return (
     <div className="co-foot">
       <div className="co-me">{user ? initialsOf(user.name) : 'LT'}</div>
@@ -51,7 +52,12 @@ export function AccountFooter({ isSignedIn, isLive }: { isSignedIn: boolean; isL
           </a>
         )}
       </div>
-      <span className={`co-live${isLive ? ' on' : ''}`} title="Trạng thái kết nối trực tiếp" />
+      <span
+        className={`co-live${isLive ? ' on' : ''}`}
+        role="img"
+        aria-label={connectionLabel}
+        title={connectionLabel}
+      />
       {user && (
         <button type="button" className="co-logout" onClick={logout}>
           Đăng xuất

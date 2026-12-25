@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { api } from '../../shared/api/client';
 import { logout } from '../../shared/api/logout';
 import { errorMessage } from '../../shared/lib/errors';
+import { formatNumber } from '../../shared/lib/format';
 import { Notice, useNotice } from '../../shared/ui/notice';
 import { CreateOrganizationPanel } from './CreateOrganizationPanel';
 import { OrganizationTable, type Organization } from './OrganizationTable';
@@ -27,8 +28,11 @@ async function fetchOverview() {
 const REDIRECT_DELAY_MS = 1800;
 
 export function PlatformConsole() {
-  const { notice, notify } = useNotice();
-  const { data, error, refetch } = useQuery({ queryKey: ['platform-overview'], queryFn: fetchOverview });
+  const { notice, notify, dismiss } = useNotice();
+  const { data, error, isFetching, refetch } = useQuery({
+    queryKey: ['platform-overview'],
+    queryFn: fetchOverview,
+  });
   const metrics = data?.metrics;
 
   useEffect(() => {
@@ -43,58 +47,55 @@ export function PlatformConsole() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="/">
-          <span className="brand-mark">C</span>
-          <span>
-            ChatOS<small>PLATFORM CONSOLE</small>
-          </span>
+        <a href="/" aria-label="ChatOS, về hộp thư">
+          <img className="logo" src="/brand/chatos-yours-hearth.png" alt="" />
         </a>
-        <nav>
-          <a className="active" href="#overview">
-            Tổng quan
-          </a>
+        <nav aria-label="Các phần quản trị">
+          <a href="#overview">Tổng quan</a>
           <a href="#organizations">Doanh nghiệp</a>
-          <a href="#create">Tạo khách hàng</a>
+          <a href="#create">Tạo doanh nghiệp</a>
         </nav>
-        <div className="side-bottom">
-          <span className="live-dot" /> Platform operations{' '}
-          <button type="button" className="link-button" onClick={logout}>
-            Đăng xuất
-          </button>
-        </div>
+        <button type="button" className="logout" onClick={logout}>
+          Đăng xuất
+        </button>
       </aside>
       <main className="main">
-        <header className="topbar">
-          <div>
-            <p className="eyebrow">SYSTEM / CONTROL PLANE</p>
-            <h1>Platform overview</h1>
-            <p className="muted">Quản trị khách hàng, thuê bao và tăng trưởng ChatOS.</p>
+        <header className="page-head">
+          <h1>Quản trị nền tảng</h1>
+          <div className="form-actions">
+            <a className="button secondary" href="/">
+              Mở hộp thư
+            </a>
+            <a className="button" href="#create">
+              + Tạo doanh nghiệp
+            </a>
           </div>
-          <a className="button secondary" href="/">
-            Mở ChatOS
-          </a>
         </header>
-        <Notice notice={notice} />
-        <section id="overview" className="stats-grid">
-          <StatCard label="Doanh nghiệp hoạt động" value={metrics?.organizations} hint="Active workspaces" />
-          <StatCard label="Tài khoản nhân viên" value={metrics?.users} hint="Provisioned users" />
-          <StatCard label="Hội thoại" value={metrics?.conversations} hint="Across all tenants" />
-          <StatCard label="Tin nhắn đến" value={metrics?.inbound_messages} hint="Inbound messages" />
+        <Notice notice={notice} onDismiss={dismiss} />
+        <section id="overview" className="card" aria-label="Tổng quan">
+          <dl className="stats">
+            <Stat label="Doanh nghiệp hoạt động" value={metrics?.organizations} />
+            <Stat label="Tài khoản nhân viên" value={metrics?.users} />
+            <Stat label="Hội thoại" value={metrics?.conversations} />
+            <Stat label="Tin nhắn đến" value={metrics?.inbound_messages} />
+          </dl>
         </section>
+        <OrganizationTable
+          organizations={data?.organizations}
+          isLoading={isFetching}
+          onRefresh={() => refetch()}
+        />
         <CreateOrganizationPanel notify={notify} onCreated={refetch} />
-        <OrganizationTable organizations={data?.organizations} onRefresh={refetch} />
-        <footer>ChatOS Platform · SaaS Control Plane · {new Date().getFullYear()}</footer>
       </main>
     </div>
   );
 }
 
-function StatCard({ label, value, hint }: { label: string; value?: number; hint: string }) {
+function Stat({ label, value }: { label: string; value?: number }) {
   return (
-    <article className="stat-card">
-      <span>{label}</span>
-      <strong>{value ?? '—'}</strong>
-      <small>{hint}</small>
-    </article>
+    <div>
+      <dt>{label}</dt>
+      <dd>{value === undefined ? '…' : formatNumber(value)}</dd>
+    </div>
   );
 }

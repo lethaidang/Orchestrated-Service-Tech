@@ -26,12 +26,14 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
   const { status } = useInbox();
   const [filter, setFilter] = useState<ConversationFilter>('all');
   const [search, setSearch] = useState('');
+  const { data: conversations = [] } = useQuery(conversationsQuery);
+  const waitingCount = conversations.filter((row) => row.needs_staff_at).length;
 
   const simulate = () =>
     simulateGuestMessage().catch((error) => status.show(`Giả lập lỗi: ${errorMessage(error)}`));
 
   return (
-    <aside className="co-side">
+    <aside className="co-side" aria-label="Hộp thư" inert={!isSignedIn}>
       <div className="co-top">
         <SidebarTitle />
         <label className="co-search">
@@ -56,7 +58,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <div className="co-chips" role="toolbar" aria-label="Lọc theo kênh">
+        <div className="co-chips" role="toolbar" aria-label="Lọc hội thoại">
           {FILTERS.map(({ value, label, isChannel }) => (
             <button
               key={value}
@@ -67,12 +69,12 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
             >
               {isChannel && <i className={`co-dot ${value}`} />}
               {label}
+              {value === 'staff' && waitingCount > 0 && <b className="co-chip-count">{waitingCount}</b>}
             </button>
           ))}
         </div>
-        <SyncNote isLive={isLive} />
         <div className="co-boxhead">
-          <span>HỘP THƯ</span>
+          <SyncNote isLive={isLive} />
           <ActionMenu className="co-boxmenu" trigger="⋯" label="Tuỳ chọn hộp thư" title="Tuỳ chọn">
             <div className="co-menu" role="menu">
               <button type="button" onClick={props.onShowQuestions}>
@@ -127,7 +129,7 @@ function SidebarTitle() {
           <path d="M8.5 9h7M8.5 12h4" />
         </svg>
       </span>
-      <h2>ChatOS</h2>
+      <h2>Hộp thư</h2>
       <span className="co-total" aria-label="Tin chưa đọc" hidden={unread === 0}>
         {unread}
       </span>
@@ -140,7 +142,8 @@ function SyncNote({ isLive }: { isLive: boolean }) {
   const unread = conversations.filter((row) => Number(row.unread_count) > 0).length;
   return (
     <p className="co-sync">
-      {isLive ? 'Đồng bộ trực tiếp' : 'Đang kết nối…'} · {conversations.length} hội thoại
+      {!isLive && 'Đang kết nối… · '}
+      {conversations.length} hội thoại
       {unread > 0 && ` · ${unread} chưa đọc`}
     </p>
   );

@@ -10,6 +10,11 @@ import type { LastRoles } from '../inbox/useInboxData';
 import { AssistantRow, ConversationRow } from './ConversationRow';
 import { filterConversations, showsAssistantRow, type ConversationFilter } from './filters';
 
+const EMPTY_TEXT: Partial<Record<ConversationFilter, string>> = {
+  all: 'Chưa có hội thoại nào.',
+  staff: 'Không có khách nào đang chờ nhân viên.',
+};
+
 interface ConversationListProps {
   filter: ConversationFilter;
   search: string;
@@ -52,25 +57,20 @@ export function ConversationList(props: ConversationListProps) {
 
   const moveSelection = (event: KeyboardEvent) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if ((event.target as Element).closest('.co-actions')) return;
     event.preventDefault();
     const ids = [...(hasAssistantRow ? [ASSISTANT_ID] : []), ...rows.map((row) => row.id)];
     if (!ids.length) return;
     const step = event.key === 'ArrowDown' ? 1 : -1;
     const nextIndex = Math.max(0, Math.min(ids.length - 1, ids.indexOf(selectedId) + step));
-    selectConversation(ids[nextIndex]);
-    list.current?.children[nextIndex]?.scrollIntoView({ block: 'nearest' });
-    list.current?.focus();
+    selectConversation(ids[nextIndex], { keepFocus: true });
+    const row = list.current?.children[nextIndex];
+    row?.scrollIntoView({ block: 'nearest' });
+    row?.querySelector<HTMLElement>('.co-row-open')?.focus();
   };
 
   return (
-    <ul
-      ref={list}
-      className="co-list"
-      role="listbox"
-      aria-label="Danh sách hội thoại"
-      tabIndex={0}
-      onKeyDown={moveSelection}
-    >
+    <ul ref={list} className="co-list" aria-label="Danh sách hội thoại" onKeyDown={moveSelection}>
       {!isSignedIn && <li className="co-empty">Đăng nhập nhân viên để xem hộp thư ChatOS.</li>}
       {hasAssistantRow && (
         <AssistantRow
@@ -91,7 +91,9 @@ export function ConversationList(props: ConversationListProps) {
       ))}
       {isSignedIn && !rows.length && !hasAssistantRow && (
         <li className="co-empty">
-          {search ? 'Không tìm thấy hội thoại phù hợp.' : 'Chưa có hội thoại nào.'}
+          {search
+            ? 'Không tìm thấy hội thoại phù hợp.'
+            : (EMPTY_TEXT[filter] ?? 'Chưa có hội thoại nào ở kênh này.')}
         </li>
       )}
     </ul>

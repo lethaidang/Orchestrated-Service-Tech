@@ -1,3 +1,7 @@
+import { formatNumber } from '../../shared/lib/format';
+import { subscriptionStatus } from '../../shared/lib/subscription';
+import { StatusPill } from '../../shared/ui/StatusPill';
+
 export interface Organization {
   id: string;
   name: string;
@@ -11,27 +15,24 @@ export interface Organization {
 
 interface OrganizationTableProps {
   organizations?: Organization[];
+  isLoading: boolean;
   onRefresh: () => void;
 }
 
-export function OrganizationTable({ organizations, onRefresh }: OrganizationTableProps) {
+export function OrganizationTable({ organizations, isLoading, onRefresh }: OrganizationTableProps) {
   return (
-    <section id="organizations" className="panel">
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">CUSTOMER ACCOUNTS</p>
-          <h2>Doanh nghiệp</h2>
-          <p className="muted">Trạng thái workspace và gói dịch vụ hiện tại.</p>
-        </div>
-        <button className="button secondary" type="button" onClick={() => onRefresh()}>
-          Làm mới
+    <section id="organizations" className="card">
+      <div className="card-head">
+        <h2>Doanh nghiệp</h2>
+        <button className="button secondary" type="button" disabled={isLoading} onClick={onRefresh}>
+          {isLoading ? 'Đang tải…' : 'Làm mới'}
         </button>
       </div>
-      <div className="table-wrap">
+      {organizations?.length ? (
         <table>
           <thead>
             <tr>
-              <th>Doanh nghiệp</th>
+              <th>Tên</th>
               <th>Chi nhánh</th>
               <th>Thành viên</th>
               <th>Gói</th>
@@ -39,33 +40,33 @@ export function OrganizationTable({ organizations, onRefresh }: OrganizationTabl
             </tr>
           </thead>
           <tbody>
-            {organizations?.map((organization) => (
-              <tr key={organization.slug}>
+            {organizations.map((organization) => (
+              <tr key={organization.id}>
                 <td>
                   <strong>{organization.name}</strong>
-                  <small style={{ color: '#71818d' }}>{organization.slug}</small>
+                  <small>{organization.slug}</small>
                 </td>
-                <td>{organization.branches}</td>
-                <td>{organization.members}</td>
-                <td>
-                  {organization.plan_name || '—'} ({organization.plan_code || '—'})
-                </td>
-                <td>
-                  <span className={`pill${organization.subscription_status === 'past_due' ? ' warn' : ''}`}>
-                    {organization.subscription_status || 'chưa có gói'}
-                  </span>
+                <td data-label="Chi nhánh">{formatNumber(organization.branches)}</td>
+                <td data-label="Thành viên">{formatNumber(organization.members)}</td>
+                <td data-label="Gói">{organization.plan_name || 'Chưa có gói'}</td>
+                <td data-label="Trạng thái">
+                  <StatusPill {...subscriptionStatus(organization.subscription_status)} />
                 </td>
               </tr>
-            )) ?? (
-              <tr>
-                <td colSpan={5} className="muted">
-                  Đang tải…
-                </td>
-              </tr>
-            )}
+            ))}
           </tbody>
         </table>
-      </div>
+      ) : (
+        <p className="muted">
+          {organizations ? (
+            <>
+              Chưa có doanh nghiệp nào. <a href="#create">Tạo doanh nghiệp đầu tiên</a>
+            </>
+          ) : (
+            'Danh sách sẽ hiện ở đây sau khi tải xong.'
+          )}
+        </p>
+      )}
     </section>
   );
 }

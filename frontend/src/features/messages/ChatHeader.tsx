@@ -2,35 +2,39 @@ import { useEffect, useReducer, useState } from 'react';
 import { api } from '../../shared/api/client';
 import { errorMessage } from '../../shared/lib/errors';
 import { formatMoney } from '../../shared/lib/format';
+import { Icon } from '../../shared/ui/Icon';
 import { GuestAvatar } from '../conversations/GuestAvatar';
 import { useInbox } from '../inbox/InboxContext';
-import { ORDER_STATUS, displayName, isOrderOpen } from '../inbox/labels';
+import { CHANNELS, ORDER_STATUS, displayName, isOrderOpen } from '../inbox/labels';
 import { conversationPath } from '../inbox/queries';
 import type { Conversation } from '../inbox/types';
 import { aiPauseRemaining } from './aiPause';
 
 export function ChatHeader({ conversation, onBack }: { conversation: Conversation; onBack: () => void }) {
+  const isAiPaused = useIsAiPaused(conversation);
   return (
     <>
       <header className="co-head">
         <button type="button" className="co-back" aria-label="Quay lại danh sách" onClick={onBack}>
-          ‹
+          <Icon name="back" />
         </button>
         <GuestAvatar conversation={conversation} size={42} showChannel />
         <div className="co-head-info">
           <strong>{displayName(conversation)}</strong>
+          <small>
+            {CHANNELS[conversation.channel]?.label} ·{' '}
+            {isAiPaused ? 'AI tạm dừng, nhân viên trả lời' : 'AI đang tự trả lời'}
+          </small>
         </div>
-        <ResumeAiButton conversation={conversation} />
+        {isAiPaused && <ResumeAiButton conversation={conversation} />}
       </header>
       <ConversationSummary conversation={conversation} />
     </>
   );
 }
 
-/** Hiện khi AI đang nhường nhân viên: vừa nhắn trong 10 phút, hoặc chat đã giao hẳn cho nhân viên. */
-function ResumeAiButton({ conversation }: { conversation: Conversation }) {
-  const { data, status } = useInbox();
-  const [isResuming, setIsResuming] = useState(false);
+/** AI nhường nhân viên khi: vừa nhắn trong 10 phút, hoặc chat đã giao hẳn cho nhân viên. */
+function useIsAiPaused(conversation: Conversation) {
   const [, recheck] = useReducer((count: number) => count + 1, 0);
   const remaining = aiPauseRemaining(conversation);
 
@@ -39,6 +43,13 @@ function ResumeAiButton({ conversation }: { conversation: Conversation }) {
     const timer = setTimeout(recheck, remaining + 500);
     return () => clearTimeout(timer);
   }, [remaining]);
+
+  return remaining > 0;
+}
+
+function ResumeAiButton({ conversation }: { conversation: Conversation }) {
+  const { data, status } = useInbox();
+  const [isResuming, setIsResuming] = useState(false);
 
   const resume = async () => {
     setIsResuming(true);
@@ -61,7 +72,6 @@ function ResumeAiButton({ conversation }: { conversation: Conversation }) {
       type="button"
       className="co-ai-back"
       title="Nhân viên đang can thiệp nên AI tạm dừng. Bấm để AI trả lời khách tiếp (khách đang chờ thì AI trả lời ngay)."
-      hidden={!remaining}
       disabled={isResuming}
       onClick={resume}
     >

@@ -113,7 +113,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
 
   return (
     <>
-      <aside className="co-info" aria-label="Tích hợp ChatOS">
+      <aside className="co-info" aria-label="Tích hợp ChatOS" inert={!isSignedIn}>
         <header className="co-info-head">
           <h3>Tích hợp ChatOS</h3>
           <button

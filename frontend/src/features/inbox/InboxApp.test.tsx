@@ -166,3 +166,27 @@ it('hết phiên giữa chừng thì quay về màn đăng nhập', async () => 
   await user.type(screen.getByLabelText('Tin nhắn'), 'Dạ{Enter}');
   expect(await screen.findByRole('button', { name: 'Đăng nhập' })).toBeTruthy();
 });
+
+it('chưa đăng nhập thì không Tab được vào hộp thư phía sau', async () => {
+  setToken('');
+  renderWithQuery(<InboxApp isDev={false} />);
+  await screen.findByLabelText('Tên đăng nhập');
+  expect(document.querySelector('.co-main')?.hasAttribute('inert')).toBe(true);
+});
+
+it('phím mũi tên chuyển hội thoại và giữ con trỏ ở danh sách', async () => {
+  const MAI = '/api/v1/inbox/conversations/mai';
+  server.handlers['GET /api/v1/inbox/conversations'] = () => [
+    conversation,
+    { ...conversation, id: 'mai', guest_display_name: 'Anh Mai', last_message_at: '2026-12-25T08:00:00Z' },
+  ];
+  server.handlers[`GET ${MAI}/messages`] = () => [];
+  server.handlers[`GET ${MAI}/profile`] = () => ({});
+  server.handlers[`GET ${MAI}/fnb`] = () => ({ order: null, booking: null });
+  server.handlers[`POST ${MAI}/read`] = () => ({});
+  const user = await openLan();
+  screen.getByRole('button', { name: /Chị Lan/ }).focus();
+  await user.keyboard('{ArrowDown}');
+  await waitFor(() => expect(document.activeElement?.textContent).toContain('Anh Mai'));
+  expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
+});

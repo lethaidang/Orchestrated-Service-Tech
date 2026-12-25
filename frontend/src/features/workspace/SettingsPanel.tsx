@@ -1,7 +1,9 @@
-import { useRef } from 'react';
+import { useRef, type RefObject } from 'react';
 import { api } from '../../shared/api/client';
 import { CopyButton } from '../../shared/ui/CopyButton';
 import type { Notify } from '../../shared/ui/notice';
+import { LimitWarning } from './LimitWarning';
+import { planQuotas } from './planLimits';
 import { isWorkspaceAdmin, type Settings } from './types';
 import { useSubmit } from './useTask';
 import type { Workspace } from './useWorkspace';
@@ -10,20 +12,15 @@ interface SettingsPanelProps {
   workspace: Workspace;
   notify: Notify;
   onSaved: (settings: Settings) => void;
+  /** Ô tên chi nhánh mới, để nút "Thêm chi nhánh" ở tab Tổng quan nhảy thẳng tới. */
+  branchNameInput: RefObject<HTMLInputElement | null>;
 }
 
-export function SettingsPanel({ workspace, notify, onSaved }: SettingsPanelProps) {
+export function SettingsPanel({ workspace, notify, onSaved, branchNameInput }: SettingsPanelProps) {
   const { settings, context } = workspace;
   const isAdmin = isWorkspaceAdmin(context.membership?.role);
   return (
     <>
-      <div className="section-head">
-        <div>
-          <span className="eyebrow">STORE PROFILE</span>
-          <h2>Thông tin cửa hàng &amp; website widget</h2>
-          <p>Cấu hình này áp dụng cho chi nhánh đang được chọn trong ChatOS.</p>
-        </div>
-      </div>
       <StoreForm
         key={JSON.stringify(settings)}
         settings={settings}
@@ -31,8 +28,8 @@ export function SettingsPanel({ workspace, notify, onSaved }: SettingsPanelProps
         notify={notify}
         onSaved={onSaved}
       />
-      {isAdmin && <BranchForm organizationId={context.organization.id} notify={notify} />}
       <WidgetEmbed publicKey={settings.public_api_key ?? ''} />
+      {isAdmin && <BranchForm workspace={workspace} notify={notify} nameInput={branchNameInput} />}
     </>
   );
 }
@@ -57,65 +54,110 @@ function StoreForm({ settings, canEditOrigins, notify, onSaved }: StoreFormProps
   });
 
   return (
-    <form className="form-card" onSubmit={onSubmit}>
-      <div className="form-title">
-        <strong>Thông tin chi nhánh đang chọn</strong>
-        <span>Thiết lập theo từng địa điểm</span>
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Thông tin cửa hàng</h2>
+          <p className="muted">Áp dụng cho chi nhánh bạn đang mở.</p>
+        </div>
       </div>
-      <div className="form-row">
-        <label>
-          Tên cửa hàng
-          <input name="name" maxLength={120} required defaultValue={settings.name ?? ''} />
-        </label>
-        <label>
-          Địa chỉ
-          <input name="address" maxLength={240} required defaultValue={settings.address ?? ''} />
-        </label>
-      </div>
-      <div className="form-row">
-        <label>
-          Giờ mở cửa
-          <input name="open_time" type="time" required defaultValue={settings.open_time ?? ''} />
-        </label>
-        <label>
-          Giờ đóng cửa
-          <input name="close_time" type="time" required defaultValue={settings.close_time ?? ''} />
-        </label>
-        <label>
-          Phí giao hàng (VND)
-          <input
-            name="delivery_fee"
-            type="number"
-            min="0"
-            max="10000000"
-            step="1000"
-            required
-            defaultValue={settings.delivery_fee ?? ''}
+      <form className="stack" onSubmit={onSubmit}>
+        <div className="form-grid">
+          <label className="field">
+            Tên cửa hàng
+            <input name="name" maxLength={120} required defaultValue={settings.name ?? ''} />
+          </label>
+          <label className="field">
+            Địa chỉ
+            <input name="address" maxLength={240} required defaultValue={settings.address ?? ''} />
+          </label>
+        </div>
+        <div className="form-grid compact">
+          <label className="field">
+            Giờ mở cửa
+            <input name="open_time" type="time" required defaultValue={settings.open_time ?? ''} />
+          </label>
+          <label className="field">
+            Giờ đóng cửa
+            <input name="close_time" type="time" required defaultValue={settings.close_time ?? ''} />
+          </label>
+          <label className="field">
+            Phí giao hàng (₫)
+            <input
+              name="delivery_fee"
+              type="number"
+              min="0"
+              max="10000000"
+              step="1000"
+              required
+              defaultValue={settings.delivery_fee ?? ''}
+            />
+          </label>
+        </div>
+        <label className="field">
+          Website được phép gắn khung chat
+          <textarea
+            name="allowed_origins"
+            rows={3}
+            placeholder={'https://example.com\nhttps://www.example.com'}
+            disabled={!canEditOrigins}
+            defaultValue={settings.allowed_origins?.join('\n') ?? ''}
+            aria-describedby="origins-help"
           />
         </label>
-      </div>
-      <label>
-        Website được phép nhúng Chat Widget
-        <textarea
-          name="allowed_origins"
-          rows={3}
-          placeholder={'https://example.com\nhttps://www.example.com'}
-          disabled={!canEditOrigins}
-          defaultValue={settings.allowed_origins?.join('\n') ?? ''}
-        />
-      </label>
-      <p className="field-help">
-        Mỗi dòng một origin HTTPS chính xác (không thêm đường dẫn). Chỉ Owner/Admin được thay đổi; để trống sẽ
-        chặn widget trên trình duyệt khi chạy production.
-      </p>
-      <button type="submit" className="button button-primary" disabled={isBusy}>
-        Lưu thông tin
-      </button>
-    </form>
+        <p id="origins-help" className="help">
+          {canEditOrigins
+            ? 'Mỗi dòng một địa chỉ bắt đầu bằng https://, không kèm đường dẫn phía sau. Để trống thì khung chat sẽ không chạy trên website.'
+            : 'Chỉ chủ sở hữu và quản trị viên được thay đổi danh sách này.'}
+        </p>
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={isBusy}>
+            Lưu thông tin
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 
-function BranchForm({ organizationId, notify }: { organizationId: string; notify: Notify }) {
+function WidgetEmbed({ publicKey }: { publicKey: string }) {
+  const codeInput = useRef<HTMLInputElement>(null);
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Gắn khung chat vào website</h2>
+          <p className="muted">Dán đoạn mã này vào cuối trang web, ngay trước thẻ đóng body.</p>
+        </div>
+      </div>
+      <div className="stack">
+        <div className="copy-row">
+          <label className="field">
+            Mã nhúng
+            <input
+              ref={codeInput}
+              readOnly
+              value={`<script src="${location.origin}/widget.js" data-key="${publicKey}" defer></script>`}
+            />
+          </label>
+          <CopyButton source={codeInput} className="button" label="Sao chép mã" />
+        </div>
+        <p className="help">
+          Khoá công khai của cửa hàng: {publicKey || 'chưa có'}. Khoá này để lộ trên website được, nhưng đừng
+          đưa access token của Meta hay Zalo lên đó.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+interface BranchFormProps {
+  workspace: Workspace;
+  notify: Notify;
+  nameInput: RefObject<HTMLInputElement | null>;
+}
+
+function BranchForm({ workspace, notify, nameInput }: BranchFormProps) {
   const { isBusy, onSubmit } = useSubmit(notify, async (form) => {
     const created = await api<{ id: string }>('/api/v1/tenant/properties', {
       method: 'POST',
@@ -123,76 +165,59 @@ function BranchForm({ organizationId, notify }: { organizationId: string; notify
     });
     await api('/api/v1/tenant/switch-property', {
       method: 'POST',
-      json: { organization_id: organizationId, property_id: created.id },
+      json: { organization_id: workspace.context.organization.id, property_id: created.id },
     });
-    notify('Đã tạo chi nhánh. Đang chuyển không gian làm việc…');
+    notify('Đã tạo chi nhánh. Đang chuyển sang chi nhánh mới…');
     location.reload();
   });
 
   return (
-    <form className="form-card" onSubmit={onSubmit}>
-      <div className="form-title">
-        <strong>Thêm chi nhánh</strong>
-        <span>Áp dụng giới hạn theo gói</span>
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Thêm chi nhánh</h2>
+          <p className="muted">Sau khi tạo, bạn sẽ được chuyển sang chi nhánh mới.</p>
+        </div>
       </div>
-      <div className="form-row">
-        <label>
-          Tên chi nhánh
-          <input name="name" maxLength={120} placeholder="Chi nhánh Quận 1" required />
-        </label>
-        <label>
-          Mã URL (slug)
-          <input
-            name="slug"
-            maxLength={63}
-            pattern="[a-z0-9][a-z0-9\-]{1,62}"
-            placeholder="chi-nhanh-quan-1"
-            required
-          />
-        </label>
-      </div>
-      <label>
-        Địa chỉ
-        <input
-          name="address"
-          maxLength={240}
-          placeholder="Số nhà, đường, phường, quận, tỉnh/thành"
-          required
-        />
-      </label>
-      <button type="submit" className="button button-primary" disabled={isBusy}>
-        Tạo chi nhánh mới
-      </button>
-      <p className="field-help">Sau khi tạo, hệ thống sẽ chuyển phiên làm việc sang chi nhánh mới.</p>
-    </form>
-  );
-}
-
-function WidgetEmbed({ publicKey }: { publicKey: string }) {
-  const codeInput = useRef<HTMLInputElement>(null);
-  return (
-    <div className="form-card">
-      <div className="form-title">
-        <strong>Website Chat Widget</strong>
-        <span>Nhúng hộp chat lên website của cửa hàng</span>
-      </div>
-      <label>
-        Public API key
-        <input readOnly value={publicKey} />
-      </label>
-      <label>
-        Mã nhúng
-        <input
-          ref={codeInput}
-          readOnly
-          value={`<script src="${location.origin}/widget.js" data-key="${publicKey}" defer></script>`}
-        />
-      </label>
-      <CopyButton source={codeInput} className="button button-dark" label="Sao chép mã nhúng" />
-      <p className="field-help">
-        Public key chỉ dùng để định danh widget, không phải khóa đăng nhập nhân viên. Không đưa access token
-        của Meta/Zalo vào trình duyệt.
-      </p>
-    </div>
+      <form className="stack" onSubmit={onSubmit}>
+        <LimitWarning quota={planQuotas(workspace).branches} unit="chi nhánh" />
+        <div className="form-grid">
+          <label className="field">
+            Tên chi nhánh
+            <input
+              ref={nameInput}
+              name="name"
+              maxLength={120}
+              placeholder="Ví dụ: Chi nhánh Quận 1"
+              required
+            />
+          </label>
+          <label className="field">
+            Mã chi nhánh (chữ thường không dấu, số, gạch ngang)
+            <input
+              name="slug"
+              maxLength={63}
+              pattern="[a-z0-9][a-z0-9\-]{1,62}"
+              placeholder="chi-nhanh-quan-1"
+              required
+            />
+          </label>
+          <label className="field wide">
+            Địa chỉ
+            <input
+              name="address"
+              maxLength={240}
+              placeholder="Số nhà, đường, phường, quận, tỉnh/thành"
+              required
+            />
+          </label>
+        </div>
+        <div className="form-actions">
+          <button type="submit" className="button" disabled={isBusy}>
+            Tạo chi nhánh
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }

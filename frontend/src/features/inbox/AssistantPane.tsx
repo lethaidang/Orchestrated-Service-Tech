@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { Icon } from '../../shared/ui/Icon';
 
 /** Khung đặt món của khách (widget.js) nằm sẵn trong index.html; chuyển nó vào khung giữa. */
 export function AssistantPane({ hidden, onBack }: { hidden: boolean; onBack: () => void }) {
@@ -15,7 +16,7 @@ export function AssistantPane({ hidden, onBack }: { hidden: boolean; onBack: () 
         aria-label="Quay lại danh sách"
         onClick={onBack}
       >
-        ‹ Danh sách
+        <Icon name="back" /> Danh sách
       </button>
     </div>
   );

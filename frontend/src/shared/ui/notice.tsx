@@ -11,13 +11,22 @@ interface NoticeState {
 export function useNotice() {
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const notify = useCallback((message: string, isError = false) => setNotice({ message, isError }), []);
-  return { notice, notify };
+  const dismiss = useCallback(() => setNotice(null), []);
+  return { notice, notify, dismiss };
 }
 
-export function Notice({ notice }: { notice: NoticeState | null }) {
+interface NoticeProps {
+  notice: NoticeState | null;
+  onDismiss: () => void;
+}
+
+export function Notice({ notice, onDismiss }: NoticeProps) {
   return (
-    <div className={`notice${notice?.isError ? ' error' : ''}`} role="status" hidden={!notice}>
-      {notice?.message}
+    <div className={`notice floating${notice?.isError ? ' error' : ''}`} hidden={!notice}>
+      <span role="status">{notice?.message}</span>
+      <button type="button" aria-label="Đóng thông báo" onClick={onDismiss}>
+        ×
+      </button>
     </div>
   );
 }

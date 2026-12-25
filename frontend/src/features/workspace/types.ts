@@ -79,5 +79,11 @@ export const ROLE_LABELS: Record<Role, string> = {
   viewer: 'Chỉ xem',
 };
 
+export const CHANNEL_LABELS: Record<Channel['channel'], string> = {
+  messenger: 'Facebook Messenger',
+  instagram: 'Instagram',
+  zalo: 'Zalo OA',
+};
+
 export const isWorkspaceAdmin = (role?: Role) => role === 'owner' || role === 'admin';
 export const canOpenWorkspace = (role?: Role) => isWorkspaceAdmin(role) || role === 'manager';

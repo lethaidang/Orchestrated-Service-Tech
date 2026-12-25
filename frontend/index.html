@@ -116,6 +116,16 @@
       body { height: auto; overflow: auto; }
       main { flex: none; height: 520px; }
     }
+    /* điện thoại đang mở chat: bỏ thanh logo để dành chỗ cho tin nhắn (đã có nút quay lại) */
+    @media (max-width: 760px) {
+      body:has(.co.open) .site-header { display: none; }
+      body:has(.co.open) main { padding-top: env(safe-area-inset-top); background: #fff; }
+    }
+    /* màn đăng nhập phủ cả trang và đã có logo riêng */
+    body:has(.co-login-wrap) .site-header { display: none; }
+    body:has(.co-login-wrap) main { max-width: none; padding: 0; }
+    body:has(.co-login-wrap) main .co { width: 100%; border: 0; border-radius: 0; }
+
     /* chuyển động nhẹ: khung chat trượt lên khi mở trang và nổi khối trên nền */
     main { perspective: 1600px; }
     /* khối gắn React, không tham gia bố cục: con trực tiếp .co mới là khung trang */

@@ -24,12 +24,11 @@ export function MenuPicker() {
         <div className="co-menu-title">
           <Icon name="dish" />
           <strong>Thực đơn</strong>
-          <span>{menu.length} món</span>
         </div>
         <input
           className="co-input co-dish-find"
           type="search"
-          placeholder="Tìm món"
+          placeholder={menu.length ? `Tìm trong ${menu.length} món` : 'Tìm món'}
           aria-label="Tìm món"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
