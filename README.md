@@ -475,45 +475,14 @@ Khi có vốn: nâng gói Render để web không ngủ, nâng gói Supabase đ�
 ### Biến khác (không bắt buộc)
 | Biến | Khi nào cần |
 |---|---|
-| `PUBLIC_BASE_URL` | Dùng tên miền riêng, vd. `https://chat.example.com`. Trên Render tự lấy địa chỉ `onrender.com`. Cũng là địa chỉ ghi trong `sitemap.xml`. |
-| `ALLOWED_ORIGIN` | Gắn khung chat vào web khác: điền địa chỉ web đó (nhiều web thì cách nhau bằng dấu phẩy). Bản chạy thật **chỉ** cho tên miền của chính web và các web ghi ở đây gọi API; web lạ bị chặn. |
-| `DATABASE_CA_CERT` | Bật kiểm tra chứng chỉ khi nối Supabase (xem "Bảo mật kết nối database" bên dưới). |
+| `PUBLIC_BASE_URL` | Dùng tên miền riêng, vd. `https://chat.example.com`. Trên Render tự lấy địa chỉ `onrender.com`. |
+| `ALLOWED_ORIGIN` | Gắn khung chat vào web khác: điền địa chỉ web đó. |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Dùng AI khác Gemini. |
 
 Không đưa mật khẩu hay khoá nào lên GitHub hoặc gửi qua chat.
 
 ### Giới hạn gửi tin
 Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút. Sửa trong `backend/src/svc/inbox/widget-routes.ts`.
-Bộ đếm có trần bộ nhớ (10.000 khách/IP cùng lúc): quá thì bỏ người cũ nhất, máy chủ không bị đầy RAM khi bị spam.
-
-### Bắt buộc khi chạy thật
-- Thiếu `DATABASE_URL` thì web **không khởi động** (báo lỗi rõ), để không lặng lẽ dùng DB tạm rồi mất hết dữ liệu.
-- Thiếu `STAFF_TOKEN` (hoặc vẫn để `demo-staff`) cũng không khởi động.
-- Kênh Messenger / Instagram / Zalo chưa có access token thì tin gửi đi báo **lỗi** (bấm gửi lại sau khi kết nối), không giả vờ "đã gửi". Trên máy thì vẫn giả lập để chạy thử.
-
-### Bảo mật kết nối database (TLS)
-Kết nối tới Supabase luôn được mã hoá. Để server **kiểm tra chứng chỉ** (chống bị nghe lén giả danh Supabase):
-1. Supabase → Project Settings → Database → SSL Configuration → **Download certificate**.
-2. Render → Environment → thêm biến `DATABASE_CA_CERT`, dán toàn bộ nội dung file (gồm dòng `-----BEGIN CERTIFICATE-----`).
-3. Lưu, Render tự chạy lại. Nhật ký không còn dòng "CHƯA kiểm tra chứng chỉ" là xong.
-
-Chưa đặt biến này thì web vẫn chạy như cũ (mã hoá, chưa kiểm tra chứng chỉ) và nhật ký có cảnh báo. Thêm `?sslmode=verify-full` vào `DATABASE_URL` thì kiểm tra bằng chứng chỉ có sẵn của hệ thống (dùng cho Postgres có chứng chỉ công khai). `sslmode=disable` hoặc `localhost` thì không dùng TLS.
-
-### Tải file từ ngoài (chống SSRF)
-Tin thoại / tệp khách gửi qua link chỉ được tải từ `https` công khai. Chặn localhost, mạng nội bộ, IP dành riêng (IPv4 và IPv6, kể cả dạng `::ffff:127.0.0.1`, NAT64, 6to4), link có mật khẩu và chuyển hướng. IP được kiểm tra **ngay lúc kết nối** nên tên miền không thể đổi sang IP nội bộ sau khi kiểm tra (DNS rebinding). Tối đa 25 MB, 30 giây.
-
-### Chạy bằng Docker
-```bash
-docker build -t chatos .
-docker run -p 3000:3000 -e DATABASE_URL=... -e STAFF_TOKEN=... -e GEMINI_API_KEY=... chatos
-```
-Image chạy bản thật (`NODE_ENV=production`), nên phải có `DATABASE_URL` và `STAFF_TOKEN`. Có sẵn kiểm tra sức khoẻ qua `/version`.
-
-### Kiểm tra tự động (CI)
-Mỗi lần đẩy lên `main` hoặc mở pull request, GitHub Actions (`.github/workflows/ci.yml`) chạy: kiểm tra kiểu, kiểm tra định dạng, toàn bộ test (2 phần song song) và build Docker. Xem kết quả ở tab **Actions** trên GitHub.
-
-### Google: robots.txt và sitemap.xml
-`/robots.txt` cho Google tìm trang chủ, chặn `/api/`, `/media/` (file khách gửi) và `/inbox`. `/sitemap.xml` liệt kê trang chủ theo `PUBLIC_BASE_URL`.
 
 ---
 
@@ -595,7 +564,7 @@ flowchart LR
 
 | Service | Lo việc gì | Dữ liệu riêng (schema.bảng) | API của service | Gọi tới service |
 |---|---|---|---|---|
-| **auth** | Đăng nhập nhân viên bằng tên đăng nhập (hoặc email) + mật khẩu, phiên đăng nhập 30 ngày, chặn dò mật khẩu | `svc_auth.staff_users`, `svc_auth.staff_sessions` | `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout` | (không) |
+| **auth** | Đăng nhập nhân viên bằng email + mật khẩu, phiên đăng nhập 30 ngày, chặn dò mật khẩu | `svc_auth.staff_users`, `svc_auth.staff_sessions` | `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout` | (không) |
 | **shop** | Thông tin quán (giờ mở cửa, tiền ship mặc định, tài khoản ngân hàng), thực đơn, tính giá món ở server | `svc_shop.properties`, `svc_shop.menu_items` | `GET /api/v1/inbox/menu`, `GET /api/v1/inbox/shop` | shipping |
 | **order** | Đơn món (mang về / giao / tại quán), trạng thái đơn, trạng thái thanh toán của đơn, đọc món từ lời khách | `svc_order.orders` | `POST /api/v1/inbox/conversations/:id/orders`, `PATCH /api/v1/inbox/orders/:id` | shop, inbox |
 | **payment** | Mã VietQR + bill, nội dung chuyển khoản, gửi bill / QR cho khách, đánh dấu đã nhận tiền | (chưa có bảng riêng) | `GET /api/v1/inbox/orders/:id/qr`, `POST …/send-bill`, `POST …/send-qr`, `POST …/paid` | order, customer, shop, inbox |
@@ -1089,7 +1058,7 @@ Tài liệu mô tả mọi API của ChatOS: gọi ở đâu, gửi gì, nhận 
 | Nhóm | Header | Lấy ở đâu |
 |---|---|---|
 | Widget chat của khách (`/api/v1/widget/*`, `/api/v1/chat/*`) | `x-hostia-key: <public_api_key>` | Mã công khai của quán, server tự điền vào trang |
-| Hộp thư nhân viên (`/api/v1/inbox/*`) | `x-staff-token: <mã phiên hoặc STAFF_TOKEN>` | Mã phiên từ `POST /api/v1/auth/login` (tên đăng nhập + mật khẩu), hoặc biến `STAFF_TOKEN` trên Render. Bản chạy thử trên máy: `demo-staff` |
+| Hộp thư nhân viên (`/api/v1/inbox/*`) | `x-staff-token: <STAFF_TOKEN>` | Biến môi trường `STAFF_TOKEN` trên Render. Bản chạy thử trên máy: `demo-staff` |
 | Webhook kênh (`/api/v1/webhooks/*`) | Chữ ký của Meta / Zalo | Meta: `x-hub-signature-256`; Zalo: chữ ký OA |
 
 Sai hoặc thiếu mã → `401 {"error":"Unauthorized"}`.

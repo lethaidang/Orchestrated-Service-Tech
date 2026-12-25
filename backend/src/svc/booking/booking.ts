@@ -1,5 +1,5 @@
 // Booking-service: bàn của quán và đặt bàn. Sở hữu dữ liệu: svc_booking.dining_tables, svc_booking.table_bookings.
-import { query } from '../../db.js';
+import { query, transaction } from '../../db.js';
 import { broadcast } from '../../shared/events.js';
 import { FnbError } from '../../shared/errors.js';
 import { makeCode } from '../../shared/text.js';
@@ -44,31 +44,63 @@ export async function checkTables(
 export async function bookTable(propertyId: string, b: any) {
   if (!String(b.guest_name || '').trim() || !String(b.guest_phone || '').trim())
     throw new FnbError('Cần họ tên và số điện thoại để giữ bàn.');
-  const free = await checkTables(propertyId, b.date, b.time, Number(b.party_size), b.area || undefined);
-  const table = free.tables[0];
-  if (!table) throw new FnbError('Khung giờ này đã hết bàn phù hợp, anh/chị chọn giờ khác giúp em ạ.', 409);
-  const r = (
-    await query<any>(
-      `insert into svc_booking.table_bookings(property_id,conversation_id,code,guest_name,guest_phone,party_size,booked_at,table_id,area,notes,source)
-   values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
-      [
-        propertyId,
-        b.conversation_id || null,
-        makeCode('BAN'),
-        String(b.guest_name).trim(),
-        String(b.guest_phone).trim(),
-        free.party_size,
-        vnTime(b.date, b.time).toISOString(),
-        table.id,
-        table.area,
-        b.notes || null,
-        b.source || 'ai_chat',
-      ],
-    )
-  ).rows[0];
+  const partySize = Number(b.party_size);
+  if (!Number.isInteger(partySize) || partySize < 1 || partySize > 50)
+    throw new FnbError('Số người phải từ 1 đến 50.');
+  const shop = await getShop(propertyId);
+  const when = vnTime(b.date, b.time);
+  checkOpen(shop, when, 'Giờ đặt bàn');
+  const area = b.area || null;
+
+  // Serialize bookings for eligible table rows. A second statement checks availability
+  // after locks are acquired, so concurrent API instances cannot both reserve one table.
+  const { row: r, table } = await transaction(async (run) => {
+    await run(
+      `select id from svc_booking.dining_tables
+       where property_id=$1 and is_active and seats >= $2 and ($3::text is null or area=$3)
+       order by seats,code for update`,
+      [propertyId, partySize, area],
+    );
+    const table = (
+      await run<any>(
+        `select t.id,t.code,t.area,t.seats from svc_booking.dining_tables t
+         where t.property_id=$1 and t.is_active and t.seats >= $2 and ($4::text is null or t.area=$4)
+           and not exists(
+             select 1 from svc_booking.table_bookings b
+              where b.table_id=t.id and b.status in ('booked','seated')
+                and tstzrange(b.booked_at,b.booked_at+make_interval(mins=>b.duration_minutes))
+                    && tstzrange($3::timestamptz,$3::timestamptz+interval '120 minutes')
+           )
+         order by t.seats,t.code limit 1`,
+        [propertyId, partySize, when.toISOString(), area],
+      )
+    ).rows[0];
+    if (!table)
+      throw new FnbError('Khung giờ này đã hết bàn phù hợp, anh/chị chọn giờ khác giúp em ạ.', 409);
+    const row = (
+      await run<any>(
+        `insert into svc_booking.table_bookings(property_id,conversation_id,code,guest_name,guest_phone,party_size,booked_at,table_id,area,notes,source)
+         values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
+        [
+          propertyId,
+          b.conversation_id || null,
+          makeCode('BAN'),
+          String(b.guest_name).trim(),
+          String(b.guest_phone).trim(),
+          partySize,
+          when.toISOString(),
+          table.id,
+          table.area,
+          b.notes || null,
+          b.source || 'ai_chat',
+        ],
+      )
+    ).rows[0];
+    return { row, table };
+  });
   await pinConversation(r.conversation_id, true); // có đặt bàn → ghim hội thoại lên đầu cho tới khi khách đến / huỷ
   const out = bookingPayload({ ...r, table_code: table.code });
-  broadcast('booking.updated', out);
+  await broadcast('booking.updated', out, propertyId);
   return out;
 }
 
@@ -85,7 +117,11 @@ export async function updateBooking(propertyId: string, id: string, b: any) {
     await query<any>(
       `update svc_booking.table_bookings set status=coalesce($3,status),notes=case when $4::boolean then $5 else notes end where id=$1 and property_id=$2 returning *`,
       [id, propertyId, b.status || null, b.notes !== undefined, b.notes ?? null],
-    )
+    ).catch((e: any) => {
+      // mở lại lượt đã huỷ trong khi bàn đã có khách khác giữ giờ đó (migration 0049 chặn trùng giờ)
+      if (e?.code === '23P01') throw new FnbError('Bàn này đã có khách khác giữ vào giờ đó.', 409);
+      throw e;
+    })
   ).rows[0];
   if (!r) throw new FnbError('Không tìm thấy đặt bàn.', 404);
   // Khách đã đến / huỷ → bỏ ghim và ghi chú nội bộ (khách không thấy).
@@ -99,7 +135,7 @@ export async function updateBooking(propertyId: string, id: string, b: any) {
     ? (await query<any>('select code from svc_booking.dining_tables where id=$1', [r.table_id])).rows[0]
     : null;
   const out = bookingPayload({ ...r, table_code: t?.code });
-  broadcast('booking.updated', out);
+  await broadcast('booking.updated', out, propertyId);
   return out;
 }
 

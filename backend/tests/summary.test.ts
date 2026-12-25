@@ -4,7 +4,7 @@ import { buildApp } from '../src/server.js';
 import { closeDb, initDb, query } from '../src/db.js';
 import { isClearlyEnglish, detectGuestLanguage } from '../src/svc/customer/profile.js';
 import { translateMessageInBackground } from '../src/svc/inbox/translation.js';
-import { mockAgent, NO_DISCOUNT } from '../src/svc/ai/agent.js';
+import { mockAgent, guestQuestions } from '../src/svc/ai/agent.js';
 import { getSummary, refreshSummary } from '../src/svc/inbox/summary.js';
 import { inboxEvents } from '../src/shared/events.js';
 
@@ -84,7 +84,7 @@ describe('conversation summary and language detection', () => {
       [c.id],
     );
     const answer = await mockAgent('할인해 주세요', { conversation_id: c.id });
-    expect(answer.content).toBe(NO_DISCOUNT.ko);
+    expect(answer.content).toBe((guestQuestions as any).ko.fixed);
   });
   it('refreshes and serves a persisted summary with profile through analyze', async () => {
     const c = (

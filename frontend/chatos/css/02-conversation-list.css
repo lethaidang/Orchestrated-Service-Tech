@@ -516,8 +516,45 @@
   font-size: 14px;
 }
 .co-me-info small {
+  overflow: hidden;
   color: var(--co-sub);
   font-size: 12px;
+  text-overflow: ellipsis; /* email / tên đăng nhập dài: cắt bằng "…", không đè lên chấm trực tuyến */
+  white-space: nowrap;
+}
+/* Doanh nghiệp · chi nhánh và link quản lý (bản nhiều doanh nghiệp) dưới tên nhân viên */
+.co-me-info .co-tenant-name {
+  margin-top: 2px;
+  font-size: 11px;
+}
+.co-tenant-select {
+  width: 100%;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
+  background: var(--co-surface);
+  color: var(--co-ink);
+  font: inherit;
+  font-size: 12px;
+}
+.co-tenant-select:focus-visible {
+  outline: 0;
+  border-color: var(--co-brand-2);
+  box-shadow: 0 0 0 3px var(--co-focus);
+}
+.co-platform-link {
+  justify-self: start;
+  margin-top: 3px;
+  color: var(--co-brand-2);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.co-platform-link:hover {
+  text-decoration: underline;
 }
 .co-live {
   flex: none;

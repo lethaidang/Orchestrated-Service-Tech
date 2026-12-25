@@ -7,7 +7,7 @@ import stat from '@fastify/static';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { initDb, closeDb } from './db.js';
+import { initDb, closeDb, query } from './db.js';
 import { registerAuthRoutes } from './svc/auth/index.js';
 import { registerApiRoutes } from './svc/inbox/index.js';
 import { registerInboxRoutes } from './svc/inbox/index.js';
@@ -26,10 +26,15 @@ import { getPropertyBySlug } from './svc/shop/index.js';
 import { safeEqual } from './shared/security.js';
 import { readFileRow } from './shared/file-store.js';
 import { chatosAsset } from './gateway/frontend-assets.js';
+import { currentTenantContext, runWithTenantContext } from './shared/request-context.js';
+import { registerTenantRoutes } from './svc/tenant/index.js';
 
 export async function buildApp(
   options: { property?: any; initialize?: boolean; logger?: boolean } = {},
 ): Promise<FastifyInstance> {
+  // Không cho bất kỳ cách khởi tạo production nào rơi về PGlite trên filesystem tạm.
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL)
+    throw new Error('DATABASE_URL is required in production (cấu hình Supabase/Postgres trước khi deploy)');
   if (options.initialize !== false) await initDb();
   if (
     process.env.NODE_ENV === 'production' &&
@@ -76,20 +81,32 @@ export async function buildApp(
       done(error as Error, undefined);
     }
   });
-  // CORS: khi chạy thật chỉ cho tên miền của chính web (RENDER_EXTERNAL_URL / PUBLIC_BASE_URL) và các tên miền trong
-  // ALLOWED_ORIGIN (cách nhau bằng dấu phẩy, vd. web riêng của quán gắn widget). Gọi cùng tên miền / server gọi server
-  // (không có Origin) vẫn được. Trên máy (dev) cho tất cả.
-  const allowedOrigins = new Set(
-    [process.env.ALLOWED_ORIGIN, process.env.PUBLIC_BASE_URL, process.env.RENDER_EXTERNAL_URL]
-      .join(',')
-      .split(',')
-      .map((v) => v.trim().replace(/\/+$/, ''))
-      .filter(Boolean),
-  );
+  const originCache = new Map<string, { allowed: boolean; expiresAt: number }>();
+  const isTenantWidgetOrigin = async (origin: string) => {
+    try {
+      const url = new URL(origin);
+      if (url.origin !== origin || url.protocol !== 'https:') return false;
+      const cached = originCache.get(origin);
+      if (cached && cached.expiresAt > Date.now()) return cached.allowed;
+      const found = await runWithTenantContext({ source: 'system' }, () =>
+        query<any>(`select 1 from svc_shop.properties where $1=any(coalesce(allowed_origins,'{}'::text[])) limit 1`, [origin]),
+      );
+      const allowed = found.rows.length > 0;
+      originCache.set(origin, { allowed, expiresAt: Date.now() + 15_000 });
+      if (originCache.size > 5_000) {
+        const now = Date.now();
+        for (const [key, value] of originCache) if (value.expiresAt <= now) originCache.delete(key);
+      }
+      return allowed;
+    } catch { return false; }
+  };
   await app.register(cors, {
     origin: (origin, cb) => {
-      if (process.env.NODE_ENV !== 'production' || !origin) return cb(null, true);
-      cb(null, allowedOrigins.has(origin.replace(/\/+$/, '')));
+      if (!origin) return cb(null, true);
+      if (process.env.NODE_ENV !== 'production') return cb(null, true);
+      const configured = (process.env.ALLOWED_ORIGIN || '').split(',').map((v) => v.trim()).filter(Boolean);
+      if (configured.includes(origin)) return cb(null, true);
+      void isTenantWidgetOrigin(origin).then((allowed) => cb(null, allowed)).catch(() => cb(null, false));
     },
   });
   const sourceRoot = path.dirname(fileURLToPath(import.meta.url));
@@ -114,6 +131,43 @@ export async function buildApp(
       .type('text/javascript; charset=utf-8')
       .send(await readFile(path.join(publicRoot, 'widget.js'))),
   );
+
+  app.get('/platform', async (_request, reply) => {
+    const platformRoot = path.resolve(sourceRoot, '../../frontend/platform');
+    return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(await readFile(path.join(platformRoot, 'index.html')));
+  });
+  app.get('/platform.js', async (_request, reply) => {
+    const platformRoot = path.resolve(sourceRoot, '../../frontend/platform');
+    return reply.header('cache-control', 'no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(platformRoot, 'platform.js')));
+  });
+  app.get('/platform.css', async (_request, reply) => {
+    const platformRoot = path.resolve(sourceRoot, '../../frontend/platform');
+    return reply.header('cache-control', 'no-cache').type('text/css; charset=utf-8').send(await readFile(path.join(platformRoot, 'platform.css')));
+  });
+  app.get('/invite', async (_request, reply) => {
+    const inviteRoot = path.resolve(sourceRoot, '../../frontend/invite');
+    return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(await readFile(path.join(inviteRoot, 'index.html')));
+  });
+  app.get('/invite.js', async (_request, reply) => {
+    const inviteRoot = path.resolve(sourceRoot, '../../frontend/invite');
+    return reply.header('cache-control', 'no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(inviteRoot, 'invite.js')));
+  });
+  app.get('/invite.css', async (_request, reply) => {
+    const inviteRoot = path.resolve(sourceRoot, '../../frontend/invite');
+    return reply.header('cache-control', 'no-cache').type('text/css; charset=utf-8').send(await readFile(path.join(inviteRoot, 'invite.css')));
+  });
+  app.get('/workspace', async (_request, reply) => {
+    const workspaceRoot = path.resolve(sourceRoot, '../../frontend/workspace');
+    return reply.header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(await readFile(path.join(workspaceRoot, 'index.html')));
+  });
+  app.get('/workspace.js', async (_request, reply) => {
+    const workspaceRoot = path.resolve(sourceRoot, '../../frontend/workspace');
+    return reply.header('cache-control', 'no-cache').type('text/javascript; charset=utf-8').send(await readFile(path.join(workspaceRoot, 'workspace.js')));
+  });
+  app.get('/workspace.css', async (_request, reply) => {
+    const workspaceRoot = path.resolve(sourceRoot, '../../frontend/workspace');
+    return reply.header('cache-control', 'no-cache').type('text/css; charset=utf-8').send(await readFile(path.join(workspaceRoot, 'workspace.css')));
+  });
   app.get('/brand/:name', async (req: any, reply) => {
     const name = path.basename(String((req.params as any).name || ''));
     const filename = path.join(publicRoot, 'brand', name);
@@ -140,7 +194,8 @@ export async function buildApp(
     }
   });
   app.get('/media/:name', async (req: any, reply) => {
-    const media = await findMedia(String(req.params.name || ''));
+    // The URL token is a 256-bit bearer capability; resolve only that token in trusted context.
+    const media = await runWithTenantContext({ source: 'system' }, () => findMedia(String(req.params.name || '')));
     if (!media) return reply.code(404).send({ error: 'Not found' });
     try {
       const ascii = String(media.original_filename)
@@ -149,7 +204,8 @@ export async function buildApp(
       const disposition =
         /^(image|audio)\//.test(media.mime) || media.mime === 'application/pdf' ? 'inline' : 'attachment';
       return reply
-        .header('cache-control', 'private')
+        .header('cache-control', 'private, no-store')
+        .header('x-robots-tag', 'noindex, nofollow')
         .header('x-content-type-options', 'nosniff')
         .header(
           'content-disposition',
@@ -161,22 +217,58 @@ export async function buildApp(
       return reply.code(404).send({ error: 'Not found' });
     }
   });
-  const property = options.property || (await getPropertyBySlug('hostia-demo-homestay'));
-  if (!property) throw new Error('Demo property missing');
+  const baseProperty = options.property || (await runWithTenantContext({ source: 'system' }, () =>
+    getPropertyBySlug('hostia-demo-homestay'),
+  ));
+  if (!baseProperty) throw new Error('Demo property missing');
+  // Legacy business routes keep their existing `property` argument; its getters resolve against
+  // the authenticated organization/branch stored in AsyncLocalStorage for the current request.
+  const property = new Proxy(baseProperty, {
+    get(target, key, receiver) {
+      const scoped = currentTenantContext()?.property as Record<string, any> | null | undefined;
+      if (scoped && Object.prototype.hasOwnProperty.call(scoped, key)) return scoped[String(key)];
+      return Reflect.get(target, key, receiver);
+    },
+  });
   if (process.env.NODE_ENV !== 'production') {
-    await seedInbox(property.id);
+    await runWithTenantContext({ source: 'system' }, () => seedInbox(property.id));
     // Bản chạy thử: mỗi lần tải lại trang (F5) ChatOS gọi API này để làm lại demo từ đầu.
     app.post('/api/v1/inbox/dev/reset', async (req: any, reply) => {
       if (!safeEqual(req.headers['x-staff-token'], process.env.STAFF_TOKEN || 'demo-staff'))
         return reply.code(401).send({ error: 'Unauthorized' });
-      await resetInbox(property.id);
+      await runWithTenantContext({ source: 'system' }, () => resetInbox(property.id));
       return { ok: true };
     });
   }
+  app.get('/health', async (_request, reply) => {
+    try {
+      await query('select 1');
+      return { status: 'ok' };
+    } catch {
+      return reply.code(503).send({ status: 'unavailable' });
+    }
+  });
   app.get('/version', async () => {
     const { aiHealth, aiProvider } = await import('./svc/ai/index.js');
     return { commit: (process.env.RENDER_GIT_COMMIT || 'local').slice(0, 7), ai: aiProvider(), ...aiHealth };
   }); // web thật đang chạy bản nào (Render tự gán RENDER_GIT_COMMIT)
+  app.get('/robots.txt', async (request: any, reply) => {
+    const baseUrl = publicSiteUrl(request);
+    const body = [
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/',
+      'Disallow: /media/',
+      `Sitemap: ${baseUrl}/sitemap.xml`,
+      '',
+    ].join('\n');
+    return reply.header('cache-control', 'public, max-age=3600').type('text/plain; charset=utf-8').send(body);
+  });
+  app.get('/sitemap.xml', async (request: any, reply) => {
+    const baseUrl = publicSiteUrl(request);
+    const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${baseUrl}/</loc></url></urlset>`;
+    return reply.header('cache-control', 'public, max-age=3600').type('application/xml; charset=utf-8').send(body);
+  });
   app.get('/', async (_request, reply) =>
     reply
       .header('cache-control', 'no-cache')
@@ -184,27 +276,8 @@ export async function buildApp(
       .send(await indexPage(property.public_api_key)),
   );
   app.get('/inbox', async (_request, reply) => reply.redirect('/'));
-  // Cho Google: chỉ trang chủ được tìm kiếm; API, file khách gửi và trang nội bộ thì không.
-  const siteUrl = (req: any) =>
-    (process.env.PUBLIC_BASE_URL || `${req.protocol}://${req.headers.host || 'localhost:3000'}`).replace(
-      /\/+$/,
-      '',
-    );
-  app.get('/robots.txt', async (req, reply) =>
-    reply
-      .type('text/plain; charset=utf-8')
-      .send(
-        `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /media/\nDisallow: /inbox\n\nSitemap: ${siteUrl(req)}/sitemap.xml\n`,
-      ),
-  );
-  app.get('/sitemap.xml', async (req, reply) =>
-    reply
-      .type('application/xml; charset=utf-8')
-      .send(
-        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${siteUrl(req).replace(/[<>&"']/g, '')}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n`,
-      ),
-  );
-  await registerAuthRoutes(app); // trước các route khác: phiên đăng nhập email được nhận ở mọi API hộp thư
+  await registerAuthRoutes(app); // phân giải session → tenant/branch context trước các route nghiệp vụ
+  await registerTenantRoutes(app);
   await registerApiRoutes(app, property);
   await registerInboxRoutes(app, property);
   await registerAiRoutes(app, property);
@@ -217,6 +290,23 @@ export async function buildApp(
   await registerBookingRoutes(app, property);
   await registerGatewayRoutes(app, property);
   return app;
+}
+
+// URL chuẩn cho sitemap: ưu tiên cấu hình PUBLIC_BASE_URL / hosting URL; chỉ dùng host request khi chưa cấu hình.
+function publicSiteUrl(request: any) {
+  const configured = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL;
+  // Không lấy Host header do client gửi để tạo canonical URL trong production (tránh Host-header poisoning).
+  const fallback =
+    process.env.NODE_ENV === 'production'
+      ? 'http://localhost:3000'
+      : `${request.protocol || 'http'}://${request.hostname || 'localhost'}`;
+  try {
+    const url = new URL(configured || fallback);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Unsupported public URL protocol');
+    return url.origin.replace(/\/$/, '');
+  } catch {
+    return 'http://localhost:3000';
+  }
 }
 
 // The website lives in ./index.html. The server fills in the booking widget key and, outside production,
@@ -234,10 +324,9 @@ function escapeAttr(value: string) {
   return value.replace(/[&"<>]/g, (c) => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' })[c]!);
 }
 
-// ChatOS staff inbox: in dev the page carries the demo staff token so the owner can try it at once.
-// In production no token is embedded; the panel asks staff to sign in instead.
+// The login screen is the default in every environment. A local demo bypass is available only by explicit opt-in.
 function chatosAttrs() {
-  if (process.env.NODE_ENV === 'production') return '';
+  if (process.env.NODE_ENV === 'production' || process.env.CHATOS_DEV_BYPASS !== '1') return '';
   return ` data-dev="1" data-staff-token="${escapeAttr(String(process.env.STAFF_TOKEN || 'demo-staff'))}"`;
 }
 
@@ -248,6 +337,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   } catch {
     /* chưa có file .env → chạy không có khoá AI */
   }
+  // Render dùng filesystem tạm: không cho production chạy PGlite cục bộ rồi mất dữ liệu khi restart/deploy.
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL)
+    throw new Error('DATABASE_URL is required in production (cấu hình Supabase/Postgres trước khi deploy)');
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (!process.env.STAFF_TOKEN || process.env.STAFF_TOKEN === 'demo-staff')
+  )
+    throw new Error('STAFF_TOKEN is required in production (đặt mã riêng, không dùng demo-staff)');
   if (!process.env.PUBLIC_BASE_URL && process.env.RENDER_EXTERNAL_URL)
     process.env.PUBLIC_BASE_URL = process.env.RENDER_EXTERNAL_URL; // Render tự cho biết địa chỉ web
   await initDb();
@@ -279,6 +376,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     ).unref();
   // bring every existing conversation up to the current rules (runs once, in the background)
   void import('./svc/inbox/index.js')
-    .then((m) => m.runBackfillOnce((msg) => app.log.info(msg)))
+    .then((m) => runWithTenantContext({ source: 'system' }, () => m.runBackfillOnce((msg) => app.log.info(msg))))
     .catch((error) => app.log.error(error));
 }

@@ -9,6 +9,7 @@ export type ChannelAccount = {
   access_token: string | null;
   app_secret: string | null;
   verify_token: string | null;
+  app_id?: string | null;
   status: 'active' | 'disabled';
 };
 export type NormalizedInbound = {
@@ -40,15 +41,15 @@ export interface ChannelAdapter {
   send(
     conversation: any,
     text: string,
-  ): Promise<{ status: 'sent' | 'failed'; externalMessageId?: string; error?: string }>;
+  ): Promise<{ status: 'sent' | 'failed' | 'unknown'; externalMessageId?: string; error?: string; retryable?: boolean }>;
   sendImage?(
     conversation: any,
     imageUrl: string,
-  ): Promise<{ status: 'sent' | 'failed'; externalMessageId?: string; error?: string }>;
+  ): Promise<{ status: 'sent' | 'failed' | 'unknown'; externalMessageId?: string; error?: string; retryable?: boolean }>;
   sendAttachment?(
     conversation: any,
     attachment: { url: string; name: string; mime: string; caption?: string },
-  ): Promise<{ status: 'sent' | 'failed'; externalMessageId?: string; error?: string }>;
+  ): Promise<{ status: 'sent' | 'failed' | 'unknown'; externalMessageId?: string; error?: string; retryable?: boolean }>;
   // Thả cảm xúc: đọc cảm xúc khách thả từ webhook, và gửi cảm xúc của quán lên một tin (emoji null = bỏ).
   parseReactions?(req: any, account: ChannelAccount): NormalizedReaction[];
   react?(
@@ -57,8 +58,3 @@ export interface ChannelAdapter {
     emoji: string | null,
   ): Promise<{ ok: boolean; error?: string }>;
 }
-
-// Chưa có access token của kênh: trên máy (dev/test) chỉ in ra log như đã gửi để chạy thử;
-// bản chạy thật thì báo gửi lỗi, không giả vờ "đã gửi" trong khi khách không nhận được gì.
-export const NO_TOKEN = 'Kênh chưa kết nối (thiếu access token), tin chưa gửi được.';
-export const noMockSend = () => process.env.NODE_ENV === 'production';

@@ -1,13 +1,12 @@
 // Hồ sơ khách cho panel "Tích hợp" (nhân viên): đọc và lưu họ tên, SĐT, quốc gia, địa chỉ, ghi chú.
-import { safeEqual } from '../../shared/security.js';
+import { isStaffRequest } from '../../shared/http.js';
 import type { FastifyInstance } from 'fastify';
 import { getConversationOf } from '../inbox/index.js';
 import { ensureProfile, mergeProfile, profilePayload, purgePrivateFiles } from './profile.js';
 
 export async function registerIntegrationRoutes(app: FastifyInstance, property: any) {
   const staff = (r: any, p: any) => {
-    const token = process.env.STAFF_TOKEN || (process.env.NODE_ENV === 'production' ? '' : 'demo-staff');
-    if (!token || !safeEqual(r.headers['x-staff-token'], token)) {
+    if (!isStaffRequest(r)) {
       p.code(401).send({ error: 'Unauthorized' });
       return false;
     }

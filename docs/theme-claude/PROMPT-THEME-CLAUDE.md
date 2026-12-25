@@ -1,6 +1,6 @@
 # Prompt làm theme Claude chuyển động (trời đêm + pháo hoa)
 
-*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [README.md, mục "Giao diện"](../../README.md#giao-dien).*
+*Lưu 19/12/2026. Đây là theme của **Claude Code trong Orca** (mod `sky-garden`), không phải giao diện web ChatOS. Theme web xem [`THEME.md`](../THEME.md).*
 
 ## 1. Theme này làm gì
 
@@ -99,5 +99,5 @@ Hình vẽ ở `hooks/scene.ts`, nhịp chạy và chuyển cảnh ở `hooks/re
 
 - Claude trong Orca chạy kiểu terminal: cảnh chỉ là một dải trên ô nhập, không phủ được cả cửa sổ như app Claude trên máy tính.
 - Mod để trong thư mục riêng của một phiên thì sang phiên mới sẽ mất. Phải cài vào `.claude\skills\`.
-- Mod chỉ chạy trong Claude Code. Codex dùng plugin Orca riêng, xem `C:\Users\PC\.orca\codex-sky-tai-lieu\PROMPT-THEME-CODEX.md` (giữ trong Orca, không nằm trong dự án).
+- Mod chỉ chạy trong Claude Code. Codex dùng plugin Orca riêng, xem [`PROMPT-THEME-CODEX.md`](../theme-codex/PROMPT-THEME-CODEX.md).
 - Máy không có Python: dặn dùng Node khi cần chạy script.

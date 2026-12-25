@@ -87,7 +87,7 @@ export async function getPropertyBySlug(slug: string) {
   return (
     (
       await query<any>(
-        'select id,name,slug,address,timezone,currency,check_in_time,check_out_time,hold_minutes,max_discount_pct,public_api_key from svc_shop.properties where slug=$1',
+        'select id,name,slug,address,timezone,currency,check_in_time,check_out_time,hold_minutes,max_discount_pct,public_api_key,allowed_origins from svc_shop.properties where slug=$1',
         [slug],
       )
     ).rows[0] || null

@@ -1,15 +1,26 @@
-// Dùng chung cho route của các service: chỉ nhân viên (x-staff-token) và đổi lỗi nghiệp vụ thành 4xx.
+// Shared authorization and typed business errors.
 import { safeEqual } from './security.js';
 import { FnbError } from './errors.js';
+
+export function isStaffRequest(req: any) {
+  const ctx = req?.tenantContext;
+  if (ctx?.userId && ctx?.propertyId && ctx?.role) {
+    if (ctx.role === 'viewer' && !['GET','HEAD','OPTIONS'].includes(String(req.method || 'GET').toUpperCase())) return false;
+    return true;
+  }
+  const token = String(req?.headers?.['x-staff-token'] || '');
+  const devToken = process.env.STAFF_TOKEN || 'demo-staff';
+  return process.env.NODE_ENV !== 'production' && process.env.CHATOS_DEV_BYPASS === '1' && !!token && safeEqual(token, devToken);
+}
+
 export const staffOnly = (r: any, p: any) => {
-  const token = process.env.STAFF_TOKEN || (process.env.NODE_ENV === 'production' ? '' : 'demo-staff');
-  if (!token || !safeEqual(r.headers['x-staff-token'], token)) {
+  if (!isStaffRequest(r)) {
     p.code(401).send({ error: 'Unauthorized' });
     return false;
   }
   return true;
 };
-// lỗi nghiệp vụ (FnbError) → 4xx kèm thông báo tiếng Việt cho panel
+
 export const run = async (p: any, fn: () => Promise<any>) => {
   try {
     return await fn();

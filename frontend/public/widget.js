@@ -1,4 +1,21 @@
-(function(){"use strict";const h=document.currentScript,D=h?.dataset.key||"",Y="/api/v1",P=h?.dataset.mode||"floating",$=h?.dataset.target?document.querySelector(h.dataset.target):null,p=P==="inline"&&!!$,z=p&&h?.dataset.fill==="1",k=document.createElement("div");k.className=(p?"hostia-inline":"hostia-floating")+(z?" fill":""),(p?$:document.body).append(k);const f=k.attachShadow({mode:"open"}),U=`:host{display:block;width:100%;--primary:#2454b4;--primary-2:#306cd8;--primary-hover:#1848a8;--tint:#e9f0fb;--background:#f5f6f8;--surface:#fff;--border:#e1e5ea;--text:#15233a;--muted:#4a586b;--accent:#2454b4;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+/* Generated from frontend/widget/widget.ts; do not edit directly. */
+(()=>{
+// Khung chat cho KHÁCH đặt trên web quán. Build: npm run build:widget → frontend/public/widget.js.
+// Gắn vào trang: <script src="/widget.js" data-key="…"></script>. Chữ của khách hiển thị bằng textContent.
+const script = document.currentScript;
+const key = script?.dataset.key || '';
+const api = '/api/v1';
+const mode = script?.dataset.mode || 'floating';
+const target = script?.dataset.target ? document.querySelector(script.dataset.target) : null;
+const inline = mode === 'inline' && !!target;
+// data-fill="1": inline panel fills its container's height (used inside the ChatOS pane) so the composer is always on screen.
+const fill = inline && script?.dataset.fill === '1';
+const host = document.createElement('div');
+host.className = (inline ? 'hostia-inline' : 'hostia-floating') + (fill ? ' fill' : '');
+(inline ? target : document.body).append(host);
+const shadow = host.attachShadow({ mode: 'open' });
+// Bảng màu chung với frontend/index.html + frontend/chatos/css/01-base.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
+const colors = `:host{display:block;width:100%;--primary:#2454b4;--primary-2:#306cd8;--primary-hover:#1848a8;--tint:#e9f0fb;--background:#f5f6f8;--surface:#fff;--border:#e1e5ea;--text:#15233a;--muted:#4a586b;--accent:#2454b4;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
 *{box-sizing:border-box}button,input{font:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#ffffff;font-weight:600;transition:background .15s,opacity .15s}
 button:hover:not(:disabled){background:#1848a8}button:disabled{opacity:.55;cursor:progress}
@@ -18,7 +35,7 @@ button:hover:not(:disabled){background:#1848a8}button:disabled{opacity:.55;curso
 .msg{margin:0 0 10px;padding:10px 13px;border:1px solid var(--border);border-radius:14px;border-top-left-radius:4px;background:var(--surface);max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 2px #0f2a300d;animation:msgIn .18s ease-out both}
 @keyframes msgIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
 .user{margin-left:auto;border-color:#c9d7ee;border-radius:14px;border-top-right-radius:4px;background:var(--tint)}
-.typing{display:flex;gap:4px;width:max-content;padding:13px 15px}
+.retry{display:inline-block;margin:8px 0 0 8px;padding:5px 9px;border:1px solid var(--border);background:var(--surface);color:var(--primary);font-size:12px}.typing{display:flex;gap:4px;width:max-content;padding:13px 15px}
 .typing i{width:7px;height:7px;border-radius:50%;background:#9fb4c8;animation:blink 1.2s infinite both}.typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
 @keyframes blink{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 .quick{display:flex;flex-wrap:wrap;gap:7px;margin:-2px 0 12px}
@@ -58,4 +75,479 @@ button:hover:not(:disabled){background:#1848a8}button:disabled{opacity:.55;curso
 .scroll .msg:not(.user)::before{content:"";position:absolute;left:-36px;bottom:0;width:28px;height:28px;border-radius:50%;background:#fff url(/brand/chatos-icon.png) center/cover;box-shadow:0 1px 3px #0f2a3026}
 .scroll .msg:not(.user):has(+ .msg:not(.user))::before{visibility:hidden}
 .scroll .msg:not(.reacted):has(+ .msg:not(.user)):not(.user),.scroll .msg.user:not(.reacted):has(+ .msg.user){margin-bottom:3px}
-.scroll .msg.user{background:#2454b4;color:#fff}.user .muted{color:#dbe6fb}.user .attachment-link{color:#fff;text-decoration:underline}`;f.innerHTML=`<style>${U}</style>${p?"":'<button class="launcher" aria-label="Mở chat">✉</button>'}<section class="panel ${p?"inline open":""}${z?" fill":""}"><header class="head"><span class="hav" aria-hidden="true"><i class="dot"></i></span><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${p?"":'<button type="button" class="close" aria-label="Đóng chat">✕</button>'}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;const l=e=>f.querySelector(e),_=l(".panel"),i=l(".scroll"),b=l(".foot input");let c="",S="greeting",m=0;try{c=localStorage.getItem("hostia_conversation")||""}catch{}function C(){try{localStorage.setItem("hostia_conversation",c)}catch{}}function x(e,t=""){const n=a("div","msg "+t);return M(n,e.trim()),i.append(n),i.scrollTop=i.scrollHeight,n}function M(e,t){t.split(/\*\*(.+?)\*\*/g).forEach((n,o)=>{n&&e.append(o%2?a("b","",n):document.createTextNode(n))})}function a(e,t,n=""){const o=document.createElement(e);return o.className=t,o.textContent=n,o}function G(e,t){if(t?.type==="payment"||t?.action==="DISPLAY_PAYMENT"){const r=a("article","payment");if(r.append(a("b","","Thanh toán đơn")),t.amount&&r.append(a("p","",`${Number(t.amount).toLocaleString("vi-VN")} ₫ · ${t.description||""}`)),t.image_url){const d=a("a","attachment-link","Xem thẻ thanh toán");d.href=t.image_url,d.target="_blank",d.rel="noopener noreferrer";const s=document.createElement("img");s.src=t.image_url,s.alt="Thẻ thanh toán",s.className="attachment payment-card",d.append(s),r.append(d)}else if(t.qr_data_url){const d=document.createElement("img");d.src=t.qr_data_url,d.alt="Mã QR thanh toán",d.className="attachment qr-fallback",r.append(d)}e.append(r);return}const n=String(t?.url||t?.image_url||"");if(!n||!n.startsWith("/media/")&&!/^https:\/\//i.test(n))return;if(t?.type==="audio"||String(t?.mime||"").startsWith("audio/")){const r=document.createElement("audio");r.controls=!0,r.preload="metadata",r.src=n,r.className="attachment-audio",e.append(r);return}const o=a("a","attachment-link",t.name||"Mở tệp");if(o.href=n,o.target="_blank",o.rel="noopener noreferrer",String(t.mime||"").startsWith("image/")){const r=document.createElement("img");r.src=n,r.alt=t.name||"Hình ảnh",r.className="attachment",o.textContent="",o.append(r)}e.append(o)}const v=new Map;let N=new Date(0).toISOString();const T=new Map;function y(e,t){if(T.set(Number(t.id),t),e.replaceChildren(),e.classList.remove("reacted"),t.recalled_at){e.append(a("i","muted","Tin nhắn đã được thu hồi"));return}M(e,String(t.content||""));for(const n of t.attachments||[])G(e,n);t.edited_at&&e.append(a("div","muted","Đã chỉnh sửa")),Q(e,t)}const K=["❤️","😆","😮","😢","😠","👍"];function Q(e,t){if(!t.id)return;const n=t.guest_reaction||null;if(n||t.reaction){e.classList.add("reacted");const r=a("div","rx");t.reaction&&r.append(Object.assign(a("span","",t.reaction),{title:"Quán thả cảm xúc"})),n&&r.append(Object.assign(a("span","",n),{title:"Bạn thả cảm xúc"})),e.append(r)}const o=a("button","rbtn","☺");o.type="button",o.title="Thả cảm xúc",o.setAttribute("aria-label","Thả cảm xúc"),o.addEventListener("click",r=>{r.stopPropagation();const d=e.querySelector(".rbar");if(q(),d)return;const s=a("div","rbar");for(const u of K){const w=a("button",u===n?"on":"",u);w.type="button",w.setAttribute("aria-label",(u===n?"Bỏ cảm xúc ":"Thả cảm xúc ")+u),w.addEventListener("click",et=>{et.stopPropagation(),q(),X(e,t,u===n?null:u)}),s.append(w)}e.append(s),o.classList.add("open"),s.getBoundingClientRect().top<i.getBoundingClientRect().top&&s.classList.add("down")}),e.append(o)}const V=["content","recalled_at","edited_at","reaction","guest_reaction"],W=(e,t)=>!e||V.some(n=>(e[n]??null)!==(t[n]??null))||(e.attachments||[]).length!==(t.attachments||[]).length;function q(){for(const e of f.querySelectorAll(".rbar"))e.remove();for(const e of f.querySelectorAll(".rbtn.open"))e.classList.remove("open")}f.addEventListener("click",()=>q());async function X(e,t,n){try{const o=await E("/chat/messages/"+encodeURIComponent(t.id)+"/reaction",{conversation_id:c,external_user_id:I(),emoji:n});y(e,{...T.get(Number(t.id))||t,...o})}catch{}}function O(e){const t=a("div","msg "+(e.role==="guest"?"user":""));y(t,e),v.set(Number(e.id),t),i.append(t),i.scrollTop=i.scrollHeight}async function A(){if(c)try{const e=await E(`/chat/messages?conversation_id=${encodeURIComponent(c)}&external_user_id=${encodeURIComponent(I())}&after=${m}&changed_after=${encodeURIComponent(N)}`);for(const t of e){t.changed_at&&t.changed_at>N&&(N=t.changed_at);const n=v.get(Number(t.id));n?W(T.get(Number(t.id)),t)&&y(n,t):t.role!=="guest"&&O(t),t.role!=="guest"&&(m=Math.max(m,Number(t.id)))}}catch(e){e?.status===404&&(c="",m=0,C())}}setInterval(()=>void A(),2500),setTimeout(()=>void A(),300);async function E(e,t){const n=await fetch(Y+e,{method:t?"POST":"GET",headers:{"content-type":"application/json","X-HostIA-Key":D},body:t?JSON.stringify(t):void 0}),o=await n.json();if(!n.ok)throw Object.assign(new Error(o.error||"Có lỗi xảy ra"),{status:n.status});return o}async function F(){}const Z=["Xem thực đơn","Đặt món giao tận nơi","Đặt bàn"];let g=null;function j(){if(S==="greeting"){x("Dạ quán chào mình ạ. Mình cần xem thực đơn, đặt món hay giữ bàn thì nhắn em nha."),g=a("div","quick");for(const e of Z){const t=a("button","",e);t.type="button",t.addEventListener("click",()=>void H(e)),g.append(t)}i.append(g),S="asking",F()}}p?j():(l(".launcher").addEventListener("click",()=>{_.classList.toggle("open"),_.classList.contains("open")&&(j(),b.focus())}),l(".close").addEventListener("click",()=>_.classList.remove("open")));let B=Promise.resolve();async function R(e,t){const n=a("div","msg typing");n.setAttribute("aria-label","Nhân viên đang trả lời"),n.append(a("i",""),a("i",""),a("i","")),i.append(n),i.scrollTop=i.scrollHeight;try{const o=await E("/chat/message",{property_id:"",conversation_id:c||void 0,external_user_id:I(),message:e});c=o.conversation_id,C();const r=o.inbound_message;t&&r?.id&&(v.set(Number(r.id),t),y(t,{...r,role:"guest"})),n.remove();const d=o.ai_reply||(o.message?.role==="ai"?o.message:null);d&&!v.has(Number(d.id))&&O(d),o.action?.type==="ORDER"&&J(o.action.data),o.action?.type==="BOOKING"&&tt(o.action.data),o.action?.type==="HANDOFF"&&(S="handoff",x("Yêu cầu đã được chuyển đến nhân viên.",""))}catch(o){n.remove(),x(o.message)}}function H(e){if(!e)return;g?.remove(),g=null;const t=x(e,"user"),n=i.querySelector(".typing");n&&i.append(n),B=B.then(()=>R(e,t),()=>R(e,t))}l(".foot").addEventListener("submit",e=>{e.preventDefault();const t=b.value.trim();t&&(b.value="",b.focus(),H(t))});function I(){try{let e=localStorage.getItem("hostia_external");return e||(e=crypto.randomUUID(),localStorage.setItem("hostia_external",e)),e}catch{return"guest-"+Date.now()}}const L=e=>Number(e||0).toLocaleString("vi-VN")+" ₫";function J(e){const t=a("div","confirmed");t.append(a("h3","",`✓ Đã lên đơn ${e.code}`));for(const n of e.items||[])t.append(a("p","",`${n.qty} × ${n.name} — ${L(n.price*n.qty)}`));Number(e.delivery_fee)&&t.append(a("p","muted",`Phí giao hàng ${L(e.delivery_fee)}`)),t.append(a("b","",`Tổng ${L(e.total)}`)),e.fulfillment==="delivery"&&e.address&&t.append(a("p","muted",`Giao tới ${e.address}`)),i.append(t),i.scrollTop=i.scrollHeight}function tt(e){const t=a("div","ticket"),n=a("div","ticket-top"),o=r=>new Date(e.booked_at).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",...r});n.append(a("i","","✓"),a("b","","Đặt bàn thành công"),a("span","",e.code)),t.append(n);for(const[r,d]of[["🕒 Giờ đến",o({hour:"2-digit",minute:"2-digit"})],["📅 Ngày",o({weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"})],["👥 Số người",e.party_size+" người"],["🪑 Bàn",[e.table_code,e.area].filter(Boolean).join(" · ")],["👤 Khách",e.guest_name],["📞 Điện thoại",e.guest_phone]])if(d){const s=a("p","");s.append(a("span","",r),a("b","",d)),t.append(s)}i.append(t),i.scrollTop=i.scrollHeight}})();
+.scroll .msg.user{background:#2454b4;color:#fff}.user .muted{color:#dbe6fb}.user .attachment-link{color:#fff;text-decoration:underline}`;
+shadow.innerHTML = `<style>${colors}</style>${inline ? '' : `<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline ? 'inline open' : ''}${fill ? ' fill' : ''}"><header class="head"><span class="hav" aria-hidden="true"><i class="dot"></i></span><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline ? '' : `<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
+const q = (s) => shadow.querySelector(s);
+const panel = q('.panel'), scroll = q('.scroll'), input = q('.foot input');
+const conversationStorageKey = `hostia_conversation:${key}`;
+const externalStorageKey = `hostia_external:${key}`;
+const pendingStorageKey = `hostia_pending:${key}`;
+let conversation = '', state = 'greeting', lastMessageId = 0, sendQueue = Promise.resolve();
+try {
+    // Scope browser state to this property's public key. A page may embed multiple businesses' widgets.
+    conversation = localStorage.getItem(conversationStorageKey) || '';
+}
+catch { }
+function save() {
+    try {
+        localStorage.setItem(conversationStorageKey, conversation);
+    }
+    catch { }
+}
+// Chỉ hiện đúng nội dung tin nhắn — không gắn thẻ ưu đãi / lịch trình tự chế (quy tắc chủ nhà: không giảm giá, không bịa).
+function add(text, cls = '') {
+    const n = el('div', 'msg ' + cls);
+    richText(n, text.trim());
+    scroll.append(n);
+    scroll.scrollTop = scroll.scrollHeight;
+    return n;
+}
+// AI hay viết **in đậm** kiểu markdown: hiện thành chữ đậm thay vì để lộ dấu ** (chỉ tạo text node / <b>, không dùng innerHTML)
+function richText(n, text) {
+    text.split(/\*\*(.+?)\*\*/g).forEach((part, i) => {
+        if (part)
+            n.append(i % 2 ? el('b', '', part) : document.createTextNode(part));
+    });
+}
+function el(tag, cls, text = '') {
+    const n = document.createElement(tag);
+    n.className = cls;
+    n.textContent = text;
+    return n;
+}
+// Tiến trình đặt phòng: 1 Chọn phòng · 2 Giữ phòng · 3 Đặt cọc · 4 Xác nhận
+// Nút đang gọi API: khoá lại + đổi chữ để khách không bấm đúp
+async function busy(b, label, fn) {
+    const old = b.textContent;
+    b.disabled = true;
+    b.textContent = label;
+    try {
+        return await fn();
+    }
+    finally {
+        b.disabled = false;
+        b.textContent = old;
+    }
+}
+function renderAttachment(parent, a) {
+    if (a?.type === 'payment' || a?.action === 'DISPLAY_PAYMENT') {
+        const card = el('article', 'payment');
+        card.append(el('b', '', 'Thanh toán đơn'));
+        if (a.amount)
+            card.append(el('p', '', `${Number(a.amount).toLocaleString('vi-VN')} ₫ · ${a.description || ''}`));
+        if (a.image_url) {
+            const link = el('a', 'attachment-link', 'Xem thẻ thanh toán');
+            link.href = a.image_url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            const im = document.createElement('img');
+            im.src = a.image_url;
+            im.alt = 'Thẻ thanh toán';
+            im.className = 'attachment payment-card';
+            link.append(im);
+            card.append(link);
+        }
+        else if (a.qr_data_url) {
+            const im = document.createElement('img');
+            im.src = a.qr_data_url;
+            im.alt = 'Mã QR thanh toán';
+            im.className = 'attachment qr-fallback';
+            card.append(im);
+        }
+        parent.append(card);
+        return;
+    }
+    const url = String(a?.url || a?.image_url || '');
+    if (!url || (!url.startsWith('/media/') && !/^https:\/\//i.test(url)))
+        return;
+    if (a?.type === 'audio' || String(a?.mime || '').startsWith('audio/')) {
+        const au = document.createElement('audio');
+        au.controls = true;
+        au.preload = 'metadata';
+        au.src = url;
+        au.className = 'attachment-audio';
+        parent.append(au);
+        return;
+    }
+    const link = el('a', 'attachment-link', a.name || 'Mở tệp');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    if (String(a.mime || '').startsWith('image/')) {
+        const im = document.createElement('img');
+        im.src = url;
+        im.alt = a.name || 'Hình ảnh';
+        im.className = 'attachment';
+        link.textContent = '';
+        link.append(im);
+    }
+    parent.append(link);
+}
+const shown = new Map();
+const renderedActions = new Set();
+let changedAfter = new Date(0).toISOString(); // tin đã hiện + mốc thay đổi cuối, để cập nhật khi quán sửa / thu hồi
+const data = new Map(); // tin đã hiện, để vẽ lại khi một bên thả cảm xúc
+function fillMessage(box, message) {
+    data.set(Number(message.id), message);
+    box.replaceChildren();
+    box.classList.remove('reacted');
+    if (message.recalled_at) {
+        box.append(el('i', 'muted', 'Tin nhắn đã được thu hồi'));
+        return;
+    }
+    richText(box, String(message.content || ''));
+    for (const a of message.attachments || [])
+        renderAttachment(box, a);
+    if (message.edited_at)
+        box.append(el('div', 'muted', 'Đã chỉnh sửa'));
+    addReactions(box, message);
+}
+// Thả cảm xúc như Messenger: ☺ cạnh tin → 6 cảm xúc. Góc dưới bong bóng: cảm xúc của khách và của quán.
+const REACTIONS = ['❤️', '😆', '😮', '😢', '😠', '👍'];
+function addReactions(box, m) {
+    if (!m.id)
+        return;
+    const mine = m.guest_reaction || null;
+    if (mine || m.reaction) {
+        box.classList.add('reacted');
+        const rx = el('div', 'rx');
+        if (m.reaction)
+            rx.append(Object.assign(el('span', '', m.reaction), { title: 'Quán thả cảm xúc' }));
+        if (mine)
+            rx.append(Object.assign(el('span', '', mine), { title: 'Bạn thả cảm xúc' }));
+        box.append(rx);
+    }
+    const btn = el('button', 'rbtn', '☺');
+    btn.type = 'button';
+    btn.title = 'Thả cảm xúc';
+    btn.setAttribute('aria-label', 'Thả cảm xúc');
+    btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const open = box.querySelector('.rbar');
+        closeBars();
+        if (open)
+            return;
+        const bar = el('div', 'rbar');
+        for (const e of REACTIONS) {
+            const b = el('button', e === mine ? 'on' : '', e);
+            b.type = 'button';
+            b.setAttribute('aria-label', (e === mine ? 'Bỏ cảm xúc ' : 'Thả cảm xúc ') + e);
+            b.addEventListener('click', (e2) => {
+                e2.stopPropagation();
+                closeBars();
+                void react(box, m, e === mine ? null : e);
+            });
+            bar.append(b);
+        }
+        box.append(bar);
+        btn.classList.add('open');
+        // sát mép trên khung chat thì mở xuống dưới
+        if (bar.getBoundingClientRect().top < scroll.getBoundingClientRect().top)
+            bar.classList.add('down');
+    });
+    box.append(btn);
+}
+const KEYS = ['content', 'recalled_at', 'edited_at', 'reaction', 'guest_reaction', 'assistant_action'];
+const changed = (a, b) => !a ||
+    KEYS.some((k) => (a[k] ?? null) !== (b[k] ?? null)) ||
+    (a.attachments || []).length !== (b.attachments || []).length;
+function closeBars() {
+    for (const b of shadow.querySelectorAll('.rbar'))
+        b.remove();
+    for (const b of shadow.querySelectorAll('.rbtn.open'))
+        b.classList.remove('open');
+}
+shadow.addEventListener('click', () => closeBars());
+async function react(box, m, emoji) {
+    try {
+        const r = await apiCall('/chat/messages/' + encodeURIComponent(m.id) + '/reaction', {
+            conversation_id: conversation,
+            external_user_id: getExternal(),
+            emoji,
+        });
+        fillMessage(box, { ...(data.get(Number(m.id)) || m), ...r });
+    }
+    catch {
+        /* lỗi mạng: giữ nguyên, khách bấm lại được */
+    }
+}
+function addStoredMessage(message) {
+    const box = el('div', 'msg ' + (message.role === 'guest' ? 'user' : ''));
+    fillMessage(box, message);
+    shown.set(Number(message.id), box);
+    scroll.append(box);
+    scroll.scrollTop = scroll.scrollHeight;
+}
+async function pollMessages() {
+    if (!conversation)
+        return;
+    try {
+        const rows = await apiCall(`/chat/messages?conversation_id=${encodeURIComponent(conversation)}&external_user_id=${encodeURIComponent(getExternal())}&after=${lastMessageId}&changed_after=${encodeURIComponent(changedAfter)}`);
+        for (const m of rows) {
+            if (m.changed_at && m.changed_at > changedAfter)
+                changedAfter = m.changed_at;
+            const old = shown.get(Number(m.id));
+            if (old) {
+                if (changed(data.get(Number(m.id)), m))
+                    fillMessage(old, m); // không đổi thì không vẽ lại (giữ thanh cảm xúc đang mở)
+            }
+            else if (m.role !== 'guest')
+                addStoredMessage(m); // tin cũ của khách chưa hiện thì không chèn lại xuống cuối
+            if (m.role !== 'guest')
+                lastMessageId = Math.max(lastMessageId, Number(m.id));
+            renderAssistantAction(m);
+        }
+    }
+    catch (e) {
+        /* hội thoại đã bị xoá → quên mã cũ, tin nhắn kế tiếp sẽ tạo hội thoại mới */ if (e?.status === 404) {
+            conversation = '';
+            lastMessageId = 0;
+            save();
+        }
+    }
+}
+setInterval(() => void pollMessages(), 2500);
+setTimeout(() => void pollMessages(), 300);
+async function apiCall(path, body) {
+    const r = await fetch(api + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', 'X-HostIA-Key': key },
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = await r.json();
+    if (!r.ok)
+        throw Object.assign(new Error(j.error || 'Có lỗi xảy ra'), { status: r.status });
+    return j;
+}
+const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+function readPending() {
+    try {
+        const raw = localStorage.getItem(pendingStorageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(parsed))
+            return [];
+        const now = Date.now();
+        return parsed.filter((item) => item && typeof item.id === 'string' && /^[A-Za-z0-9._:-]{8,160}$/.test(item.id) &&
+            typeof item.message === 'string' && item.message.length > 0 && item.message.length <= 4000 &&
+            Number.isFinite(Number(item.createdAt)) && now - Number(item.createdAt) >= 0 && now - Number(item.createdAt) < PENDING_TTL_MS).slice(-20);
+    }
+    catch {
+        return [];
+    }
+}
+function writePending(items) {
+    try {
+        if (!items.length)
+            localStorage.removeItem(pendingStorageKey);
+        else
+            localStorage.setItem(pendingStorageKey, JSON.stringify(items.slice(-20)));
+    }
+    catch { /* private browsing / storage quota: in-memory retry still works */ }
+}
+function rememberPending(item) {
+    const items = readPending().filter((x) => x.id !== item.id);
+    items.push(item);
+    writePending(items);
+}
+function forgetPending(id) {
+    writePending(readPending().filter((x) => x.id !== id));
+}
+function queueSend(message, externalMessageId, mine) {
+    sendQueue = sendQueue.then(() => sendOne(message, externalMessageId, mine), () => sendOne(message, externalMessageId, mine));
+}
+async function restore() {
+    // A page reload may happen after the server committed a message but before its HTTP ACK
+    // reached the browser. Replay with the original key so the server returns the same row.
+    for (const item of readPending()) {
+        const mine = add(item.message, 'user');
+        queueSend(item.message, item.id, mine);
+    }
+}
+// Gợi ý 1 chạm dưới lời chào; ẩn sau khi khách nhắn tin đầu tiên
+const QUICK = ['Xem thực đơn', 'Đặt món giao tận nơi', 'Đặt bàn'];
+let quick = null;
+function greet() {
+    if (state === 'greeting') {
+        add('Dạ quán chào mình ạ. Mình cần xem thực đơn, đặt món hay giữ bàn thì nhắn em nha.');
+        quick = el('div', 'quick');
+        for (const t of QUICK) {
+            const b = el('button', '', t);
+            b.type = 'button';
+            b.addEventListener('click', () => void send(t));
+            quick.append(b);
+        }
+        scroll.append(quick);
+        state = 'asking';
+        void restore();
+    }
+}
+if (inline)
+    greet();
+else {
+    q('.launcher').addEventListener('click', () => {
+        panel.classList.toggle('open');
+        if (panel.classList.contains('open')) {
+            greet();
+            input.focus();
+        }
+    });
+    q('.close').addEventListener('click', () => panel.classList.remove('open'));
+}
+async function sendOne(message, externalMessageId, mine) {
+    const typing = el('div', 'msg typing');
+    typing.setAttribute('aria-label', 'Nhân viên đang trả lời');
+    typing.append(el('i', ''), el('i', ''), el('i', ''));
+    scroll.append(typing);
+    scroll.scrollTop = scroll.scrollHeight;
+    try {
+        const payload = {
+            property_id: '',
+            conversation_id: conversation || undefined,
+            external_user_id: getExternal(),
+            external_message_id: externalMessageId,
+            message,
+        };
+        let out;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                out = await apiCall('/chat/message', payload);
+                break;
+            }
+            catch (error) {
+                const retryable = !error?.status || [502, 503, 504].includes(Number(error.status));
+                if (!retryable || attempt === 2)
+                    throw error;
+                await new Promise((resolve) => setTimeout(resolve, 500 * (2 ** attempt)));
+            }
+        }
+        conversation = out.conversation_id;
+        save();
+        forgetPending(externalMessageId);
+        const own = out.inbound_message;
+        if (mine && own?.id) {
+            shown.set(Number(own.id), mine);
+            fillMessage(mine, { ...own, role: 'guest' });
+        }
+        typing.remove();
+        /* mốc lastMessageId chỉ do poll dời, để không nhảy qua tin nhân viên gửi sát lúc AI trả lời */ /* Poll có thể đã hiện câu trả lời trong lúc request chưa xong, nên chỉ thêm nếu chưa có trong map. */ const reply = out.ai_reply || (out.message?.role === 'ai' ? out.message : null);
+        if (reply && !shown.has(Number(reply.id)))
+            addStoredMessage(reply);
+        /* DISPLAY_ROOM_CARDS: không chèn thẻ phòng / form điền vào chat — AI đã liệt kê phòng trong câu trả lời; khách đồng ý đặt thì AI hỏi thông tin bằng lời */ if (out.action?.type === 'ORDER')
+            showOrder(out.action.data);
+        if (out.action?.type === 'BOOKING')
+            showBooking(out.action.data);
+        if (out.action?.type === 'HANDOFF') {
+            state = 'handoff';
+            add('Yêu cầu đã được chuyển đến nhân viên.', '');
+        }
+    }
+    catch (e) {
+        typing.remove();
+        const terminalClientError = [400, 401, 403, 404, 413, 422].includes(Number(e?.status));
+        if (terminalClientError)
+            forgetPending(externalMessageId);
+        add(e.message || 'Không gửi được tin nhắn.');
+        if (mine && !terminalClientError) {
+            const retry = el('button', 'retry', 'Gửi lại');
+            retry.type = 'button';
+            retry.addEventListener('click', () => {
+                retry.remove();
+                rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
+                queueSend(message, externalMessageId, mine);
+            }, { once: true });
+            mine.append(retry);
+        }
+    }
+}
+function send(message) {
+    if (!message)
+        return;
+    quick?.remove();
+    quick = null;
+    const mine = add(message, 'user');
+    const typing = scroll.querySelector('.typing');
+    if (typing)
+        scroll.append(typing);
+    const externalMessageId = typeof crypto?.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `widget-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+    rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
+    queueSend(message, externalMessageId, mine);
+}
+q('.foot').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const message = input.value.trim();
+    if (!message)
+        return;
+    input.value = '';
+    input.focus();
+    send(message);
+});
+let fallbackExternalId = '';
+function getExternal() {
+    try {
+        let id = localStorage.getItem(externalStorageKey);
+        if (!id) {
+            id = crypto.randomUUID();
+            localStorage.setItem(externalStorageKey, id);
+        }
+        return id;
+    }
+    catch {
+        if (!fallbackExternalId)
+            fallbackExternalId = 'guest-' + (typeof crypto?.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+        return fallbackExternalId;
+    }
+}
+const vnd = (n) => Number(n || 0).toLocaleString('vi-VN') + ' ₫';
+// Biên nhận đơn / đặt bàn trong chat (chỉ để xem, không phải form điền)
+function showOrder(o) {
+    const c = el('div', 'confirmed');
+    c.append(el('h3', '', `✓ Đã lên đơn ${o.code}`));
+    for (const it of o.items || [])
+        c.append(el('p', '', `${it.qty} × ${it.name} — ${vnd(it.price * it.qty)}`));
+    if (Number(o.delivery_fee))
+        c.append(el('p', 'muted', `Phí giao hàng ${vnd(o.delivery_fee)}`));
+    c.append(el('b', '', `Tổng ${vnd(o.total)}`));
+    if (o.fulfillment === 'delivery' && o.address)
+        c.append(el('p', 'muted', `Giao tới ${o.address}`));
+    scroll.append(c);
+    scroll.scrollTop = scroll.scrollHeight;
+}
+function showBooking(bk) {
+    const c = el('div', 'ticket'), top = el('div', 'ticket-top'), at = (o) => new Date(bk.booked_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', ...o });
+    top.append(el('i', '', '✓'), el('b', '', 'Đặt bàn thành công'), el('span', '', bk.code));
+    c.append(top);
+    for (const [k, v] of [
+        ['🕒 Giờ đến', at({ hour: '2-digit', minute: '2-digit' })],
+        ['📅 Ngày', at({ weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })],
+        ['👥 Số người', bk.party_size + ' người'],
+        ['🪑 Bàn', [bk.table_code, bk.area].filter(Boolean).join(' · ')],
+        ['👤 Khách', bk.guest_name],
+        ['📞 Điện thoại', bk.guest_phone],
+    ])
+        if (v) {
+            const r = el('p', '');
+            r.append(el('span', '', k), el('b', '', v));
+            c.append(r);
+        }
+    scroll.append(c);
+    scroll.scrollTop = scroll.scrollHeight;
+}
+function renderAssistantAction(message) {
+    const id = Number(message?.id);
+    const action = message?.assistant_action;
+    if (!id || !action || renderedActions.has(id))
+        return;
+    renderedActions.add(id);
+    if (action.type === 'ORDER' && action.data)
+        showOrder(action.data);
+    else if (action.type === 'BOOKING' && action.data)
+        showBooking(action.data);
+    else if (action.type === 'HANDOFF') {
+        state = 'handoff';
+        add('Yêu cầu đã được chuyển đến nhân viên.', '');
+    }
+}
+
+})();

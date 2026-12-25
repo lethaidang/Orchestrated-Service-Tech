@@ -1149,3 +1149,9 @@
   background: var(--co-ok-bg);
   color: var(--co-ok-text);
 }
+/* bấm nhanh vào tab / nút không bôi xanh chữ */
+.co button,
+.co .co-tab {
+  -webkit-user-select: none;
+  user-select: none;
+}

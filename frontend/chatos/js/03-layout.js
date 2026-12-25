@@ -104,9 +104,45 @@ async function showMe() {
   try {
     const r = await fetch('/api/v1/auth/me', { headers: { 'x-staff-token': state.token } });
     if (!r.ok) return;
-    const { user } = await r.json();
+    const { user, tenant } = await r.json();
     me.textContent = initials(user.name);
-    meInfo.replaceChildren(el('strong', null, user.name), el('small', null, user.email));
+    meInfo.replaceChildren(el('strong', null, user.name), el('small', null, user.username || user.email));
+    if (tenant?.memberships?.length > 1) {
+      const select = el('select', 'co-tenant-select');
+      select.setAttribute('aria-label', 'Chọn doanh nghiệp hoặc chi nhánh');
+      for (const item of tenant.memberships) {
+        const option = document.createElement('option');
+        option.value = item.organization_id + '|' + item.property_id;
+        option.textContent = item.organization_name + ' · ' + item.property_name;
+        option.selected = item.organization_id === tenant.organization_id && item.property_id === tenant.property_id;
+        select.append(option);
+      }
+      select.addEventListener('change', async () => {
+        const [organization_id, property_id] = select.value.split('|');
+        select.disabled = true;
+        try {
+          const response = await fetch('/api/v1/tenant/switch-property', {
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-staff-token': state.token },
+            body: JSON.stringify({ organization_id, property_id }),
+          });
+          if (!response.ok) throw new Error('Không thể chuyển chi nhánh.');
+          location.reload();
+        } catch (error) { alert(error.message); select.disabled = false; }
+      });
+      meInfo.append(select);
+    } else if (tenant?.organization_name) {
+      meInfo.append(el('small', 'co-tenant-name', tenant.organization_name + (tenant.property_name && tenant.property_name !== tenant.organization_name ? ' · ' + tenant.property_name : '')));
+    }
+    if (['owner', 'admin', 'manager'].includes(tenant?.role)) {
+      const workspaceLink = el('a', 'co-platform-link', 'Quản lý doanh nghiệp ↗');
+      workspaceLink.href = '/workspace';
+      meInfo.append(workspaceLink);
+    }
+    if (user.is_platform_admin) {
+      const adminLink = el('a', 'co-platform-link', 'Quản trị nền tảng ↗');
+      adminLink.href = '/platform';
+      meInfo.append(adminLink);
+    }
     logoutBtn.hidden = false;
   } catch {
     /* giữ chữ mặc định */

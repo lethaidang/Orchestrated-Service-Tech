@@ -238,7 +238,35 @@ function bubble(m, guestContext = '') {
       r.type = 'button';
       r.addEventListener('click', () => sendText(m.content));
       meta.append(r);
-    } else if (m.delivery_status === 'queued') meta.append(el('span', null, '🕓'));
+    } else if (m.delivery_status === 'queued') meta.append(el('span', null, '🕓 Đang chờ'));
+    else if (m.delivery_status === 'sending') meta.append(el('span', null, '↗ Đang gửi'));
+    else if (m.delivery_status === 'unknown') {
+      meta.append(el('span', 'co-delivery-unknown', '⚠ Chưa xác định · cần đối soát'));
+      const sent = el('button', 'co-reconcile', 'Xác nhận đã gửi');
+      sent.type = 'button';
+      sent.addEventListener('click', async () => {
+        if (!confirm('Chỉ xác nhận khi bạn đã kiểm tra trực tiếp trong Messenger/Zalo và thấy tin đã được gửi. ChatOS sẽ không gửi lại tin này.')) return;
+        const providerMessageId = prompt('ID tin nhắn từ nhà cung cấp (không bắt buộc):') || '';
+        try {
+          const result = await api('/api/v1/inbox/messages/' + encodeURIComponent(m.id) + '/reconcile', {
+            method: 'POST', body: JSON.stringify({ resolution: 'sent', provider_message_id: providerMessageId }),
+          });
+          upsertMessage(result.message);
+        } catch (e) { status.hidden = false; status.textContent = 'Không đối soát được: ' + e.message; }
+      });
+      const notSent = el('button', 'co-reconcile', 'Xác nhận chưa gửi');
+      notSent.type = 'button';
+      notSent.addEventListener('click', async () => {
+        if (!confirm('Chỉ xác nhận khi bạn đã kiểm tra và chắc chắn nhà cung cấp chưa nhận tin. Sau đó bạn có thể gửi lại như một tin nhắn mới.')) return;
+        try {
+          const result = await api('/api/v1/inbox/messages/' + encodeURIComponent(m.id) + '/reconcile', {
+            method: 'POST', body: JSON.stringify({ resolution: 'not_sent' }),
+          });
+          upsertMessage(result.message);
+        } catch (e) { status.hidden = false; status.textContent = 'Không đối soát được: ' + e.message; }
+      });
+      meta.append(sent, notSent);
+    }
     else meta.append(el('span', 'co-ticks', m.delivery_status === 'read' ? '✓✓' : '✓'));
   }
   b.append(meta, messageActions(m));
@@ -550,17 +578,23 @@ async function markRead(id) {
 }
 // Nhân viên gửi liên tục được: không khoá nút, không bắt chờ. Các tin xếp hàng gửi lần lượt để giữ đúng thứ tự.
 let sendQueue = Promise.resolve();
+const failedSendKeys = new Map();
 function sendText(text) {
   const c = current();
   const t = String(text || '').trim();
   if (!c || !t) return;
+  const fingerprint = c.id + '\u0000' + t;
+  const idempotencyKey = failedSendKeys.get(fingerprint) || (crypto.randomUUID ? crypto.randomUUID() : 'msg-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+  failedSendKeys.set(fingerprint, idempotencyKey);
   sendQueue = sendQueue.then(async () => {
     try {
       const m = await api('/api/v1/inbox/conversations/' + encodeURIComponent(c.id) + '/messages', {
         method: 'POST',
+        headers: { 'idempotency-key': idempotencyKey },
         body: JSON.stringify({ text: t }),
       });
       if (m && m.id) upsertMessage(m);
+      if (failedSendKeys.get(fingerprint) === idempotencyKey) failedSendKeys.delete(fingerprint);
       c.last_staff_at = new Date().toISOString();
       if (c.mode === 'human') c.mode = 'ai';
       renderHead();
@@ -568,6 +602,7 @@ function sendText(text) {
     } catch (e) {
       status.hidden = false;
       status.textContent = 'Gửi không thành công: ' + e.message;
+      // Keep this key so a retry after a lost HTTP response reuses the same persisted message.
     }
   });
 }
@@ -580,6 +615,7 @@ translateBtn.addEventListener('click', async () => {
   try {
     const result = await api('/api/v1/inbox/conversations/' + encodeURIComponent(c.id) + '/translate', {
       method: 'POST',
+      headers: { 'idempotency-key': crypto.randomUUID ? crypto.randomUUID() : 'translation-' + Date.now() },
       body: JSON.stringify({ text: input.value, language: lang }),
     });
     if (result.error) throw new Error(result.error); // api() không ném lỗi với 502

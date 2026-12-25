@@ -312,7 +312,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     });
   });
   it('miễn phí mà chính xác: dán link Google Maps / toạ độ → đúng vị trí ghim; số nhà chưa có → ước lượng giữa 2 số cùng dãy', async () => {
-    const { suggestPlaces, coordsIn } = await import('../src/svc/shipping/maps.js');
+    const { suggestPlaces, coordsIn, expandGoogleMapsLink, isGoogleMapsUrl } = await import('../src/svc/shipping/maps.js');
     expect(
       coordsIn(
         'https://www.google.com/maps/place/X/@10.77,106.69,17z/data=!4m6!3m5!8m2!3d10.772542!4d106.698021',
@@ -322,16 +322,41 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     expect(coordsIn('10.7553, 106.6741')).toEqual({ lat: 10.7553, lon: 106.6741 });
     expect(coordsIn('48.8584, 2.2945')).toEqual({ lat: 48.8584, lon: 2.2945 }); // mọi nước (Paris)
     expect(coordsIn('123.4567, 2.2945')).toBeNull(); // vĩ độ không có thật
+    expect(() => coordsIn('https://maps.google.com/?q=%E0%A4%A')).not.toThrow(); // percent escape lỗi không làm hỏng API
+    expect(isGoogleMapsUrl('https://maps.app.goo.gl/AbC123')).toBe(true);
+    expect(isGoogleMapsUrl('https://www.google.com/maps?q=1,2')).toBe(true);
+    expect(isGoogleMapsUrl('https://google.com@127.0.0.1/admin')).toBe(false);
+    expect(isGoogleMapsUrl('https://google.com.evil.example/maps')).toBe(false);
+    expect(isGoogleMapsUrl('https://maps.google.evil.example/maps')).toBe(false);
+    let redirectCalls = 0;
+    const expanded = await expandGoogleMapsLink('https://maps.app.goo.gl/AbC123', async () => {
+      redirectCalls++;
+      return {
+        statusCode: 302,
+        location: 'https://www.google.com/maps/place/Nha/data=!3d10.761!4d106.682',
+        body: Buffer.alloc(0),
+      };
+    });
+    expect(coordsIn(expanded)).toEqual({ lat: 10.761, lon: 106.682 });
+    expect(redirectCalls).toBe(1);
+    let unsafeRedirectCalls = 0;
+    const blockedRedirect = await expandGoogleMapsLink('https://maps.app.goo.gl/AbC123', async () => {
+      unsafeRedirectCalls++;
+      return { statusCode: 302, location: 'https://127.0.0.1/admin', body: Buffer.alloc(0) };
+    });
+    expect(blockedRedirect).toBe('https://maps.app.goo.gl/AbC123');
+    expect(unsafeRedirectCalls).toBe(1); // redirect sang host không thuộc Google không được request tiếp
+    const unsafeLink = await expandGoogleMapsLink('https://google.com@127.0.0.1/admin', async () => {
+      unsafeRedirectCalls++;
+      return { statusCode: 302, location: null, body: Buffer.alloc(0) };
+    });
+    expect(unsafeLink).toBe('https://google.com@127.0.0.1/admin');
+    expect(unsafeRedirectCalls).toBe(1); // URL giả mạo bị từ chối trước request
     const seen: string[] = [];
     globalThis.fetch = vi.fn(async (url: any) => {
       const u = String(url);
       seen.push(u);
       const ok = (j: any) => new Response(JSON.stringify(j), { status: 200 });
-      if (u.startsWith('https://maps.app.goo.gl/'))
-        return new Response('', {
-          status: 302,
-          headers: { location: 'https://www.google.com/maps/place/Nha/data=!3d10.761!4d106.682' },
-        });
       if (u.includes('/reverse?'))
         return ok({
           display_name: '383, Nguyễn Trãi, Phường An Đông, Thành phố Hồ Chí Minh, 72721, Việt Nam',
@@ -350,7 +375,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
         });
       return new Response('{}', { status: 404 });
     }) as any;
-    const pin = await suggestPlaces('khách gửi nè https://maps.app.goo.gl/AbC123');
+    const pin = await suggestPlaces('khách gửi nè https://www.google.com/maps/place/Nha/data=!3d10.761!4d106.682');
     expect(pin).toEqual([
       {
         place_id: 'osm:10.761,106.682',
