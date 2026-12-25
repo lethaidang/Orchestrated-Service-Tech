@@ -1426,12 +1426,7 @@
   display: grid;
   gap: 10px;
   width: min(320px, 90%);
-  padding: 22px 20px;
-  border: 1px solid var(--co-line);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 8px 24px rgba(12, 48, 108, 0.08);
-  text-align: left;
+  text-align: center;
 }
 .co-login input {
   height: 40px;
