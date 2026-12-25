@@ -107,6 +107,13 @@ async function applyPostgresContext(client: pg.PoolClient) {
     ],
   );
 }
+// Role chatos_app chỉ được ĐỌC sổ hostia_migrations (migration 0044), nên ghi sổ bằng kết nối chủ database,
+// không qua SET LOCAL ROLE của query() — nếu không, Postgres thật báo "permission denied for table hostia_migrations".
+export async function markMigrationApplied(name: string) {
+  const sql = 'insert into public.hostia_migrations(name) values($1) on conflict do nothing';
+  if (pool) await pool.query(sql, [name]);
+  else await query(sql, [name]);
+}
 export function usesPostgres() {
   return !!pool;
 }
@@ -269,11 +276,7 @@ export function initDb(options: { memory?: boolean } = {}): Promise<void> {
       if (!seedExists.rows.length) {
         const seedSql = await fs.readFile(seedPath, 'utf8');
         await runWithTenantContext({ source: 'system' }, () => query(seedSql));
-        // Role chatos_app chỉ được ĐỌC sổ migration (0044), nên ghi sổ bằng kết nối chủ database (không qua RLS).
-        const markSeeded =
-          "insert into public.hostia_migrations(name) values('seed.sql') on conflict do nothing";
-        if (pool) await pool.query(markSeeded);
-        else await query(markSeeded);
+        await markMigrationApplied('seed.sql');
       }
       migrationSucceeded = true;
     } finally {
