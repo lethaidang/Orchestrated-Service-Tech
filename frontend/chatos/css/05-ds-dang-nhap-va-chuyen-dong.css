@@ -576,16 +576,17 @@
   }
 }
 
-/* Chuyển động: chỉ đổi màu nền / viền khi rê và bấm, ≤ 120ms. Không nghiêng, không nảy, không trượt. */
+/* Chuyển động: chỉ đổi màu nền / viền khi rê và bấm, nhanh và gọn. Không nghiêng 3D, không nảy. */
 @media (prefers-reduced-motion: no-preference) {
   .co-row,
   .co .co-btn,
   .co .co-tab,
   .co-send {
     transition:
-      background-color 120ms ease,
-      border-color 120ms ease,
-      color 120ms ease;
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease;
   }
 }
 .co .co-btn:active:not(:disabled),

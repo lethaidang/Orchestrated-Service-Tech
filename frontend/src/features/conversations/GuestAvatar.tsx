@@ -3,8 +3,7 @@ import { CHANNELS, displayName } from '../inbox/labels';
 import type { Conversation } from '../inbox/types';
 
 // Mọi màu đều đủ đậm để chữ trắng đạt tương phản 4.5:1.
-// Màu logo, bản đủ đậm: xanh bong bóng, xanh than, cam, xanh lá, vàng đậm.
-const COLORS = ['#2a62b8', '#13294b', '#b8530f', '#2a7a34', '#1f4f9a', '#8a5a00', '#2f6f8f', '#3d5068'];
+const COLORS = ['#1e6fd0', '#1a4fae', '#1a4fae', '#2f7d2a', '#1858b0', '#2470b3', '#467a2e', '#2c4660'];
 
 /** Màu nền cố định theo mã khách, để cùng một khách luôn cùng màu. */
 export function avatarColor(seed: string) {

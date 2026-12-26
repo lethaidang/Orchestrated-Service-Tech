@@ -8,7 +8,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="ChatOS — Hộp thư hợp nhất">
   <meta property="og:description" content="Không gian làm việc dành riêng cho nhân viên.">
-  <meta name="theme-color" content="#13294b">
+  <meta name="theme-color" content="#0c306c">
   <!-- cài thành app trên điện thoại / iPad (Thêm vào màn hình chính) -->
   <link rel="manifest" href="/public/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
@@ -18,41 +18,34 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>ChatOS</title>
   <link rel="icon" href="/brand/chatos-icon.png" type="image/png">
-  <!-- Be Vietnam Pro cho chữ thường, Lora (có chân) cho tiêu đề — đủ dấu tiếng Việt; không tải được thì dùng font hệ thống -->
+  <!-- Be Vietnam Pro: font hiện đại, đủ dấu tiếng Việt; không tải được thì dùng font hệ thống -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,500&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap">
   <!--
     ChatOS — trang chính của OSTAI.
     Mở qua server (npm run dev → http://localhost:3000), không mở trực tiếp file này:
     server điền mã widget đặt phòng và (chỉ ở bản chạy thử) mã nhân viên ChatOS vào hai chỗ đánh dấu bên dưới.
   -->
   <style>
-    /* cùng bảng màu với frontend/chatos/css/01-ds-mau-va-khung.css và frontend/widget/widget.ts (màu logo) */
+    /* cùng bảng màu với frontend/chatos/css/01-ds-mau-va-khung.css và frontend/widget/widget.ts */
     :root {
-      --primary: #2a62b8;
-      --primary-2: #2858a8;
-      --accent: #2a62b8;
-      --background: #edf4fb;
-      --text: #13294b;
-      --night: #13294b;
-      --on-night: #fcfeff;
-      --on-night-sub: #cfe0f3;
-      --flame: #ffcf4d;
-      --leaf: #3aa64a;
-      --heart: #f39a3d;
-      --paper: #fcfeff;
+      --primary: #2454b4;
+      --primary-2: #306cd8;
+      --accent: #2454b4;
+      --background: #eaf5fd;
+      --text: #0c306c;
       --font: "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; overflow-x: clip; }
+    html, body { height: 100%; }
     body {
       display: flex;
       flex-direction: column;
       height: 100vh;
       height: 100dvh;           /* app shell: only the chat list and message log scroll */
       margin: 0;
-      overflow: clip;
+      overflow: hidden;
       background: var(--background);
       color: var(--text);
       font: 16px/1.55 var(--font);
@@ -66,8 +59,9 @@
       gap: 14px;
       height: 68px;
       padding: 8px max(16px, calc((100% - 1500px) / 2)); /* thẳng mép trái với ứng dụng ChatOS (tối đa 1500px) */
-      background: var(--night);
-      color: var(--on-night);
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .06), 0 6px 18px rgba(20, 60, 110, .18);
     }
     .site-header img {
       display: block;
@@ -77,16 +71,16 @@
     .site-header .main-logo { flex: none; height: 56px; }
     .site-title { display: grid; line-height: 1.2; }
     .site-title strong { display: none; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
-    .site-title span { color: var(--on-night-sub); font-size: 12.5px; letter-spacing: .02em; }
+    .site-title span { color: #d3e9f8; font-size: 12.5px; }
     .site-header .partner-logo { flex: none; margin-left: auto; height: 44px; }
     @media (max-width: 900px) { .site-header .partner-logo { width: 37px; height: 36px; object-fit: cover; object-position: left; } } /* màn nhỏ: chỉ biểu tượng */
 
-    /* thanh trên xanh than phẳng + vạch vàng ngọn lửa mảnh; nền trang xanh dương nhạt phẳng (không loang màu) */
-    .site-header { position: relative; }
-    .site-header::after {
-      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
-      background: linear-gradient(90deg, var(--primary) 0 25%, var(--leaf) 25% 50%, var(--flame) 50% 75%, var(--heart) 75% 100%);
-    }
+    /* thanh trên xanh than phẳng như màu nền logo */
+    /* nền xanh trời nhạt phẳng; màu logo chỉ hiện ở dải 4 màu dưới thanh trên */
+    body { background: #e6f0fb; }
+    .site-header { position: relative; background: #102868; } /* xanh than như nền logo */
+    /* dải 4 màu logo: xanh bong bóng · xanh lá Your Hearths · vàng ngọn lửa · cam trái tim (sọc cứng, không chuyển màu) */
+    .site-header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, #2454b4 0 25%, #2f9e44 25% 50%, #ffd060 50% 75%, #ff8a3d 75% 100%); }
 
     /* ChatOS app area */
     main {
@@ -122,7 +116,7 @@
     /* điện thoại đang mở chat: bỏ thanh logo để dành chỗ cho tin nhắn (đã có nút quay lại) */
     @media (max-width: 760px) {
       body:has(.co.open) .site-header { display: none; }
-      body:has(.co.open) main { padding-top: env(safe-area-inset-top); background: var(--paper); }
+      body:has(.co.open) main { padding-top: env(safe-area-inset-top); background: #fff; }
     }
     /* màn đăng nhập phủ cả trang và đã có logo riêng */
     body:has(.co-login-wrap) .site-header { display: none; }
@@ -131,6 +125,7 @@
 
     /* khối gắn React, không tham gia bố cục: con trực tiếp .co mới là khung trang */
     #chatos { display: contents; }
+    main .co { box-shadow: 0 1px 2px rgba(16, 40, 104, .08), 0 12px 28px -16px rgba(16, 40, 104, .28); }
   </style>
   <link rel="stylesheet" href="/chatos.css">
 </head>

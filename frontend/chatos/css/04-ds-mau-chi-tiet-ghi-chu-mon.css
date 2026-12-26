@@ -34,18 +34,18 @@
 .co-total,
 .co-pill,
 .co-badge {
-  background: var(--co-flame);
-  color: var(--co-night);
+  background: #fcd860;
+  color: #0c306c;
 }
 
 /* Nút gọi AI trả lời tiếp (đầu khung chat, chỉ hiện khi AI đang tạm dừng vì nhân viên can thiệp) */
 .co-ai-back {
   flex: none;
-  padding: 8px 16px;
+  padding: 8px 14px;
   border: 0;
   border-radius: 999px;
-  background: var(--co-flame);
-  color: var(--co-staff-text);
+  background: #ff8a3d;
+  color: #3d1d00;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -56,42 +56,40 @@
   filter: brightness(1.05);
 }
 .co-ai-back:disabled {
+  opacity: 0.6;
   cursor: wait;
-
-  background: var(--co-soft);
-  color: var(--co-faint);
 }
 @media (max-width: 720px) {
   .co-ai-back {
-    padding: 8px 12px;
+    padding: 7px 10px;
     font-size: 12.5px;
   }
 }
 /* vòng sáng khi chọn bằng bàn phím: để cuối cùng cho luôn thắng */
 .co :focus-visible {
-  outline-color: var(--co-brand);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--co-brand) 35%, transparent);
+  outline-color: #306cd8;
+  box-shadow: 0 0 0 4px rgba(48, 108, 216, 0.35);
 }
 /* Ghi chú (tab Món). Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
 /* 📌 ghi chú (tab Món): xanh lá tươi · cam tươi · xanh bầu trời */
 .co-sec.order .co-notes-field {
   padding: 12px !important;
-  border: 1px solid var(--co-amber-bg);
+  border: 1px solid #ffe0bf;
   border-left: 4px solid var(--co-fresh-orange);
-  border-radius: 8px;
-  background: var(--co-surface);
+  border-radius: 12px;
+  background: #fffaf3;
   margin: 0 0 12px;
 }
 .co-sec.order .co-notes-field .co-label {
-  color: var(--co-amber);
+  color: #b35400;
 }
 .co-sec.order .co-notes {
-  background: var(--co-surface);
-  border-color: var(--co-amber-bg);
+  background: #fff;
+  border-color: #ffe0bf;
 }
 .co-sec.order .co-notes:focus {
   border-color: var(--co-fresh-orange);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--co-flame) 18%, transparent);
+  box-shadow: 0 0 0 3px rgba(255, 138, 31, 0.18);
 }
 /* Tab Món (kiểu thực đơn app đặt đồ ăn). Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
 /* đầu thẻ xanh than + ô tìm món → nhóm món → lưới thẻ món 2 cột (nổi nhẹ khi rê chuột) → phiếu gọi món dính đáy + nút vàng */
@@ -107,18 +105,18 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: 12px 12px;
+  padding: 10px 12px;
   border-bottom: 2px solid var(--co-flame);
-  border-radius: 6px;
+  border-radius: 10px;
   background: var(--co-night);
-  color: var(--co-surface);
+  color: #fff;
 }
 .co-menu-title {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .co-menu-title .co-icon {
   flex: none;
@@ -134,21 +132,21 @@
   position: relative;
   z-index: 1;
   height: 40px;
-  padding: 0 16px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 6px;
-  background: var(--co-surface);
+  border-radius: 10px;
+  background: #fff;
   font-size: 13.5px;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--co-shadow-ink) 15%, transparent);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 .co .co-dish-find:focus {
   outline: 0;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--co-flame) 65%, transparent);
+  box-shadow: 0 0 0 3px rgba(255, 208, 96, 0.65);
 }
 .co .co-cat-chips .co-btn.chip {
   border-color: var(--co-line);
   border-radius: 99px;
-  background: var(--co-surface);
+  background: #fff;
   color: var(--co-sub);
 }
 .co .co-cat-chips .co-btn.chip:hover:not(.on) {
@@ -159,13 +157,13 @@
   border-color: var(--co-night);
   background: var(--co-night);
   color: var(--co-flame);
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--co-shadow-ink) 25%, transparent);
+  box-shadow: 0 4px 10px rgba(16, 40, 104, 0.25);
 }
 /* lưới thẻ món */
 .co-menu-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   perspective: 800px;
 }
 .co-food {
@@ -174,19 +172,23 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-  padding: 12px 12px;
+  padding: 11px 12px;
   border: 1px solid var(--co-line);
-  border-radius: var(--co-radius);
-  background: var(--co-surface);
-  box-shadow: 0 1px 0 var(--co-line);
-  transition: border-color 120ms ease;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 40, 104, 0.06);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.2s;
 }
 .co-food:hover {
-  border-color: var(--co-heart);
+  transform: translateY(-3px) rotateX(4deg);
+  box-shadow: 0 12px 22px rgba(16, 40, 104, 0.14);
 }
 .co-food.picked {
   border-color: var(--co-heart);
-  background: var(--co-surface);
+  background: #fffaf0;
   box-shadow: inset 3px 0 0 var(--co-heart);
 }
 .co-food-name {
@@ -208,12 +210,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: 6px;
 }
 .co-food-price {
-  color: var(--co-leaf);
+  color: var(--co-night);
   font-size: 13.5px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -238,27 +240,30 @@
   justify-content: center;
   border: 1px solid var(--co-line);
   border-radius: 50%;
-  background: var(--co-surface);
+  background: #fff;
   color: var(--co-ink);
   font-size: 16px;
   line-height: 1;
 }
 .co .co-food-qty .co-btn.primary {
   border-color: transparent;
-  background: var(--co-heart);
-  color: var(--co-ink);
-  font-weight: 700;
-  transition: background-color 120ms ease;
+  background: var(--co-brand);
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(32, 80, 184, 0.35);
+  transition:
+    transform 0.15s,
+    background 0.15s;
 }
 .co .co-food-qty .co-btn.primary:hover:not(:disabled) {
-  background: var(--co-flame);
+  background: var(--co-heart);
+  transform: scale(1.08);
 }
 /* phiếu gọi món dính ở đáy panel */
 .co-pick .co-cart {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  box-shadow: 0 -8px 20px color-mix(in srgb, var(--co-shadow-ink) 12%, transparent);
+  box-shadow: 0 -8px 20px rgba(16, 40, 104, 0.12);
 }
 .co-pick .co-cart.empty {
   position: static;
@@ -279,7 +284,7 @@
   display: flex;
   justify-content: space-between;
   margin-top: 2px;
-  padding-top: 8px;
+  padding-top: 6px;
   border-top: 1px solid var(--co-line-2);
   font-size: 14px;
 }
