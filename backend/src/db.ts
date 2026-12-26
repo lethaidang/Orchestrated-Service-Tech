@@ -2,7 +2,7 @@
 // Khởi động: chạy lần lượt các migration trong backend/supabase/migrations (danh sách bên dưới), rồi seed.sql một lần.
 // Thêm migration mới: tạo file 00NN_ten.sql và thêm tên vào danh sách.
 import { PGlite } from '@electric-sql/pglite';
-import { vector } from '@electric-sql/pglite/vector';
+import { vector } from '@electric-sql/pglite-pgvector';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs/promises';
@@ -196,6 +196,17 @@ export function initDb(options: { memory?: boolean } = {}): Promise<void> {
           const dataDir = process.env.PGLITE_DATA_DIR || path.join(root, '.data', 'pglite');
           await fs.mkdir(dataDir, { recursive: true });
           await lockDataDir(dataDir);
+          // PGlite 0.6 chạy Postgres 19, không mở được thư mục tạo bởi bản cũ → cất bản cũ sang bên (không xoá), tạo DB mới.
+          const oldPg = await fs.readFile(path.join(dataDir, 'PG_VERSION'), 'utf8').then(
+            (v) => v.trim(),
+            () => null,
+          );
+          if (oldPg && oldPg !== '19') {
+            const backup = `${dataDir}-pg${oldPg}-${Date.now()}`;
+            await fs.rename(dataDir, backup);
+            await fs.mkdir(dataDir, { recursive: true });
+            console.warn(`Dữ liệu PGlite cũ (Postgres ${oldPg}) đã được cất ở ${backup}; tạo database mới.`);
+          }
           local = new PGlite(dataDir, { extensions: { vector, btree_gist, pgcrypto } });
         }
       }
