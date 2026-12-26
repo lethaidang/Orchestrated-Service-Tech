@@ -9,6 +9,7 @@ import type { LastRoles } from '../inbox/useInboxData';
 import { AccountFooter } from './AccountFooter';
 import { ConversationList } from './ConversationList';
 import { FILTERS, type ConversationFilter } from './filters';
+import { useDragScroll } from './useDragScroll';
 
 interface ConversationSidebarProps {
   isDev: boolean;
@@ -25,6 +26,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
   const { isDev, isSignedIn, isLive, selectedId, lastRoles } = props;
   const { status } = useInbox();
   const [filter, setFilter] = useState<ConversationFilter>('all');
+  const chipRow = useDragScroll<HTMLDivElement>();
   const [search, setSearch] = useState('');
   const { data: conversations = [] } = useQuery(conversationsQuery);
   const waitingCount = conversations.filter((row) => row.needs_staff_at).length;
@@ -58,7 +60,7 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <div className="co-chips" role="toolbar" aria-label="Lọc hội thoại">
+        <div ref={chipRow} className="co-chips" role="toolbar" aria-label="Lọc hội thoại">
           {FILTERS.map(({ value, label, isChannel }) => (
             <button
               key={value}
