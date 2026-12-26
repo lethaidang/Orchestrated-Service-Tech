@@ -73,9 +73,16 @@ function ResumeAiButton({ conversation }: { conversation: Conversation }) {
       className="co-ai-back"
       title="Nhân viên đang can thiệp nên AI tạm dừng. Bấm để AI trả lời khách tiếp (khách đang chờ thì AI trả lời ngay)."
       disabled={isResuming}
+      aria-busy={isResuming}
       onClick={resume}
     >
+      <span className="co-ai-back-icon" aria-hidden="true">
+        ✦
+      </span>
       AI trả lời tiếp
+      <span className="co-ai-back-arrow" aria-hidden="true">
+        ›
+      </span>
     </button>
   );
 }

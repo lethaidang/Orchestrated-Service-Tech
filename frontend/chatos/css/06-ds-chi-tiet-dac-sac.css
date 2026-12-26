@@ -83,3 +83,158 @@
 .co ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* 7. Nút "AI trả lời tiếp": viên xanh than, đĩa ✦ vàng cam cùng họ với nút Tích hợp, mũi tên vàng */
+.co-ai-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid rgba(255, 208, 96, 0.55);
+  background: #102868;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(16, 40, 104, 0.25);
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.co-ai-back-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffd166, #ff8a3d);
+  color: #4a2400;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.co-ai-back-arrow {
+  color: #ffd060;
+  font-size: 17px;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.co-ai-back:hover:not(:disabled) {
+  filter: none;
+  background: #2454b4;
+  box-shadow: 0 6px 16px rgba(36, 84, 180, 0.35);
+}
+.co-ai-back:hover:not(:disabled) .co-ai-back-arrow {
+  transform: translateX(2px);
+}
+.co-ai-back:disabled {
+  opacity: 1;
+  background: #2a3f78;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .co-ai-back:disabled .co-ai-back-icon {
+    animation: co-spin 0.8s linear infinite;
+  }
+}
+@media (max-width: 720px) {
+  .co-ai-back {
+    padding: 3px 10px 3px 3px;
+  }
+  .co-ai-back-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* 8. Đặt bàn gọn: đầu thẻ một dòng, ngày thấp hơn, giờ 4 cột nhỏ, số người một hàng */
+.co-book-hero {
+  gap: 8px;
+  padding: 8px 12px;
+}
+.co-book-hero > .co-icon {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border-radius: 7px;
+}
+.co-book-hero span {
+  display: none;
+}
+.co-book-hero strong {
+  font-size: 14px;
+}
+.co-book-body {
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+.co-book-days {
+  gap: 4px;
+}
+.co .co-book-day {
+  padding: 5px 2px;
+  border-radius: 8px;
+}
+.co-book-day b {
+  font-size: 11.5px;
+}
+.co-book-day small,
+.co-book-day.other::after {
+  font-size: 11px;
+}
+.co-book-times {
+  gap: 6px;
+}
+.co-book-period {
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 6px;
+}
+.co-book-period + .co-book-period {
+  padding-top: 6px;
+  border-top: 1px dashed var(--co-line);
+}
+.co-book-period small {
+  padding-top: 5px;
+  font-size: 11.5px;
+}
+.co-book-slots {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.co .co-book-slot {
+  height: 26px;
+  padding: 0 2px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.co .co-book-slot.on {
+  box-shadow: inset 0 -2px 0 #ffd060;
+}
+.co-book-people-row {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.co-book-people {
+  height: 34px;
+  gap: 4px;
+  padding: 0 3px;
+  border-radius: 8px;
+}
+.co-book-people .co-btn {
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+}
+.co-book-people b {
+  font-size: 13px;
+}
+.co-book-quick {
+  gap: 4px;
+}
+.co-book-quick .co-book-slot {
+  height: 34px;
+}
+.co-book-sum {
+  margin-top: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
