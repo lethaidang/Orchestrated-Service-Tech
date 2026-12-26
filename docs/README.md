@@ -1666,7 +1666,7 @@ Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút. Sửa trong `backend/src/svc/
 | Màu nền trang, thanh đầu trang, font | `frontend/index.html` (khối `:root`, thẻ `theme-color`) |
 | Màu khung chat của khách (widget) | `frontend/widget/widget.ts` (biến `colors`) |
 | Widget đã build, **không sửa tay** | `frontend/public/widget.js` |
-| Logo, icon tab | `frontend/public/brand/chatos-yours-hearth.png`, `frontend/public/brand/chatos-icon.png` |
+| Logo, icon tab | `frontend/public/brand/chatos-your-hearths.png`, `frontend/public/brand/chatos-icon.png` |
 | Mẫu bill Giáng Sinh (864×1152) | `frontend/public/brand/bill-christmas.png` |
 | Toạ độ chữ và QR trên bill | `frontend/chatos/js/05-fe1-panel/02-mon-giao-hang-dat-ban.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
@@ -1726,7 +1726,7 @@ Làm đủ các bước ở mục 3, xong thì ghi vào mục 5.
 
 | Theme | Màu chính | Nút | Nền | Ảnh | Trạng thái |
 |---|---|---|---|---|---|
-| Trời xanh – lá xanh | `#1a4fae` | `#3ba33a` | `#eaf5fd` | `chatos-yours-hearth.png`, `bill-christmas.png` | Đang dùng |
+| Trời xanh – lá xanh | `#1a4fae` | `#3ba33a` | `#eaf5fd` | `chatos-your-hearths.png`, `bill-christmas.png` | Đang dùng |
 
 ---
 
@@ -2749,7 +2749,7 @@ Kiểm tra: tsc qua, **85/85 test qua**, thử thật trên trình duyệt. Vi�
 - Góc trái: logo "ChatOS by Yours Hearth" thay logo cũ in sai chữ "ChatOST". Góc phải: logo Yours Hearth. Cả hai nền trong suốt; màn hình nhỏ chỉ hiện biểu tượng.
 - Nhãn "Trợ lý AI · Trực tuyến" có nền xanh đậm cho dễ đọc; dời mây khỏi chữ.
 - Còn lại: icon trên tab trình duyệt vẫn là `chatos-logo.png` cũ.
-- File: `index.html`, `public/brand/chatos-yours-hearth.png`, `public/brand/yours-hearth.png`.
+- File: `index.html`, `public/brand/chatos-your-hearths.png`, `public/brand/your-hearths.png`.
 
 ##### Voice, đính tệp và nút Tích hợp màu cam
 - Icon nét mảnh mới cho đính tệp và voice. Khi ghi âm có thanh riêng: huỷ, đồng hồ, sóng âm theo micro thật, gửi. Tin thoại có trình phát mới, tua được.
