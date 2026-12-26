@@ -341,7 +341,7 @@ function publicSiteUrl(request: any) {
   const fallback =
     process.env.NODE_ENV === 'production'
       ? 'http://localhost:3000'
-      : `${request.protocol || 'http'}://${request.hostname || 'localhost'}`;
+      : `${request.protocol || 'http'}://${request.host || request.hostname || 'localhost'}`; // Fastify 5: host có cổng, hostname không
   try {
     const url = new URL(configured || fallback);
     if (url.protocol !== 'https:' && url.protocol !== 'http:')
@@ -426,6 +426,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     }
   };
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK'] as const) process.on(sig, () => void shutdown(sig));
+  // Worker chạy chung trong web (mặc định): gửi tin nhân viên, xử lý tin Messenger/Zalo, cảm xúc… mà không cần
+  // thuê thêm dịch vụ worker. Đã chạy worker riêng (npm run worker) thì có thể tắt bằng WORKER_IN_WEB=0;
+  // để cả hai cùng chạy vẫn an toàn (mỗi việc chỉ một bên nhận nhờ khoá SKIP LOCKED).
+  if (process.env.WORKER_IN_WEB !== '0')
+    void import('./worker.js')
+      .then((w) => {
+        app.log.info('Worker chạy chung trong web (WORKER_IN_WEB=0 để tắt)');
+        return w.workerLoop(() => closing);
+      })
+      .catch((error) => app.log.error(error));
   app.log.info(`OSTAI ${process.env.DATABASE_URL ? 'Postgres' : 'PGlite'} listening on ${port}`);
   // Render bản miễn phí cho web ngủ sau 15 phút không ai vào → web tự gọi địa chỉ công khai của mình 10 phút một lần.
   // Tắt bằng biến KEEP_AWAKE=0 (vd. khi đã lên gói trả tiền).

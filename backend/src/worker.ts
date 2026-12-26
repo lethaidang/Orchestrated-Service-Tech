@@ -1,4 +1,6 @@
 // Independent worker entry point. Run as a separate process/service: npm run worker.
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { initDb, closeDb, query } from './db.js';
 import {
   claimJobs,
@@ -26,14 +28,6 @@ import {
   purgeExpiredMedia,
   translateMessageInBackground,
 } from './svc/inbox/index.js';
-
-try {
-  process.loadEnvFile();
-} catch {
-  /* .env is optional in hosted environments */
-}
-if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL)
-  throw new Error('DATABASE_URL is required for the production worker.');
 
 const id = workerId();
 let stopping = false;
@@ -295,30 +289,61 @@ async function scheduleDaily() {
   await enqueueJob({ type: 'billing.expire-trials', idempotencyKey: `billing.expire-trials:${day}` });
 }
 
-async function main() {
-  await initDb();
-  console.info(`[worker:${id}] started`);
-  while (!stopping) {
-    await runWithTenantContext({ source: 'system' }, () => scheduleDaily());
+// Chạy hết việc đang chờ (job + outbox) một lượt, đến khi không còn gì: test và công cụ dùng lại đúng logic của worker.
+export async function drainQueue(maxRounds = 50) {
+  for (let i = 0; i < maxRounds; i++) {
     const [jobCount, outboxCount] = await runWithTenantContext({ source: 'system' }, () =>
       Promise.all([runJobs(), dispatchOutbox()]),
     );
-    if (!jobCount && !outboxCount) await new Promise((resolve) => setTimeout(resolve, 1200));
+    if (!jobCount && !outboxCount) return;
   }
 }
 
-process.on('SIGINT', () => {
-  stopping = true;
-});
-process.on('SIGTERM', () => {
-  stopping = true;
-});
-main()
-  .catch(async (error) => {
-    console.error(`[worker:${id}] fatal`, error);
-    await closeDb().catch(() => {});
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await closeDb().catch(() => {});
+// Vòng lặp xử lý việc chờ. Chạy trong worker riêng (npm run worker) hoặc chung trong web (server.ts, gói Render Free).
+// Lỗi một vòng (vd. mất kết nối DB) thì đợi rồi chạy tiếp, không làm dừng hẳn việc gửi tin.
+export async function workerLoop(shouldStop = () => stopping) {
+  while (!shouldStop()) {
+    try {
+      await runWithTenantContext({ source: 'system' }, () => scheduleDaily());
+      const [jobCount, outboxCount] = await runWithTenantContext({ source: 'system' }, () =>
+        Promise.all([runJobs(), dispatchOutbox()]),
+      );
+      if (!jobCount && !outboxCount) await new Promise((resolve) => setTimeout(resolve, 1200));
+    } catch (error) {
+      console.error(`[worker:${id}] vòng xử lý lỗi, thử lại sau 5 giây`, error);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
+}
+
+async function main() {
+  await initDb();
+  console.info(`[worker:${id}] started`);
+  await workerLoop();
+}
+
+// Chỉ chạy vòng lặp khi khởi động trực tiếp (npm run worker); import từ test thì không tự chạy.
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  try {
+    process.loadEnvFile();
+  } catch {
+    /* .env is optional in hosted environments */
+  }
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL)
+    throw new Error('DATABASE_URL is required for the production worker.');
+  process.on('SIGINT', () => {
+    stopping = true;
   });
+  process.on('SIGTERM', () => {
+    stopping = true;
+  });
+  main()
+    .catch(async (error) => {
+      console.error(`[worker:${id}] fatal`, error);
+      await closeDb().catch(() => {});
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await closeDb().catch(() => {});
+    });
+}

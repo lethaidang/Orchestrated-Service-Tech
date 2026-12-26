@@ -6,6 +6,7 @@ import { inboxEvents } from '../src/shared/events.js';
 import fs from 'node:fs/promises';
 import { findMedia } from '../src/svc/inbox/media.js';
 import { createHash } from 'node:crypto';
+import { drainQueue } from '../src/worker.js';
 
 let app: FastifyInstance;
 let property: any;
@@ -503,7 +504,13 @@ describe('ChatOS inbox routes', () => {
       payload: png,
     });
     expect(r.statusCode).toBe(200);
-    expect(r.json().order.payment_status).toBe('qr_sent');
+    // bill vào hàng chờ; worker gửi xong mới đánh dấu đơn "đã gửi QR"
+    expect(r.json().delivery_pending).toBe(true);
+    await drainQueue();
+    expect(
+      (await query<any>('select payment_status from svc_order.orders where id=$1', [o.id])).rows[0]
+        .payment_status,
+    ).toBe('qr_sent');
     expect(r.json().message.content).toBe(
       'Dạ em gửi mình mã QR kèm bill ở bên dưới, mình xem rồi thanh toán giúp em ạ.',
     );
