@@ -2,7 +2,14 @@
 // → gửi lại kênh. Cũng gồm: nhân viên gửi tin / tệp, "Tích hợp" (AI đọc chat, điền hồ sơ khách + giỏ món), AI học từ nhân viên.
 import { randomUUID, createHash } from 'node:crypto';
 import { query, transaction, withConversationLock } from '../../db.js';
-import { providerAgent, mockAgent, flagStaff, fixStatusClaims, fixMenuPrices } from '../ai/index.js';
+import {
+  providerAgent,
+  mockAgent,
+  flagStaff,
+  fixStatusClaims,
+  fixMenuPrices,
+  fixUnverifiedClaims,
+} from '../ai/index.js';
 import { MetaAdapter } from '../channel/index.js';
 import { ZaloAdapter } from '../channel/index.js';
 import { WebAdapter, activeAccount } from '../channel/index.js';
@@ -480,7 +487,7 @@ export async function replyAsAi(
         metadata: { cost_basis: 'no_external_provider' },
       });
     }
-    replyText = fixMenuPrices(replyText, await getMenu(propertyId)); // không để AI nói sai giá món
+    replyText = fixUnverifiedClaims(fixMenuPrices(replyText, await getMenu(propertyId))); // không để AI nói sai giá món / tự khen món
     // Last check before committing the outbound job; the worker checks mode again before provider send.
     return await withConversationLock(conv.id, async () => {
       const latestControl = (

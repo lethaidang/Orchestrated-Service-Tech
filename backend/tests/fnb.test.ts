@@ -49,6 +49,15 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     await expect(updateBooking(P, won.id, { status: 'booked' })).rejects.toMatchObject({ statusCode: 409 });
     await updateBooking(P, other.id, { status: 'cancelled' });
   });
+  it('bộ trả lời dự phòng: hỏi về món ("sinh tố bơ có ngọt không") không bị hiểu là gọi món', async () => {
+    const { mockAgent } = await import('../src/svc/ai/agent.js');
+    for (const q of ['sinh tố bơ có ngọt không', 'phở bò có cay ko', 'cà phê sữa đá còn không'])
+      expect((await mockAgent(q, { property: { id: P } })).content, q).not.toMatch(
+        /ghi nhận|mấy phần|họ tên/,
+      );
+    expect((await mockAgent('cho mình 2 phở bò tái', { property: { id: P } })).content).toMatch(/phở/i);
+  });
+
   it('thực đơn demo có món và giá', async () => {
     const m = await getMenu(P);
     expect(m.length).toBeGreaterThanOrEqual(8);

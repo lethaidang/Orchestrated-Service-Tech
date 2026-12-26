@@ -53,6 +53,36 @@ describe('gọi khách như nhân viên thật: không bao giờ "anh/chị"', (
   });
 });
 
+describe('không để AI tự khen món bằng điều quán chưa nói', () => {
+  it('bỏ "rất được yêu thích", "được nhiều khách chọn", "bán chạy", "phù hợp cho các bé"; câu khác giữ nguyên', async () => {
+    const { fixUnverifiedClaims } = await import('../src/svc/ai/index.js');
+    expect(
+      fixUnverifiedClaims('Dạ quán có Phở bò tái 65.000đ và Mì Ý sốt bò bằm 89.000đ rất được yêu thích ạ.'),
+    ).toBe('Dạ quán có Phở bò tái 65.000đ và Mì Ý sốt bò bằm 89.000đ ạ.');
+    expect(fixUnverifiedClaims('Dạ phở bò tái 65.000đ được nhiều khách chọn ạ, anh/chị dùng không ạ?')).toBe(
+      'Dạ phở bò tái 65.000đ ạ, anh/chị dùng không ạ?',
+    );
+    expect(
+      fixUnverifiedClaims(
+        'Dạ quán có khoai tây chiên 39.000đ và cơm gà 59.000đ rất phù hợp cho các bé ạ, anh/chị xem nha.',
+      ),
+    ).toBe('Dạ quán có khoai tây chiên 39.000đ và cơm gà 59.000đ ạ, anh/chị xem nha.');
+    expect(fixUnverifiedClaims('Dạ cà phê sữa đá 35.000đ bán chạy nhất quán ạ')).toBe(
+      'Dạ cà phê sữa đá 35.000đ ạ',
+    );
+    expect(
+      fixUnverifiedClaims(
+        'Dạ các món trong thực đơn đều được nhiều thực khách yêu thích ạ. Quán có phở bò tái 65.000đ ạ.',
+      ),
+    ).toBe('Quán có phở bò tái 65.000đ ạ.');
+    expect(
+      fixUnverifiedClaims('Dạ quán có các món được nhiều thực khách yêu thích như phở bò tái 65.000đ ạ'),
+    ).toBe('Dạ quán có các món như phở bò tái 65.000đ ạ');
+    for (const ok of ['Dạ phở bò tái 65.000đ ạ, anh/chị dùng mấy tô em ghi nha', 'Dạ em ghi nhận rồi ạ'])
+      expect(fixUnverifiedClaims(ok)).toBe(ok);
+  });
+});
+
 describe('không để AI nói sai giá món', () => {
   it('giá ngay sau tên món sai → sửa về giá thực đơn; giá theo số lượng, tổng tiền thì để nguyên', async () => {
     const { fixMenuPrices } = await import('../src/svc/ai/index.js');

@@ -205,5 +205,12 @@ describe('ChatOS guest profile and payments', () => {
       ),
     ).rejects.toThrow('API key');
     expect(asked).toHaveLength(1);
+    // quá giờ chờ (bị ngắt) → không chờ lại mẫu chậm, hỏi thẳng mẫu dự phòng
+    asked.length = 0;
+    const slow = new Error('This operation was aborted');
+    expect((await geminiGenerate(client(1, slow), { contents: [] }, now)).text).toBe(
+      'ok gemini-3.1-flash-lite',
+    );
+    expect(asked).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
   });
 });

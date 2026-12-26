@@ -41,7 +41,7 @@ export async function flagStaff(conversationId: string | null | undefined, reaso
 // Lời dặn AI của quán (F&B). Quy tắc, giọng văn, kiến thức thêm: sửa trong docs/AI-HOC.md.
 export const systemPrompt = (
   property: any,
-) => `You are the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name ? ' named "' + property.name + '"' : ''}. Today (Vietnam) is ${todayVN()}.
+) => `You are the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name ? ' named "' + property.name + '"' : ''}. Today (Vietnam) is ${todayVN()}, current time ${nowVN()}.
 ${aiKnowledge()}`;
 // Kiến thức + quy tắc của AI nằm trong docs/AI-HOC.md (chủ quán tự sửa). Đọc lại mỗi lần trả lời nên sửa file là AI biết ngay.
 // Bỏ chú thích <!-- --> (lời hướng dẫn cho người sửa) và mục trống.
@@ -63,6 +63,12 @@ export function aiSection(heading: string) {
   return m ? m.slice(heading.length).trim() : '';
 }
 const todayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+const nowVN = () =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date());
 // Lịch sử hội thoại gửi kèm cho mô hình (để AI nhớ khách đã nói gì), gộp các lượt liền nhau cùng vai.
 // Món khớp chữ khách (đã giải viết tắt): đủ mọi chữ của tên món, hoặc ≥ 2 chữ và ≥ nửa tên món ("pho bo" → Phở bò tái)
 export function menuMatches(plain: string, menu: any[]) {
@@ -255,6 +261,14 @@ export async function fixStatusClaims(guest: string, reply: string, conversation
     paid: 'quán đã nhận tiền rồi ạ',
   };
   return `Dạ đơn ${raw.code}: ${st[raw.status] || raw.status}, ${pay[raw.payment_status] || raw.payment_status} 😊`;
+}
+// AI tự khen món bằng điều quán chưa nói ("rất được yêu thích", "bán chạy nhất", "phù hợp cho các bé") → bỏ cụm đó trước khi gửi khách.
+const UNVERIFIED_CLAIM =
+  /\s+(?:(?:rất|khá|cũng)\s+)?(?:được\s+(?:rất\s+)?(?:nhiều\s+)?(?:(?:thực\s+)?khách\s+)?(?:yêu thích|ưa chuộng|chọn|gọi)(?:\s+nhiều)?(?:\s+nhất)?|bán chạy(?:\s+nhất)?(?:\s+(?:của\s+)?quán)?|phù hợp (?:cho|với)\s+[^,.!?]{1,25}?)(?=\s*(?:ạ|nha|nhé|như\s|[,.!?]|$))/giu;
+export function fixUnverifiedClaims(reply: string) {
+  return reply
+    .replace(/(^|(?<=[.!?]\s))[^.!?]*\sđều được[^.!?]*(?:yêu thích|ưa chuộng)[^.!?]*[.!?]\s*/giu, '') // "các món đều được yêu thích." → bỏ cả câu
+    .replace(UNVERIFIED_CLAIM, '');
 }
 // AI nói sai giá món ("trà đào 40.000đ" mà thực đơn 45.000đ) → sửa về giá thực đơn trước khi gửi khách.
 // Chỉ sửa giá đứng ngay sau tên món; "2 phở bò 130.000đ" (giá theo số lượng) là đúng, không đụng.
@@ -599,7 +613,8 @@ async function guestConfirmed(conversationId: string, total?: number) {
     total === undefined
       ? []
       : (said.match(/\d{1,3}(?:[.,]\d{3})+/g) || []).map((x: string) => Number(x.replace(/\D/g, '')));
-  if (prices.length && !prices.includes(total as number)) return false;
+  // đơn mang về: khách phải nghe đúng tổng tiền trước khi đồng ý (đọc lại thiếu tổng → đọc lại lần nữa kèm tổng)
+  if (total !== undefined && !prices.includes(total)) return false;
   if (/xác nhận|confirm|確認|确认|확인/i.test(said)) return true;
   return confirmationAsked(conversationId);
 }
@@ -1087,9 +1102,10 @@ export async function mockAgent(message: string, ctx: any) {
     return done('Dạ anh/chị bị dị ứng hay cần lưu ý gì ạ? Anh/chị nhắn giúp em để em ghi chú cho bếp nha.');
   const noted = askedDiet && !dietNo(message); // khách vừa nói lưu ý → báo đã ghi chú
   const ack = (t: string) => (noted ? t.replace(/^Dạ /, 'Dạ em ghi chú cho bếp rồi ạ. ') : t);
+  // câu hỏi kể cả khi không có dấu "?": "sinh tố bơ có ngọt không", "còn không", "sao", "thế nào"
+  const isQuestion = /[?]\s*$/.test(message) || /\b(khong|ko|k|hong|hok|chua|sao|the nao|ntn)\s*$/.test(f);
   const ordering =
-    askedDiet ||
-    (/mang về hay giao tận nơi|địa chỉ giao hàng|muốn đặt món nào/.test(lastAi) && !/[?]\s*$/.test(message));
+    askedDiet || (/mang về hay giao tận nơi|địa chỉ giao hàng|muốn đặt món nào/.test(lastAi) && !isQuestion);
   const menu = ctx?.property?.id ? await getMenu(ctx.property.id) : [];
   const asksInfo =
     /thuc don|menu|mon gi|co mon|bao nhieu tien|gia (mon|bao nhieu|ca)|dia chi (cua )?quan|quan (o|nam o) dau/.test(
@@ -1111,7 +1127,7 @@ export async function mockAgent(message: string, ctx: any) {
         priced.map((m: any) => `${m.name} ${Number(m.price).toLocaleString('vi-VN')}đ`).join(', ') +
         ' ạ. Anh/chị dùng mấy phần để em ghi nha.',
     );
-  const namesDish = !/[?]\s*$/.test(message) && orderDraftFromText(message, menu).items.length > 0; // "cho mình 2 phở bò tái" (không phải câu hỏi)
+  const namesDish = !isQuestion && orderDraftFromText(message, menu).items.length > 0; // "cho mình 2 phở bò tái" (không phải câu hỏi)
   if (
     ordering ||
     (!asksInfo &&
@@ -1189,8 +1205,25 @@ export async function shopFacts(propertyId: string) {
   const shop = await getShop(propertyId).catch(() => null);
   if (!shop) return '';
   const s = { name: shop.name, address: shop.address, o: shop.open_time, c: shop.close_time };
-  return `
-SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; map link: https://maps.google.com/?q=${SHOP_COORD.lat},${SHOP_COORD.lon} (when the guest asks the way, give the address and this link; never describe routes or landmarks yourself); opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.`;
+  return (
+    `
+SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; map link: https://maps.google.com/?q=${SHOP_COORD.lat},${SHOP_COORD.lon} (when the guest asks the way, give the address and this link; never describe routes or landmarks yourself); opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.` +
+    (await menuFacts(propertyId))
+  );
+}
+// Thực đơn kèm mô tả đúng từng chữ, luôn có trong lời dặn: AI không phải đoán thành phần (trước đây hay tự thêm "sữa đặc", "đậu phộng").
+async function menuFacts(propertyId: string) {
+  const menu = await getMenu(propertyId).catch(() => []);
+  if (!menu.length) return '';
+  return (
+    '\nMENU (exact; a dish\'s ingredients are ONLY the words after ":" — nothing else is known; "(no description)" means its ingredients are unknown):\n' +
+    menu
+      .map(
+        (m: any) =>
+          `- ${m.name} — ${Number(m.price).toLocaleString('vi-VN')}đ: ${String(m.description || '').trim() || '(no description)'}`,
+      )
+      .join('\n')
+  );
 }
 export async function providerAgent(message: string, ctx: any) {
   ctx.mustConfirm = true;
@@ -1434,14 +1467,20 @@ export async function geminiGenerate(
     [main, 1500],
     [backup, 500],
   ];
-  let last: any;
+  let last: any,
+    slowModel = '';
   for (const [model, ms] of tries) {
+    if (model === slowModel) continue; // mẫu vừa quá giờ chờ: không chờ lại lần nữa
     if (ms) await wait(ms);
     try {
       return await client.models.generateContent({ ...req, model });
     } catch (e) {
       last = e;
-      if (!geminiBusy(e)) throw e;
+      const timedOut = /aborted|timed? ?out|ETIMEDOUT|deadline|\b504\b/i.test(
+        String((e as any)?.message ?? e),
+      );
+      if (!timedOut && !geminiBusy(e)) throw e;
+      if (timedOut) slowModel = model;
       console.error('Gemini bận, thử lại', model, String((e as any)?.status ?? ''));
     }
   }
