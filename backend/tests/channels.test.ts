@@ -508,6 +508,48 @@ describe('Zalo and inbox pipeline', () => {
     );
     expect(durableEvent.rows[0].n).toBe(1);
   });
+  it('Zalo: tìm OA theo recipient.id, nhận cả ghi âm / tệp, link tệp lấy từ payload.url', async () => {
+    await account('zalo', 'oa-recipient', 'z2-secret', '456');
+    const timestamp = String(Date.now()),
+      raw = JSON.stringify({
+        app_id: '456',
+        timestamp,
+        event_name: 'user_send_audio',
+        sender: { id: 'zu-2' },
+        recipient: { id: 'oa-recipient' },
+        message: {
+          msg_id: 'z-audio',
+          attachments: [{ type: 'audio', payload: { url: 'https://zalo.example/a.aac' } }],
+        },
+      });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/webhooks/zalo',
+      headers: {
+        'content-type': 'application/json',
+        'x-zevent-signature': zaloSignature('456', raw, timestamp, 'z2-secret'),
+      },
+      payload: raw,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().queued).toBe(1);
+    const file = new ZaloAdapter().parseWebhook(
+      {
+        body: {
+          event_name: 'user_send_file',
+          sender: { id: 'zu-2' },
+          message: {
+            msg_id: 'z-file',
+            attachments: [
+              { type: 'file', payload: { url: 'https://zalo.example/f.pdf', name: 'thuc-don.pdf' } },
+            ],
+          },
+        },
+      },
+      { id: 'z', property_id: property.id } as any,
+    )[0];
+    expect(file.attachments[0]).toMatchObject({ url: 'https://zalo.example/f.pdf', name: 'thuc-don.pdf' });
+  });
   it('simulates Messenger, Instagram and Zalo inbound, lists unread chats, replies, and takes over/releases', async () => {
     for (const [channel, name] of [
       ['messenger', 'Mess Demo'],
@@ -623,6 +665,33 @@ describe('Zalo and inbox pipeline', () => {
     expect(
       (await simulate('web', 'Handoff Guest', 'Còn bàn không?', 'handoff-user')).json().ai_reply,
     ).toBeTruthy();
+  });
+  it('"AI trả lời tiếp" không bị 402 khi tin cuối của khách đã từng gọi AI (lần đó lỗi, chưa có câu trả lời)', async () => {
+    const first = await simulate('web', 'Resume Guest', 'Cho mình hỏi menu', 'resume-user');
+    const id = first.json().conversation_id;
+    const url = `/api/v1/inbox/conversations/${id}/handoff`;
+    await app.inject({ method: 'POST', url, headers: staff, payload: { to: 'staff' } });
+    await simulate('web', 'Resume Guest', 'Còn bàn tối nay không?', 'resume-user');
+    const last = (
+      await query<any>(
+        "select m.id,c.property_id from svc_inbox.messages m join svc_inbox.conversations c on c.id=m.conversation_id where m.conversation_id=$1 and m.role='guest' order by m.id desc limit 1",
+        [id],
+      )
+    ).rows[0];
+    const org = (
+      await query<any>(
+        'select organization_id from svc_tenant.organization_properties where property_id=$1',
+        [last.property_id],
+      )
+    ).rows[0].organization_id;
+    await query(
+      `insert into svc_platform.ai_usage_events(organization_id,property_id,idempotency_key,operation,status,provider,model)
+       values($1,$2,$3,'reply','unknown','gemini','x')`,
+      [org, last.property_id, `ai_reply:${last.property_id}:${last.id}`],
+    );
+    const res = await app.inject({ method: 'POST', url, headers: staff, payload: { to: 'ai' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().mode).toBe('ai');
   });
   it('requires staff auth, emits SSE message.created, auto-replies only in AI mode, and disables simulator in production', async () => {
     expect((await app.inject({ url: '/api/v1/inbox/conversations' })).statusCode).toBe(401);

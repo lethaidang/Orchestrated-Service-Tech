@@ -547,14 +547,23 @@ export async function registerTenantRoutes(app: FastifyInstance) {
       return reply.code(400).send({
         error: 'Cần cung cấp access token, app secret và verify token (trừ Zalo); Zalo cần App ID dạng số.',
       });
+    let secrets: (string | null)[];
+    try {
+      secrets = [encryptSecret(accessToken), encryptSecret(appSecret), encryptSecret(verifyToken)];
+    } catch {
+      // thiếu / sai CHANNEL_CREDENTIALS_ENCRYPTION_KEY: báo rõ thay vì lỗi 500
+      return reply.code(503).send({
+        error:
+          'Máy chủ chưa cấu hình khoá mã hoá kênh (CHANNEL_CREDENTIALS_ENCRYPTION_KEY). Quản trị cần đặt khoá trên Render rồi lưu kênh lại.',
+        code: 'channel_encryption_key_missing',
+      });
+    }
     const values = [
       ctx.propertyId,
       channel,
       externalId,
       displayName,
-      encryptSecret(accessToken),
-      encryptSecret(appSecret),
-      encryptSecret(verifyToken),
+      ...secrets,
       channel === 'zalo' ? appId : null,
     ];
     if (values.slice(4).some((v) => v != null && String(v).length > 4000))

@@ -27,7 +27,7 @@ export function MessageList({ conversation }: { conversation: Conversation }) {
     if (isLoadingOlder || !thread?.hasOlder || !items.length) return;
     setIsLoadingOlder(true);
     try {
-      const older = await fetchMessagePage(conversation.id, items[0].created_at);
+      const older = await fetchMessagePage(conversation.id, items[0]);
       scroll.keepPosition();
       data.updateThread(conversation.id, (current) => {
         const known = new Set(current.items.map((message) => message.id));
@@ -69,7 +69,7 @@ export function MessageList({ conversation }: { conversation: Conversation }) {
       >
         {isError && <div className="co-placeholder">Không tải được tin nhắn.</div>}
         {!isError && !thread && <div className="co-placeholder">Đang tải tin nhắn…</div>}
-        {thread && !items.length && <div className="co-placeholder">Chưa có tin nhắn.</div>}
+        {thread && !messages.length && <div className="co-placeholder">Chưa có tin nhắn.</div>}
         {thread?.hasOlder && (
           <div className="co-older">
             {isLoadingOlder ? 'Đang tải tin cũ hơn…' : '↑ Kéo lên để xem tin cũ hơn'}

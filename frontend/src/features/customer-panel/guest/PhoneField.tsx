@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CountryPicker } from './CountryPicker';
 import { DIAL_CODES, joinPhone, splitPhone } from './phone';
 
@@ -17,6 +17,10 @@ export function PhoneField({ phone, guestCountry, onChange }: PhoneFieldProps) {
   const preferred = pickedCountry || (DIAL_CODES[guestCountry] ? guestCountry : 'VN');
   const { country, local } = phone ? splitPhone(phone, preferred) : { country: preferred, local: '' };
   const text = typed ?? local;
+  // Số được đổi từ ngoài (vd. "✦ Tích hợp" điền số khách) khi ô đang giữ chữ gõ: hiện số mới.
+  useEffect(() => {
+    setTyped((current) => (current !== null && joinPhone(country, current) !== phone ? null : current));
+  }, [phone, country]);
 
   const pickCountry = (code: string) => {
     setPickedCountry(code);

@@ -212,5 +212,11 @@ describe('ChatOS guest profile and payments', () => {
       'ok gemini-3.1-flash-lite',
     );
     expect(asked).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+    // mẫu chính không còn (404) → dùng mẫu dự phòng
+    asked.length = 0;
+    const gone = Object.assign(new Error('models/gemini-3.5-flash-lite is not found'), { status: 404 });
+    expect((await geminiGenerate(client(1, gone), { contents: [] }, now)).text).toBe(
+      'ok gemini-3.1-flash-lite',
+    );
   });
 });

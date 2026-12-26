@@ -105,9 +105,17 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
     ).rows[0];
     if (!c) return reply.code(404).send({ error: 'Conversation not found' });
     const cols =
-      "select id,role,content,attachments,created_at,recalled_at,edited_at,reaction,guest_reaction,date_trunc('milliseconds',greatest(recalled_at,edited_at,reaction_at)) as changed_at from svc_inbox.messages where conversation_id=$1 and delivery_status is distinct from 'draft'";
-    const rows = (await query<any>(cols + " and direction='out' and id>$2 order by id limit 50", [id, after]))
-      .rows;
+      "select id,role,content,attachments,assistant_action,created_at,recalled_at,edited_at,reaction,guest_reaction,date_trunc('milliseconds',greatest(recalled_at,edited_at,reaction_at)) as changed_at from svc_inbox.messages where conversation_id=$1 and delivery_status is distinct from 'draft'";
+    // history=1 (khách mở / tải lại trang): 50 tin gần nhất gồm cả tin khách; sau đó chỉ hỏi tin mới của quán
+    const rows =
+      b.history === '1'
+        ? (
+            await query<any>(
+              cols + " and role in ('guest','ai','staff') and id>$2 order by id desc limit 50",
+              [id, after],
+            )
+          ).rows.reverse()
+        : (await query<any>(cols + " and direction='out' and id>$2 order by id limit 50", [id, after])).rows;
     // tin đã hiện nhưng sau đó quán sửa / thu hồi, hoặc một bên thả cảm xúc (kể cả tin của chính khách)
     const since = new Date(String(b.changed_after || ''));
     if (Number.isNaN(since.getTime())) return rows;

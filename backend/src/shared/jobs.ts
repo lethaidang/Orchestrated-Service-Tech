@@ -104,7 +104,8 @@ export async function claimJobs(workerId: string, limit = 5, leaseMs = 60_000): 
              or (j.status='processing' and j.locked_until<now() and j.attempts<j.max_attempts))
             and (j.job_type not in ('channel.accept-inbound','inbox.process-inbound','inbox.deliver-outbound') or not exists (
               select 1 from svc_platform.jobs earlier
-               where earlier.id<j.id and earlier.status in ('queued','processing','dead')
+               -- job đã dead (hết lượt thử) không chặn nữa: nếu không, một tin lỗi khoá cả cuộc chat mãi mãi
+               where earlier.id<j.id and earlier.status in ('queued','processing')
                  and (
                    (j.job_type in ('inbox.process-inbound','inbox.deliver-outbound')
                      and earlier.job_type in ('inbox.process-inbound','inbox.deliver-outbound')
@@ -202,14 +203,15 @@ export async function claimOutbox(workerId: string, limit = 20): Promise<OutboxE
          select e.id from svc_platform.outbox_events e
           where e.published_at is null and e.dead_at is null and e.attempts<e.max_attempts
             and e.available_at<=now() and (e.locked_until is null or e.locked_until<now())
-            -- Never dispatch a later event for the same aggregate while an earlier event is
-            -- unpublished (including dead-letter). An operator must replay/resolve the blocker.
+            -- Never dispatch a later event for the same aggregate while an earlier event is still
+            -- pending. A dead-lettered event no longer blocks (replay it with npm run ops:replay-dead-letter).
             and not exists (
               select 1 from svc_platform.outbox_events earlier
                where earlier.id<e.id
                  and earlier.aggregate_type=e.aggregate_type
                  and earlier.aggregate_id=e.aggregate_id
                  and earlier.published_at is null
+                 and earlier.dead_at is null
             )
           order by e.id for update of e skip locked limit $1
        )

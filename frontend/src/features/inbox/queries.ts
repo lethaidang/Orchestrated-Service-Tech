@@ -17,9 +17,12 @@ export function compareConversations(a: Conversation, b: Conversation) {
   return Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || time(b) - time(a);
 }
 
-export async function fetchMessagePage(id: string, before?: string): Promise<MessageThread> {
+export async function fetchMessagePage(id: string, before?: Message): Promise<MessageThread> {
   const params = new URLSearchParams({ limit: String(MESSAGE_PAGE_SIZE) });
-  if (before) params.set('before', before);
+  if (before) {
+    params.set('before', before.created_at);
+    params.set('before_id', String(before.id));
+  }
   const items = await api<Message[]>(`${conversationPath(id)}/messages?${params}`);
   return { items, hasOlder: items.length === MESSAGE_PAGE_SIZE };
 }

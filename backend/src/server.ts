@@ -406,6 +406,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     );
     process.exit(1);
   }
+  if (process.env.NODE_ENV === 'production' && !process.env.CHANNEL_CREDENTIALS_ENCRYPTION_KEY)
+    console.warn(
+      'Chưa đặt CHANNEL_CREDENTIALS_ENCRYPTION_KEY: chưa lưu được kết nối Messenger / Instagram / Zalo. Tạo khoá 32 byte (Base64) và thêm vào Environment trên Render.',
+    );
   if (!process.env.PUBLIC_BASE_URL && process.env.RENDER_EXTERNAL_URL)
     process.env.PUBLIC_BASE_URL = process.env.RENDER_EXTERNAL_URL; // Render tự cho biết địa chỉ web
   await initDb();

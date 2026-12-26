@@ -43,6 +43,7 @@ beforeEach(() => {
     'GET /api/v1/auth/me': () => ({ user: { username: 'nv', name: 'Nhân viên' }, tenant: {} }),
     'GET /api/v1/inbox/conversations': () => [conversation],
     'GET /api/v1/inbox/stream': () => events.response(),
+    'GET /api/v1/tenant/settings': () => ({ public_api_key: null }), // khung Trợ lý AI hỏi mã của chi nhánh
     'GET /api/v1/inbox/menu': () => [],
     'GET /api/v1/inbox/shop': () => ({ open_time: '07:00', close_time: '22:00' }),
     'GET /api/v1/inbox/tables': () => ({ tables: [], areas: [], available: 0 }),

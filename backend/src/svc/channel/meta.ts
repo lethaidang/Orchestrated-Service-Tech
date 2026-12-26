@@ -181,10 +181,8 @@ export class MetaAdapter implements ChannelAdapter {
           body: JSON.stringify({
             recipient: { id: conversation.external_user_id },
             messaging_type: 'RESPONSE',
-            message: {
-              ...(attachment.caption ? { text: attachment.caption } : {}),
-              attachment: { type, payload: { url: attachment.url, is_reusable: true } },
-            },
+            // Meta không nhận text + attachment trong một tin: gửi tệp trước, lời nhắn gửi riêng ngay sau.
+            message: { attachment: { type, payload: { url: attachment.url, is_reusable: true } } },
           }),
         },
       );
@@ -194,6 +192,15 @@ export class MetaAdapter implements ChannelAdapter {
         if (response.status === 429) return { status: 'failed' as const, retryable: true, error };
         if (response.status >= 500) return { status: 'unknown' as const, error };
         return { status: 'failed' as const, error };
+      }
+      if (attachment.caption?.trim()) {
+        const caption = await this.send(conversation, attachment.caption);
+        if (caption.status !== 'sent')
+          return {
+            status: 'unknown' as const,
+            externalMessageId: data.message_id,
+            error: `Đã gửi tệp nhưng chưa gửi được lời nhắn kèm: ${caption.error || caption.status}`,
+          };
       }
       return { status: 'sent' as const, externalMessageId: data.message_id };
     } catch (error: any) {
@@ -277,7 +284,15 @@ export async function verifyMetaHandshake(queryParams: any) {
     `select verify_token from svc_channel.channel_accounts where channel in ('messenger','instagram') and status='active'`,
   );
   const supplied = String(queryParams['hub.verify_token']);
-  return matches.rows.some((row: any) => decryptSecret(row.verify_token) === supplied)
+  // một bản ghi giải mã lỗi (khoá đổi / dữ liệu hỏng) không được làm hỏng xác minh webhook của mọi quán
+  const readToken = (value: unknown) => {
+    try {
+      return decryptSecret(value);
+    } catch {
+      return null;
+    }
+  };
+  return matches.rows.some((row: any) => readToken(row.verify_token) === supplied)
     ? String(queryParams['hub.challenge'])
     : null;
 }

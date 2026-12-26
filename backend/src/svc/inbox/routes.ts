@@ -21,6 +21,7 @@ import { bookingBadges } from '../booking/index.js';
 import { linkLearnedToMessage } from '../ai/index.js';
 import {
   consumeAiQuota,
+  aiUsageExists,
   reserveAiOperationQuota,
   recordAiUsage,
   auditTenantAction,
@@ -115,12 +116,22 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     if (!c.rows[0]) return reply.code(404).send({ error: 'Conversation not found' });
     const limit = Math.max(1, Math.min(100, Number(req.query?.limit) || 50));
     const before = req.query?.before;
+    const beforeId = Number(req.query?.before_id);
     const params: any[] = [req.params.id, limit];
-    const clause = before ? ' and created_at < $3::timestamptz' : '';
-    if (before) params.push(before);
+    // trang tin cũ hơn: so cả (giờ, id) để tin cùng giờ ở ranh giới trang không bị bỏ sót
+    let clause = '';
+    // (giờ lấy từ chính tin đó trong DB: JSON chỉ giữ tới mili giây, DB giữ micro giây)
+    if (Number.isSafeInteger(beforeId) && beforeId > 0) {
+      clause =
+        ' and (created_at,id) < (select b.created_at,b.id from svc_inbox.messages b where b.id=$3::bigint and b.conversation_id=$1)';
+      params.push(beforeId);
+    } else if (before) {
+      clause = ' and created_at < $3::timestamptz';
+      params.push(before);
+    }
     return (
       await query<any>(
-        'select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction,guest_reaction from svc_inbox.messages where conversation_id=$1 and hidden_at is null' +
+        "select id,role,content,translation_vi,transcript,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at,recalled_at,edited_at,reaction,guest_reaction from svc_inbox.messages where conversation_id=$1 and hidden_at is null and role<>'tool' and delivery_status is distinct from 'draft'" +
           clause +
           ' order by created_at desc,id desc limit $2',
         params,
@@ -171,6 +182,11 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
           ).rows[0];
           if (prior) return reply.code(200).send(prior);
         }
+        // như gửi tin chữ: nhân viên gửi tệp / tin thoại thì hội thoại đã chuyển nhân viên trả lại cho AI (AI tạm dừng theo tin nhân viên)
+        await query("update svc_inbox.conversations set mode='ai' where id=$1 and mode='human'", [
+          conversation.id,
+        ]);
+        conversation.mode = conversation.mode === 'human' ? 'ai' : conversation.mode;
         const media = await storeMedia(property.id, conversation.id, data, mime, filename);
         const message = await sendStaffAttachment(conversation, media, caption, undefined, idempotencyKey);
         return reply.code(message.delivery_status === 'failed' ? 502 : 201).send(message);
@@ -239,6 +255,8 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     const { summary, cart } = await integrateConversation(c.id, property.id);
     await markIntegrated(c.id, property.id);
     const profile = await getProfile(c.id);
+    // ghi chú + dấu "đã tích hợp" lưu sau mergeProfile: báo cho các tab / máy khác đang mở cùng hội thoại
+    if (profile) await broadcast('profile.updated', profilePayload(profile), property.id);
     // Tích hợp điền Thông tin khách, tóm tắt và giỏ món; lên đơn, gửi QR và giao hàng vẫn do nhân viên bấm.
     return { summary, profile: profile ? profilePayload(profile) : null, cart };
   });
@@ -668,10 +686,12 @@ async function handoffUnlocked(
       )
     ).rows[0];
     if (lastGuest?.role === 'guest' && String(lastGuest.content || '').trim()) {
-      const reserved = await consumeAiQuota(property.id, `ai_reply:${property.id}:${lastGuest.id}`, {
-        channel: 'manual_resume',
-      });
-      if (!reserved)
+      // Lượt AI riêng cho lần nhân viên bấm "AI trả lời tiếp": tin này có thể đã từng gọi AI (lỗi, chưa trả lời)
+      // nên không dùng lại khoá ai_reply của tin — dùng lại sẽ bị báo nhầm "hết lượt AI" (402).
+      const resumeKey = `ai_resume:${property.id}:${lastGuest.id}`;
+      const reserved = await consumeAiQuota(property.id, resumeKey, { channel: 'manual_resume' });
+      const alreadyResumed = !reserved && (await aiUsageExists(property.id, resumeKey)); // bấm lặp: lượt đã giữ ở lần bấm trước, không báo lỗi
+      if (!reserved && !alreadyResumed)
         return reply.code(402).send({
           error: 'Doanh nghiệp đã đạt giới hạn lượt AI hoặc gói dịch vụ đã hết hạn.',
           code: 'ai_quota_exceeded',
@@ -720,7 +740,7 @@ async function handoffUnlocked(
         lastGuest.content,
         property.id,
         `ai-resume:${property.id}:${lastGuest.id}`,
-        `ai_reply:${property.id}:${lastGuest.id}`,
+        `ai_resume:${property.id}:${lastGuest.id}`,
         lastGuest.id,
       ).catch((e) => console.error('AI trả lời tiếp lỗi', e));
   }

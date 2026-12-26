@@ -668,7 +668,7 @@ export async function sendStaffAttachment(
       ? (
           await run<any>(
             `update svc_inbox.conversations set last_message_preview=$2,last_message_at=now()
-        where id=$1 returning id,property_id,channel,mode,unread_count,last_message_preview,last_message_at`,
+        where id=$1 returning id,property_id,channel,mode,unread_count,last_message_preview,last_message_at,ai_resumed_at,(select max(m.created_at) from svc_inbox.messages m where m.conversation_id=$1 and m.role='staff') as last_staff_at`,
             [
               conversation.id,
               (caption || (type === 'audio' ? '🎤 Tin nhắn thoại' : media.name)).slice(0, 500),
@@ -826,7 +826,7 @@ export async function sendOutbound(
       ? (
           await run<any>(
             `update svc_inbox.conversations set last_message_preview=$2,last_message_at=now()
-       where id=$1 returning id,property_id,channel,mode,unread_count,last_message_preview,last_message_at,needs_staff_at,needs_staff_reason`,
+       where id=$1 returning id,property_id,channel,mode,unread_count,last_message_preview,last_message_at,needs_staff_at,needs_staff_reason,ai_resumed_at,(select max(m.created_at) from svc_inbox.messages m where m.conversation_id=$1 and m.role='staff') as last_staff_at`,
             [conversation.id, String(text).slice(0, 500)],
           )
         ).rows[0]

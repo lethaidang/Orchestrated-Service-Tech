@@ -36,12 +36,13 @@ export function useGuestProfile(conversationId: string | null, notify: Notify) {
   }, []);
 
   const applyRemote = useCallback(
-    (remote: GuestProfile, showsAiValues: boolean) => {
+    (remote: GuestProfile, showsAiValues: boolean, force = false) => {
       const canShow = (field: keyof ProfileValues) =>
         showsAiValues || field === 'notes' || remote.filled_by?.[field] === 'staff';
       const changes: Partial<ProfileValues> = {};
       for (const field of TEXT_FIELDS) {
-        const isBeingEdited = isFocused(field) || unsavedFields.current.has(field);
+        // force: vừa bấm "✦ Tích hợp" (phần đang gõ đã lưu trước) → điền cả ô đang trỏ chuột
+        const isBeingEdited = !force && (isFocused(field) || unsavedFields.current.has(field));
         const value = remote[field];
         if (value != null && canShow(field) && !isBeingEdited) changes[field] = value;
       }
@@ -54,11 +55,18 @@ export function useGuestProfile(conversationId: string | null, notify: Notify) {
   );
 
   const loadIntegrated = useCallback(async () => {
-    applyRemote(await api<GuestProfile>(`${conversationPath(conversationId!)}/profile`), true);
+    applyRemote(await api<GuestProfile>(`${conversationPath(conversationId!)}/profile`), true, true);
   }, [conversationId, applyRemote]);
 
   useEffect(() => {
-    if (!conversationId) return;
+    if (!conversationId) {
+      // bỏ chọn hội thoại: không để lại thông tin của khách trước
+      latest.current = EMPTY_PROFILE;
+      setValues(EMPTY_PROFILE);
+      setIsIntegrated(false);
+      setSavedName(null);
+      return;
+    }
     let isCurrent = true;
     api<GuestProfile>(`${conversationPath(conversationId)}/profile`)
       .then((remote) => isCurrent && applyRemote(remote, Boolean(remote.integrated_at)))
@@ -84,6 +92,11 @@ export function useGuestProfile(conversationId: string | null, notify: Notify) {
     },
     [conversationId],
   );
+
+  /** Còn chữ gõ dở chưa lưu thì lưu ngay (trước khi bấm "✦ Tích hợp"). */
+  const flushPending = useCallback(async () => {
+    if (saveTimer.current !== undefined) await save();
+  }, [save]);
 
   const edit = useCallback(
     (field: TextField, value: string) => {
@@ -113,7 +126,7 @@ export function useGuestProfile(conversationId: string | null, notify: Notify) {
     };
   }, [save]);
 
-  return { values, isIntegrated, savedName, edit, change, save, applyRemote, loadIntegrated };
+  return { values, isIntegrated, savedName, edit, change, save, flushPending, applyRemote, loadIntegrated };
 }
 
 export type GuestProfileState = ReturnType<typeof useGuestProfile>;

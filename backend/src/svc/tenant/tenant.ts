@@ -404,6 +404,17 @@ export async function recordAiUsage(data: {
 }
 
 // Backward-compatible reservation for reply routes; all AI operations now share the same credit pool.
+// Đã có lượt AI giữ / ghi với khoá này chưa (vd. nhân viên bấm "AI trả lời tiếp" lần hai).
+export async function aiUsageExists(propertyId: string, idempotencyKey: string) {
+  return (
+    (
+      await query<any>(
+        'select 1 from svc_platform.ai_usage_events where property_id=$1 and idempotency_key=$2 limit 1',
+        [propertyId, idempotencyKey],
+      )
+    ).rows.length > 0
+  );
+}
 export async function consumeAiQuota(
   propertyId: string,
   idempotencyKey: string,

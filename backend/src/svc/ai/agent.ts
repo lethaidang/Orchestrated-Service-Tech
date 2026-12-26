@@ -1476,9 +1476,10 @@ export async function geminiGenerate(
       return await client.models.generateContent({ ...req, model });
     } catch (e) {
       last = e;
-      const timedOut = /aborted|timed? ?out|ETIMEDOUT|deadline|\b504\b/i.test(
-        String((e as any)?.message ?? e),
-      );
+      // quá giờ chờ, hoặc mẫu không còn (404: Google ngừng mẫu) → bỏ mẫu này, hỏi thẳng mẫu dự phòng
+      const timedOut =
+        /aborted|timed? ?out|ETIMEDOUT|deadline|\b504\b/i.test(String((e as any)?.message ?? e)) ||
+        /\b404\b|NOT_FOUND/.test(String((e as any)?.status ?? '') + ' ' + String((e as any)?.message ?? ''));
       if (!timedOut && !geminiBusy(e)) throw e;
       if (timedOut) slowModel = model;
       console.error('Gemini bận, thử lại', model, String((e as any)?.status ?? ''));

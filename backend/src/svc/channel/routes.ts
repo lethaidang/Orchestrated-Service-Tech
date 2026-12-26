@@ -133,7 +133,7 @@ export async function registerChannelRoutes(app: FastifyInstance) {
         (
           await query<ChannelAccount>(
             `select id,property_id,channel,external_account_id,display_name,access_token,app_secret,verify_token,app_id,status from svc_channel.channel_accounts where channel='zalo' and external_account_id=$1 and status='active'`,
-            [String(req.body?.oa_id || '')],
+            [String(req.body?.oa_id || req.body?.recipient?.id || '')], // tin khách gửi: OA ID nằm ở recipient.id
           )
         ).rows[0],
     );

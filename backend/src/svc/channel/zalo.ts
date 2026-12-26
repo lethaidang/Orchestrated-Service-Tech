@@ -52,6 +52,18 @@ export function verifyZaloSignature(headers: any, body: any, rawBody: string, ac
   if (!Number.isFinite(timestampMs) || Math.abs(Date.now() - timestampMs) > maxSkewMs) return false;
   return safeEqual(zaloSignature(appId, rawBody, timestamp, account.app_secret), header);
 }
+// Tin khách gửi tới OA (Webhook Zalo OA v3): chữ, ảnh, sticker, ghi âm, tệp, GIF, video, vị trí.
+const ZALO_GUEST_EVENTS = new Set([
+  'user_send_text',
+  'user_send_image',
+  'user_send_sticker',
+  'user_send_audio',
+  'user_send_file',
+  'user_send_gif',
+  'user_send_video',
+  'user_send_location',
+]);
+
 export class ZaloAdapter implements ChannelAdapter {
   readonly channel = 'zalo' as const;
   verify(req: any, account: ChannelAccount) {
@@ -59,16 +71,16 @@ export class ZaloAdapter implements ChannelAdapter {
   }
   parseWebhook(req: any, account: ChannelAccount): NormalizedInbound[] {
     const body = req.body || {};
-    if (
-      body.event_name !== 'user_send_text' &&
-      body.event_name !== 'user_send_image' &&
-      body.event_name !== 'user_send_sticker'
-    )
-      return [];
+    if (!ZALO_GUEST_EVENTS.has(body.event_name)) return [];
     const sender = String(body.sender?.id || body.user_id_by_app || '');
     if (!sender) return [];
     const message = body.message || {};
-    const attachments = message.attachments || [];
+    // Zalo để link tệp ở payload.url: đưa ra url / name như tệp Messenger để hộp thư hiện được.
+    const attachments = (message.attachments || []).map((a: any) => ({
+      ...a,
+      url: a.url || a.payload?.url,
+      ...(a.payload?.name || a.name ? { name: a.payload?.name || a.name } : {}),
+    }));
     const timestamp = String(body.timestamp || '');
     const timestampValue = /^\d{10,13}$/.test(timestamp) ? Number(timestamp) : NaN;
     const timestampMs = timestamp.length === 10 ? timestampValue * 1000 : timestampValue;

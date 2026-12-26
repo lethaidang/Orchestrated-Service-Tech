@@ -44,6 +44,7 @@ export interface Attachment {
   size?: number;
   amount?: number | string;
   description?: string;
+  payload?: { url?: string; name?: string }; // tệp Zalo / Meta cũ: link nằm trong payload
 }
 
 export interface Message {

@@ -47,6 +47,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
   const { isSpinning, analyze, showActivity } = useAnalyze({
     conversationId,
     order,
+    setOrder: records.setOrder,
     draft,
     updateDraft,
     profile,

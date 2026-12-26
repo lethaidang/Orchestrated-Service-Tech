@@ -193,3 +193,58 @@ describe('thả cảm xúc cho tin nhắn (như Messenger)', () => {
     );
   });
 });
+
+describe('khung chat của khách tải lại trang', () => {
+  it('history=1 trả cả tin khách lẫn tin quán theo thứ tự, kèm assistant_action; không có history thì như cũ', async () => {
+    const c = await conversation();
+    await query(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction) values($1,'guest','Cho 2 phở bò','in')`,
+      [c.id],
+    );
+    await query(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction,assistant_action)
+       values($1,'ai','Dạ em lên đơn nha','out',$2::jsonb)`,
+      [c.id, JSON.stringify({ type: 'ORDER', data: { code: 'D1' } })],
+    );
+    const get = async (extra: string) =>
+      (
+        await call(
+          'GET',
+          `/api/v1/chat/messages?conversation_id=${c.id}&external_user_id=${c.external}&after=0${extra}`,
+          undefined,
+          { 'x-hostia-key': property.public_api_key },
+        )
+      ).json();
+    const history = await get('&history=1');
+    expect(history.map((m: any) => [m.role, m.content])).toEqual([
+      ['guest', 'Cho 2 phở bò'],
+      ['ai', 'Dạ em lên đơn nha'],
+    ]);
+    expect(history[1].assistant_action).toMatchObject({ type: 'ORDER' });
+    expect((await get('')).map((m: any) => m.role)).toEqual(['ai']);
+  });
+});
+
+describe('phân trang tin nhắn của nhân viên', () => {
+  it('bỏ dòng tool / nháp, và trang cũ hơn không sót tin cùng giờ ở ranh giới', async () => {
+    const c = await conversation();
+    await query(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction,created_at)
+       select $1,'guest','tin '||g,'in','2026-01-01T00:00:00Z'::timestamptz from generate_series(1,4) g`,
+      [c.id],
+    );
+    await query(
+      `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status) values
+       ($1,'tool','{}','out','sent')`,
+      [c.id],
+    );
+    const page = async (q: string) =>
+      (await call('GET', `/api/v1/inbox/conversations/${c.id}/messages?${q}`)).json();
+    const first = await page('limit=2');
+    expect(first.map((m: any) => m.content)).toEqual(['tin 3', 'tin 4']);
+    const older = await page(
+      `limit=2&before=${encodeURIComponent(first[0].created_at)}&before_id=${first[0].id}`,
+    );
+    expect(older.map((m: any) => m.content)).toEqual(['tin 1', 'tin 2']);
+  });
+});

@@ -89,7 +89,7 @@ describe('ChatOS inbox routes', () => {
   it('authenticates and delivers staff attachments intact with private media headers', async () => {
     const id = (
       await query<any>(
-        "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
+        "insert into svc_inbox.conversations(property_id,channel,external_user_id,mode) values($1,'web',$2,'human') returning id",
         [property.id, 'staff-media-' + crypto.randomUUID()],
       )
     ).rows[0].id;
@@ -115,6 +115,10 @@ describe('ChatOS inbox routes', () => {
     });
     expect(uploaded.statusCode, uploaded.body).toBe(201);
     const msg = uploaded.json();
+    // gửi tệp như gửi tin chữ: hội thoại đang "nhân viên giữ" trả lại cho AI (AI tạm dừng theo tin nhân viên)
+    expect(
+      (await query<any>('select mode from svc_inbox.conversations where id=$1', [id])).rows[0].mode,
+    ).toBe('ai');
     expect(msg).toMatchObject({
       role: 'staff',
       content: 'hello',

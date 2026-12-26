@@ -193,4 +193,30 @@ describe('durable outbox delivery', () => {
     const claimedAgain = await claimOutbox(workerId(), 10);
     expect(claimedAgain.some((row) => row.id === event.id)).toBe(false);
   });
+  it('một job / outbox đã dead không khoá vĩnh viễn các tin sau của cùng cuộc chat', async () => {
+    const conv = randomUUID();
+    await query(
+      `insert into svc_platform.jobs(queue,job_type,payload,status,attempts,max_attempts,idempotency_key)
+       values('default','inbox.deliver-outbound',$1::jsonb,'dead',8,8,$2)`,
+      [JSON.stringify({ conversationId: conv }), `dead-before:${randomUUID()}`],
+    );
+    const later = await query<any>(
+      `insert into svc_platform.jobs(queue,job_type,payload,idempotency_key)
+       values('default','inbox.process-inbound',$1::jsonb,$2) returning id`,
+      [JSON.stringify({ conversationId: conv }), `after-dead:${randomUUID()}`],
+    );
+    expect((await claimJobs(workerId(), 50)).some((job) => job.id === later.rows[0].id)).toBe(true);
+    const aggregate = `aggregate-${randomUUID()}`;
+    await query(
+      `insert into svc_platform.outbox_events(aggregate_type,aggregate_id,event_type,payload,attempts,max_attempts,dead_at,idempotency_key)
+       values('test',$1,'test.dead-first','{}'::jsonb,1,1,now(),$2)`,
+      [aggregate, `outbox-dead-first:${randomUUID()}`],
+    );
+    const next = await query<any>(
+      `insert into svc_platform.outbox_events(aggregate_type,aggregate_id,event_type,payload,idempotency_key)
+       values('test',$1,'test.after-dead','{}'::jsonb,$2) returning id`,
+      [aggregate, `outbox-after-dead:${randomUUID()}`],
+    );
+    expect((await claimOutbox(workerId(), 50)).some((row) => row.id === next.rows[0].id)).toBe(true);
+  });
 });

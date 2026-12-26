@@ -14,15 +14,19 @@ export function MessageAttachments({ attachments }: { attachments: Message['atta
 function AttachmentView({ attachment }: { attachment: Attachment }) {
   const { type, mime = '', name, size, amount, description } = attachment;
   const isPayment = type === 'payment';
-  const fileUrl = safeMediaUrl(attachment.url);
+  const url = attachment.url || attachment.payload?.url;
+  const fileUrl = safeMediaUrl(url);
   const imageUrl = safeMediaUrl(
-    isPayment ? attachment.image_url || attachment.qr_data_url : attachment.url || attachment.image_url,
+    isPayment ? attachment.image_url || attachment.qr_data_url : url || attachment.image_url,
   );
 
   if (fileUrl && (type === 'audio' || mime.startsWith('audio/')))
     return <VoicePlayer url={fileUrl} name={name} />;
 
-  if (imageUrl && (type === 'image' || isPayment || mime.startsWith('image/')))
+  if (
+    imageUrl &&
+    (type === 'image' || type === 'sticker' || type === 'gif' || isPayment || mime.startsWith('image/'))
+  )
     return (
       <>
         <a className="co-att-img" href={imageUrl} target="_blank" rel="noopener">
@@ -41,7 +45,7 @@ function AttachmentView({ attachment }: { attachment: Attachment }) {
   return (
     <a className="co-att-file" href={fileUrl} target="_blank" rel="noopener">
       <span className="co-att-ico">📄</span>
-      <span className="co-att-name">{name || 'Tệp đính kèm'}</span>
+      <span className="co-att-name">{name || attachment.payload?.name || 'Tệp đính kèm'}</span>
       <small>{formatFileSize(size)}</small>
     </a>
   );

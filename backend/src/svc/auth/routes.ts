@@ -10,10 +10,20 @@ export const staffKey = () =>
 
 // Agents may carry out day-to-day conversation work, but cannot administer channels,
 // workspace settings, staff, quick replies, or destructive inbox operations.
-function canAgentMutate(method: string, path: string) {
-  if (method === 'PATCH' && /^\/api\/v1\/inbox\/(orders|bookings)\/[^/]+$/.test(path)) return true;
+// Nhân viên (agent): xử lý hội thoại hằng ngày — lưu thông tin khách, tìm địa chỉ ship, sửa / thu hồi / xoá / thả
+// cảm xúc tin của quán, lên đơn, đặt bàn. Không được đổi cấu hình chi nhánh, mẫu trả lời chung, xoá hội thoại.
+export function canAgentMutate(method: string, path: string) {
+  if (method === 'PATCH' && /^\/api\/v1\/inbox\/(orders|bookings|messages)\/[^/]+$/.test(path)) return true;
+  if (
+    method === 'PUT' &&
+    /^\/api\/v1\/inbox\/(conversations\/[^/]+\/profile|messages\/[^/]+\/reaction)$/.test(path)
+  )
+    return true;
+  if (method === 'DELETE' && /^\/api\/v1\/inbox\/messages\/[^/]+$/.test(path)) return true;
   if (method !== 'POST') return false;
   return [
+    /^\/api\/v1\/inbox\/maps\/(suggest|quote)$/,
+    /^\/api\/v1\/inbox\/messages\/[^/]+\/recall$/,
     /^\/api\/v1\/inbox\/conversations\/[^/]+\/(analyze|attachments|bookings|handoff|messages|orders|pin|read|release|takeover|translate)$/,
     /^\/api\/v1\/inbox\/open-questions\/[^/]+\/(answer|send)$/,
     /^\/api\/v1\/inbox\/orders\/[^/]+\/(paid|send-bill|send-qr)$/,

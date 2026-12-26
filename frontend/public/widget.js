@@ -4,7 +4,10 @@
 // Gắn vào trang: <script src="/widget.js" data-key="…"></script>. Chữ của khách hiển thị bằng textContent.
 const script = document.currentScript;
 const key = script?.dataset.key || '';
-const api = '/api/v1';
+// Gắn trên website khác: gọi API và tải ảnh từ máy chủ ChatOS (nơi lấy widget.js), không phải từ website đó.
+const base = script?.src ? new URL(script.src).origin : '';
+const api = base + '/api/v1';
+const absMedia = (url) => (url.startsWith('/media/') ? base + url : url);
 const mode = script?.dataset.mode || 'floating';
 const target = script?.dataset.target ? document.querySelector(script.dataset.target) : null;
 const inline = mode === 'inline' && !!target;
@@ -137,11 +140,11 @@ function renderAttachment(parent, a) {
             card.append(el('p', '', `${Number(a.amount).toLocaleString('vi-VN')} ₫ · ${a.description || ''}`));
         if (a.image_url) {
             const link = el('a', 'attachment-link', 'Xem thẻ thanh toán');
-            link.href = a.image_url;
+            link.href = absMedia(a.image_url);
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
             const im = document.createElement('img');
-            im.src = a.image_url;
+            im.src = absMedia(a.image_url);
             im.alt = 'Thẻ thanh toán';
             im.className = 'attachment payment-card';
             link.append(im);
@@ -157,9 +160,10 @@ function renderAttachment(parent, a) {
         parent.append(card);
         return;
     }
-    const url = String(a?.url || a?.image_url || '');
-    if (!url || (!url.startsWith('/media/') && !/^https:\/\//i.test(url)))
+    const raw = String(a?.url || a?.image_url || '');
+    if (!raw || (!raw.startsWith('/media/') && !/^https:\/\//i.test(raw)))
         return;
+    const url = absMedia(raw);
     if (a?.type === 'audio' || String(a?.mime || '').startsWith('audio/')) {
         const au = document.createElement('audio');
         au.controls = true;
@@ -278,11 +282,12 @@ function addStoredMessage(message) {
     scroll.append(box);
     scroll.scrollTop = scroll.scrollHeight;
 }
+let historyLoaded = false; // lần hỏi đầu (mở / tải lại trang): lấy cả tin khách đã gửi để vẽ lại đoạn chat
 async function pollMessages() {
-    if (!conversation)
-        return;
+    if (!conversation || !host.isConnected)
+        return; // khung đã được thay (đổi chi nhánh): thôi hỏi tin
     try {
-        const rows = await apiCall(`/chat/messages?conversation_id=${encodeURIComponent(conversation)}&external_user_id=${encodeURIComponent(getExternal())}&after=${lastMessageId}&changed_after=${encodeURIComponent(changedAfter)}`);
+        const rows = await apiCall(`/chat/messages?conversation_id=${encodeURIComponent(conversation)}&external_user_id=${encodeURIComponent(getExternal())}&after=${lastMessageId}&changed_after=${encodeURIComponent(changedAfter)}${historyLoaded ? '' : '&history=1'}`);
         for (const m of rows) {
             if (m.changed_at && m.changed_at > changedAfter)
                 changedAfter = m.changed_at;
@@ -291,12 +296,13 @@ async function pollMessages() {
                 if (changed(data.get(Number(m.id)), m))
                     fillMessage(old, m); // không đổi thì không vẽ lại (giữ thanh cảm xúc đang mở)
             }
-            else if (m.role !== 'guest')
+            else if (m.role !== 'guest' || !historyLoaded)
                 addStoredMessage(m); // tin cũ của khách chưa hiện thì không chèn lại xuống cuối
             if (m.role !== 'guest')
                 lastMessageId = Math.max(lastMessageId, Number(m.id));
             renderAssistantAction(m);
         }
+        historyLoaded = true;
     }
     catch (e) {
         /* hội thoại đã bị xoá → quên mã cũ, tin nhắn kế tiếp sẽ tạo hội thoại mới */ if (e?.status === 404) {
@@ -432,11 +438,15 @@ async function sendOne(message, externalMessageId, mine) {
         /* mốc lastMessageId chỉ do poll dời, để không nhảy qua tin nhân viên gửi sát lúc AI trả lời */ /* Poll có thể đã hiện câu trả lời trong lúc request chưa xong, nên chỉ thêm nếu chưa có trong map. */ const reply = out.ai_reply || (out.message?.role === 'ai' ? out.message : null);
         if (reply && !shown.has(Number(reply.id)))
             addStoredMessage(reply);
-        /* DISPLAY_ROOM_CARDS: không chèn thẻ phòng / form điền vào chat — AI đã liệt kê phòng trong câu trả lời; khách đồng ý đặt thì AI hỏi thông tin bằng lời */ if (out.action?.type === 'ORDER')
+        // thẻ đơn / bàn của câu trả lời này chỉ vẽ một lần (poll cũng có thể vẽ từ assistant_action)
+        const actionShown = reply?.id ? renderedActions.has(Number(reply.id)) : false;
+        if (reply?.id)
+            renderedActions.add(Number(reply.id));
+        /* DISPLAY_ROOM_CARDS: không chèn thẻ phòng / form điền vào chat — AI đã liệt kê phòng trong câu trả lời; khách đồng ý đặt thì AI hỏi thông tin bằng lời */ if (!actionShown && out.action?.type === 'ORDER')
             showOrder(out.action.data);
-        if (out.action?.type === 'BOOKING')
+        if (!actionShown && out.action?.type === 'BOOKING')
             showBooking(out.action.data);
-        if (out.action?.type === 'HANDOFF') {
+        if (!actionShown && out.action?.type === 'HANDOFF') {
             state = 'handoff';
             add('Yêu cầu đã được chuyển đến nhân viên.', '');
         }
