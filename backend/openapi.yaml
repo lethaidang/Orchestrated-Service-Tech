@@ -1632,6 +1632,46 @@ paths:
       responses:
         '200': { description: Updated settings }
         '403': { description: Không đủ quyền }
+  /api/v1/tenant/appearance:
+    put:
+      tags: [Tenant & Workspace]
+      operationId: updateTenantAppearance
+      summary: Chọn bộ màu quán (hộp thư nhân viên và khung chat khách)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [theme]
+              properties:
+                theme: { type: string, enum: [logo, cam, la, ngoc] }
+      responses:
+        '200': { description: Bộ màu đã lưu }
+        '400': { description: Bộ màu không hợp lệ }
+        '403': { description: Không đủ quyền }
+  /api/v1/tenant/ai-rules:
+    put:
+      tags: [Tenant & Workspace]
+      operationId: updateTenantAiRules
+      summary: Luật riêng cho AI của chi nhánh
+      description: Việc AI được làm, giọng, câu chào và luật thêm của chủ quán. Luật an toàn (không giảm giá, không bịa thông tin) luôn áp dụng, không tắt được.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                take_orders: { type: boolean }
+                book_tables: { type: boolean }
+                quote_delivery: { type: boolean }
+                tone: { type: string, enum: [than_mat, lich_su] }
+                greeting: { type: string, maxLength: 300 }
+                extra_rules: { type: string, maxLength: 1500 }
+      responses:
+        '200': { description: Luật AI đã lưu }
+        '403': { description: Không đủ quyền }
   /api/v1/tenant/channels:
     get:
       tags: [Tenant & Workspace]

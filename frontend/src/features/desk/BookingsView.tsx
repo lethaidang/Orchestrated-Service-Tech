@@ -1,0 +1,142 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api } from '../../shared/api/client';
+import { errorMessage } from '../../shared/lib/errors';
+import { formatClockTime } from '../../shared/lib/format';
+import { BOOKING_STATUS } from '../inbox/labels';
+import type { BookingStatus } from '../inbox/types';
+import { DayPicker, DeskHead, EmptyState, ErrorState, LoadingRows } from './DeskParts';
+import { dayRange, toDayString } from './sections';
+
+export interface DeskBooking {
+  id: string;
+  conversation_id: string | null;
+  code: string;
+  guest_name: string | null;
+  guest_phone: string | null;
+  party_size: number;
+  booked_at: string;
+  status: BookingStatus;
+  notes: string | null;
+  table_code: string | null;
+  table_area: string | null;
+  area: string | null;
+}
+
+export const bookingsQuery = (day: string) => ({
+  queryKey: ['desk', 'bookings', day],
+  queryFn: () => {
+    const { from, to } = dayRange(day);
+    return api<DeskBooking[]>(
+      `/api/v1/inbox/bookings?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    );
+  },
+});
+
+/** Buổi theo giờ đến, như cách quán chia ca. */
+function periodOf(iso: string) {
+  const hour = new Date(iso).getHours();
+  return hour < 11 ? 'Sáng' : hour < 14 ? 'Trưa' : hour < 17 ? 'Chiều' : 'Tối';
+}
+
+export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: string) => void }) {
+  const [day, setDay] = useState(() => toDayString(new Date()));
+  const [notice, setNotice] = useState('');
+  const bookings = useQuery(bookingsQuery(day));
+  const list = bookings.data ?? [];
+  const active = list.filter((b) => b.status !== 'cancelled' && b.status !== 'no_show');
+  const guests = active.reduce((sum, b) => sum + b.party_size, 0);
+  const periods = ['Sáng', 'Trưa', 'Chiều', 'Tối']
+    .map((name) => ({ name, rows: list.filter((b) => periodOf(b.booked_at) === name) }))
+    .filter((period) => period.rows.length);
+
+  const setStatus = async (booking: DeskBooking, status: BookingStatus) => {
+    setNotice('');
+    try {
+      await api(`/api/v1/inbox/bookings/${booking.id}`, { method: 'PATCH', json: { status } });
+      setNotice(`${booking.code}: ${BOOKING_STATUS[status]}.`);
+      await bookings.refetch();
+    } catch (error) {
+      setNotice(`${booking.code}: ${errorMessage(error)}`);
+    }
+  };
+
+  return (
+    <section className="desk" aria-labelledby="desk-title">
+      <DeskHead title="Đặt bàn">
+        <DayPicker day={day} onChange={setDay} />
+      </DeskHead>
+      {!bookings.isPending && !bookings.isError && (
+        <p className="desk-sub">
+          {active.length} lượt giữ bàn, {guests} khách
+        </p>
+      )}
+      <p className="desk-notice" role="status" hidden={!notice}>
+        {notice}
+      </p>
+      {bookings.isPending ? (
+        <LoadingRows />
+      ) : bookings.isError ? (
+        <ErrorState error={bookings.error} onRetry={() => void bookings.refetch()} />
+      ) : !list.length ? (
+        <EmptyState title="Ngày này chưa có ai giữ bàn">
+          Lượt giữ bàn từ chat (AI hoặc nhân viên trong tab Đặt bàn) sẽ hiện ở đây theo giờ đến.
+        </EmptyState>
+      ) : (
+        <div className="desk-book">
+          {periods.map((period) => (
+            <section key={period.name} className="desk-period" aria-label={`Buổi ${period.name}`}>
+              <h2>{period.name}</h2>
+              <ol className="desk-slots">
+                {period.rows.map((booking) => (
+                  <li
+                    key={booking.id}
+                    className={`desk-slot ${booking.status}`}
+                    aria-label={`${formatClockTime(booking.booked_at)}, ${booking.guest_name || 'khách'}`}
+                  >
+                    <time className="desk-slot-time" dateTime={booking.booked_at}>
+                      {formatClockTime(booking.booked_at)}
+                    </time>
+                    <div className="desk-slot-main">
+                      <strong>{booking.guest_name || 'Khách chưa có tên'}</strong>
+                      <span>
+                        {booking.party_size} người
+                        {booking.table_code ? `, bàn ${booking.table_code}` : ''}
+                        {booking.table_area || booking.area ? ` (${booking.table_area || booking.area})` : ''}
+                      </span>
+                      {booking.guest_phone && <small>{booking.guest_phone}</small>}
+                      {booking.notes && <small className="desk-note">{booking.notes}</small>}
+                    </div>
+                    <div className="desk-slot-side">
+                      <select
+                        className="desk-select"
+                        aria-label={`Trạng thái ${booking.code}`}
+                        value={booking.status}
+                        onChange={(event) => void setStatus(booking, event.target.value as BookingStatus)}
+                      >
+                        {(Object.keys(BOOKING_STATUS) as BookingStatus[]).map((status) => (
+                          <option key={status} value={status}>
+                            {BOOKING_STATUS[status]}
+                          </option>
+                        ))}
+                      </select>
+                      {booking.conversation_id && (
+                        <button
+                          type="button"
+                          className="desk-button ghost"
+                          onClick={() => onOpenChat(booking.conversation_id!)}
+                        >
+                          Mở chat
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

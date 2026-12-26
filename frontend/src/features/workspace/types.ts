@@ -54,6 +54,19 @@ export interface Settings {
   delivery_fee: number | null;
   allowed_origins: string[] | null;
   public_api_key: string | null;
+  theme?: ShopTheme;
+  ai_rules?: AiRules;
+}
+
+export type ShopTheme = 'logo' | 'cam' | 'la' | 'ngoc';
+
+export interface AiRules {
+  take_orders: boolean;
+  book_tables: boolean;
+  quote_delivery: boolean;
+  tone: 'than_mat' | 'lich_su';
+  greeting: string;
+  extra_rules: string;
 }
 
 export interface AiBudget {

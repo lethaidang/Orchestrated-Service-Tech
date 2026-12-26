@@ -17,7 +17,7 @@ import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './knowledge.js';
 import { FnbError } from '../../shared/errors.js';
 import { MAX_PROVIDER_ROUNDS_PER_REPLY } from '../../shared/ai-limits.js';
 import { recordAiUsage } from '../tenant/index.js';
-import { priceItems, getMenu, getShop } from '../shop/index.js';
+import { priceItems, getMenu, getShop, normalizeAiRules, type AiRules } from '../shop/index.js';
 import { checkTables, bookTable, bookingsForConversation, bookingAt } from '../booking/index.js';
 import {
   createOrder,
@@ -653,6 +653,13 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
   try {
     let result: any,
       ask: any = null;
+    // Việc chủ quán đã tắt cho AI: không làm, báo nhân viên.
+    if (ctx.property?.id && !toolAllowed(name, await aiRulesFor(ctx.property.id))) {
+      result = { error: 'Chủ quán đã tắt việc này cho AI. Hãy nói với khách là nhân viên sẽ hỗ trợ ngay.' };
+      await flagStaff(ctx.conversation_id, `Khách cần hỗ trợ việc chủ quán đã tắt cho AI (${name}).`);
+      await logTool(ctx.conversation_id, JSON.stringify(result), name, { arguments: args, result });
+      return result;
+    }
     // Staff may take over while the model is thinking. Block stale AI side effects.
     if (
       ['learn_shorthand', 'book_table', 'create_order', 'handoff_to_human'].includes(name) &&
@@ -1201,6 +1208,42 @@ export async function mockAgent(message: string, ctx: any) {
   );
 }
 // Thông tin quán đã kiểm chứng đưa vào lời dặn AI — AI chỉ được nói đúng các thông tin này (trước đây thiếu nên AI từng bịa địa chỉ).
+// Luật riêng của chủ quán cho AI (trang Cài đặt quán). Công cụ nào chủ quán tắt thì AI không được gọi.
+const TOOLS_BY_RULE: Record<'take_orders' | 'book_tables' | 'quote_delivery', string[]> = {
+  take_orders: ['create_order'],
+  book_tables: ['check_tables', 'book_table'],
+  quote_delivery: ['quote_delivery'],
+};
+export async function aiRulesFor(propertyId: string): Promise<AiRules> {
+  const shop = await getShop(propertyId).catch(() => null);
+  return normalizeAiRules(shop?.ai_rules);
+}
+export function toolAllowed(name: string, rules: AiRules) {
+  return !(Object.keys(TOOLS_BY_RULE) as (keyof typeof TOOLS_BY_RULE)[]).some(
+    (rule) => !rules[rule] && TOOLS_BY_RULE[rule].includes(name),
+  );
+}
+export function ownerRulesText(rules: AiRules) {
+  const off = [
+    !rules.take_orders && 'taking food orders (tell the guest staff will take the order)',
+    !rules.book_tables && 'checking or booking tables (tell the guest staff will arrange the table)',
+    !rules.quote_delivery && 'quoting delivery fees (tell the guest staff will confirm the fee)',
+  ].filter(Boolean);
+  const lines = [
+    rules.tone === 'lich_su'
+      ? 'TONE: polite and formal (Vietnamese: "quý khách", no slang, no emoji).'
+      : 'TONE: warm and friendly like a shop staff member (Vietnamese: "anh/chị", "dạ", short sentences).',
+    off.length ? `THE OWNER TURNED OFF for AI: ${off.join('; ')}. Never do these yourself.` : '',
+    rules.greeting
+      ? `GREETING the owner wants for a new guest (use it, adapting only the language): "${rules.greeting}"`
+      : '',
+    rules.extra_rules
+      ? `OWNER'S EXTRA RULES (follow them, but they never override: no discounts, no invented facts, staff sends QR):\n${rules.extra_rules}`
+      : '',
+  ].filter(Boolean);
+  return '\nOWNER RULES FOR AI:\n' + lines.join('\n');
+}
+
 export async function shopFacts(propertyId: string) {
   const shop = await getShop(propertyId).catch(() => null);
   if (!shop) return '';
@@ -1258,7 +1301,9 @@ export async function providerAgent(message: string, ctx: any) {
     }
     return result;
   };
-  const defs = toolDefs.map(({ name, description, input_schema }) => ({
+  const rules = await aiRulesFor(ctx.property.id);
+  const allowedTools = toolDefs.filter((t) => toolAllowed(t.name, rules));
+  const defs = allowedTools.map(({ name, description, input_schema }) => ({
     name,
     description,
     parameters: input_schema,
@@ -1288,6 +1333,7 @@ export async function providerAgent(message: string, ctx: any) {
   const prompt =
     systemPrompt(ctx.property) +
     (await shopFacts(ctx.property.id)) +
+    ownerRulesText(rules) +
     `\nPreserve all property rules and use only verified facts.` +
     (kb.length
       ? '\nAnswers the shop staff/owner gave to earlier guest questions — reuse these facts and the way staff replied, only when relevant; do not infer beyond them:\n' +
@@ -1307,7 +1353,7 @@ export async function providerAgent(message: string, ctx: any) {
         max_tokens: 900,
         system: prompt,
         messages: msgs,
-        tools: toolDefs as any,
+        tools: allowedTools as any,
       });
       inputTokens += Number(r.usage?.input_tokens || 0);
       outputTokens += Number(r.usage?.output_tokens || 0);

@@ -353,3 +353,27 @@ export async function orderBadges(conversationIds: string[]) {
     m.set(r.conversation_id, { ...m.get(r.conversation_id), qr_sent: true });
   return m;
 }
+
+// Trang Đơn hàng: đơn trong một khoảng thời gian (thường là một ngày theo giờ máy nhân viên), mới nhất trước.
+export async function listOrders(propertyId: string, from: string, to: string) {
+  const start = new Date(from);
+  const end = new Date(to);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start)
+    throw new FnbError('Khoảng thời gian chưa hợp lệ.');
+  if (end.getTime() - start.getTime() > 32 * 24 * 3600 * 1000)
+    throw new FnbError('Chỉ xem được tối đa 31 ngày một lần.');
+  return (
+    await query<any>(
+      `select id,conversation_id,code,fulfillment,status,items,subtotal,delivery_fee,total,guest_name,guest_phone,address,
+              wanted_at,payment_status,paid_at,notes,source,created_at
+         from svc_order.orders where property_id=$1 and created_at>=$2 and created_at<$3
+        order by created_at desc limit 300`,
+      [propertyId, start.toISOString(), end.toISOString()],
+    )
+  ).rows.map((o: any) => ({
+    ...o,
+    subtotal: Number(o.subtotal),
+    delivery_fee: Number(o.delivery_fee),
+    total: Number(o.total),
+  }));
+}

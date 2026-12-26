@@ -1,7 +1,7 @@
 // Booking-service: API tìm bàn trống, giữ bàn, đổi trạng thái đặt bàn (chỉ nhân viên).
 import type { FastifyInstance } from 'fastify';
 import { staffOnly as staff, run } from '../../shared/http.js';
-import { checkTables, bookTable, updateBooking } from './booking.js';
+import { checkTables, bookTable, listBookings, updateBooking } from './booking.js';
 import { getConversationOf } from '../inbox/index.js';
 
 export async function registerBookingRoutes(app: FastifyInstance, property: any) {
@@ -20,6 +20,10 @@ export async function registerBookingRoutes(app: FastifyInstance, property: any)
         .code(201)
         .send(await bookTable(property.id, { ...(r.body || {}), conversation_id: c.id, source: 'staff' })),
     );
+  });
+  app.get('/api/v1/inbox/bookings', async (r: any, p) => {
+    if (!staff(r, p)) return;
+    return run(p, () => listBookings(property.id, String(r.query?.from || ''), String(r.query?.to || '')));
   });
   app.patch('/api/v1/inbox/bookings/:id', async (r: any, p) => {
     if (!staff(r, p)) return;

@@ -9,6 +9,13 @@ import type { ComposerHandle } from '../composer/Composer';
 import { ConversationSidebar } from '../conversations/ConversationSidebar';
 import { OwnerQuestionsDialog } from '../conversations/OwnerQuestionsDialog';
 import { InfoPanel } from '../customer-panel/InfoPanel';
+import { BookingsView } from '../desk/BookingsView';
+import { DeskNav } from '../desk/DeskNav';
+import { MenuView } from '../desk/MenuView';
+import { OrdersView } from '../desk/OrdersView';
+import { ReportView } from '../desk/ReportView';
+import { sectionFromUrl, writeSectionToUrl, type DeskSection } from '../desk/sections';
+import { useShopTheme } from '../desk/useShopTheme';
 import { AssistantPane } from './AssistantPane';
 import { ChatPane } from './ChatPane';
 import { InboxContext } from './InboxContext';
@@ -21,6 +28,17 @@ import { useStatusMessage } from './useStatusMessage';
 
 export function InboxApp({ isDev }: { isDev: boolean }) {
   const [isSignedIn, setIsSignedIn] = useState(() => Boolean(getToken()));
+  const [section, setSection] = useState<DeskSection>(() => sectionFromUrl());
+  useShopTheme(isSignedIn);
+  useEffect(() => {
+    const onPop = () => setSection(sectionFromUrl());
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
+  const goToSection = useCallback((next: DeskSection) => {
+    setSection(next);
+    writeSectionToUrl(next);
+  }, []);
   const [selectedId, setSelectedId] = useState(ASSISTANT_ID);
   // Điện thoại chỉ hiện một cột: danh sách, hoặc chat khi isChatOpen. Máy tính hiện cả hai.
   const [isChatOpen, setIsChatOpen] = useState(isDesktop);
@@ -113,12 +131,27 @@ export function InboxApp({ isDev }: { isDev: boolean }) {
     else setIsChatOpen(false);
   };
 
+  const openChat = (conversationId: string) => {
+    goToSection('hop-thu');
+    void selectConversation(conversationId);
+  };
+  const showsDesk = isSignedIn && section !== 'hop-thu';
+
   const showsAssistant = selectedId === ASSISTANT_ID || !isSignedIn;
   const className = ['co', isChatOpen && 'open', isPanelOpen && 'info-open'].filter(Boolean).join(' ');
 
   return (
     <InboxContext value={context}>
-      <div className={className} onKeyDown={closeOnEscape}>
+      {isSignedIn && <DeskNav section={section} onSelect={goToSection} />}
+      {showsDesk && (
+        <div className="co co-desk">
+          {section === 'don-hang' && <OrdersView onOpenChat={openChat} />}
+          {section === 'dat-ban' && <BookingsView onOpenChat={openChat} />}
+          {section === 'thuc-don' && <MenuView />}
+          {section === 'bao-cao' && <ReportView />}
+        </div>
+      )}
+      <div className={className} onKeyDown={closeOnEscape} hidden={showsDesk}>
         <ConversationSidebar
           isDev={isDev}
           isSignedIn={isSignedIn}

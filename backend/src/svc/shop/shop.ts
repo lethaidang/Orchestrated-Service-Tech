@@ -9,7 +9,7 @@ const TZ = '+07:00';
 export async function getShop(propertyId: string) {
   const r = (
     await query<any>(
-      "select id,name,address,to_char(open_time,'HH24:MI') open_time,to_char(close_time,'HH24:MI') close_time,delivery_fee,bank_bin,bank_account,bank_account_name,bank_name from svc_shop.properties where id=$1",
+      "select id,name,address,to_char(open_time,'HH24:MI') open_time,to_char(close_time,'HH24:MI') close_time,delivery_fee,bank_bin,bank_account,bank_account_name,bank_name,theme,ai_rules from svc_shop.properties where id=$1",
       [propertyId],
     )
   ).rows[0];
@@ -24,6 +24,66 @@ export async function getMenu(propertyId: string) {
       [propertyId],
     )
   ).rows.map((m: any) => ({ ...m, price: Number(m.price) }));
+}
+
+// Trang Thực đơn của nhân viên: cả món đang tạm hết, để bật lại được.
+export async function getMenuForStaff(propertyId: string) {
+  return (
+    await query<any>(
+      'select id,category,name,description,price,is_active from svc_shop.menu_items where property_id=$1 order by category,sort,name',
+      [propertyId],
+    )
+  ).rows.map((m: any) => ({ ...m, price: Number(m.price) }));
+}
+
+// "Hết món" / "Còn món": món tạm hết thì AI và panel không đưa ra nữa (getMenu chỉ lấy món đang bán).
+export async function setMenuItemActive(propertyId: string, id: string, isActive: boolean) {
+  const r = await query<any>(
+    'update svc_shop.menu_items set is_active=$3 where id=$1 and property_id=$2 returning id,category,name,description,price,is_active',
+    [id, propertyId, isActive],
+  );
+  if (!r.rows[0]) throw new FnbError('Không tìm thấy món.', 404);
+  return { ...r.rows[0], price: Number(r.rows[0].price) };
+}
+
+// Bộ màu quán (cột theme). Khớp với ràng buộc trong migration 0050 và CSS [data-theme] ở giao diện.
+export const SHOP_THEMES = ['logo', 'cam', 'la', 'ngoc'] as const;
+export type ShopTheme = (typeof SHOP_THEMES)[number];
+
+// Luật riêng cho AI do chủ quán đặt. Thiếu trường nào thì dùng mặc định: AI làm đủ việc như trước.
+export interface AiRules {
+  take_orders: boolean;
+  book_tables: boolean;
+  quote_delivery: boolean;
+  tone: 'than_mat' | 'lich_su';
+  greeting: string;
+  extra_rules: string;
+}
+export const DEFAULT_AI_RULES: AiRules = {
+  take_orders: true,
+  book_tables: true,
+  quote_delivery: true,
+  tone: 'than_mat',
+  greeting: '',
+  extra_rules: '',
+};
+const cleanText = (value: unknown, max: number) =>
+  String(value ?? '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .trim()
+    .slice(0, max);
+export function normalizeAiRules(raw: any): AiRules {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const flag = (key: 'take_orders' | 'book_tables' | 'quote_delivery') =>
+    typeof r[key] === 'boolean' ? r[key] : DEFAULT_AI_RULES[key];
+  return {
+    take_orders: flag('take_orders'),
+    book_tables: flag('book_tables'),
+    quote_delivery: flag('quote_delivery'),
+    tone: r.tone === 'lich_su' ? 'lich_su' : 'than_mat',
+    greeting: cleanText(r.greeting, 300),
+    extra_rules: cleanText(r.extra_rules, 1500),
+  };
 }
 
 // Món: ưu tiên menu_item_id, nếu không có thì khớp tên (không dấu); giá lấy từ thực đơn

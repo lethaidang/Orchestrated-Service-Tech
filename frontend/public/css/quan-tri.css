@@ -413,3 +413,135 @@ td small {
     transition: none !important;
   }
 }
+
+/* ── Cài đặt quán: Màu quán và Luật cho AI ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.theme-picks,
+.rule-list,
+.rule-tone {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.theme-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+.theme-pick {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.theme-pick:hover {
+  border-color: var(--field-line);
+}
+.theme-pick input {
+  position: absolute;
+  opacity: 0;
+}
+.theme-pick:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.theme-pick:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.theme-swatch {
+  display: flex;
+  height: 28px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.theme-swatch span {
+  flex: 1;
+}
+.theme-swatch span:first-child {
+  flex: 2;
+}
+.theme-name {
+  color: var(--ink);
+  font-weight: 700;
+}
+.theme-note {
+  color: var(--faint);
+  font-size: 13px;
+}
+.rule-list legend,
+.rule-tone legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.rule-list {
+  display: grid;
+  gap: 0;
+}
+.rule-list legend {
+  float: left;
+  width: 100%;
+}
+.rule-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.rule-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.rule-row input,
+.rule-tone input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--brand);
+  flex: none;
+}
+.rule-row span {
+  display: grid;
+  gap: 2px;
+}
+.rule-row strong {
+  color: var(--ink);
+}
+.rule-row small {
+  color: var(--faint);
+  font-size: 13px;
+}
+.rule-tone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.rule-tone legend {
+  width: 100%;
+}
+.rule-tone label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  cursor: pointer;
+}

@@ -8,6 +8,7 @@ import { MAX_PROVIDER_ROUNDS_PER_REPLY } from '../../shared/ai-limits.js';
 import { runWithTenantContext } from '../../shared/request-context.js';
 import { encryptSecret } from '../../shared/secrets.js';
 import { hashPassword, hashSessionToken, verifyPassword } from '../auth/index.js';
+import { normalizeAiRules, SHOP_THEMES } from '../shop/index.js';
 import {
   acceptInvitation,
   auditTenantAction,
@@ -446,14 +447,55 @@ export async function registerTenantRoutes(app: FastifyInstance) {
   app.get('/api/v1/tenant/settings', async (req: any, reply) => {
     const ctx = requireTenant(req, reply);
     if (!ctx) return;
-    return (
+    const row = (
       await query<any>(
         `select id,name,slug,address,to_char(open_time,'HH24:MI') as open_time,to_char(close_time,'HH24:MI') as close_time,
-              delivery_fee,bank_bin,bank_account,bank_account_name,bank_name,currency,timezone,public_api_key,allowed_origins
+              delivery_fee,bank_bin,bank_account,bank_account_name,bank_name,currency,timezone,public_api_key,allowed_origins,
+              theme,ai_rules
          from svc_shop.properties where id=$1`,
         [ctx.propertyId],
       )
     ).rows[0];
+    return row && { ...row, ai_rules: normalizeAiRules(row.ai_rules) };
+  });
+
+  app.put('/api/v1/tenant/appearance', async (req: any, reply) => {
+    const ctx = requireTenant(req, reply, ['owner', 'admin', 'manager']);
+    if (!ctx) return;
+    const theme = String(req.body?.theme || '');
+    if (!(SHOP_THEMES as readonly string[]).includes(theme))
+      return reply.code(400).send({ error: 'Bộ màu chưa hợp lệ.' });
+    await query('update svc_shop.properties set theme=$2 where id=$1', [ctx.propertyId, theme]);
+    await auditTenantAction({
+      organizationId: ctx.organizationId,
+      propertyId: ctx.propertyId,
+      actorUserId: ctx.userId,
+      action: 'tenant.property.theme_updated',
+      resourceType: 'property',
+      resourceId: ctx.propertyId,
+      ...getRequestAudit(req),
+    });
+    return { theme };
+  });
+
+  app.put('/api/v1/tenant/ai-rules', async (req: any, reply) => {
+    const ctx = requireTenant(req, reply, ['owner', 'admin', 'manager']);
+    if (!ctx) return;
+    const rules = normalizeAiRules(req.body);
+    await query('update svc_shop.properties set ai_rules=$2::jsonb where id=$1', [
+      ctx.propertyId,
+      JSON.stringify(rules),
+    ]);
+    await auditTenantAction({
+      organizationId: ctx.organizationId,
+      propertyId: ctx.propertyId,
+      actorUserId: ctx.userId,
+      action: 'tenant.property.ai_rules_updated',
+      resourceType: 'property',
+      resourceId: ctx.propertyId,
+      ...getRequestAudit(req),
+    });
+    return rules;
   });
 
   app.put('/api/v1/tenant/settings', async (req: any, reply) => {

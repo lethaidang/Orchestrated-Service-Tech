@@ -78,7 +78,7 @@
     /* thanh trên xanh than phẳng như màu nền logo */
     /* nền xanh trời nhạt phẳng */
     body { background: #e6f0fb; }
-    .site-header { position: relative; background: #102868; } /* xanh than như nền logo */
+    .site-header { position: relative; background: var(--night, #102868); } /* xanh than như nền logo; bộ màu quán đổi được */
 
     /* ChatOS app area */
     main {
@@ -131,6 +131,8 @@
   <header class="site-header">
     <img class="main-logo" src="/brand/chatos-your-hearths.png" alt="ChatOS by Your Hearths" width="568" height="224">
     <div class="site-title"><strong>ChatOS</strong><span>Hộp thư của quán</span></div>
+    <!-- thanh chuyển khu (Hộp thư · Đơn hàng · Đặt bàn · Thực đơn · Báo cáo · Cài đặt quán), React gắn vào sau khi đăng nhập -->
+    <div id="khu-nav" class="khu-slot"></div>
     <img class="partner-logo" src="/brand/your-hearths.png" alt="Your Hearths" width="506" height="160">
   </header>
 

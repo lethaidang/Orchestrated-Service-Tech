@@ -4,6 +4,7 @@ import { CopyButton } from '../../shared/ui/CopyButton';
 import type { Notify } from '../../shared/ui/notice';
 import { LimitWarning } from './LimitWarning';
 import { planQuotas } from './planLimits';
+import { AiRulesCard, ThemeCard } from './ShopStyleCards';
 import { isWorkspaceAdmin, type Settings } from './types';
 import { useSubmit } from './useTask';
 import type { Workspace } from './useWorkspace';
@@ -25,6 +26,13 @@ export function SettingsPanel({ workspace, notify, onSaved, branchNameInput }: S
         key={JSON.stringify(settings)}
         settings={settings}
         canEditOrigins={isAdmin}
+        notify={notify}
+        onSaved={onSaved}
+      />
+      <ThemeCard key={`theme-${settings.theme}`} settings={settings} notify={notify} onSaved={onSaved} />
+      <AiRulesCard
+        key={`rules-${JSON.stringify(settings.ai_rules)}`}
+        settings={settings}
         notify={notify}
         onSaved={onSaved}
       />

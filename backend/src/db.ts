@@ -270,6 +270,7 @@ export function initDb(options: { memory?: boolean } = {}): Promise<void> {
         '0047_expire_legacy_media.sql',
         '0048_widget_async_actions.sql',
         '0049_booking_no_overlap.sql',
+        '0050_theme_ai_rules.sql',
       ]) {
         const exists = await query('select 1 from public.hostia_migrations where name=$1', [name]);
         if (!exists.rows.length) {

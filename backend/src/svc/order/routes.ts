@@ -1,7 +1,7 @@
 // Order-service: API lên đơn và sửa đơn (trạng thái, món, địa chỉ, shipper, tiền ship), chỉ nhân viên.
 import type { FastifyInstance } from 'fastify';
 import { staffOnly as staff, run } from '../../shared/http.js';
-import { createOrder, getOrder, updateOrder } from './order.js';
+import { createOrder, getOrder, listOrders, updateOrder } from './order.js';
 import { getConversationOf, sendOutbound } from '../inbox/index.js';
 import { callGuest } from '../ai/index.js';
 
@@ -28,6 +28,10 @@ export async function registerOrderRoutes(app: FastifyInstance, property: any) {
           ),
         ),
     );
+  });
+  app.get('/api/v1/inbox/orders', async (r: any, p) => {
+    if (!staff(r, p)) return;
+    return run(p, () => listOrders(property.id, String(r.query?.from || ''), String(r.query?.to || '')));
   });
   app.patch('/api/v1/inbox/orders/:id', async (r: any, p) => {
     if (!staff(r, p)) return;

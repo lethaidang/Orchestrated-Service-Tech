@@ -13,7 +13,8 @@ export const staffKey = () =>
 // Nhân viên (agent): xử lý hội thoại hằng ngày — lưu thông tin khách, tìm địa chỉ ship, sửa / thu hồi / xoá / thả
 // cảm xúc tin của quán, lên đơn, đặt bàn. Không được đổi cấu hình chi nhánh, mẫu trả lời chung, xoá hội thoại.
 export function canAgentMutate(method: string, path: string) {
-  if (method === 'PATCH' && /^\/api\/v1\/inbox\/(orders|bookings|messages)\/[^/]+$/.test(path)) return true;
+  if (method === 'PATCH' && /^\/api\/v1\/inbox\/(orders|bookings|messages|menu)\/[^/]+$/.test(path))
+    return true;
   if (
     method === 'PUT' &&
     /^\/api\/v1\/inbox\/(conversations\/[^/]+\/profile|messages\/[^/]+\/reaction)$/.test(path)

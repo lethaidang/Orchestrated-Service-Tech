@@ -44,6 +44,8 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
         check_out_time: property.check_out_time,
         currency: property.currency,
         palette: { primary: '#123D45', accent: '#C76A42', background: '#F4F2EC' },
+        // bộ màu chủ quán chọn ở Cài đặt quán; khung chat tự đổi màu theo
+        theme: property.theme || 'logo',
       },
     };
   });

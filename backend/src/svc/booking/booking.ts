@@ -201,3 +201,23 @@ export async function bookingBadges(conversationIds: string[]) {
     m.set(b.conversation_id, b);
   return m;
 }
+
+// Trang Đặt bàn: các lượt đặt có giờ đến trong khoảng thời gian, sớm nhất trước, kèm mã bàn.
+export async function listBookings(propertyId: string, from: string, to: string) {
+  const start = new Date(from);
+  const end = new Date(to);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start)
+    throw new FnbError('Khoảng thời gian chưa hợp lệ.');
+  if (end.getTime() - start.getTime() > 32 * 24 * 3600 * 1000)
+    throw new FnbError('Chỉ xem được tối đa 31 ngày một lần.');
+  return (
+    await query<any>(
+      `select b.id,b.conversation_id,b.code,b.guest_name,b.guest_phone,b.party_size,b.booked_at,b.duration_minutes,
+              b.area,b.status,b.notes,b.source,b.created_at,t.code as table_code,t.area as table_area
+         from svc_booking.table_bookings b left join svc_booking.dining_tables t on t.id=b.table_id
+        where b.property_id=$1 and b.booked_at>=$2 and b.booked_at<$3
+        order by b.booked_at asc limit 300`,
+      [propertyId, start.toISOString(), end.toISOString()],
+    )
+  ).rows;
+}

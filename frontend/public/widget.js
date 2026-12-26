@@ -18,16 +18,16 @@ host.className = (inline ? 'hostia-inline' : 'hostia-floating') + (fill ? ' fill
 (inline ? target : document.body).append(host);
 const shadow = host.attachShadow({ mode: 'open' });
 // Bảng màu chung với frontend/index.html + frontend/chatos/css/01-ds-mau-va-khung.css: xanh đậm thương hiệu, nền trắng – xám nhạt, viền mảnh.
-const colors = `:host{display:block;width:100%;--primary:#2454b4;--primary-2:#306cd8;--primary-hover:#1848a8;--tint:#e9f0fb;--background:#f5f6f8;--surface:#fff;--border:#e1e5ea;--text:#15233a;--muted:#4a586b;--accent:#2454b4;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+const colors = `:host{display:block;width:100%;--night:#102868;--primary:#2454b4;--primary-2:#306cd8;--primary-hover:#1848a8;--tint:#e9f0fb;--background:#f5f6f8;--surface:#fff;--border:#e1e5ea;--text:#15233a;--muted:#4a586b;--accent:#2454b4;--success:#0b6b38;--success-bg:#e6f6ed;--warning:#8a4b06;--warning-bg:#fff4e0;--danger:#a12a2a;--danger-bg:#fdeeec;font:14px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
 *{box-sizing:border-box}button,input{font:inherit}
 button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:#ffffff;font-weight:600;transition:background .15s,opacity .15s}
-button:hover:not(:disabled){background:#1848a8}button:disabled{opacity:.55;cursor:progress}
+button:hover:not(:disabled){background:var(--primary-hover)}button:disabled{opacity:.55;cursor:progress}
 :focus-visible{outline:2px solid var(--primary-2);outline-offset:2px}
-.launcher{position:fixed;right:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:#2454b4;color:#fff;font-size:25px;box-shadow:0 8px 25px #0003;z-index:2147483647}.launcher:hover:not(:disabled){background:var(--primary-hover)}
+.launcher{position:fixed;right:24px;bottom:24px;width:60px;height:60px;border-radius:50%;background:var(--primary);color:#fff;font-size:25px;box-shadow:0 8px 25px #0003;z-index:2147483647}.launcher:hover:not(:disabled){background:var(--primary-hover)}
 .panel{position:fixed;right:24px;bottom:96px;width:380px;height:560px;background:var(--background);border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 60px #0003;display:none;overflow:hidden;z-index:2147483647}
 .panel.open{display:flex;flex-direction:column}
 .panel.inline{position:relative;inset:auto;width:min(760px,100%);height:620px;max-width:100%;margin:0 auto;display:flex;flex-direction:column;border-radius:16px;z-index:auto;box-shadow:0 14px 36px #123d4514}
-.head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:#102868;border-bottom:2px solid #ffd060;color:#fff;font-weight:700}
+.head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:var(--night);border-bottom:2px solid #ffd060;color:#fff;font-weight:700}
 .head small{display:block;color:#cfe6f7;font-size:12px;font-weight:500}
 .head .close{margin-left:auto;width:32px;height:32px;padding:0;border-radius:8px;background:transparent;color:#dceefa;font-size:16px;line-height:1}
 .head .close:hover{background:#ffffff1f}
@@ -78,7 +78,7 @@ button:hover:not(:disabled){background:#1848a8}button:disabled{opacity:.55;curso
 .scroll .msg:not(.user)::before{content:"";position:absolute;left:-36px;bottom:0;width:28px;height:28px;border-radius:50%;background:#fff url(/brand/chatos-icon.png) center/cover;box-shadow:0 1px 3px #0f2a3026}
 .scroll .msg:not(.user):has(+ .msg:not(.user))::before{visibility:hidden}
 .scroll .msg:not(.reacted):has(+ .msg:not(.user)):not(.user),.scroll .msg.user:not(.reacted):has(+ .msg.user){margin-bottom:3px}
-.scroll .msg.user{background:#2454b4;color:#fff}.user .muted{color:#dbe6fb}.user .attachment-link{color:#fff;text-decoration:underline}`;
+.scroll .msg.user{background:var(--primary);color:#fff}.user .muted{color:#dbe6fb}.user .attachment-link{color:#fff;text-decoration:underline}`;
 shadow.innerHTML = `<style>${colors}</style>${inline ? '' : `<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline ? 'inline open' : ''}${fill ? ' fill' : ''}"><header class="head"><span class="hav" aria-hidden="true"><i class="dot"></i></span><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline ? '' : `<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
 const q = (s) => shadow.querySelector(s);
 const panel = q('.panel'), scroll = q('.scroll'), input = q('.foot input');
@@ -314,6 +314,17 @@ async function pollMessages() {
 }
 setInterval(() => void pollMessages(), 2500);
 setTimeout(() => void pollMessages(), 300);
+// Bộ màu quán (chủ quán chọn ở Cài đặt quán). Lỗi mạng thì giữ màu mặc định.
+const SHOP_THEMES = {
+  cam: { '--night': '#431407', '--primary': '#c2410c', '--primary-2': '#ea580c', '--primary-hover': '#9a3412', '--accent': '#c2410c', '--tint': '#fff1e6' },
+  la: { '--night': '#14361a', '--primary': '#2f7d2a', '--primary-2': '#3c9a35', '--primary-hover': '#23621f', '--accent': '#2f7d2a', '--tint': '#eaf6e8' },
+  ngoc: { '--night': '#083b38', '--primary': '#0f766e', '--primary-2': '#14918a', '--primary-hover': '#0b5c56', '--accent': '#0f766e', '--tint': '#e3f4f2' },
+};
+apiCall('/widget/config')
+  .then((config) => {
+    for (const [name, value] of Object.entries(SHOP_THEMES[config?.property?.theme] || {})) host.style.setProperty(name, value);
+  })
+  .catch(() => {});
 async function apiCall(path, body) {
     const r = await fetch(api + path, {
         method: body ? 'POST' : 'GET',
