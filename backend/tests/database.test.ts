@@ -9,7 +9,8 @@ const query = (sql: string, params: any[] = []) => (db as any).query(sql, params
 beforeAll(async () => {
   db = new PGlite({ extensions: { vector, btree_gist, pgcrypto } });
   await db.exec(
-    'create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$; create role authenticated;',
+    // sổ migration do db.ts tạo trước khi chạy migration (0044 phân quyền trên bảng này)
+    'create schema auth; create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql as $$ select null::uuid $$; create role authenticated; create table public.hostia_migrations(name text primary key, applied_at timestamptz not null default now());',
   );
   for (const f of (await fs.readdir('backend/supabase/migrations')).sort())
     await db.exec(await fs.readFile(`backend/supabase/migrations/${f}`, 'utf8'));

@@ -350,7 +350,9 @@ describe('SaaS tenant foundation', () => {
       Array.from({ length: 8 }, (_, index) => consumeAiQuota(created.property.id, `quota-guard:${index}`)),
     );
     expect(attempts.filter(Boolean)).toHaveLength(1);
-    expect(await consumeAiQuota(created.property.id, 'quota-guard:0')).toBe(true);
+    // gọi lại đúng khoá đã giữ chỗ (vd. HTTP / worker thử lại) → không gọi AI lần nữa (có thể đã tới nhà cung cấp)
+    const winner = `quota-guard:${attempts.indexOf(true)}`;
+    expect(await consumeAiQuota(created.property.id, winner)).toBe(false);
     expect(await consumeAiQuota(created.property.id, 'quota-guard:another')).toBe(false);
   });
 

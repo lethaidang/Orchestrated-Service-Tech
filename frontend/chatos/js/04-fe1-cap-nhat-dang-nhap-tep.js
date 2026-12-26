@@ -260,8 +260,8 @@ function showLogin() {
   const brand = el('section', 'co-login-brand');
   const brandTop = el('div', 'co-login-brand-top');
   const brandLogo = el('img', 'co-login-logo');
-  brandLogo.src = '/brand/chatos-yours-hearth.png';
-  brandLogo.alt = 'ChatOS by Yours Hearth';
+  brandLogo.src = '/brand/chatos-your-hearths.png';
+  brandLogo.alt = 'ChatOS by Your Hearths';
   brandLogo.width = 568;
   brandLogo.height = 224;
   const secureBadge = el('span', 'co-login-secure');
@@ -301,7 +301,7 @@ function showLogin() {
   const formPanel = el('section', 'co-login-panel');
   formPanel.append(
     f,
-    el('p', 'co-login-copyright', '© ' + new Date().getFullYear() + ' ChatOS · Yours Hearth'),
+    el('p', 'co-login-copyright', '© ' + new Date().getFullYear() + ' ChatOS · Your Hearths'),
   );
   shell.append(brand, formPanel);
   wrap.append(shell);

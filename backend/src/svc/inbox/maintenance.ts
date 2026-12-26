@@ -1,5 +1,5 @@
 // Inbox-service: việc dọn dữ liệu chạy 1 lần sau khi cập nhật (sửa SĐT AI đọc sai, làm lại tóm tắt).
-import { query } from '../../db.js';
+import { markMigrationApplied, query } from '../../db.js';
 import { fixAiPhones } from '../customer/index.js';
 import { listConversationIds } from './conversation.js';
 import { refreshSummary } from './summary.js';
@@ -28,7 +28,7 @@ export async function runBackfillOnce(log: (msg: string) => void = console.log) 
     }
   }
 
-  await query('insert into public.hostia_migrations(name) values($1) on conflict do nothing', [KEY]);
+  await markMigrationApplied(KEY);
   log(
     `Backfill ${KEY}: ${phonesCleared} AI phone(s) fixed, ${summaries} summaries rebuilt, ${failed} failed`,
   );

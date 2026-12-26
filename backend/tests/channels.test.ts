@@ -7,6 +7,7 @@ import { zaloSignature, verifyZaloSignature, ZaloAdapter } from '../src/svc/chan
 import { providerAgent } from '../src/svc/ai/agent.js';
 import { broadcast } from '../src/shared/events.js';
 import { deliverOutbound, processInbound } from '../src/svc/inbox/pipeline.js';
+import { drainQueue } from '../src/worker.js';
 
 let app: FastifyInstance;
 let property: any;
@@ -18,6 +19,12 @@ async function account(channel: string, id: string, secret: string, appId: strin
       [property.id, channel, id, id, secret, 'verify-' + id, appId],
     )
   ).rows[0].id;
+}
+// tin nhân viên gửi được xếp hàng; worker gửi đi rồi mới thành 'sent'
+async function deliveredStatus(messageId: number) {
+  await drainQueue();
+  return (await query<any>('select delivery_status from svc_inbox.messages where id=$1', [messageId])).rows[0]
+    ?.delivery_status;
 }
 async function simulate(channel: string, name: string, text: string, external?: string) {
   return app.inject({
@@ -312,7 +319,8 @@ describe('Zalo and inbox pipeline', () => {
       payload: { text: 'Chào anh, em là lễ tân ạ.' },
     });
     expect(sent.statusCode).toBe(201);
-    expect(sent.json().delivery_status).toBe('sent');
+    expect(sent.json().delivery_status).toBe('queued');
+    expect(await deliveredStatus(sent.json().id)).toBe('sent');
     expect(
       (await query<any>('select mode from svc_inbox.conversations where id=$1', [id])).rows[0].mode,
     ).toBe('ai');
@@ -520,7 +528,8 @@ describe('Zalo and inbox pipeline', () => {
       payload: { text: 'Lễ tân xin chào' },
     });
     expect(sent.statusCode).toBe(201);
-    expect(sent.json().delivery_status).toBe('sent');
+    expect(sent.json().delivery_status).toBe('queued');
+    expect(await deliveredStatus(sent.json().id)).toBe('sent');
     expect(
       (
         await app.inject({

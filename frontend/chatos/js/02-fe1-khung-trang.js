@@ -80,17 +80,50 @@ const list = el('ul', 'co-list');
 list.setAttribute('role', 'listbox');
 list.setAttribute('aria-label', 'Danh sách hội thoại');
 list.tabIndex = 0;
-// Footer: the signed-in staff account
-const foot = el('div', 'co-foot');
+// Footer: tài khoản đang đăng nhập. Bấm vào → menu: tên, doanh nghiệp / chi nhánh, link quản lý, trạng thái kết nối, Đăng xuất.
+const foot = el('details', 'co-foot');
+const footSum = el('summary', 'co-foot-sum');
+footSum.title = 'Tài khoản';
 const me = el('div', 'co-me', 'LT');
 const meInfo = el('div', 'co-me-info');
 meInfo.append(el('strong', null, 'Nhân viên'), el('small', null, 'Tài khoản nhân viên'));
 const live = el('span', 'co-live');
 live.title = 'Trạng thái kết nối trực tiếp';
+footSum.append(me, meInfo, live, el('span', 'co-foot-caret', '⌃'));
+const acct = el('div', 'co-acct');
+const acctHead = el('div', 'co-acct-head');
+const acctMe = el('div', 'co-me', 'LT');
+const acctInfo = el('div', 'co-me-info');
+acctInfo.append(el('strong', null, 'Nhân viên'), el('small', null, 'Bản chạy thử · mã nhân viên chung'));
+acctHead.append(acctMe, acctInfo);
+const acctTenant = el('div', 'co-acct-tenant'); // doanh nghiệp · chi nhánh hoặc ô chọn chi nhánh
+const acctLinks = el('div', 'co-acct-links'); // Quản lý doanh nghiệp / Quản trị nền tảng
+const acctLive = el('div', 'co-acct-live');
 const logoutBtn = el('button', 'co-logout', 'Đăng xuất');
 logoutBtn.type = 'button';
 logoutBtn.hidden = true;
+acctTenant.hidden = acctLinks.hidden = true;
+acct.append(acctHead, acctTenant, acctLinks, acctLive, logoutBtn);
+foot.append(footSum, acct);
+// mở menu: cập nhật dòng trạng thái kết nối; bấm ra ngoài hoặc Esc thì đóng
+foot.addEventListener('toggle', () => {
+  if (!foot.open) return;
+  const on = live.classList.contains('on');
+  acctLive.classList.toggle('on', on);
+  acctLive.textContent = on ? 'Đang nhận tin trực tiếp' : 'Đang kết nối lại…';
+});
+document.addEventListener('click', (e) => {
+  if (foot.open && !foot.contains(e.target)) foot.open = false;
+});
+foot.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && foot.open) {
+    foot.open = false;
+    footSum.focus();
+  }
+});
 logoutBtn.addEventListener('click', async () => {
+  logoutBtn.disabled = true;
+  logoutBtn.textContent = 'Đang đăng xuất…';
   try {
     await fetch('/api/v1/auth/logout', { method: 'POST', headers: { 'x-staff-token': state.token } });
   } catch {
@@ -100,15 +133,17 @@ logoutBtn.addEventListener('click', async () => {
   writeKeep('chatos.token', '');
   location.reload();
 });
-foot.append(me, meInfo, live, logoutBtn);
 // tài khoản đang đăng nhập (bản chạy thử dùng mã demo: giữ chữ "Nhân viên")
 async function showMe() {
   try {
     const r = await fetch('/api/v1/auth/me', { headers: { 'x-staff-token': state.token } });
     if (!r.ok) return;
     const { user, tenant } = await r.json();
-    me.textContent = initials(user.name);
-    meInfo.replaceChildren(el('strong', null, user.name), el('small', null, user.username || user.email));
+    const handle = user.username ? '@' + user.username : user.email;
+    me.textContent = acctMe.textContent = initials(user.name);
+    meInfo.replaceChildren(el('strong', null, user.name), el('small', null, handle));
+    acctInfo.replaceChildren(el('strong', null, user.name), el('small', null, handle));
+    if (user.email && user.username) acctInfo.append(el('small', null, user.email));
     if (tenant?.memberships?.length > 1) {
       const select = el('select', 'co-tenant-select');
       select.setAttribute('aria-label', 'Chọn doanh nghiệp hoặc chi nhánh');
@@ -136,9 +171,11 @@ async function showMe() {
           select.disabled = false;
         }
       });
-      meInfo.append(select);
+      acctTenant.append(el('small', null, 'Chi nhánh đang làm việc'), select);
+      acctTenant.hidden = false;
     } else if (tenant?.organization_name) {
-      meInfo.append(
+      acctTenant.hidden = false;
+      acctTenant.append(
         el(
           'small',
           'co-tenant-name',
@@ -152,12 +189,14 @@ async function showMe() {
     if (['owner', 'admin', 'manager'].includes(tenant?.role)) {
       const workspaceLink = el('a', 'co-platform-link', 'Quản lý doanh nghiệp ↗');
       workspaceLink.href = '/workspace';
-      meInfo.append(workspaceLink);
+      acctLinks.append(workspaceLink);
+      acctLinks.hidden = false;
     }
     if (user.is_platform_admin) {
       const adminLink = el('a', 'co-platform-link', 'Quản trị nền tảng ↗');
       adminLink.href = '/platform';
-      meInfo.append(adminLink);
+      acctLinks.append(adminLink);
+      acctLinks.hidden = false;
     }
     logoutBtn.hidden = false;
   } catch {

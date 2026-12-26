@@ -680,7 +680,9 @@ async function handoffUnlocked(
   }
   const sql =
     to === 'ai'
-      ? "update svc_inbox.conversations set mode='ai',ai_resumed_at=now(),needs_staff_at=null,needs_staff_reason=null where id=$1 and property_id=$2 and mode<>'ai'"
+      ? // AI đang tắt, hoặc vẫn 'ai' nhưng tạm dừng vì nhân viên vừa nhắn (chưa bật lại sau tin đó) → bật lại.
+        // Bấm lần nữa khi đã bật lại sau tin nhân viên cuối thì không cập nhật (không tạo thêm câu trả lời AI).
+        "update svc_inbox.conversations c set mode='ai',ai_resumed_at=now(),needs_staff_at=null,needs_staff_reason=null where c.id=$1 and c.property_id=$2 and (c.mode<>'ai' or exists(select 1 from svc_inbox.messages s where s.conversation_id=c.id and s.role='staff' and (c.ai_resumed_at is null or s.created_at>c.ai_resumed_at)))"
       : reason
         ? "update svc_inbox.conversations set mode='human',needs_staff_at=now(),needs_staff_reason=left($3,200) where id=$1 and property_id=$2"
         : "update svc_inbox.conversations set mode='human' where id=$1 and property_id=$2";

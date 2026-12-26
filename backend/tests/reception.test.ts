@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server.js';
 import { closeDb, initDb, query } from '../src/db.js';
+import { drainQueue } from '../src/worker.js';
 
 let app: FastifyInstance;
 let property: any;
@@ -88,6 +89,7 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B', () => {
       headers: H,
       payload: { text: 'Dạ quán giữ áo giúp anh/chị rồi ạ.' },
     });
+    await drainQueue(); // tin nhân viên được worker gửi đi
     expect((await flag(odd.conversation_id)).needs_staff_at).toBeNull();
   });
   it('AI hứa báo nhân viên, khách dị ứng / khiếu nại → phải có cờ; chuyện thường thì không', async () => {
@@ -199,6 +201,7 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B', () => {
       headers: H,
       payload: { text: 'Dạ chị chờ em chút nha' },
     });
+    await drainQueue(); // tin nhân viên được worker gửi đi
     expect((await say('Quán mở cửa mấy giờ?')).ai_reply).toBeNull(); // nhân viên vừa nhắn → AI im
     const row = (await app.inject({ url: '/api/v1/inbox/conversations', headers: H }))
       .json()
@@ -222,7 +225,10 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B', () => {
           [id],
         )
       ).rows.map((m: any) => m.content);
-    for (let i = 0; i < 50 && (await ai()).length < 2; i++) await new Promise((ok) => setTimeout(ok, 100));
+    for (let i = 0; i < 50 && (await ai()).length < 2; i++) {
+      await drainQueue();
+      await new Promise((ok) => setTimeout(ok, 100));
+    }
     expect((await ai()).at(-1)).toMatch(/07:00.*22:00/); // trả lời ngay câu khách đang chờ
     expect((await say('Quán ở đâu vậy?')).ai_reply.content).toContain('Nguyễn Trãi'); // tin sau: AI trả lời bình thường
   });

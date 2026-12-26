@@ -6,6 +6,7 @@ import { closeDb, initDb, query } from '../src/db.js';
 import { inboxEvents } from '../src/shared/events.js';
 import { metaSignature } from '../src/svc/channel/meta.js';
 import { zaloSignature } from '../src/svc/channel/zalo.js';
+import { drainQueue } from '../src/worker.js';
 
 let app: FastifyInstance;
 let property: any;
@@ -218,14 +219,15 @@ describe('Messenger / Instagram / Zalo: quán thả → gửi sang kênh', () =>
 });
 
 describe('Messenger / Instagram / Zalo: khách thả → nhân viên thấy', () => {
-  const meta = (object: string, acc: any, c: any, reaction: any) => {
+  // webhook chỉ xếp hàng cảm xúc rồi trả lời ngay; worker áp vào tin sau
+  const meta = async (object: string, acc: any, c: any, reaction: any) => {
     const raw = JSON.stringify({
       object,
       entry: [
         { id: acc.ext, messaging: [{ sender: { id: c.external }, recipient: { id: acc.ext }, reaction }] },
       ],
     });
-    return app.inject({
+    const r = await app.inject({
       method: 'POST',
       url: '/api/v1/webhooks/meta',
       headers: {
@@ -234,13 +236,15 @@ describe('Messenger / Instagram / Zalo: khách thả → nhân viên thấy', ()
       },
       payload: raw,
     });
+    await drainQueue();
+    return r;
   };
   it('Messenger: khách thả vào tin của quán, đổi, rồi bỏ', async () => {
     const acc = await account('messenger', null);
     const c = await chat('messenger', acc.id);
     const ai = await message(c.id, 'ai', 'Dạ em ghi nhận 1 cà phê ạ', 'm-out-1');
     const r = await meta('page', acc, c, { mid: 'm-out-1', action: 'react', reaction: 'love', emoji: '❤️' });
-    expect(r.json()).toMatchObject({ processed: 0, reactions: 1 });
+    expect(r.json()).toMatchObject({ queued: 0, reactions: 1 });
     expect((await row(ai)).guest_reaction).toBe('❤️');
     await meta('page', acc, c, { mid: 'm-out-1', action: 'react', reaction: 'wow' }); // không kèm emoji
     expect((await row(ai)).guest_reaction).toBe('😮');
@@ -260,29 +264,34 @@ describe('Messenger / Instagram / Zalo: khách thả → nhân viên thấy', ()
   });
   it('Zalo: sự kiện user_reacted_message', async () => {
     const acc = await account('zalo', null);
+    // Zalo chỉ nhận sự kiện có app_id trùng với app_id đã khai báo cho OA
+    await query('update svc_channel.channel_accounts set app_id=$1 where id=$2', ['123', acc.id]);
     const c = await chat('zalo', acc.id);
     const ai = await message(c.id, 'ai', 'Dạ ship Q1 là 16.000đ ạ', 'z-out-1');
-    const send = (icon: string) => {
+    const send = async (icon: string) => {
+      const timestamp = String(Date.now()); // Zalo từ chối chữ ký có thời điểm lệch quá 5 phút
       const raw = JSON.stringify({
         oa_id: acc.ext,
         app_id: '123',
-        timestamp: '123456',
+        timestamp,
         event_name: 'user_reacted_message',
         sender: { id: c.external },
         recipient: { id: acc.ext },
         message: { msg_id: 'z-out-1', react_icon: icon },
       });
-      return app.inject({
+      const r = await app.inject({
         method: 'POST',
         url: '/api/v1/webhooks/zalo',
         headers: {
           'content-type': 'application/json',
-          'x-zevent-signature': zaloSignature('123', raw, '123456', acc.secret),
+          'x-zevent-signature': zaloSignature('123', raw, timestamp, acc.secret),
         },
         payload: raw,
       });
+      await drainQueue();
+      return r;
     };
-    expect((await send('/-strong')).json()).toMatchObject({ processed: 0, reactions: 1 });
+    expect((await send('/-strong')).json()).toMatchObject({ queued: 0, reactions: 1 });
     expect((await row(ai)).guest_reaction).toBe('👍');
     await send('/-remove');
     expect((await row(ai)).guest_reaction).toBeNull();
