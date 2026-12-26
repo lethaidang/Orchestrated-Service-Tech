@@ -19,7 +19,7 @@
   --co-heart: #f8a828;
   --co-gold: #a86b00; /* chữ vàng đủ đậm để đọc trên nền sáng */
   --co-gold-bg: #fff6d6;
-  --co-amber: #b86400; /* chữ cam trái tim */
+  --co-amber: #9a5200; /* chữ cam trái tim */
   --co-amber-bg: #fff2df;
   --co-leaf: #2f7d2a; /* chữ xanh lá đế sen: giao hàng, shipper */
   --co-leaf-bg: #ebf6e8;
@@ -28,7 +28,7 @@
   /* chữ */
   --co-ink: #15233a;
   --co-sub: #4a586b;
-  --co-faint: #8792a2;
+  --co-faint: #5f6b7c; /* chữ phụ: vẫn đạt tương phản 4.5:1 trên mọi nền sáng của trang */
   /* bề mặt */
   --co-surface: #ffffff;
   --co-canvas: #f5f6f8;
@@ -86,6 +86,15 @@
 .co :focus-visible {
   outline: 2px solid var(--co-brand-2);
   outline-offset: 2px;
+}
+/* chỉ dành cho trình đọc màn hình */
+.co-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .co [hidden] {
   display: none !important;

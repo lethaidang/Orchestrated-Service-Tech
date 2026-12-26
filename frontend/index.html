@@ -116,8 +116,20 @@
       body { height: auto; overflow: auto; }
       main { flex: none; height: 520px; }
     }
+    /* điện thoại đang mở chat: bỏ thanh logo để dành chỗ cho tin nhắn (đã có nút quay lại) */
+    @media (max-width: 760px) {
+      body:has(.co.open) .site-header { display: none; }
+      body:has(.co.open) main { padding-top: env(safe-area-inset-top); background: #fff; }
+    }
+    /* màn đăng nhập phủ cả trang và đã có logo riêng */
+    body:has(.co-login-wrap) .site-header { display: none; }
+    body:has(.co-login-wrap) main { max-width: none; padding: 0; }
+    body:has(.co-login-wrap) main .co { width: 100%; border: 0; border-radius: 0; }
+
     /* chuyển động nhẹ: khung chat trượt lên khi mở trang và nổi khối trên nền */
     main { perspective: 1600px; }
+    /* khối gắn React, không tham gia bố cục: con trực tiếp .co mới là khung trang */
+    #chatos { display: contents; }
     main .co { box-shadow: 0 1px 0 #fff inset, 0 24px 48px -18px rgba(16, 40, 104, .35), 0 4px 12px rgba(16, 40, 104, .08); animation: yh-rise .7s cubic-bezier(.2, .7, .2, 1) both; }
     @keyframes yh-rise { from { opacity: 0; transform: translateY(18px) rotateX(6deg); } to { opacity: 1; transform: none; } }
     @media (max-width: 600px) { main .co { animation: none; } }
@@ -137,11 +149,12 @@
   <main>
     <!-- ChatOS: danh sách Messenger · Instagram · Zalo · Web (cột trái) + khung chat (cột phải) -->
     <div id="chatos"__CHATOS_ATTRS__></div>
-    <!-- Trợ lý AI đặt phòng; chatos.js chuyển khối này vào cột phải -->
+    <!-- Trợ lý AI đặt phòng; trang hộp thư chuyển khối này vào cột phải -->
     <div id="hostia-chat"></div>
   </main>
 
-  <script src="/chatos.js"></script>
-  <script src="/widget.js" data-key="__HOSTIA_WIDGET_KEY__" data-mode="inline" data-fill="1" data-target="#hostia-chat"></script>
+  <!-- Hai script chạy đúng thứ tự này: bản chạy thử xoá cuộc chat cũ của khung đặt món trước khi widget.js đọc -->
+  <script type="module" src="/public/app/inbox.js"></script>
+  <script defer src="/widget.js" data-key="__HOSTIA_WIDGET_KEY__" data-mode="inline" data-fill="1" data-target="#hostia-chat"></script>
 </body>
 </html>
