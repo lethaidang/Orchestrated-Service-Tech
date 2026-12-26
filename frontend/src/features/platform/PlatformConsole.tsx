@@ -48,7 +48,7 @@ export function PlatformConsole() {
     <div className="app-shell">
       <aside className="sidebar">
         <a href="/" aria-label="ChatOS, về hộp thư">
-          <img className="logo" src="/brand/chatos-yours-hearth.png" alt="" />
+          <img className="logo" src="/brand/chatos-your-hearths.png" alt="" />
         </a>
         <nav aria-label="Các phần quản trị">
           <a href="#overview">Tổng quan</a>

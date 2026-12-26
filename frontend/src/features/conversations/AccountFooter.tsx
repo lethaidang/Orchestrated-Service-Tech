@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../shared/api/client';
 import { logout } from '../../shared/api/logout';
 import { errorMessage } from '../../shared/lib/errors';
@@ -22,8 +22,7 @@ interface Me {
   tenant?: Tenant;
 }
 
-const MANAGER_ROLES = ['owner', 'admin', 'manager'];
-
+// Dòng tài khoản cuối danh sách; bấm vào → menu: tên, chi nhánh, trạng thái kết nối, Đăng xuất.
 export function AccountFooter({ isSignedIn, isLive }: { isSignedIn: boolean; isLive: boolean }) {
   // Bản chạy thử dùng mã demo, không có tài khoản thật: API trả 401 và chân cột giữ chữ mặc định.
   const { data: me } = useQuery({
@@ -31,51 +30,93 @@ export function AccountFooter({ isSignedIn, isLive }: { isSignedIn: boolean; isL
     queryFn: () => api<Me>('/api/v1/auth/me', { ignoreUnauthorized: true }),
     enabled: isSignedIn,
   });
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const footRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    // bấm ra ngoài menu thì đóng
+    const close = (event: MouseEvent) => {
+      const foot = footRef.current;
+      if (foot?.open && !foot.contains(event.target as Node)) foot.open = false;
+    };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
   const user = me?.user;
   const tenant = me?.tenant;
+  const handle = user ? (user.username ? `@${user.username}` : user.email) : 'Tài khoản nhân viên';
+  const initials = user ? initialsOf(user.name) : 'LT';
   const connectionLabel = isLive ? 'Đang nhận tin trực tiếp' : 'Đang kết nối lại…';
   return (
-    <div className="co-foot">
-      <div className="co-me">{user ? initialsOf(user.name) : 'LT'}</div>
-      <div className="co-me-info">
-        <strong>{user?.name ?? 'Nhân viên'}</strong>
-        <small>{user ? user.username || user.email : 'Tài khoản nhân viên'}</small>
+    <details
+      className="co-foot"
+      ref={footRef}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && footRef.current?.open) {
+          footRef.current.open = false;
+          footRef.current.querySelector('summary')?.focus();
+        }
+      }}
+    >
+      <summary className="co-foot-sum" title="Tài khoản">
+        <div className="co-me">{initials}</div>
+        <div className="co-me-info">
+          <strong>{user?.name ?? 'Nhân viên'}</strong>
+          <small>{handle}</small>
+        </div>
+        <span
+          className={`co-live${isLive ? ' on' : ''}`}
+          role="img"
+          aria-label={connectionLabel}
+          title={connectionLabel}
+        />
+        <span className="co-foot-caret">⌃</span>
+      </summary>
+      <div className="co-acct">
+        <div className="co-acct-head">
+          <div className="co-me">{initials}</div>
+          <div className="co-me-info">
+            <strong>{user?.name ?? 'Nhân viên'}</strong>
+            <small>{user ? handle : 'Bản chạy thử · mã nhân viên chung'}</small>
+            {user?.email && user.username && <small>{user.email}</small>}
+          </div>
+        </div>
         {tenant && <TenantName tenant={tenant} />}
-        {MANAGER_ROLES.includes(tenant?.role ?? '') && (
-          <a className="co-platform-link" href="/workspace">
-            Quản lý doanh nghiệp ↗
-          </a>
-        )}
-        {user?.is_platform_admin && (
-          <a className="co-platform-link" href="/platform">
-            Quản trị nền tảng ↗
-          </a>
+        <div className={`co-acct-live${isLive ? ' on' : ''}`}>{connectionLabel}</div>
+        {user && (
+          <button
+            type="button"
+            className="co-logout"
+            disabled={isLoggingOut}
+            onClick={() => {
+              setIsLoggingOut(true);
+              void logout();
+            }}
+          >
+            {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+          </button>
         )}
       </div>
-      <span
-        className={`co-live${isLive ? ' on' : ''}`}
-        role="img"
-        aria-label={connectionLabel}
-        title={connectionLabel}
-      />
-      {user && (
-        <button type="button" className="co-logout" onClick={logout}>
-          Đăng xuất
-        </button>
-      )}
-    </div>
+    </details>
   );
 }
 
 function TenantName({ tenant }: { tenant: Tenant }) {
   const { memberships = [], organization_name, property_name } = tenant;
-  if (memberships.length > 1) return <PropertySelect tenant={tenant} memberships={memberships} />;
+  if (memberships.length > 1)
+    return (
+      <div className="co-acct-tenant">
+        <small>Chi nhánh đang làm việc</small>
+        <PropertySelect tenant={tenant} memberships={memberships} />
+      </div>
+    );
   if (!organization_name) return null;
   return (
-    <small className="co-tenant-name">
-      {organization_name}
-      {property_name && property_name !== organization_name && ` · ${property_name}`}
-    </small>
+    <div className="co-acct-tenant">
+      <small className="co-tenant-name">
+        {organization_name}
+        {property_name && property_name !== organization_name && ` · ${property_name}`}
+      </small>
+    </div>
   );
 }
 

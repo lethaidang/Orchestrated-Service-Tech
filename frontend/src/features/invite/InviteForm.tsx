@@ -40,7 +40,7 @@ export function InviteForm({ token }: { token: string }) {
   return (
     <main className="invite-shell">
       <a href="/" aria-label="ChatOS, về trang đăng nhập">
-        <img className="logo" src="/brand/chatos-yours-hearth.png" alt="" />
+        <img className="logo" src="/brand/chatos-your-hearths.png" alt="" />
       </a>
       <section className="invite-card">
         <div>

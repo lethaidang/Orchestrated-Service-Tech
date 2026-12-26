@@ -18,6 +18,7 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
     try {
       const parsed = new URL(String(origin));
       if (parsed.origin !== origin || parsed.protocol !== 'https:') return false;
+      if (parsed.host === req.headers.host) return true; // khung chat nằm ngay trên trang của chính web này
       const allowed = Array.isArray(property.allowed_origins) ? property.allowed_origins : [];
       return allowed.includes(parsed.origin);
     } catch {

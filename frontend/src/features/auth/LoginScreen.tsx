@@ -15,7 +15,7 @@ export function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) {
           <div className="co-login-brand-top">
             <img
               className="co-login-logo"
-              src="/brand/chatos-yours-hearth.png"
+              src="/brand/chatos-your-hearths.png"
               alt="ChatOS by Yours Hearth"
               width={568}
               height={224}

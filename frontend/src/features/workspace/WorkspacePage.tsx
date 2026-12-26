@@ -40,7 +40,7 @@ export function WorkspacePage() {
     <>
       <header className="topbar">
         <a href="/" aria-label="ChatOS, về hộp thư">
-          <img className="logo" src="/brand/chatos-yours-hearth.png" alt="" />
+          <img className="logo" src="/brand/chatos-your-hearths.png" alt="" />
         </a>
         <div className="top-actions">
           <a className="button" href="/">
