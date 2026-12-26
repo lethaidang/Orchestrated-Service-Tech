@@ -27,7 +27,7 @@
   align-items: center;
   gap: 8px;
   min-height: 64px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   position: relative;
   overflow: hidden;
   background: var(--co-night);
@@ -36,7 +36,7 @@
 .co-info-head h3 {
   flex: 1;
   margin: 0;
-  color: #fff;
+  color: var(--co-surface);
   font-size: 15.5px;
   font-weight: 700;
 }
@@ -46,39 +46,33 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #dceefa;
+  color: var(--co-tint);
   font-size: 16px;
 }
 .co-info-close:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, var(--co-surface) 12%, transparent);
 }
 /* nút "✦ Tích hợp": ngôi sao quay khi AI đang đọc chat */
 .co .co-ai {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border: 1px solid #ffe0ad;
-  border-radius: 99px;
-  background: linear-gradient(120deg, #ffd166, #ff9f45 60%, #ff8a3d);
-  color: #4a2400;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 1px solid var(--co-heart);
+  border-radius: var(--co-radius-sm);
+  background: var(--co-flame); /* mù tạt phẳng: chữ, vị trí và cách hoạt động giữ nguyên */
+  color: var(--co-night);
   font-size: 13px;
   font-weight: 700;
-  box-shadow:
-    0 4px 14px rgba(255, 138, 61, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .co .co-ai:hover:not(:disabled) {
-  background: linear-gradient(120deg, #ffdc8a, #ffb061 60%, #ff9a55);
-  box-shadow:
-    0 6px 18px rgba(255, 138, 61, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: var(--co-flame);
 }
 .co .co-ai:disabled {
-  border-color: rgba(255, 209, 102, 0.45);
-  background: rgba(255, 209, 102, 0.14);
+  border-color: color-mix(in srgb, var(--co-staff-line) 45%, transparent);
+  background: color-mix(in srgb, var(--co-staff-line) 14%, transparent);
   box-shadow: none;
-  color: #ffe0ad;
+  color: var(--co-amber-bg);
   cursor: default;
 }
 .co-ai-icon {
@@ -99,27 +93,29 @@
   width: 36px;
   height: 34px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--co-surface) 25%, transparent);
+  border-radius: 6px;
   background: transparent;
-  color: #fff;
+  color: var(--co-surface);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 .co .co-more:hover:not(:disabled),
 .co .co-more[aria-expanded='true'] {
-  background: rgba(255, 255, 255, 0.16);
+  background: color-mix(in srgb, var(--co-surface) 16%, transparent);
 }
 .co .co-more:disabled {
-  opacity: 0.45;
   cursor: default;
+
+  background: var(--co-soft);
+  color: var(--co-faint);
 }
 .co-info-note {
   margin: 0;
   padding: 8px 16px;
   border-bottom: 1px solid var(--co-line);
-  background: #fff;
+  background: var(--co-surface);
   color: var(--co-sub);
   font-size: 12px;
 }
@@ -132,7 +128,7 @@
   overscroll-behavior: contain;
   display: grid;
   align-content: start;
-  gap: 10px;
+  gap: 12px;
   padding: 12px;
 }
 .co-info-form > *,
@@ -144,11 +140,11 @@
 .co-sec,
 .co .co-box {
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  gap: 12px;
+  padding: 16px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: #fff;
+  border-radius: 8px;
+  background: var(--co-surface);
 }
 .co-sec-head,
 .co .co-box-head {
@@ -164,7 +160,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: 5px;
   background: var(--co-soft);
   font-size: 13px;
 }
@@ -185,26 +181,24 @@
 }
 .co-field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .co .co-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--co-ink);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 .co .co-input {
   width: 100%;
   height: 40px;
-  padding: 0 11px;
-  border: 1px solid #cde3f3;
-  border-radius: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--co-line);
+  border-radius: 6px;
   outline: 0;
-  background: #fff;
+  background: var(--co-surface);
   color: var(--co-ink);
   font: inherit;
 }
@@ -223,7 +217,7 @@ select.co-input {
 .co .co-notes {
   height: auto;
   min-height: 76px;
-  padding: 9px 12px;
+  padding: 8px 12px;
   font: inherit;
   font-size: 13.5px;
   line-height: 1.5;
@@ -232,7 +226,7 @@ select.co-input {
 .co-stay {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 .co-stay .co-input {
   min-width: 0;
@@ -250,7 +244,7 @@ select.co-input {
 /* số điện thoại: [cờ +84 ▾] + ô số */
 .co-phone {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .co-phone .co-input {
@@ -264,12 +258,12 @@ select.co-input {
 .co .co-cc-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   height: 40px;
-  padding: 0 10px;
-  border: 1px solid #cde3f3;
-  border-radius: 10px;
-  background: #fff;
+  padding: 0 12px;
+  border: 1px solid var(--co-line);
+  border-radius: 6px;
+  background: var(--co-surface);
   color: var(--co-ink);
   font: inherit;
   font-size: 13.5px;
@@ -295,7 +289,7 @@ select.co-input {
   height: 16px;
   border-radius: 3px;
   object-fit: cover;
-  box-shadow: 0 0 0 1px rgba(20, 60, 110, 0.12);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--co-shadow-ink) 12%, transparent);
 }
 .co-cc-menu {
   position: absolute;
@@ -306,15 +300,15 @@ select.co-input {
   max-width: calc(100vw - 40px);
   padding: 8px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 16px 36px rgba(20, 60, 110, 0.18);
+  border-radius: 8px;
+  background: var(--co-surface);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--co-shadow-ink) 18%, transparent);
 }
 .co .co-cc-find {
   width: 100%;
   height: 36px;
-  margin-bottom: 6px;
-  padding: 0 10px;
+  margin-bottom: 8px;
+  padding: 0 12px;
   border: 1px solid var(--co-line);
   border-radius: 8px;
   background: var(--co-canvas);
@@ -324,7 +318,7 @@ select.co-input {
 .co .co-cc-find:focus {
   outline: 0;
   border-color: var(--co-brand-2);
-  background: #fff;
+  background: var(--co-surface);
 }
 .co-cc-list {
   display: grid;
@@ -337,9 +331,9 @@ select.co-input {
 .co .co-cc-opt {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 8px 8px;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -374,9 +368,9 @@ select.co-input {
   position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding: 3px;
-  border: 1px solid #cde3f3;
-  border-radius: 12px;
+  padding: 4px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
   background: var(--co-soft);
 }
 .co-seg-thumb {
@@ -385,7 +379,7 @@ select.co-input {
   bottom: 3px;
   left: 3px;
   width: calc(50% - 3px);
-  border-radius: 9px;
+  border-radius: 6px;
   background: var(--co-brand-2);
   transition: transform 0.25s ease;
 }
@@ -395,9 +389,9 @@ select.co-input {
 .co-seg-btn {
   position: relative;
   z-index: 1;
-  padding: 8px 6px;
+  padding: 8px 8px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 6px;
   background: transparent;
   color: var(--co-sub);
   font-size: 12.5px;
@@ -405,12 +399,12 @@ select.co-input {
   line-height: 1.25;
 }
 .co-seg-btn[aria-checked='true'] {
-  color: #fff;
+  color: var(--co-surface);
 }
 .co-slots {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
   margin-top: 4px;
 }
 .co-slots.single {
@@ -425,9 +419,9 @@ select.co-input {
   aspect-ratio: 1.58;
   overflow: hidden;
   padding: 8px;
-  border: 2px dashed #c2d6e8;
-  border-radius: 12px;
-  background: #fbfdff;
+  border: 2px dashed var(--co-line);
+  border-radius: 8px;
+  background: var(--co-surface);
   color: var(--co-sub);
   text-align: center;
   cursor: pointer;
@@ -438,7 +432,7 @@ select.co-input {
 .co-slot:hover,
 .co-slot.drag {
   border-color: var(--co-brand-2);
-  background: #eaf5fd;
+  background: var(--co-canvas);
 }
 .co-slot strong {
   color: var(--co-ink);
@@ -463,8 +457,8 @@ select.co-input {
   bottom: 6px;
   padding: 1px 8px;
   border-radius: 99px;
-  background: rgba(20, 60, 110, 0.75);
-  color: #fff;
+  background: color-mix(in srgb, var(--co-shadow-ink) 75%, transparent);
+  color: var(--co-surface);
   font-size: 12px;
   font-weight: 700;
 }
@@ -476,8 +470,8 @@ select.co-input {
   height: 26px;
   border: 0;
   border-radius: 50%;
-  background: rgba(20, 60, 110, 0.75);
-  color: #fff;
+  background: color-mix(in srgb, var(--co-shadow-ink) 75%, transparent);
+  color: var(--co-surface);
   font-size: 12px;
 }
 
@@ -506,7 +500,7 @@ select.co-input {
 .co-box-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 .co .co-btn {
   display: inline-flex;
@@ -514,9 +508,9 @@ select.co-input {
   justify-content: center;
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid #cde3f3;
-  border-radius: 9px;
-  background: #fff;
+  border: 1px solid var(--co-line);
+  border-radius: 6px;
+  background: var(--co-surface);
   color: var(--co-brand);
   font-size: 13px;
   font-weight: 600;
@@ -528,27 +522,29 @@ select.co-input {
 .co .co-btn.primary {
   border-color: var(--co-accent);
   background: var(--co-accent);
-  color: #ffffff;
+  color: var(--co-surface);
 }
 .co .co-btn.primary:hover:not(:disabled) {
   border-color: var(--co-brand-hover);
   background: var(--co-brand-hover);
 }
 .co .co-btn.primary:disabled {
-  border-color: #cddcea;
-  background: #cddcea;
-  color: #fff;
-  opacity: 1;
+  border-color: var(--co-line);
+  background: var(--co-soft);
+  color: var(--co-faint);
+  cursor: not-allowed;
 }
 .co-btn:disabled {
-  opacity: 0.5;
   cursor: default;
+
+  background: var(--co-soft);
+  color: var(--co-faint);
 }
 .co-dep {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 .co-dep:empty {
   display: none;
@@ -556,10 +552,10 @@ select.co-input {
 .co-qr {
   width: 120px;
   height: 120px;
-  padding: 6px;
+  padding: 8px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--co-surface);
   image-rendering: pixelated;
 }
 .co-dep-lines {
@@ -573,14 +569,14 @@ select.co-input {
 .co-dep-amount {
   color: var(--co-ink);
   font-size: 18px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .co-dep-need {
   margin: 0;
-  padding: 7px 10px;
+  padding: 8px 12px;
   border-radius: 8px;
   background: var(--co-canvas);
-  color: #3f5f80;
+  color: var(--co-sub);
   font-size: 12.5px;
 }
 .co-dep-need:empty {
@@ -596,16 +592,16 @@ select.co-input {
 .co .co-info-msg:not(:empty) {
   flex: none;
   margin: 0 12px 12px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-tint);
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 -2px 10px rgba(20, 60, 110, 0.06);
+  box-shadow: 0 -2px 10px color-mix(in srgb, var(--co-shadow-ink) 6%, transparent);
 }
 .co .co-info-msg.bad:not(:empty) {
-  border-color: #f3d19c;
+  border-color: var(--co-staff-line);
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
 }
@@ -620,7 +616,7 @@ select.co-input {
   align-items: center;
   gap: 8px;
   overflow-y: auto;
-  padding: 12px 14px;
+  padding: 12px 16px;
   background: var(--co-canvas);
   text-align: left;
 }
@@ -635,13 +631,13 @@ select.co-input {
   aspect-ratio: 1;
   padding: 8px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: #fff;
+  border-radius: 8px;
+  background: var(--co-surface);
   image-rendering: pixelated;
 }
 .co-qrboard-info {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   color: var(--co-sub);
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -658,18 +654,18 @@ select.co-input {
 }
 .co-pc {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 6px 18px rgba(20, 60, 110, 0.08);
+  border-radius: 8px;
+  background: var(--co-surface);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--co-shadow-ink) 8%, transparent);
 }
 .co-pc-top {
   display: grid;
   grid-template-columns: 78px 1fr;
-  gap: 9px;
+  gap: 8px;
   align-items: start;
   padding-bottom: 8px;
   border-bottom: 1px dashed var(--co-line);
@@ -677,15 +673,15 @@ select.co-input {
 .co-pc-qr {
   display: grid;
   justify-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 .co-pc-qr img {
   width: 72px;
   height: 72px;
   padding: 4px;
   border: 1px solid var(--co-line);
-  border-radius: 9px;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--co-surface);
   image-rendering: pixelated;
 }
 .co-pc-scan {
@@ -715,22 +711,21 @@ select.co-input {
 }
 .co-pc-label {
   margin-top: 4px;
-  padding-top: 6px;
+  padding-top: 8px;
   border-top: 1px solid var(--co-line);
   color: var(--co-sub);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
 }
 .co-pc-amount {
   color: var(--co-ink);
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.1;
 }
 .co-pc-rows {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .co-pc-row {
   display: flex;
@@ -740,7 +735,7 @@ select.co-input {
   padding: 4px 8px;
   border: 1px solid var(--co-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--co-surface);
   font-size: 12px;
 }
 .co-pc-key {
@@ -757,33 +752,32 @@ select.co-input {
   color: var(--co-brand-2);
 }
 .co-pc-val.mono {
-  font-family: Consolas, 'Courier New', monospace;
+  font-family: var(--co-mono);
 }
 .co-pc-copy {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 5px;
   background: var(--co-tint);
   color: var(--co-brand-2);
 }
 .co-pc-content {
   display: grid;
   gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid #c2dcf3;
-  border-radius: 12px;
-  background: #e3f1fd;
+  padding: 12px 12px;
+  border: 1px solid var(--co-line);
+  border-radius: 8px;
+  background: var(--co-tint);
 }
 .co-pc-content-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   color: var(--co-brand-2);
   font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 700;
 }
 .co-pc-content-head span {
   white-space: nowrap;
@@ -793,10 +787,10 @@ select.co-input {
   font-size: 14px;
 }
 .co-pc-copytext {
-  padding: 2px 9px;
-  border: 1px solid #c9e7bd;
+  padding: 2px 8px;
+  border: 1px solid var(--co-line-2);
   border-radius: 99px;
-  background: #fff;
+  background: var(--co-surface);
   color: var(--co-brand-2);
   font-size: 12px;
   font-weight: 700;
@@ -825,17 +819,17 @@ select.co-input {
   display: flex;
   flex-direction: column;
   max-height: calc(100% - 82px);
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 18px 40px rgba(20, 60, 110, 0.18);
+  border-radius: 8px;
+  background: var(--co-surface);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--co-shadow-ink) 18%, transparent);
 }
 .co-quick-head {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 .co-quick-head strong {
   color: var(--co-ink);
@@ -860,15 +854,15 @@ select.co-input {
 }
 .co-quick-list {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-height: 0;
   margin-bottom: 12px;
   overflow: auto;
 }
 .co-quick-empty {
-  padding: 14px;
+  padding: 16px;
   border: 1px dashed var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   color: var(--co-sub);
   font-size: 13px;
   text-align: center;
@@ -876,17 +870,17 @@ select.co-input {
 .co-quick-row {
   display: flex;
   align-items: stretch;
-  gap: 6px;
+  gap: 8px;
 }
 .co .co-quick-item {
   flex: 1;
   display: grid;
   gap: 2px;
   min-width: 0;
-  padding: 9px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--co-surface);
   color: var(--co-ink);
   font: inherit;
   text-align: left;
@@ -896,7 +890,7 @@ select.co-input {
 }
 .co .co-quick-item:hover {
   border-color: var(--co-accent);
-  background: #f3f9ff;
+  background: var(--co-surface);
 }
 .co-quick-item strong {
   color: var(--co-brand-2);
@@ -907,7 +901,7 @@ select.co-input {
   overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  color: #2c4660;
+  color: var(--co-sub);
   font-size: 13px;
   line-height: 1.45;
   white-space: pre-line;
@@ -916,12 +910,12 @@ select.co-input {
   flex: none;
   width: 34px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--co-surface);
   font-size: 15px;
 }
 .co .co-quick-del:hover {
-  border-color: #f1c4bf;
+  border-color: var(--co-danger-line);
   background: var(--co-danger-bg);
 }
 .co-quick-form {
@@ -933,9 +927,9 @@ select.co-input {
 .co-quick-form input,
 .co-quick-form textarea {
   width: 100%;
-  padding: 9px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-canvas);
   color: var(--co-ink);
   font: inherit;
@@ -946,7 +940,7 @@ select.co-input {
 .co-quick-form textarea:focus {
   outline: 0;
   border-color: var(--co-brand-2);
-  background: #fff;
+  background: var(--co-surface);
   box-shadow: 0 0 0 3px var(--co-focus);
 }
 .co-quick-form .co-btn {
@@ -963,7 +957,7 @@ select.co-input {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(20, 60, 110, 0.42);
+  background: color-mix(in srgb, var(--co-shadow-ink) 42%, transparent);
 }
 .co-questions-dialog {
   width: min(760px, 100%);
@@ -971,9 +965,9 @@ select.co-input {
   overflow: auto;
   padding: 24px;
   border: 1px solid var(--co-line);
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 18px 50px rgba(20, 60, 110, 0.2);
+  border-radius: 8px;
+  background: var(--co-surface);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--co-shadow-ink) 20%, transparent);
 }
 .co-questions-dialog h2 {
   margin: 0 0 16px;
@@ -987,18 +981,18 @@ select.co-input {
 .co-owner-question {
   display: grid;
   gap: 8px;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 .co-owner-question p {
   margin: 0;
 }
 .co-owner-question textarea {
   min-height: 90px;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   font: inherit;
 }
 .co-owner-question .co-btn {
@@ -1017,7 +1011,7 @@ select.co-input {
     right: 0;
     bottom: 0;
     width: min(420px, 96%);
-    box-shadow: -12px 0 32px rgba(20, 60, 110, 0.18);
+    box-shadow: -12px 0 32px color-mix(in srgb, var(--co-shadow-ink) 18%, transparent);
     transform: translateX(105%);
     visibility: hidden;
     transition:
@@ -1038,16 +1032,16 @@ select.co-input {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 14px;
+    gap: 16px;
     width: 54px;
     min-height: 184px;
-    padding: 14px 8px;
+    padding: 16px 8px;
     border: 0;
-    border-radius: 16px 0 0 16px;
-    background: linear-gradient(160deg, #ffd166, #ff9f45 60%, #ff8a3d);
-    color: #4a2400;
+    border-radius: 8px 0 0 8px;
+    background: var(--co-flame);
+    color: var(--co-night);
     transform: translateY(-50%);
-    box-shadow: -2px 3px 14px rgba(255, 138, 61, 0.4);
+    box-shadow: -1px 2px 8px color-mix(in srgb, var(--co-shadow-ink) 20%, transparent);
   }
   .co-info-handle-icon {
     display: grid;
@@ -1065,7 +1059,7 @@ select.co-input {
     fill: var(--co-brand);
   }
   .co-info-handle-icon .spark {
-    fill: #ffd166;
+    fill: var(--co-staff-line);
   }
   .co-info-handle-label {
     writing-mode: vertical-rl;
@@ -1073,7 +1067,6 @@ select.co-input {
     color: inherit;
     font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.12em;
     line-height: 1;
   }
   .co.info-open .co-info-handle {
@@ -1084,7 +1077,7 @@ select.co-input {
 @media (max-width: 760px) {
   .co {
     grid-template-columns: 1fr;
-    border-radius: 12px;
+    border-radius: 8px;
   }
   .co.open .co-side {
     display: none;
@@ -1099,7 +1092,7 @@ select.co-input {
   }
   .co-booking-back {
     justify-content: flex-start;
-    gap: 6px;
+    gap: 8px;
     width: auto;
     height: 44px;
     padding: 0 12px;
@@ -1113,7 +1106,7 @@ select.co-input {
   }
   .co-head {
     gap: 8px;
-    padding: 8px 10px;
+    padding: 8px 12px;
   }
   .co-msg {
     max-width: 88%;
@@ -1139,8 +1132,8 @@ select.co-input {
     gap: 0;
     width: 46px;
     min-height: 0;
-    padding: 10px 6px;
-    border-radius: 14px 0 0 14px;
+    padding: 12px 8px;
+    border-radius: 8px 0 0 8px;
     transform: none;
   }
   .co-info-handle-label {
@@ -1150,7 +1143,7 @@ select.co-input {
     width: 100%;
   }
   .co-questions-dialog {
-    padding: 18px;
+    padding: 20px;
   }
 }
 /* iPhone tự phóng to trang khi chạm vào ô có chữ dưới 16px */
@@ -1199,12 +1192,12 @@ select.co-input {
 .co-msgs::-webkit-scrollbar-thumb,
 .co-info-form::-webkit-scrollbar-thumb {
   border-radius: 99px;
-  background: rgba(20, 60, 110, 0.16);
+  background: color-mix(in srgb, var(--co-shadow-ink) 16%, transparent);
 }
 .co-side::-webkit-scrollbar-thumb:hover,
 .co-msgs::-webkit-scrollbar-thumb:hover,
 .co-info-form::-webkit-scrollbar-thumb:hover {
-  background: rgba(20, 60, 110, 0.28);
+  background: color-mix(in srgb, var(--co-shadow-ink) 28%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
   .co-seg-thumb,
@@ -1229,7 +1222,7 @@ select.co-input {
 }
 .co-fnb {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 .co-fnb-row {
   display: flex;
@@ -1251,21 +1244,21 @@ select.co-input {
 }
 .co-fnb-row.total strong {
   color: var(--co-brand-2);
-  font-weight: 800;
+  font-weight: 700;
 }
 .co-fnb-items {
   margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 .co-fnb-items li {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 10px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
   background: var(--co-canvas);
   font-size: 13px;
 }
@@ -1280,16 +1273,16 @@ select.co-input {
 }
 .co-fnb-ship {
   display: grid;
-  gap: 6px;
-  padding: 10px;
-  border-radius: 12px;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
   border: 1px solid var(--co-line-2);
   background: var(--co-canvas);
 }
 .co-fnb-pay {
   display: grid;
   gap: 8px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px solid var(--co-line-2);
 }
 .co-fnb-pay > .co-chip-status {
@@ -1306,7 +1299,7 @@ select.co-input {
 .co .co-sec.guest textarea.co-input {
   height: auto;
   min-height: 56px;
-  padding: 9px 11px;
+  padding: 8px 12px;
   resize: vertical;
   line-height: 1.45;
 }
@@ -1325,14 +1318,14 @@ select.co-input {
 /* ---- Thẻ Thông tin khách: đầu thẻ tóm tắt + ô nhập gọn ---- */
 .co-sec.guest {
   gap: 12px;
-  padding: 14px 0;
+  padding: 16px 0;
 }
 .co-sec.guest > .co-field {
-  padding: 0 14px;
+  padding: 0 16px;
 }
 .co-sec.guest > .co-sec-head {
   gap: 12px;
-  padding: 14px;
+  padding: 16px;
   border-radius: 12px 12px 0 0;
   border-bottom: 1px solid var(--co-line-2);
   background: var(--co-surface);
@@ -1345,11 +1338,10 @@ select.co-input {
   height: 42px;
   border-radius: 50%;
   background: var(--co-brand);
-  color: #fff;
+  color: var(--co-surface);
   font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  box-shadow: 0 4px 12px rgba(14, 124, 116, 0.25);
+  font-weight: 700;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--co-leaf) 25%, transparent);
 }
 .co-g-text {
   flex: 1;
@@ -1361,7 +1353,7 @@ select.co-input {
   overflow: hidden;
   color: var(--co-ink);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -1388,7 +1380,7 @@ select.co-input {
 .co .co-sec.guest .co-input {
   height: 38px;
   border-color: var(--co-line);
-  background: #fff;
+  background: var(--co-surface);
   color: var(--co-ink);
   font-weight: 600;
   transition:
@@ -1401,14 +1393,14 @@ select.co-input {
 }
 .co .co-sec.guest .co-input:focus {
   border-color: var(--co-brand-2);
-  background: #fff;
+  background: var(--co-surface);
 }
 .co .co-sec.guest .co-name-input,
 .co .co-sec.guest [autocomplete='name'] {
   font-weight: 700;
 }
 .co .co-sec.guest .co-cc-btn {
-  background: #fff;
+  background: var(--co-surface);
   border-color: var(--co-line);
 }
 .co-fnb-row > span {
@@ -1422,7 +1414,7 @@ select.co-input {
   color: var(--co-danger);
 }
 .co-res.needs-staff {
-  border-color: #f3c2bc;
+  border-color: var(--co-danger-line);
   background: var(--co-danger-bg);
   color: var(--co-danger);
   font-weight: 600;
@@ -1431,7 +1423,7 @@ select.co-input {
 .co-notes-field {
   padding-top: 12px !important;
   border-top: 1px dashed var(--co-line-2);
-  margin: 0 14px;
+  margin: 0 16px;
   padding-left: 0 !important;
   padding-right: 0 !important;
 }
@@ -1445,7 +1437,7 @@ select.co-input {
 /* Đơn hàng theo bước: 1. Lên món → 2. Thanh toán → 3. Giao hàng */
 .co-step {
   position: relative;
-  padding: 0 0 12px 30px;
+  padding: 0 0 12px 32px;
 }
 .co-step:not(:last-of-type)::before {
   content: '';
@@ -1492,7 +1484,7 @@ select.co-input {
 .co-step.now .co-step-dot {
   background: var(--co-flame);
   color: var(--co-night);
-  box-shadow: 0 0 0 3px rgba(255, 208, 96, 0.35);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--co-flame) 35%, transparent);
 }
 .co-step.todo .co-step-head strong {
   color: var(--co-faint);
@@ -1500,8 +1492,8 @@ select.co-input {
 .co-step-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 6px;
+  gap: 8px;
+  margin-top: 8px;
 }
 .co-step-body:empty {
   display: none;
@@ -1515,7 +1507,7 @@ select.co-input {
 .co-dish-qty {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex: none;
 }
 .co-dish-qty b {
@@ -1541,10 +1533,10 @@ select.co-input {
 .co-bill-checks {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   margin: 0;
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
   background: var(--co-tint);
   list-style: none;
   font-size: 12.5px;
@@ -1558,7 +1550,7 @@ select.co-input {
 }
 .co-bill-img {
   width: 100%;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid var(--co-line);
   cursor: zoom-in;
 }
@@ -1567,25 +1559,25 @@ select.co-input {
 .co-book-form {
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: #fff;
+  border-radius: 8px;
+  background: var(--co-surface);
 }
 .co-book-hero {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border-bottom: 2px solid var(--co-flame);
   background: var(--co-night);
-  color: #fff;
+  color: var(--co-surface);
 }
 .co-book-hero > .co-icon {
   flex: none;
   width: 34px;
   height: 34px;
-  padding: 7px;
-  border-radius: 10px;
-  background: rgba(255, 208, 96, 0.16);
+  padding: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--co-flame) 16%, transparent);
   color: var(--co-flame);
 }
 .co-book-hero div {
@@ -1598,29 +1590,27 @@ select.co-input {
   font-weight: 700;
 }
 .co-book-hero span {
-  color: #c9d3e6;
+  color: var(--co-line);
   font-size: 12px;
 }
 .co-book-body {
   display: grid;
-  gap: 14px;
-  padding: 14px 16px 16px;
+  gap: 16px;
+  padding: 16px 16px 16px;
 }
 .co-book-sec {
   display: grid;
-  gap: 7px;
+  gap: 8px;
 }
 .co-book-label {
   color: var(--co-sub);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .co-book-days {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 .co .co-book-day {
   position: relative;
@@ -1630,8 +1620,8 @@ select.co-input {
   min-width: 0;
   padding: 8px 2px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: 6px;
+  background: var(--co-surface);
   color: var(--co-ink);
   cursor: pointer;
 }
@@ -1658,7 +1648,7 @@ select.co-input {
   color: var(--co-flame);
 }
 .co-book-day.on small {
-  color: #c9d3e6;
+  color: var(--co-line);
 }
 /* "Ngày khác": ô lịch phủ trong suốt lên cả nút, bấm là mở lịch */
 .co-book-day.other .co-book-other {
@@ -1688,7 +1678,7 @@ select.co-input {
   gap: 8px;
 }
 .co-book-period small {
-  padding-top: 7px;
+  padding-top: 8px;
   color: var(--co-faint);
   font-size: 12px;
   font-weight: 600;
@@ -1697,14 +1687,14 @@ select.co-input {
 .co-book-quick {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 .co .co-book-slot {
   height: 32px;
   padding: 0 4px;
   border: 1px solid var(--co-line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--co-surface);
   color: var(--co-ink);
   font-size: 13px;
   font-weight: 600;
@@ -1720,7 +1710,7 @@ select.co-input {
 .co-book-people b {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .co-book-people b .co-icon {
   width: 15px;
@@ -1731,10 +1721,10 @@ select.co-input {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid #f6dc8f;
-  border-radius: 10px;
+  margin-top: 12px;
+  padding: 12px 12px;
+  border: 1px solid var(--co-staff-line);
+  border-radius: 6px;
   background: var(--co-gold-bg);
   color: var(--co-ink);
   font-size: 13.5px;
@@ -1748,22 +1738,22 @@ select.co-input {
 .co .co-btn.co-book-check {
   width: 100%;
   min-height: 42px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .co-book-result {
   display: grid;
   gap: 4px;
-  margin-top: 10px;
-  padding: 12px 14px;
-  border: 1px solid #c6e3c0;
-  border-left: 4px solid #40a838;
-  border-radius: 10px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--co-line-2);
+  border-left: 4px solid var(--co-leaf);
+  border-radius: 6px;
   background: var(--co-leaf-bg);
   color: var(--co-sub);
   font-size: 13px;
 }
 .co-book-result.bad {
-  border-color: #f3c2bc;
+  border-color: var(--co-danger-line);
   border-left-color: var(--co-danger);
   background: var(--co-danger-bg);
 }
@@ -1781,50 +1771,49 @@ select.co-input {
   gap: 8px;
 }
 .co-book-table {
-  padding: 2px 10px;
+  padding: 2px 12px;
   border-radius: 6px;
   background: var(--co-night);
   color: var(--co-flame);
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 700;
 }
 /* nút Giữ bàn: vàng ngọn lửa, chữ xanh than — nổi bật nhất thẻ */
 .co .co-btn.co-book-hold {
   min-height: 42px;
-  margin-top: 6px;
-  border-color: #f1bd3c;
+  margin-top: 8px;
+  border-color: var(--co-flame);
   background: var(--co-flame);
   color: var(--co-night);
-  font-weight: 800;
+  font-weight: 700;
 }
 .co .co-btn.co-book-hold:hover:not(:disabled) {
-  background: #ffc83d;
+  background: var(--co-flame);
 }
 /* phiếu đặt bàn kiểu vé: đầu màu, đường xé có hai khuyết tròn */
 .co-ticket {
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(12, 48, 108, 0.06);
+  border-radius: 8px;
+  background: var(--co-surface);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--co-shadow-ink) 6%, transparent);
 }
 .co-ticket-top {
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 16px 12px 18px;
+  gap: 8px;
+  padding: 16px 12px 20px;
   border-bottom: 2px dashed var(--co-flame);
   background: var(--co-night);
-  color: #fff;
+  color: var(--co-surface);
   text-align: center;
 }
 .co-ticket.seated .co-ticket-top,
 .co-ticket.completed .co-ticket-top {
-  background: #2f7d2a;
+  background: var(--co-leaf);
 }
 .co-ticket.no_show .co-ticket-top {
-  background: #5c6b7a;
+  background: var(--co-faint);
 }
 .co-ticket-top::before,
 .co-ticket-top::after {
@@ -1834,7 +1823,7 @@ select.co-input {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--co-surface);
 }
 .co-ticket-top::before {
   left: -9px;
@@ -1851,24 +1840,23 @@ select.co-input {
   background: var(--co-flame);
   color: var(--co-night);
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .co-ticket-top strong {
   font-size: 16px;
 }
 .co-ticket-code {
-  padding: 3px 14px;
+  padding: 4px 16px;
   border-radius: 99px;
   background: var(--co-flame);
   color: var(--co-night);
   font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  font-weight: 700;
 }
 .co-ticket-rows {
   display: grid;
   gap: 8px;
-  padding: 14px;
+  padding: 16px;
 }
 .co-ticket-row {
   display: flex;
@@ -1880,7 +1868,7 @@ select.co-input {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--co-ink);
   font-weight: 600;
 }
@@ -1899,17 +1887,17 @@ select.co-input {
   min-height: 40px;
 }
 .co .co-btn.co-cancel {
-  border-color: #f3c2bc;
+  border-color: var(--co-danger-line);
   background: var(--co-danger-bg);
   color: var(--co-danger);
 }
 .co-book-people {
   justify-content: space-between;
   height: 44px;
-  padding: 0 6px;
+  padding: 0 8px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: var(--co-surface, #fff);
+  border-radius: 8px;
+  background: var(--co-surface);
 }
 .co-book-people b {
   font-size: 14px;
@@ -1923,16 +1911,16 @@ select.co-input {
   margin: -2px 0 0;
   padding: 4px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
-  background: var(--co-surface, #fff);
+  border-radius: 6px;
+  background: var(--co-surface);
   list-style: none;
-  box-shadow: 0 6px 18px rgba(20, 60, 110, 0.08);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--co-shadow-ink) 8%, transparent);
 }
 .co-map-suggest li {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 7px 8px;
+  padding: 8px 8px;
   border-radius: 8px;
   cursor: pointer;
   font-size: 13px;
@@ -1954,7 +1942,7 @@ select.co-input {
   width: 100%;
   height: 300px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
+  border-radius: 8px;
   overflow: hidden;
 }
 .co-map-frame[hidden] {
@@ -1975,19 +1963,19 @@ select.co-input {
 .co-route {
   display: flex;
   flex-direction: column;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
+  border-radius: 8px;
   background: var(--co-surface);
-  box-shadow: 0 2px 10px rgba(20, 60, 110, 0.05);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--co-shadow-ink) 5%, transparent);
 }
 .co-route-step {
   position: relative;
   display: grid;
   grid-template-columns: 30px 1fr;
-  gap: 10px;
+  gap: 12px;
   align-items: start;
-  padding: 6px 0;
+  padding: 8px 0;
 }
 .co-route-step:not(:last-child)::after {
   content: '';
@@ -2030,12 +2018,12 @@ select.co-input {
 }
 .co-route-step.fee {
   margin-top: 4px;
-  padding: 8px 10px 8px 0;
+  padding: 8px 12px 8px 0;
   border-top: 1px dashed var(--co-line);
 }
 .co-route-step.fee .co-route-ico {
   background: var(--co-brand-2);
-  color: #fff;
+  color: var(--co-surface);
 }
 .co-route-step.fee strong {
   color: var(--co-brand-2);
@@ -2046,7 +2034,7 @@ select.co-input {
 /* ---- Lên món (giao diện mới): nhóm món · lưới món · giỏ hàng · hình thức nhận · tổng ---- */
 .co-cat-chips {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
   padding-bottom: 2px;
   scrollbar-width: none;
@@ -2066,16 +2054,16 @@ select.co-input {
 .co .co-btn.chip.on {
   border-color: var(--co-brand-2);
   background: var(--co-brand-2);
-  color: #fff;
+  color: var(--co-surface);
 }
 .co-cart {
   display: flex;
   flex-direction: column;
-  padding: 10px 12px;
-  border-radius: 12px;
-  gap: 6px;
+  padding: 12px 12px;
+  border-radius: 8px;
+  gap: 8px;
   border: 1px solid var(--co-line);
-  background: #fff;
+  background: var(--co-surface);
 }
 .co-cart-head {
   font-size: 12.5px;
@@ -2101,7 +2089,7 @@ select.co-input {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 6px;
+  padding-top: 8px;
   border-top: 1px dashed var(--co-line);
 }
 .co .co-btn.co-make {
@@ -2109,7 +2097,7 @@ select.co-input {
   height: 42px;
   font-size: 14px;
   font-weight: 700;
-  border-radius: 12px;
+  border-radius: 8px;
 }
 /* khung bước không được nở theo nội dung (hàng nhóm món cuộn ngang bên trong) */
 .co-step,
@@ -2121,10 +2109,10 @@ select.co-input {
 .co-guest-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
+  gap: 12px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--co-line);
-  background: #fff;
+  background: var(--co-surface);
 }
 .co-guest-bar .co-g-avatar {
   width: 38px;
@@ -2137,7 +2125,7 @@ select.co-input {
   gap: 4px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--co-line);
-  background: #fff;
+  background: var(--co-surface);
 }
 .co .co-tab {
   position: relative;
@@ -2146,9 +2134,9 @@ select.co-input {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 6px 2px 5px;
+  padding: 8px 2px 4px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 6px;
   background: transparent;
   color: var(--co-sub);
   font: inherit;
@@ -2166,7 +2154,7 @@ select.co-input {
   color: var(--tab-c);
   box-shadow: inset 0 -3px 0 var(--tab-c);
 }
-/* mỗi tab một màu logo: Khách xanh · Món cam trái tim · Giao hàng xanh lá · Đặt bàn xanh than */
+/* mỗi tab một màu logo: Khách xanh dương · Món cam · Giao hàng xanh lá · Đặt bàn vàng */
 .co .co-tab {
   --tab-c: var(--co-brand);
   --tab-bg: var(--co-tint);
@@ -2187,8 +2175,10 @@ select.co-input {
   color: var(--tab-c);
 }
 .co .co-tab:disabled {
-  opacity: 0.4;
   cursor: default;
+
+  background: var(--co-soft);
+  color: var(--co-faint);
 }
 .co-tab-icon .co-icon {
   width: 18px;
@@ -2211,15 +2201,15 @@ select.co-input {
 }
 .co-tab-dot.sent {
   display: block;
-  background: #f59e0b;
+  background: var(--co-flame);
 }
 .co-tab-dot.accepted {
   display: block;
-  background: #16a34a;
+  background: var(--co-leaf);
 }
 .co-tab-dot.void {
   display: block;
-  background: #9ca3af;
+  background: var(--co-staff-line);
 }
 /* trong tab: phần đầu từng khung (tên + trạng thái) đã nằm trên tab → ẩn cho gọn */
 .co-info-form .co-sec > .co-sec-head {
@@ -2232,17 +2222,17 @@ select.co-input {
 /* Khung shipper ở tab Giao hàng: mã đơn đưa shipper, tên + SĐT shipper, giao xong */
 .co-shipper {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   padding: 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: #fff;
+  border-radius: 8px;
+  background: var(--co-surface);
 }
 .co-shipper-code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 .co-shipper-code small {
   display: block;
@@ -2253,8 +2243,7 @@ select.co-input {
 .co-shipper-code strong {
   color: var(--co-ink);
   font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-weight: 700;
 }
 .co-shipper-who {
   display: grid;
@@ -2298,7 +2287,7 @@ select.co-input {
 /* Tab Món: đầu phiếu đơn đã lên (xanh than, mã vàng); phiếu gọi món kiểu phiếu bếp; nút Lên đơn vàng */
 .co-order-hero {
   margin-bottom: 12px;
-  border-radius: 12px;
+  border-radius: 8px;
 }
 .co-order-hero > div {
   flex: 1;
@@ -2312,9 +2301,9 @@ select.co-input {
 }
 .co-cart {
   position: relative;
-  border: 1px solid #f3d6a6;
+  border: 1px solid var(--co-staff-line);
   border-top: 3px solid var(--co-heart);
-  background: #fffdf8;
+  background: var(--co-surface);
 }
 .co-cart.empty {
   border-color: var(--co-line);
@@ -2323,9 +2312,9 @@ select.co-input {
 .co-cart-head {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding-bottom: 6px;
-  border-bottom: 1px dashed #ecd3a8;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--co-staff-line);
   color: var(--co-ink);
   font-size: 13px;
 }
@@ -2340,7 +2329,7 @@ select.co-input {
 }
 .co-cart-count {
   margin-left: auto;
-  padding: 1px 9px;
+  padding: 1px 8px;
   border-radius: 6px;
   background: var(--co-amber-bg);
   color: var(--co-amber);
@@ -2356,13 +2345,13 @@ select.co-input {
 }
 /* nút "Lên đơn & tạo QR": vàng ngọn lửa, chữ xanh than — như nút Giữ bàn */
 .co .co-btn.co-make:not(:disabled) {
-  border-color: #f1bd3c;
+  border-color: var(--co-flame);
   background: var(--co-flame);
   color: var(--co-night);
-  font-weight: 800;
+  font-weight: 700;
 }
 .co .co-btn.co-make:hover:not(:disabled) {
-  background: #ffc83d;
+  background: var(--co-flame);
 }
 /* đã nhận tiền: nhãn ở danh sách chat + dòng ghim mã đơn chuyển xanh lá */
 .co-bk.paid {

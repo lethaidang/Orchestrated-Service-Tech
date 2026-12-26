@@ -8,6 +8,7 @@
 !tsconfig.json
 !tools/orca-theme/claude/sky-garden/**/*.json
 !tools/orca-theme/codex/codex-sky/**/*.json
+!.claude/skills/hallmark/**/*.json
 
 # Generated and local files
 .env.*
