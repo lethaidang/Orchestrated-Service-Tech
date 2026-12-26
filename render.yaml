@@ -26,6 +26,12 @@ services:
         sync: false
       - key: ALLOWED_ORIGIN # Danh sách origin frontend được phép, phân tách bằng dấu phẩy
         sync: false
+      - key: PLATFORM_ADMIN_USERNAME # tài khoản quản trị đầu tiên: web tự tạo khi khởi động (đủ 3 biến)
+        sync: false
+      - key: PLATFORM_ADMIN_EMAIL
+        sync: false
+      - key: PLATFORM_ADMIN_PASSWORD # tối thiểu 14 ký tự; đổi giá trị = đổi mật khẩu
+        sync: false
       - key: CHANNEL_CREDENTIALS_ENCRYPTION_KEY # 32 bytes Base64, bắt buộc khi kết nối Meta/Zalo
         sync: false
       - key: GEMINI_API_KEY

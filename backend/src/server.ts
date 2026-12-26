@@ -409,6 +409,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   if (!process.env.PUBLIC_BASE_URL && process.env.RENDER_EXTERNAL_URL)
     process.env.PUBLIC_BASE_URL = process.env.RENDER_EXTERNAL_URL; // Render tự cho biết địa chỉ web
   await initDb();
+  // Tài khoản quản trị đầu tiên: đặt PLATFORM_ADMIN_USERNAME / _EMAIL / _PASSWORD trên Render (gói Free không có Shell).
+  // Lỗi (vd. mật khẩu < 14 ký tự) chỉ báo trong log, web vẫn chạy.
+  {
+    const admin = await import('./cli/create-platform-admin.js');
+    if (admin.platformAdminConfigured())
+      await runWithTenantContext({ source: 'system' }, () => admin.provisionPlatformAdmin('startup')).catch(
+        (error) => console.error('Không tạo được tài khoản quản trị:', error.message),
+      );
+  }
   const app = await buildApp({ initialize: false, logger: true });
   const port = Number(process.env.PORT || 3000);
   await app.listen({ port, host: '0.0.0.0' });

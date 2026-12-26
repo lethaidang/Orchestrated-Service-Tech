@@ -79,6 +79,9 @@ const infrastructureTableAllowlist: Record<string, string[]> = {
     'svc_auth.staff_users',
     'svc_platform.audit_logs',
     'svc_platform.platform_admins',
+    'svc_shop.properties',
+    'svc_tenant.memberships',
+    'svc_tenant.organization_properties',
   ],
   'backend/src/cli/encrypt-channel-credentials.ts': ['svc_channel.channel_accounts'],
   'backend/src/cli/replay-dead-letter.ts': [

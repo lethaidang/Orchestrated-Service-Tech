@@ -80,7 +80,7 @@ const list = el('ul', 'co-list');
 list.setAttribute('role', 'listbox');
 list.setAttribute('aria-label', 'Danh sách hội thoại');
 list.tabIndex = 0;
-// Footer: tài khoản đang đăng nhập. Bấm vào → menu: tên, doanh nghiệp / chi nhánh, link quản lý, trạng thái kết nối, Đăng xuất.
+// Footer: tài khoản đang đăng nhập. Bấm vào → menu: tên, doanh nghiệp / chi nhánh, trạng thái kết nối, Đăng xuất.
 const foot = el('details', 'co-foot');
 const footSum = el('summary', 'co-foot-sum');
 footSum.title = 'Tài khoản';
@@ -97,13 +97,12 @@ const acctInfo = el('div', 'co-me-info');
 acctInfo.append(el('strong', null, 'Nhân viên'), el('small', null, 'Bản chạy thử · mã nhân viên chung'));
 acctHead.append(acctMe, acctInfo);
 const acctTenant = el('div', 'co-acct-tenant'); // doanh nghiệp · chi nhánh hoặc ô chọn chi nhánh
-const acctLinks = el('div', 'co-acct-links'); // Quản lý doanh nghiệp / Quản trị nền tảng
 const acctLive = el('div', 'co-acct-live');
 const logoutBtn = el('button', 'co-logout', 'Đăng xuất');
 logoutBtn.type = 'button';
 logoutBtn.hidden = true;
-acctTenant.hidden = acctLinks.hidden = true;
-acct.append(acctHead, acctTenant, acctLinks, acctLive, logoutBtn);
+acctTenant.hidden = true;
+acct.append(acctHead, acctTenant, acctLive, logoutBtn);
 foot.append(footSum, acct);
 // mở menu: cập nhật dòng trạng thái kết nối; bấm ra ngoài hoặc Esc thì đóng
 foot.addEventListener('toggle', () => {
@@ -185,18 +184,6 @@ async function showMe() {
               : ''),
         ),
       );
-    }
-    if (['owner', 'admin', 'manager'].includes(tenant?.role)) {
-      const workspaceLink = el('a', 'co-platform-link', 'Quản lý doanh nghiệp ↗');
-      workspaceLink.href = '/workspace';
-      acctLinks.append(workspaceLink);
-      acctLinks.hidden = false;
-    }
-    if (user.is_platform_admin) {
-      const adminLink = el('a', 'co-platform-link', 'Quản trị nền tảng ↗');
-      adminLink.href = '/platform';
-      acctLinks.append(adminLink);
-      acctLinks.hidden = false;
     }
     logoutBtn.hidden = false;
   } catch {
