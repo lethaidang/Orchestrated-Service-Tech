@@ -22,6 +22,7 @@ Dùng biến `--co-*`; trang khác chép đúng giá trị này.
 
 ## 2. Dấu vết AI — CẤM
 
+- Dải sọc nhiều màu dưới thanh trên (chủ dự án đã bỏ, 27/12).
 - Nền loang màu (nhiều `radial-gradient` mờ chồng nhau), vòng tròn trang trí, glow/`drop-shadow` phát sáng quanh logo.
 - Chữ IN HOA giãn cách cho nhãn nhỏ (`text-transform: uppercase` + `letter-spacing`): dùng chữ thường.
 - Chuỗi chấm giữa kiểu khẩu hiệu ("Messenger · Instagram · Zalo · Web") làm tiêu đề phụ.
@@ -31,7 +32,6 @@ Dùng biến `--co-*`; trang khác chép đúng giá trị này.
 
 ## 3. Chi tiết thủ công — NÊN (xem `frontend/chatos/css/06-ds-chi-tiet-dac-sac.css`)
 
-- Dải 4 màu logo (xanh · xanh lá · vàng · cam, sọc cứng 3px) dưới thanh trên thay cho vạch đơn.
 - Nền khung tin nhắn chấm nhỏ như giấy ô ly; nhãn ngày viền đứt như tem.
 - Cuộc chat đang chọn: vạch vàng→cam 4px bên trái, ảnh đại diện viền vàng mảnh.
 - Thẻ món: vạch vàng→cam hiện trên đầu khi rê / đã chọn.
