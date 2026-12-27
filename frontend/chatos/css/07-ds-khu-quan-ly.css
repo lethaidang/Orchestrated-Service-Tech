@@ -16,6 +16,7 @@
   --side-line: #e3e8ef;
   --side-hover: #f0f4fa;
   --side-current: #e6eefb;
+  --side-glow: rgba(36, 84, 180, 0.28);
   --side-backdrop: rgba(16, 40, 104, 0.28);
   --side-flame: #ffd060;
   --side-heart: #f8a828;
@@ -29,6 +30,7 @@
 html[data-theme='cam'] {
   --header-tint: #fdeee2;
   --side-current: #fff1e6;
+  --side-glow: rgba(194, 65, 12, 0.28);
   --header-line: #f3d2b8;
   --night: #431407;
   --primary: #c2410c;
@@ -49,6 +51,7 @@ html[data-theme='cam'] .co {
 html[data-theme='la'] {
   --header-tint: #e6f3e3;
   --side-current: #eaf6e8;
+  --side-glow: rgba(47, 125, 42, 0.28);
   --header-line: #c4e0bd;
   --night: #14361a;
   --primary: #2f7d2a;
@@ -69,6 +72,7 @@ html[data-theme='la'] .co {
 html[data-theme='ngoc'] {
   --header-tint: #def1ee;
   --side-current: #e3f4f2;
+  --side-glow: rgba(15, 118, 110, 0.28);
   --header-line: #b6ddd7;
   --night: #083b38;
   --primary: #0f766e;
@@ -159,6 +163,10 @@ body:has(.app-side) {
 .app-side:not(:hover, :focus-within, .open) .side-label {
   opacity: 0;
 }
+/* thu gọn: mỗi ô vừa đúng biểu tượng, bo đủ 4 góc thay vì bị cắt ở mép */
+.app-side:not(:hover, :focus-within, .open) .side-item {
+  width: 48px;
+}
 .app-side:not(:hover, :focus-within, .open) .side-heading {
   color: transparent;
 }
@@ -168,6 +176,10 @@ body:has(.app-side) {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* nhóm ứng dụng xếp sát nhau, nhóm khu thoáng hơn */
+ul.side-list:first-of-type {
+  gap: 2px;
 }
 .side-item {
   position: relative;
@@ -201,10 +213,16 @@ body:has(.app-side) {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
-.side-item[aria-current='page'],
+.side-item[aria-current='page'] {
+  background: var(--primary);
+  color: var(--nav-panel);
+  box-shadow: 0 6px 16px var(--side-glow);
+}
+.side-item[aria-current='page']:hover {
+  background: var(--primary);
+}
 .side-item.is-current {
-  background: var(--side-current);
-  color: var(--primary);
+  font-weight: 700;
 }
 .side-item[aria-current='page']::before {
   position: absolute;
@@ -220,6 +238,20 @@ body:has(.app-side) {
   color: var(--nav-muted);
   cursor: default;
 }
+.side-item.is-app {
+  height: 40px;
+  font-size: 14px;
+}
+.side-item.is-app .app-icon {
+  width: 22px;
+  height: 22px;
+}
+.side-item.is-app[aria-disabled='true'] .app-icon {
+  opacity: 0.45;
+}
+.side-item.is-app[aria-disabled='true']:hover .app-icon {
+  opacity: 1;
+}
 .side-label small {
   margin-left: 4px;
   color: var(--nav-muted);
@@ -229,7 +261,7 @@ body:has(.app-side) {
 .side-heading {
   margin: 16px 24px 12px;
   padding-top: 16px;
-  border-top: 2px dashed var(--side-line);
+  border-top: 1px solid var(--side-line);
   color: var(--nav-muted);
   font-size: 12.5px;
   font-weight: 600;
@@ -240,7 +272,7 @@ body:has(.app-side) {
   gap: 12px;
   margin: 0 12px 16px;
   padding: 4px 6px 16px;
-  border-bottom: 2px dashed var(--side-line);
+  border-bottom: 1px solid var(--side-line);
   color: var(--side-ink);
   text-decoration: none;
   white-space: nowrap;
