@@ -1011,7 +1011,7 @@ function date(d: Date) {
 const OFF_TOPIC =
   /thoi tiet|troi (mua|nang|lanh|nong)|(buon|chan|met|co don|stress) (qua|ghe|that)|nguoi yeu|co ny|yeu (em|anh|toi|minh)|lay (chong|vo)|hen ho|giai (giup|bai|toan|phuong trinh)|bai tap|lam (toan|bai)|phuong trinh|lap trinh|viet code|\bcode\b|javascript|python|tin tuc|thoi su|chinh tri|bau cu|bong da|ty so|chung khoan|co phieu|bitcoin|crypto|tien ao|gia vang|xo so|ke chuyen|truyen cuoi|hat (mot |1 )?bai|lam tho|viet (bai|van|tho|email|thu|essay)|dich (giup|sang|cau|doan)|\btranslate\b|weather|girlfriend|boyfriend|homework|\bstocks?\b|football|tell me a joke|write (me )?(a |an )?(poem|essay|code|email|story)|benh gi|uong thuoc|bac si|phap luat|luat su|chatgpt|\bgame\b|tro choi|du lich o dau|\bphim\b|ca si|horoscope|tu vi|cung hoang dao/;
 const SHOP_WORDS =
-  /\b(mon|thuc don|menu|bao nhieu tien|dat|(dat|giu|con) ban|giao|ship|quan|shop|an|uong|com|pho|bun|mi|ca phe|cafe|tra (sua|dao|da|chanh)|nuoc|sinh to|banh|don|order|dia chi|gio mo|mo cua|dong cua|thanh toan|chuyen khoan|food|drink|table|delivery|book|eat)\b/;
+  /\b(mon|thuc don|menu|bao nhieu tien|dat|(dat|giu|con) ban|giao|ship|quan|shop|an|uong|com|pho|bun|mi|ca phe|cafe|tra (sua|dao|da|chanh)|nuoc|sinh to|banh|don|order|dia chi|gio mo|mo cua|dong cua|thanh toan|chuyen khoan|food|drink|table|delivery|book|eat|price|pay|paid|bill|reserve|reservation|takeaway|restaurant|coffee|dish|meal|lunch|dinner|breakfast|open|close)\b/;
 export const offTopic = (text: string) => {
   const f = expandShort(text);
   return OFF_TOPIC.test(f) && !SHOP_WORDS.test(f);
@@ -1392,7 +1392,7 @@ export async function providerAgent(message: string, ctx: any) {
     // để cuối lời dặn: ví dụ tiếng Việt nhiều nên AI hay đáp tiếng Việt với khách nước ngoài
     (language === 'vi'
       ? "\nLANGUAGE: reply in Vietnamese, unless the guest's latest message is clearly in another language."
-      : `\nLANGUAGE: this guest writes in ${({ en: 'English', ko: 'Korean', zh: 'Chinese', ja: 'Japanese' } as any)[language]}. Write the WHOLE reply in that language, no Vietnamese words at all (no "Dạ", "ạ", "anh/chị"). The Vietnamese examples only show the tone.`);
+      : `\nLANGUAGE: this guest writes in ${({ en: 'English', ko: 'Korean', zh: 'Chinese', ja: 'Japanese' } as any)[language]}. Write the WHOLE reply in that language, no Vietnamese words at all (no "Dạ", "ạ", "anh/chị"). The Vietnamese examples only show the tone. Answer exactly what was asked in the first sentence, at most 2 short sentences, only about this shop.`);
   if (process.env.ANTHROPIC_API_KEY) {
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 30_000, maxRetries: 0 });

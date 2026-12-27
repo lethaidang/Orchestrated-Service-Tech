@@ -4,6 +4,7 @@ import { buildApp } from '../src/server.js';
 import { closeDb, initDb, query } from '../src/db.js';
 import { executeTool } from '../src/svc/ai/agent.js';
 import { normalizeShippers } from '../src/svc/shop/index.js';
+import { guestLanguage } from '../src/svc/customer/index.js';
 
 let app: any;
 let property: any;
@@ -144,5 +145,27 @@ describe('shipper quen của quán', () => {
     const takeaway = await pay((await order(c, 'takeaway')).id);
     expect(takeaway.shipper_name ?? null).toBeNull();
     await query("update svc_shop.properties set shippers='[]'::jsonb where id=$1", [property.id]);
+  });
+});
+
+describe('trả lời theo ngôn ngữ khách vừa nhắn', () => {
+  it('khách đổi sang tiếng Anh thì theo tiếng Anh; tin ngắn giữ nguyên; đổi lại tiếng Việt thì theo tiếng Việt', async () => {
+    const id = await newChat();
+    const say = async (text: string) => {
+      await query(
+        "insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status) values($1,'guest',$2,'in','sent')",
+        [id, text],
+      );
+      await new Promise((r) => setTimeout(r, 5));
+    };
+    await say('Cho mình xem thực đơn với');
+    await say('Phở bò bao nhiêu tiền vậy');
+    expect(await guestLanguage(id)).toBe('vi');
+    await say('Sorry, can I order in English? How much is the beef pho?');
+    expect(await guestLanguage(id)).toBe('en');
+    await say('ok');
+    expect(await guestLanguage(id)).toBe('en');
+    await say('Thôi cho mình 2 tô phở bò nha');
+    expect(await guestLanguage(id)).toBe('vi');
   });
 });

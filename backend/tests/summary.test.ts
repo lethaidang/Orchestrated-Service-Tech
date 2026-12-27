@@ -37,6 +37,25 @@ describe('conversation summary and language detection', () => {
     expect(detectGuestLanguage('Hello, I need a room')).toBe('en');
     expect(detectGuestLanguage('Xin chào, tôi cần phòng')).toBe('vi');
   });
+  it('nhận ra câu tiếng Anh của khách quán ăn, không nhầm tiếng Việt gõ không dấu', () => {
+    for (const vi of [
+      'cho em 1 ly ca phe it duong',
+      'ship toi quan 7 bao nhieu',
+      'da ck roi nha',
+      'co ban cho 4 nguoi khong',
+      'order 2 ly tra dao',
+      'an o quan hay mang ve',
+    ])
+      expect(isClearlyEnglish(vi), vi).toBe(false);
+    for (const en of [
+      'Do you deliver to district 7?',
+      'Table for 4 tonight pls',
+      'I sent the money already',
+      'is the beef pho spicy',
+      'can I order takeaway',
+    ])
+      expect(isClearlyEnglish(en), en).toBe(true);
+  });
   it('stores a translated message after save and skips translation without a key', async () => {
     const c = (
       await query<any>(

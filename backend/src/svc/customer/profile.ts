@@ -245,7 +245,7 @@ export function isClearlyEnglish(text: string) {
     String(text || '')
       .toLowerCase()
       .match(
-        /\b(?:please|hello|hi|looking|booking|book|room|check|stay|nationality|passport|thanks|thank|could|would|available|reservation|deposit|guest|need|want|your|you|with|from|about|have|the|table|tomorrow|tonight|what|how|much|where|food)\b/g,
+        /\b(?:please|hello|hi|looking|booking|book|room|check|stay|nationality|passport|thanks|thank|could|would|available|reservation|deposit|guest|need|want|your|you|with|from|about|have|the|table|tomorrow|tonight|what|how|much|where|food|is|are|am|for|and|of|this|that|there|just|also|sorry|order|price|delivery|deliver|takeaway|dine|eat|drink|coffee|beef|chicken|pork|vegetarian|vegan|spicy|allergy|allergic|reserve|people|pax|open|closed|address|bill|pay|paid|transferred|sent|many|some|any|like|get|today|now|still|when|which|does|did|money|already|i)\b/g,
       ) || [];
   return new Set(words).size >= 2;
 }
@@ -257,9 +257,12 @@ export function detectGuestLanguage(text: string): GuestLanguage {
   if (/[\u3400-\u9fff]/.test(s)) return 'zh';
   return isClearlyEnglish(s) ? 'en' : 'vi';
 }
+// Theo tin MỚI NHẤT của khách: khách đổi sang tiếng Anh thì trả lời tiếng Anh ngay, đổi lại tiếng Việt thì theo tiếng Việt.
+// Tin quá ngắn ("ok", "2", "yes") không đủ đoán → lấy theo tin rõ ràng gần nhất trước đó.
 export async function guestLanguage(conversationId: string): Promise<GuestLanguage> {
-  const transcript = (await recentGuestTexts(conversationId, 8)).join(' ');
-  return detectGuestLanguage(transcript);
+  const texts = await recentGuestTexts(conversationId, 8); // mới nhất trước
+  const clear = texts.find((t) => t.trim().split(/\s+/).filter(Boolean).length >= 3 || /[à-ỹđ]/i.test(t));
+  return detectGuestLanguage(clear ?? texts.join(' '));
 }
 
 // SĐT do AI điền sai (bản cũ đọc nhầm ngày thành số) → kiểm tra lại; SĐT nhân viên nhập không bao giờ bị đụng. Trả số hồ sơ đã sửa.
