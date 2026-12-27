@@ -11,7 +11,7 @@
   --header-tint: #e3eefc;
   --header-line: #c9dbf3;
   --top-row: 68px;
-  --top-label: 36px;
+  --top-label: 40px;
   --side-expanded: 248px;
   --side-ink: #1f2f4a;
   --side-line: #e3e8ef;
@@ -126,7 +126,7 @@ html[data-theme='ngoc'] .co {
   z-index: 60;
   display: flex;
   align-items: flex-start;
-  gap: 4px;
+  gap: 8px;
   height: calc(var(--top-row) + var(--top-label));
   padding: 0 max(16px, calc((100% - 1500px) / 2));
   border-bottom: 1px solid var(--side-line);
@@ -157,8 +157,8 @@ html[data-theme='ngoc'] .co {
   align-items: center;
   gap: 12px;
   height: var(--top-row);
-  margin-right: 8px;
-  padding-right: 20px;
+  margin-right: 16px;
+  padding-right: 28px;
   border-right: 2px dashed var(--side-line);
   color: var(--side-ink);
   text-decoration: none;
@@ -187,7 +187,7 @@ html[data-theme='ngoc'] .co {
 }
 .top-group {
   display: flex;
-  gap: 2px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -197,7 +197,7 @@ html[data-theme='ngoc'] .co {
   flex: none;
   align-self: flex-start;
   height: 32px;
-  margin: calc((var(--top-row) - 32px) / 2) 8px 0;
+  margin: calc((var(--top-row) - 32px) / 2) 20px 0;
   border-left: 2px dashed var(--side-line);
 }
 .top-item {
@@ -205,8 +205,8 @@ html[data-theme='ngoc'] .co {
   display: grid;
   grid-template-rows: var(--top-row) var(--top-label);
   justify-items: center;
-  min-width: 68px;
-  padding: 0 4px;
+  min-width: 76px;
+  padding: 0 6px;
   border: 0;
   background: transparent;
   color: var(--side-ink);
@@ -263,7 +263,7 @@ html[data-theme='ngoc'] .co {
   display: grid;
   align-content: start;
   justify-items: center;
-  padding-top: 2px;
+  padding-top: 4px;
   color: var(--side-ink);
   font-size: 12.5px;
   font-weight: 600;
@@ -460,13 +460,29 @@ html[data-theme='ngoc'] .co {
     display: none;
   }
   .top-item {
-    min-width: 60px;
+    min-width: 64px;
+  }
+  .top-group {
+    gap: 4px;
+  }
+  .top-sep {
+    margin-inline: 12px;
+  }
+  .top-brand {
+    margin-right: 8px;
+    padding-right: 16px;
   }
 }
 @media (max-width: 900px) {
   .top-item {
     min-width: 52px;
     padding: 0;
+  }
+  .top-group {
+    gap: 2px;
+  }
+  .top-sep {
+    margin-inline: 6px;
   }
 }
 @media (max-width: 640px) {
