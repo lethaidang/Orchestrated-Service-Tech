@@ -2,7 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SECTIONS, type DeskSection } from './sections';
 
-/** Thanh trên cùng (chỗ #khu-nav trong index.html): nút ChatOS gom các khu, và Cài đặt quán. */
+/** Các ứng dụng của Your Hearths. Hiện mới có ChatOS; ba cái còn lại chờ ra mắt nên chưa bấm được. */
+const APPS = [
+  { id: 'chatos', name: 'ChatOS' },
+  { id: 'rotaos', name: 'RotaOS' },
+  { id: 'pennyos', name: 'PennyOS' },
+  { id: 'pilotos', name: 'PilotOS' },
+] as const;
+
+function AppIcon({ id }: { id: string }) {
+  return <span className={`app-icon app-icon-${id}`} aria-hidden="true" />;
+}
+
+/** Thanh trên cùng (chỗ #khu-nav trong index.html): 4 ứng dụng dạng biểu tượng, ChatOS mở danh sách khu. */
 export function DeskNav({
   section,
   onSelect,
@@ -13,7 +25,6 @@ export function DeskNav({
   const [isOpen, setIsOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const current = SECTIONS.find((item) => item.id === section)?.label ?? '';
 
   // Bấm ra ngoài hoặc Esc thì đóng danh sách.
   useEffect(() => {
@@ -37,40 +48,59 @@ export function DeskNav({
   const slot = document.getElementById('khu-nav');
   if (!slot) return null;
   return createPortal(
-    <nav className="khu-nav" aria-label="Các khu của quán">
-      <div className="khu-menu" ref={menu}>
-        <button
-          ref={button}
-          type="button"
-          className="khu-menu-button"
-          aria-expanded={isOpen}
-          aria-controls="khu-menu-list"
-          onClick={() => setIsOpen((open) => !open)}
-        >
-          <span className="khu-menu-name">ChatOS</span>
-          <span className="khu-menu-current">{current}</span>
-          <svg className="khu-menu-caret" viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          </svg>
-        </button>
-        <ul id="khu-menu-list" className="khu-menu-list" hidden={!isOpen}>
-          {SECTIONS.map(({ id, label }) => (
-            <li key={id}>
-              <a
-                href={id === 'hop-thu' ? '/' : `/?khu=${id}`}
-                aria-current={id === section ? 'page' : undefined}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                  event.preventDefault();
-                  setIsOpen(false);
-                  onSelect(id);
-                }}
-              >
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
+    <nav className="khu-nav" aria-label="Ứng dụng và các khu của quán">
+      <div className="app-rail">
+        <div className="khu-menu" ref={menu}>
+          <button
+            ref={button}
+            type="button"
+            className="app-pill is-current"
+            aria-expanded={isOpen}
+            aria-controls="khu-menu-list"
+            aria-label="ChatOS: chọn khu"
+            onClick={() => setIsOpen((open) => !open)}
+          >
+            <AppIcon id="chatos" />
+            <span className="app-name">
+              <span>ChatOS</span>
+            </span>
+          </button>
+          <ul id="khu-menu-list" className="khu-menu-list" hidden={!isOpen}>
+            {SECTIONS.map(({ id, label }) => (
+              <li key={id}>
+                <a
+                  href={id === 'hop-thu' ? '/' : `/?khu=${id}`}
+                  aria-current={id === section ? 'page' : undefined}
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                    event.preventDefault();
+                    setIsOpen(false);
+                    onSelect(id);
+                  }}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        {APPS.slice(1).map((app) => (
+          <button
+            key={app.id}
+            type="button"
+            className="app-pill"
+            aria-disabled="true"
+            aria-label={`${app.name}: sắp ra mắt`}
+            title={`${app.name}: sắp ra mắt`}
+          >
+            <AppIcon id={app.id} />
+            <span className="app-name">
+              <span>
+                {app.name} <small>sắp có</small>
+              </span>
+            </span>
+          </button>
+        ))}
       </div>
       <a href="/workspace">Cài đặt quán</a>
     </nav>,
