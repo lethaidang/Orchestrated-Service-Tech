@@ -45,8 +45,8 @@ function LineIcon({ name }: { name: DeskSection | 'cai-dat' }) {
 }
 
 /**
- * Máy tính: thanh trắng trên cùng chỉ có biểu tượng, rê chuột vào thì cả thanh trượt xuống hiện hết tên.
- * Điện thoại: thanh ẩn, nút ☰ mở danh sách dọc (cột #app-side).
+ * Cột dọc bên trái: mảng trắng chỉ có biểu tượng, rê chuột vào thì cả cột mở ra hiện hết tên.
+ * Điện thoại: cột ẩn, nút ☰ trên thanh đầu trang mở ra.
  */
 export function DeskNav({
   section,
@@ -77,69 +77,6 @@ export function DeskNav({
       {headerSlot &&
         createPortal(
           <div className="khu-nav">
-            <nav className="top-nav" aria-label="Ứng dụng và các khu">
-              <a className="top-brand" href="/" onClick={(event) => go(event, 'hop-thu')}>
-                <img src="/brand/chatos-icon.png" alt="" width={36} height={36} />
-                <span>
-                  <strong>Your Hearths</strong>
-                  <small>Công cụ cho quán</small>
-                </span>
-              </a>
-              <ul className="top-group" aria-label="Ứng dụng">
-                {APPS.map((app) => (
-                  <li key={app.id}>
-                    {app.id === 'chatos' ? (
-                      <a
-                        className="top-item is-current"
-                        data-app={app.id}
-                        href="/"
-                        aria-current="true"
-                        onClick={(event) => go(event, 'hop-thu')}
-                      >
-                        <span className="top-tile">
-                          <span className={`app-icon app-icon-${app.id}`} aria-hidden="true" />
-                        </span>
-                        <span className="top-label">{app.name}</span>
-                      </a>
-                    ) : (
-                      <button type="button" className="top-item" data-app={app.id} aria-disabled="true">
-                        <span className="top-tile">
-                          <span className={`app-icon app-icon-${app.id}`} aria-hidden="true" />
-                        </span>
-                        <span className="top-label">
-                          {app.name}
-                          <small>sắp có</small>
-                        </span>
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <span className="top-sep" aria-hidden="true" />
-              <ul className="top-group" aria-label="Các khu của ChatOS">
-                {SECTIONS.map(({ id, label }) => (
-                  <li key={id}>
-                    <a
-                      className="top-item"
-                      href={id === 'hop-thu' ? '/' : `/?khu=${id}`}
-                      aria-current={id === section ? 'page' : undefined}
-                      onClick={(event) => go(event, id)}
-                    >
-                      <span className="top-tile">
-                        <LineIcon name={id} />
-                      </span>
-                      <span className="top-label">{label}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-              <a className="top-item top-end" href="/workspace">
-                <span className="top-tile">
-                  <LineIcon name="cai-dat" />
-                </span>
-                <span className="top-label">Cài đặt quán</span>
-              </a>
-            </nav>
             <button
               type="button"
               className="side-toggle"
