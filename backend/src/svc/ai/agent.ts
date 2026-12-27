@@ -25,8 +25,9 @@ import {
   wantedFulfillment,
   ordersForConversation,
   latestOrder,
+  claimTransfer,
 } from '../order/index.js';
-import { getProfile } from '../customer/index.js';
+import { getProfile, markIntegrated, mergeProfile } from '../customer/index.js';
 import { quoteAddress, shipRuleText, vagueAddress, SHOP_COORD } from '../shipping/index.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -157,6 +158,25 @@ async function addressHint(ctx: any, guestTexts: string[]) {
     ? `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" → gọi khách là "${t} ${call}" hoặc "${t}", xưng "em"; nếu khách tự xưng khác thì theo cách khách xưng)`
     : `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" không rõ nam hay nữ → gọi khách là "mình" (vd "mình lấy mấy phần ạ"), không viết "anh/chị")`;
 }
+// Lưu thông tin khách tự nói vào hồ sơ: chỉ trường hợp lệ; ghi mốc "đã tích hợp" trước để panel hiện ngay.
+async function saveGuestFacts(ctx: any, args: any) {
+  const facts: Record<string, string> = {};
+  const name = String(args?.full_name || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (name && name.length <= 80 && /^[\p{L}\s.'-]+$/u.test(name)) facts.full_name = name;
+  if (args?.phone && validPhone(args.phone)) facts.phone = String(args.phone);
+  const country = String(args?.country || '').trim();
+  if (/^[A-Za-z]{2}$/.test(country)) facts.country = country.toUpperCase();
+  const address = String(args?.address || '').trim();
+  if (address && address.length <= 200) facts.address = address;
+  if (!Object.keys(facts).length)
+    return { saved: false, error: 'Chưa có thông tin hợp lệ để lưu (tên, SĐT, mã quốc gia 2 chữ, địa chỉ).' };
+  await markIntegrated(ctx.conversation_id, ctx.property.id);
+  await mergeProfile(ctx.conversation_id, ctx.property.id, facts, 'ai');
+  return { saved: true, fields: facts };
+}
+
 // SĐT Việt Nam: 0 + 9 số (di động / bàn), hoặc +84 / 84 + 9 số; số nước ngoài có "+" thì 8–15 số
 export function validPhone(phone: any) {
   const raw = String(phone || '').trim(),
@@ -458,16 +478,23 @@ export const toolDefs = [
   },
   {
     name: 'update_guest_profile',
-    description: 'Note guest details the guest stated (staff integrate them into the panel).',
+    description:
+      'Lưu ngay vào hồ sơ khách những gì KHÁCH VỪA TỰ NÓI trong chat: họ tên, số điện thoại, quốc gia (mã 2 chữ, vd VN, US), địa chỉ giao hàng. Gọi ngay khi khách đưa thông tin, chỉ gửi trường khách đã nói. Không đoán, không lấy tên tài khoản chat.',
     input_schema: {
       type: 'object',
       properties: {
         full_name: { type: 'string' },
         phone: { type: 'string' },
-        country: { type: 'string' },
+        country: { type: 'string', description: 'Mã quốc gia 2 chữ, vd VN' },
         address: { type: 'string' },
       },
     },
+  },
+  {
+    name: 'guest_says_paid',
+    description:
+      'Khách nói đã chuyển khoản / đã ck / đã thanh toán cho đơn của mình. Ghi lại để lễ tân kiểm tra tài khoản; quán CHƯA xác nhận đã nhận tiền.',
+    input_schema: { type: 'object', properties: {} },
   },
   {
     name: 'get_menu',
@@ -662,16 +689,39 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
     }
     // Staff may take over while the model is thinking. Block stale AI side effects.
     if (
-      ['learn_shorthand', 'book_table', 'create_order', 'handoff_to_human'].includes(name) &&
+      [
+        'learn_shorthand',
+        'book_table',
+        'create_order',
+        'handoff_to_human',
+        'update_guest_profile',
+        'guest_says_paid',
+      ].includes(name) &&
       !(await conversationStillAiControlled(ctx))
     ) {
       result = { error: 'Cuộc hội thoại hiện do nhân viên phụ trách; không thực hiện thay đổi nào.' };
       await logTool(ctx.conversation_id, JSON.stringify(result), name, { arguments: args, result });
       return result;
     }
-    // owner rule: the panel is filled only when staff press "Tích hợp"; the AI just notes what it learned
-    if (name === 'update_guest_profile') result = { noted: true, saved: false, fields: args };
-    else if (name === 'learn_shorthand') {
+    // Quy tắc chủ quán (từ 28/12/2026): khách tự nói tên, SĐT, quốc gia, địa chỉ thì AI lưu thẳng vào hồ sơ và panel hiện ngay.
+    // Ô lễ tân đã tự gõ thì AI không ghi đè (mergeProfile nguồn 'ai').
+    if (name === 'update_guest_profile') result = await saveGuestFacts(ctx, args);
+    else if (name === 'guest_says_paid') {
+      const order = await claimTransfer(ctx.property.id, ctx.conversation_id);
+      if (!order) result = { error: 'Không có đơn nào đang chờ thanh toán trong cuộc chat này.' };
+      else {
+        await flagStaff(
+          ctx.conversation_id,
+          `Khách báo đã chuyển khoản đơn ${order.code}: kiểm tra app ngân hàng rồi bấm "Đã thu tiền".`,
+        );
+        result = {
+          noted: true,
+          code: order.code,
+          verified: false,
+          note: 'Quán CHƯA thấy tiền. Nói với khách: em đã báo quán kiểm tra, nhận được tiền là quán lên món ngay. Không nói đã nhận tiền.',
+        };
+      }
+    } else if (name === 'learn_shorthand') {
       const term = String(args?.term || '')
           .trim()
           .toLowerCase(),

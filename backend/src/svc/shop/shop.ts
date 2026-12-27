@@ -9,7 +9,7 @@ const TZ = '+07:00';
 export async function getShop(propertyId: string) {
   const r = (
     await query<any>(
-      "select id,name,address,to_char(open_time,'HH24:MI') open_time,to_char(close_time,'HH24:MI') close_time,delivery_fee,bank_bin,bank_account,bank_account_name,bank_name,theme,ai_rules from svc_shop.properties where id=$1",
+      "select id,name,address,to_char(open_time,'HH24:MI') open_time,to_char(close_time,'HH24:MI') close_time,delivery_fee,bank_bin,bank_account,bank_account_name,bank_name,theme,ai_rules,shippers from svc_shop.properties where id=$1",
       [propertyId],
     )
   ).rows[0];
@@ -44,6 +44,25 @@ export async function setMenuItemActive(propertyId: string, id: string, isActive
   );
   if (!r.rows[0]) throw new FnbError('Không tìm thấy món.', 404);
   return { ...r.rows[0], price: Number(r.rows[0].price) };
+}
+
+// Shipper quen của quán (cột shippers): tên + số điện thoại, tối đa 20 người, bỏ dòng thiếu hoặc trùng số.
+export interface Shipper {
+  name: string;
+  phone: string;
+}
+export function normalizeShippers(raw: any): Shipper[] {
+  const out: Shipper[] = [];
+  for (const s of Array.isArray(raw) ? raw : []) {
+    const name = String(s?.name ?? '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 60),
+      phone = String(s?.phone ?? '').replace(/[^\d+]/g, '');
+    if (name && /^\+?\d{9,15}$/.test(phone) && !out.some((o) => o.phone === phone)) out.push({ name, phone });
+    if (out.length === 20) break;
+  }
+  return out;
 }
 
 // Bộ màu quán (cột theme). Khớp với ràng buộc trong migration 0050 và CSS [data-theme] ở giao diện.

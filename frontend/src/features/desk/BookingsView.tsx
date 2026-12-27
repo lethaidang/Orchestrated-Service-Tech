@@ -5,7 +5,7 @@ import { errorMessage } from '../../shared/lib/errors';
 import { formatClockTime } from '../../shared/lib/format';
 import { BOOKING_STATUS } from '../inbox/labels';
 import type { BookingStatus } from '../inbox/types';
-import { DayPicker, DeskHead, EmptyState, ErrorState, LoadingRows } from './DeskParts';
+import { Avatar, DayPicker, DeskHead, EmptyState, ErrorState, LoadingRows, StatStrip } from './DeskParts';
 import { dayRange, toDayString } from './sections';
 
 export interface DeskBooking {
@@ -63,13 +63,34 @@ export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: stri
 
   return (
     <section className="desk" aria-labelledby="desk-title">
-      <DeskHead title="Đặt bàn">
+      <DeskHead
+        icon="dat-ban"
+        title="Đặt bàn"
+        count={active.length}
+        countLabel="Lượt giữ bàn"
+        sub="Lượt giữ bàn theo giờ đến, chia theo buổi như cách quán chia ca."
+      >
         <DayPicker day={day} onChange={setDay} />
       </DeskHead>
-      {!bookings.isPending && !bookings.isError && (
-        <p className="desk-sub">
-          {active.length} lượt giữ bàn, {guests} khách
-        </p>
+      {bookings.isSuccess && (
+        <StatStrip
+          items={[
+            { label: 'Lượt giữ bàn', value: active.length, tone: 'brand' },
+            { label: 'Khách dự kiến', value: guests, note: 'người', tone: 'leaf' },
+            {
+              label: 'Đã đến',
+              value: list.filter((b) => b.status === 'seated').length,
+              note: 'lượt',
+              tone: 'ok',
+            },
+            {
+              label: 'Huỷ hoặc không đến',
+              value: list.filter((b) => b.status === 'cancelled' || b.status === 'no_show').length,
+              note: 'lượt',
+              tone: 'muted',
+            },
+          ]}
+        />
       )}
       <p className="desk-notice" role="status" hidden={!notice}>
         {notice}
@@ -79,14 +100,17 @@ export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: stri
       ) : bookings.isError ? (
         <ErrorState error={bookings.error} onRetry={() => void bookings.refetch()} />
       ) : !list.length ? (
-        <EmptyState title="Ngày này chưa có ai giữ bàn">
+        <EmptyState icon="dat-ban" title="Ngày này chưa có ai giữ bàn">
           Lượt giữ bàn từ chat (AI hoặc nhân viên trong tab Đặt bàn) sẽ hiện ở đây theo giờ đến.
         </EmptyState>
       ) : (
         <div className="desk-book">
           {periods.map((period) => (
             <section key={period.name} className="desk-period" aria-label={`Buổi ${period.name}`}>
-              <h2>{period.name}</h2>
+              <h2>
+                {period.name}
+                <span className="desk-h2-count">{period.rows.length} lượt</span>
+              </h2>
               <ol className="desk-slots">
                 {period.rows.map((booking) => (
                   <li
@@ -97,8 +121,16 @@ export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: stri
                     <time className="desk-slot-time" dateTime={booking.booked_at}>
                       {formatClockTime(booking.booked_at)}
                     </time>
+                    <Avatar name={booking.guest_name} />
                     <div className="desk-slot-main">
-                      <strong>{booking.guest_name || 'Khách chưa có tên'}</strong>
+                      <div className="desk-slot-name">
+                        <strong>{booking.guest_name || 'Khách chưa có tên'}</strong>
+                        {booking.status !== 'booked' && (
+                          <span className={`desk-state ${booking.status}`}>
+                            {BOOKING_STATUS[booking.status]}
+                          </span>
+                        )}
+                      </div>
                       <span>
                         {booking.party_size} người
                         {booking.table_code ? `, bàn ${booking.table_code}` : ''}
@@ -109,7 +141,8 @@ export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: stri
                     </div>
                     <div className="desk-slot-side">
                       <select
-                        className="desk-select"
+                        className="desk-select desk-status"
+                        data-status={booking.status}
                         aria-label={`Trạng thái ${booking.code}`}
                         value={booking.status}
                         onChange={(event) => void setStatus(booking, event.target.value as BookingStatus)}

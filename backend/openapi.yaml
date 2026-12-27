@@ -1672,6 +1672,30 @@ paths:
       responses:
         '200': { description: Luật AI đã lưu }
         '403': { description: Không đủ quyền }
+  /api/v1/tenant/shippers:
+    put:
+      tags: [Tenant & Workspace]
+      operationId: updateTenantShippers
+      summary: Shipper quen của chi nhánh
+      description: Tối đa 20 người (tên + số điện thoại). Đơn giao hàng vừa được đánh dấu đã thu tiền sẽ tự gắn shipper đang ít đơn nhất. Dòng thiếu tên, sai số hoặc trùng số bị bỏ.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shippers:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    properties:
+                      name: { type: string, maxLength: 60 }
+                      phone: { type: string }
+      responses:
+        '200': { description: Danh sách shipper đã lưu }
+        '403': { description: Không đủ quyền }
   /api/v1/tenant/channels:
     get:
       tags: [Tenant & Workspace]

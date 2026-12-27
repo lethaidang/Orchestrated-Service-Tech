@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatMoney, formatNumber } from '../../shared/lib/format';
 import { bookingsQuery } from './BookingsView';
-import { DayPicker, DeskHead, EmptyState, ErrorState, LoadingRows } from './DeskParts';
+import { DayPicker, DeskHead, EmptyState, ErrorState, LoadingRows, StatStrip } from './DeskParts';
 import { FULFILLMENT_LABEL, ordersQuery, type DeskOrder } from './OrdersView';
 import { toDayString } from './sections';
 
@@ -37,7 +37,11 @@ export function ReportView() {
 
   return (
     <section className="desk" aria-labelledby="desk-title">
-      <DeskHead title="Báo cáo trong ngày">
+      <DeskHead
+        icon="bao-cao"
+        title="Báo cáo trong ngày"
+        sub="Tính từ đơn và lượt giữ bàn thật của quán, không có số ước đoán."
+      >
         <DayPicker day={day} onChange={setDay} />
       </DeskHead>
       {isPending ? (
@@ -45,32 +49,24 @@ export function ReportView() {
       ) : failed ? (
         <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />
       ) : !valid.length && !seats.length ? (
-        <EmptyState title="Ngày này chưa có đơn hay lượt giữ bàn nào">
+        <EmptyState icon="bao-cao" title="Ngày này chưa có đơn hay lượt giữ bàn nào">
           Số liệu tự lên khi quán có đơn hoặc khách giữ bàn.
         </EmptyState>
       ) : (
         <>
-          <dl className="desk-stats">
-            <div>
-              <dt>Đã thu</dt>
-              <dd>{formatMoney(paid)}</dd>
-            </div>
-            <div>
-              <dt>Chưa thu</dt>
-              <dd>{formatMoney(unpaid)}</dd>
-            </div>
-            <div>
-              <dt>Đơn hàng</dt>
-              <dd>{formatNumber(valid.length)}</dd>
-            </div>
-            <div>
-              <dt>Khách giữ bàn</dt>
-              <dd>
-                {formatNumber(seats.reduce((sum, b) => sum + b.party_size, 0))}
-                <small> trong {seats.length} lượt</small>
-              </dd>
-            </div>
-          </dl>
+          <StatStrip
+            items={[
+              { label: 'Đã thu', value: formatMoney(paid), tone: 'ok' },
+              { label: 'Chưa thu', value: formatMoney(unpaid), tone: 'warn' },
+              { label: 'Đơn hàng', value: formatNumber(valid.length), note: 'đơn', tone: 'brand' },
+              {
+                label: 'Khách giữ bàn',
+                value: formatNumber(seats.reduce((sum, b) => sum + b.party_size, 0)),
+                note: `người, ${seats.length} lượt`,
+                tone: 'leaf',
+              },
+            ]}
+          />
           <div className="desk-report">
             <section aria-labelledby="top-dishes">
               <h2 id="top-dishes">Món bán nhiều</h2>

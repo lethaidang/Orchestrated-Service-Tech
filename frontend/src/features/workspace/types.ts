@@ -56,9 +56,15 @@ export interface Settings {
   public_api_key: string | null;
   theme?: ShopTheme;
   ai_rules?: AiRules;
+  shippers?: Shipper[];
 }
 
 export type ShopTheme = 'logo' | 'cam' | 'la' | 'ngoc';
+
+export interface Shipper {
+  name: string;
+  phone: string;
+}
 
 export interface AiRules {
   take_orders: boolean;

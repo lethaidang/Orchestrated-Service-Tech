@@ -271,6 +271,7 @@ export function initDb(options: { memory?: boolean } = {}): Promise<void> {
         '0048_widget_async_actions.sql',
         '0049_booking_no_overlap.sql',
         '0050_theme_ai_rules.sql',
+        '0051_transfer_claim_shippers.sql',
       ]) {
         const exists = await query('select 1 from public.hostia_migrations where name=$1', [name]);
         if (!exists.rows.length) {

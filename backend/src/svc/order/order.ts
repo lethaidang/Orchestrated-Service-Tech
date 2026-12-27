@@ -4,7 +4,7 @@ import { query } from '../../db.js';
 import { broadcast } from '../../shared/events.js';
 import { FnbError } from '../../shared/errors.js';
 import { makeCode, plain } from '../../shared/text.js';
-import { getShop, priceItems, vnTime, checkOpen } from '../shop/index.js';
+import { getShop, priceItems, vnTime, checkOpen, normalizeShippers } from '../shop/index.js';
 
 export const FULFILLMENTS = ['takeaway', 'delivery', 'dine_in'] as const;
 export const ORDER_STATUSES = [
@@ -240,6 +240,59 @@ export async function markOrderPaid(propertyId: string, id: string) {
   return { order: existing, newlyPaid: false };
 }
 
+// Khách nhắn "đã chuyển khoản": ghi mốc trên đơn chưa thanh toán gần nhất của cuộc chat để lễ tân kiểm tra.
+// KHÔNG đánh dấu đã thanh toán: quán chưa thấy tiền, chỉ lễ tân bấm "Đã thu tiền" sau khi xem app ngân hàng.
+export async function claimTransfer(propertyId: string, conversationId: string) {
+  const r = (
+    await query<any>(
+      `update svc_order.orders set transfer_claimed_at=now(),updated_at=now()
+        where id=(select id from svc_order.orders
+                   where property_id=$1 and conversation_id=$2 and payment_status<>'paid' and status<>'cancelled'
+                   order by created_at desc limit 1)
+        returning *`,
+      [propertyId, conversationId],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const out = orderPayload(r);
+  await broadcast('order.updated', out, propertyId);
+  return out;
+}
+
+// Đơn giao hàng vừa thu tiền mà chưa có shipper: chọn shipper quen đang ít đơn dở nhất (bằng nhau thì người đứng trước).
+// Chỉ gắn tên + số shipper; lễ tân vẫn tự chuyển "Đang giao" khi shipper lấy hàng.
+export async function assignShipper(propertyId: string, orderId: string) {
+  const order = await getOrder(propertyId, orderId);
+  if (!order || order.fulfillment !== 'delivery' || order.shipper_name) return null;
+  if (order.status === 'completed' || order.status === 'cancelled') return null;
+  const shippers = normalizeShippers((await getShop(propertyId))?.shippers);
+  if (!shippers.length) return null;
+  const busy = new Map<string, number>();
+  for (const row of (
+    await query<any>(
+      `select shipper_phone, count(*)::int n from svc_order.orders
+        where property_id=$1 and shipper_phone is not null and status not in ('completed','cancelled')
+        group by shipper_phone`,
+      [propertyId],
+    )
+  ).rows)
+    busy.set(String(row.shipper_phone), Number(row.n));
+  const pick = shippers.reduce((best, s) =>
+    (busy.get(s.phone) ?? 0) < (busy.get(best.phone) ?? 0) ? s : best,
+  );
+  const r = (
+    await query<any>(
+      `update svc_order.orders set shipper_name=$3,shipper_phone=$4,updated_at=now()
+        where id=$1 and property_id=$2 and shipper_name is null returning *`,
+      [orderId, propertyId, pick.name, pick.phone],
+    )
+  ).rows[0];
+  if (!r) return null;
+  const out = orderPayload(r);
+  await broadcast('order.updated', out, propertyId);
+  return out;
+}
+
 export async function markOrder(propertyId: string, id: string, field: 'qr_sent' | 'paid') {
   if (field === 'paid') return (await markOrderPaid(propertyId, id)).order;
   const r = (
@@ -291,6 +344,7 @@ export function orderPayload(o: any) {
     payment_status: o.payment_status,
     qr_sent_at: o.qr_sent_at,
     paid_at: o.paid_at,
+    transfer_claimed_at: o.transfer_claimed_at ?? null,
     notes: o.notes,
     created_at: o.created_at,
     updated_at: o.updated_at,
@@ -365,7 +419,8 @@ export async function listOrders(propertyId: string, from: string, to: string) {
   return (
     await query<any>(
       `select id,conversation_id,code,fulfillment,status,items,subtotal,delivery_fee,total,guest_name,guest_phone,address,
-              wanted_at,payment_status,paid_at,notes,source,created_at
+              wanted_at,payment_status,paid_at,notes,source,created_at,
+              shipper_name,shipper_phone,transfer_claimed_at
          from svc_order.orders where property_id=$1 and created_at>=$2 and created_at<$3
         order by created_at desc limit 300`,
       [propertyId, start.toISOString(), end.toISOString()],

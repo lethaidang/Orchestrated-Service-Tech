@@ -8,7 +8,7 @@ import { MAX_PROVIDER_ROUNDS_PER_REPLY } from '../../shared/ai-limits.js';
 import { runWithTenantContext } from '../../shared/request-context.js';
 import { encryptSecret } from '../../shared/secrets.js';
 import { hashPassword, hashSessionToken, verifyPassword } from '../auth/index.js';
-import { normalizeAiRules, SHOP_THEMES } from '../shop/index.js';
+import { normalizeAiRules, normalizeShippers, SHOP_THEMES } from '../shop/index.js';
 import {
   acceptInvitation,
   auditTenantAction,
@@ -451,12 +451,14 @@ export async function registerTenantRoutes(app: FastifyInstance) {
       await query<any>(
         `select id,name,slug,address,to_char(open_time,'HH24:MI') as open_time,to_char(close_time,'HH24:MI') as close_time,
               delivery_fee,bank_bin,bank_account,bank_account_name,bank_name,currency,timezone,public_api_key,allowed_origins,
-              theme,ai_rules
+              theme,ai_rules,shippers
          from svc_shop.properties where id=$1`,
         [ctx.propertyId],
       )
     ).rows[0];
-    return row && { ...row, ai_rules: normalizeAiRules(row.ai_rules) };
+    return (
+      row && { ...row, ai_rules: normalizeAiRules(row.ai_rules), shippers: normalizeShippers(row.shippers) }
+    );
   });
 
   app.put('/api/v1/tenant/appearance', async (req: any, reply) => {
@@ -476,6 +478,26 @@ export async function registerTenantRoutes(app: FastifyInstance) {
       ...getRequestAudit(req),
     });
     return { theme };
+  });
+
+  app.put('/api/v1/tenant/shippers', async (req: any, reply) => {
+    const ctx = requireTenant(req, reply, ['owner', 'admin', 'manager']);
+    if (!ctx) return;
+    const shippers = normalizeShippers(req.body?.shippers);
+    await query('update svc_shop.properties set shippers=$2::jsonb where id=$1', [
+      ctx.propertyId,
+      JSON.stringify(shippers),
+    ]);
+    await auditTenantAction({
+      organizationId: ctx.organizationId,
+      propertyId: ctx.propertyId,
+      actorUserId: ctx.userId,
+      action: 'tenant.property.shippers_updated',
+      resourceType: 'property',
+      resourceId: ctx.propertyId,
+      ...getRequestAudit(req),
+    });
+    return { shippers };
   });
 
   app.put('/api/v1/tenant/ai-rules', async (req: any, reply) => {

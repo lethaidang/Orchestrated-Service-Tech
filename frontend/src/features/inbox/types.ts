@@ -85,6 +85,8 @@ export interface Order {
   shipper_phone: string | null;
   wanted_at: string | null;
   paid_at: string | null;
+  /** Khách nhắn "đã chuyển khoản" (AI ghi lại); quán chưa xác nhận đã nhận tiền. */
+  transfer_claimed_at?: string | null;
   created_at: string;
 }
 

@@ -1,14 +1,79 @@
-// Mảnh dùng chung của các khu: đầu khu, chọn ngày, và ba trạng thái đang tải / trống / lỗi.
+// Mảnh dùng chung của các khu: đầu khu, dải số liệu, chọn ngày, và ba trạng thái đang tải / trống / lỗi.
 import type { ReactNode } from 'react';
 import { errorMessage } from '../../shared/lib/errors';
-import { shiftDay, toDayString } from './sections';
+import { initialsOf } from '../../shared/lib/format';
+import { LineIcon } from './deskIcons';
+import { shiftDay, toDayString, type DeskSection } from './sections';
 
-export function DeskHead({ title, children }: { title: string; children?: ReactNode }) {
+/** Đầu khu cùng kiểu với "Hộp thư": ô biểu tượng xanh, tên khu, số đếm vàng, một dòng mô tả. */
+export function DeskHead({
+  icon,
+  title,
+  count,
+  countLabel,
+  sub,
+  children,
+}: {
+  icon: DeskSection;
+  title: string;
+  count?: number;
+  countLabel?: string;
+  sub?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <header className="desk-head">
-      <h1 id="desk-title">{title}</h1>
+      <div className="desk-title">
+        <span className="desk-mark">
+          <LineIcon name={icon} className="desk-mark-icon" />
+        </span>
+        <div>
+          <h1 id="desk-title">
+            {title}
+            {count !== undefined && count > 0 && (
+              <span className="desk-total" aria-label={countLabel}>
+                {count}
+              </span>
+            )}
+          </h1>
+          {sub && <p className="desk-sub">{sub}</p>}
+        </div>
+      </div>
       <div className="desk-tools">{children}</div>
     </header>
+  );
+}
+
+export interface Stat {
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  tone?: 'brand' | 'ok' | 'warn' | 'leaf' | 'muted';
+}
+
+/** Dải số liệu nhỏ dưới đầu khu; chỉ tính từ dữ liệu thật đang hiện. */
+export function StatStrip({ items }: { items: Stat[] }) {
+  return (
+    <dl className="desk-strip">
+      {items.map((item) => (
+        <div key={item.label} className={`desk-strip-item ${item.tone ?? 'brand'}`}>
+          <dt>{item.label}</dt>
+          <dd>
+            {item.value}
+            {item.note && <small>{item.note}</small>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Ô chữ cái đầu tên khách, giống danh sách hộp thư. */
+export function Avatar({ name }: { name: string | null | undefined }) {
+  return (
+    <span className="desk-avatar" aria-hidden="true">
+      {initialsOf(name || 'Khách')}
+    </span>
   );
 }
 
@@ -82,9 +147,22 @@ export function LoadingRows({ rows = 5 }: { rows?: number }) {
   );
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon?: DeskSection;
+  children?: ReactNode;
+}) {
   return (
     <div className="desk-empty">
+      {icon && (
+        <span className="desk-empty-icon">
+          <LineIcon name={icon} className="desk-mark-icon" />
+        </span>
+      )}
       <p className="desk-empty-title">{title}</p>
       {children && <p>{children}</p>}
     </div>

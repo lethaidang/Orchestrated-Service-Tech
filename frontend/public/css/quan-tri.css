@@ -116,6 +116,55 @@ a {
   cursor: not-allowed;
 }
 
+/* nút quay về ChatOS, đứng trên tên quán */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin-bottom: 8px;
+  padding: 4px 14px 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--brand);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.back-link:hover {
+  background: var(--tint);
+}
+.back-link:active {
+  background: var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .back-link {
+    transition: none;
+  }
+}
+
+/* danh sách shipper: tên, số, nút xoá trên một hàng; điện thoại xếp dọc */
+.shipper-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shipper-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .shipper-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Biểu mẫu */
 label,
 .field-label {

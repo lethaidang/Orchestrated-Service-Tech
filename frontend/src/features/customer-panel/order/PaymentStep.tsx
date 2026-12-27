@@ -64,12 +64,20 @@ function PendingPayment({ order }: { order: Order }) {
     if (isDelivery) updateDraft({ tab: 'ship' }); // bước tiếp theo là đưa mã đơn cho shipper
   };
 
+  const claimed = Boolean(order.transfer_claimed_at);
+
   return (
     <>
+      {claimed && (
+        <p className="co-transfer-claim" role="status">
+          Khách báo đã chuyển khoản lúc {formatClockTime(order.transfer_claimed_at!)}. Mở app ngân hàng kiểm
+          tra, có tiền thì bấm "Đã nhận tiền".
+        </p>
+      )}
       <BillPreview bill={bill.data} error={bill.error} />
       <div className="co-box-actions">
         <ActionButton
-          className={wasSent ? '' : 'primary'}
+          className={wasSent || claimed ? '' : 'primary'}
           title="Gửi ảnh bill (QR + chi tiết đơn) vào đoạn chat kèm lời nhắn mời khách thanh toán."
           onAction={sendBill}
           successMessage="Đã gửi bill QR cho khách."
@@ -77,7 +85,7 @@ function PendingPayment({ order }: { order: Order }) {
           {wasSent ? 'Gửi lại cho khách' : 'Gửi khách'}
         </ActionButton>
         <ActionButton
-          className={wasSent ? 'primary' : ''}
+          className={wasSent || claimed ? 'primary' : ''}
           title="Bấm khi khách đã chuyển khoản. Quán sẽ nhắn khách là đã nhận tiền."
           onAction={confirmPaid}
           successMessage={

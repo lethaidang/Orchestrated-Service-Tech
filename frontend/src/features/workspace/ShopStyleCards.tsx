@@ -1,8 +1,8 @@
-// Hai thẻ trong Cài đặt quán: chọn bộ màu của quán, và luật riêng cho AI trả lời khách.
+// Ba thẻ trong Cài đặt quán: bộ màu của quán, luật riêng cho AI, và shipper quen của quán.
 import { useState } from 'react';
 import { api } from '../../shared/api/client';
 import type { Notify } from '../../shared/ui/notice';
-import type { AiRules, Settings, ShopTheme } from './types';
+import type { AiRules, Settings, Shipper, ShopTheme } from './types';
 import { useSubmit } from './useTask';
 
 const THEMES: { id: ShopTheme; name: string; note: string; night: string; brand: string; tint: string }[] = [
@@ -194,6 +194,100 @@ export function AiRulesCard({
         <div className="form-actions">
           <button type="submit" className="button" disabled={isBusy}>
             Lưu luật cho AI
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+/** Shipper quen: đơn giao hàng vừa thu tiền thì hệ thống tự chọn người đang ít đơn nhất và báo khách. */
+export function ShippersCard({
+  settings,
+  notify,
+  onSaved,
+}: {
+  settings: Settings;
+  notify: Notify;
+  onSaved: (settings: Settings) => void;
+}) {
+  const [rows, setRows] = useState<Shipper[]>(() =>
+    settings.shippers?.length ? settings.shippers : [{ name: '', phone: '' }],
+  );
+  const change = (index: number, patch: Partial<Shipper>) =>
+    setRows((list) => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  const { isBusy, onSubmit } = useSubmit(notify, async () => {
+    const filled = rows.filter((row) => row.name.trim() || row.phone.trim());
+    const saved = await api<{ shippers: Shipper[] }>('/api/v1/tenant/shippers', {
+      method: 'PUT',
+      json: { shippers: filled },
+    });
+    onSaved({ ...settings, shippers: saved.shippers });
+    const dropped = filled.length - saved.shippers.length;
+    notify(
+      dropped > 0
+        ? `Đã lưu ${saved.shippers.length} shipper. Bỏ ${dropped} dòng thiếu tên, sai số hoặc trùng số.`
+        : `Đã lưu ${saved.shippers.length} shipper.`,
+      dropped > 0,
+    );
+  });
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>Shipper của quán</h2>
+          <p className="muted">
+            Đơn giao hàng vừa bấm "Đã thu tiền" sẽ tự gắn shipper đang ít đơn nhất, và khách nhận được tên, số
+            của shipper. Để trống thì lễ tân tự chọn như cũ.
+          </p>
+        </div>
+      </div>
+      <form className="stack" onSubmit={onSubmit}>
+        <ul className="shipper-list">
+          {rows.map((row, index) => (
+            <li key={index} className="shipper-row">
+              <label className="field">
+                Tên shipper
+                <input
+                  value={row.name}
+                  maxLength={60}
+                  placeholder="Ví dụ: Anh Tùng"
+                  onChange={(event) => change(index, { name: event.target.value })}
+                />
+              </label>
+              <label className="field">
+                Số điện thoại
+                <input
+                  value={row.phone}
+                  inputMode="tel"
+                  maxLength={16}
+                  placeholder="0912345678"
+                  onChange={(event) => change(index, { phone: event.target.value })}
+                />
+              </label>
+              <button
+                type="button"
+                className="button secondary"
+                aria-label={`Xoá shipper ${row.name || index + 1}`}
+                onClick={() => setRows((list) => list.filter((_, i) => i !== index))}
+              >
+                Xoá
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="button secondary"
+            disabled={rows.length >= 20}
+            onClick={() => setRows((list) => [...list, { name: '', phone: '' }])}
+          >
+            + Thêm shipper
+          </button>
+          <button type="submit" className="button" disabled={isBusy}>
+            Lưu danh sách shipper
           </button>
         </div>
       </form>

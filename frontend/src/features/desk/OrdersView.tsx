@@ -5,7 +5,17 @@ import { errorMessage } from '../../shared/lib/errors';
 import { formatClockTime, formatMoney } from '../../shared/lib/format';
 import { ORDER_STATUS, PAYMENT_STATUS } from '../inbox/labels';
 import type { OrderStatus, PaymentStatus } from '../inbox/types';
-import { DayPicker, DeskHead, EmptyState, ErrorState, Filter, itemsLine, LoadingRows } from './DeskParts';
+import {
+  Avatar,
+  DayPicker,
+  DeskHead,
+  EmptyState,
+  ErrorState,
+  Filter,
+  itemsLine,
+  LoadingRows,
+  StatStrip,
+} from './DeskParts';
 import { dayRange, toDayString } from './sections';
 
 export interface DeskOrder {
@@ -20,6 +30,8 @@ export interface DeskOrder {
   guest_phone: string | null;
   address: string | null;
   payment_status: PaymentStatus;
+  transfer_claimed_at?: string | null;
+  shipper_name?: string | null;
   created_at: string;
 }
 
@@ -30,7 +42,10 @@ export const FULFILLMENT_LABEL: Record<DeskOrder['fulfillment'], string> = {
 };
 
 type View = 'all' | 'open' | 'unpaid' | 'done';
-const isOpen = (o: DeskOrder) => o.status !== 'completed' && o.status !== 'cancelled';
+const sumOf = (rows: DeskOrder[]) => rows.reduce((sum, o) => sum + Number(o.total || 0), 0);
+// Đã thu tiền là xong việc với quầy: đơn rời mục "Đang xử lý" dù trạng thái chưa ai đổi.
+const isOpen = (o: DeskOrder) =>
+  o.status !== 'completed' && o.status !== 'cancelled' && o.payment_status !== 'paid';
 
 export const ordersQuery = (day: string) => ({
   queryKey: ['desk', 'orders', day],
@@ -71,9 +86,42 @@ export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string
 
   return (
     <section className="desk" aria-labelledby="desk-title">
-      <DeskHead title="Đơn hàng">
+      <DeskHead
+        icon="don-hang"
+        title="Đơn hàng"
+        count={list.filter(isOpen).length}
+        countLabel="Đơn đang xử lý"
+        sub="Đơn khách chốt qua chat, xem theo ngày và cập nhật ngay tại bảng."
+      >
         <DayPicker day={day} onChange={setDay} />
       </DeskHead>
+      {orders.isSuccess && (
+        <StatStrip
+          items={[
+            { label: 'Đang xử lý', value: list.filter(isOpen).length, note: 'đơn', tone: 'brand' },
+            {
+              label: 'Đã thu',
+              value: formatMoney(
+                sumOf(list.filter((o) => o.status !== 'cancelled' && o.payment_status === 'paid')),
+              ),
+              tone: 'ok',
+            },
+            {
+              label: 'Chưa thu',
+              value: formatMoney(
+                sumOf(list.filter((o) => o.status !== 'cancelled' && o.payment_status !== 'paid')),
+              ),
+              tone: 'warn',
+            },
+            {
+              label: 'Giao hàng',
+              value: list.filter((o) => o.status !== 'cancelled' && o.fulfillment === 'delivery').length,
+              note: 'đơn',
+              tone: 'leaf',
+            },
+          ]}
+        />
+      )}
       <Filter
         label="Lọc đơn"
         value={view}
@@ -85,7 +133,7 @@ export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string
             label: 'Chưa thu tiền',
             count: list.filter((o) => o.status !== 'cancelled' && o.payment_status !== 'paid').length,
           },
-          { value: 'done', label: 'Đã xong / huỷ', count: list.filter((o) => !isOpen(o)).length },
+          { value: 'done', label: 'Đã thu / xong / huỷ', count: list.filter((o) => !isOpen(o)).length },
           { value: 'all', label: 'Tất cả', count: list.length },
         ]}
       />
@@ -97,7 +145,10 @@ export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string
       ) : orders.isError ? (
         <ErrorState error={orders.error} onRetry={() => void orders.refetch()} />
       ) : !shown.length ? (
-        <EmptyState title={list.length ? 'Không có đơn nào ở mục này' : 'Ngày này chưa có đơn'}>
+        <EmptyState
+          icon="don-hang"
+          title={list.length ? 'Không có đơn nào ở mục này' : 'Ngày này chưa có đơn'}
+        >
           Đơn khách chốt qua chat (AI hoặc nhân viên lên đơn) sẽ hiện ở đây.
         </EmptyState>
       ) : (
@@ -122,28 +173,43 @@ export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string
             </thead>
             <tbody>
               {shown.map((order) => (
-                <tr key={order.id} className={order.status === 'cancelled' ? 'is-off' : undefined}>
+                <tr
+                  key={order.id}
+                  className={order.status === 'cancelled' ? 'is-off' : isOpen(order) ? undefined : 'is-done'}
+                >
                   <td className="mono">{order.code}</td>
                   <td className="num">{formatClockTime(order.created_at)}</td>
                   <td>
-                    <strong>{order.guest_name || 'Khách chưa có tên'}</strong>
-                    {order.guest_phone && <small>{order.guest_phone}</small>}
+                    <div className="desk-guest">
+                      <Avatar name={order.guest_name} />
+                      <div>
+                        <strong>{order.guest_name || 'Khách chưa có tên'}</strong>
+                        {order.guest_phone && <small>{order.guest_phone}</small>}
+                      </div>
+                    </div>
                   </td>
                   <td className="desk-items">{itemsLine(order.items)}</td>
                   <td>
                     <span className={`desk-tag ${order.fulfillment}`}>
                       {FULFILLMENT_LABEL[order.fulfillment]}
                     </span>
+                    {order.shipper_name && (
+                      <small className="desk-shipper">Shipper {order.shipper_name}</small>
+                    )}
                   </td>
                   <td className="num">{formatMoney(order.total)}</td>
                   <td>
                     <span className={`desk-pay ${order.payment_status}`}>
                       {PAYMENT_STATUS[order.payment_status]}
                     </span>
+                    {order.payment_status !== 'paid' && order.transfer_claimed_at && (
+                      <small className="desk-claim">Khách báo đã CK</small>
+                    )}
                   </td>
                   <td>
                     <select
-                      className="desk-select"
+                      className="desk-select desk-status"
+                      data-status={order.status}
                       aria-label={`Trạng thái đơn ${order.code}`}
                       value={order.status}
                       onChange={(event) =>
@@ -169,7 +235,7 @@ export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string
                     {order.payment_status !== 'paid' && order.status !== 'cancelled' && (
                       <button
                         type="button"
-                        className="desk-button ghost"
+                        className={order.transfer_claimed_at ? 'desk-button' : 'desk-button ghost'}
                         onClick={() =>
                           void change(
                             order,

@@ -111,6 +111,17 @@ export function InboxApp({ isDev }: { isDev: boolean }) {
     onMessageDeleted: (id) => composer.current?.cancelEdit(id),
   });
 
+  // Đơn, thanh toán, giữ bàn làm trong panel Tích hợp (hay AI, hay khách) hiện ngay ở các khu Đơn hàng, Đặt bàn, Báo cáo.
+  useEffect(
+    () =>
+      subscribe((event) => {
+        if (event.name === 'order.updated' || event.name === 'booking.updated') {
+          void queryClient.invalidateQueries({ queryKey: ['desk'] });
+        }
+      }),
+    [subscribe, queryClient],
+  );
+
   const isLive = useInboxStream({
     enabled: isSignedIn,
     onEvent: handleEvent,

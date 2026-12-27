@@ -5,7 +5,7 @@ import { query, withConversationLock } from '../../db.js';
 import { staffOnly as staff, run } from '../../shared/http.js';
 import { FnbError } from '../../shared/errors.js';
 import { orderQr } from './payment.js';
-import { getOrder, markOrder, markOrderPaid } from '../order/index.js';
+import { assignShipper, getOrder, markOrder, markOrderPaid } from '../order/index.js';
 import {
   getConversationOf,
   sendOutbound,
@@ -17,23 +17,27 @@ import { callGuest } from '../ai/index.js';
 
 export const BILL_CAPTION = 'Dạ em gửi mình mã QR kèm bill ở bên dưới, mình xem rồi thanh toán giúp em ạ.';
 // Tin nhắn gửi khách khi nhân viên bấm "Đã nhận tiền"
-export const paidMessage = (code: string, name?: string) =>
-  `Dạ em đã nhận được thanh toán của ${callGuest(name).full} rồi ạ. Mã đơn của ${callGuest(name).short} là ${code}, quán đang lên món ngay ạ.`;
+export const paidMessage = (code: string, name?: string, shipper?: { name: string; phone: string } | null) =>
+  `Dạ em đã nhận được thanh toán của ${callGuest(name).full} rồi ạ. Mã đơn của ${callGuest(name).short} là ${code}, quán đang lên món ngay ạ.` +
+  (shipper ? ` Shipper ${shipper.name} (${shipper.phone}) sẽ giao đơn cho ${callGuest(name).short} ạ.` : '');
 
 export async function registerPaymentRoutes(app: FastifyInstance, property: any) {
   const conv = (id: string) => getConversationOf(property.id, id);
   // Nhân viên bấm "Đã nhận tiền" → đánh dấu đã thanh toán và nhắn khách đơn đã lên thành công (chỉ lần đầu, bấm lại không nhắn trùng).
+  // Đơn giao hàng: tự chọn shipper quen của quán (nếu quán đã lưu danh sách) và báo luôn cho khách trong cùng tin.
   app.post('/api/v1/inbox/orders/:id/paid', async (r: any, p) => {
     if (!staff(r, p)) return;
     return run(p, async () => {
       const result = await markOrderPaid(property.id, r.params.id);
-      const c =
-        result.newlyPaid && result.order.conversation_id ? await conv(result.order.conversation_id) : null;
+      const assigned = result.newlyPaid ? await assignShipper(property.id, result.order.id) : null;
+      const order = assigned ?? result.order;
+      const c = result.newlyPaid && order.conversation_id ? await conv(order.conversation_id) : null;
+      const shipper = assigned ? { name: assigned.shipper_name, phone: assigned.shipper_phone } : null;
       if (c)
         await withConversationLock(c.id, () =>
-          sendOutbound(c, paidMessage(result.order.code, result.order.guest_name), 'staff', null),
+          sendOutbound(c, paidMessage(order.code, order.guest_name, shipper), 'staff', null),
         );
-      return result.order;
+      return order;
     });
   });
   app.get('/api/v1/inbox/orders/:id/qr', async (r: any, p) => {

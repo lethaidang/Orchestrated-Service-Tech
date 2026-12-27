@@ -68,7 +68,8 @@ Tiêu chí rõ ràng giúp tự làm tới nơi tới chốn. Tiêu chí mơ h�
 - Công nghệ: Fastify + PGlite, TypeScript. Chạy thử: `npm run dev` (http://localhost:3000, header nhân viên `x-staff-token: demo-staff`).
 - Mọi thay đổi đều phải kiểm tra: `npx tsc --noEmit -p .` và `npx vitest run` phải qua hết; sửa giao diện thì chụp màn hình thật để xem.
 - Quy tắc của chủ nhà cho AI và panel "Tích hợp ChatOS":
-  - Panel chỉ được điền khi lễ tân bấm "✦ Tích hợp" — không bao giờ tự điền.
+  - Thông tin khách TỰ NÓI (họ tên, SĐT, quốc gia, địa chỉ): AI lưu thẳng vào hồ sơ và panel hiện ngay (chủ dự án đổi quy tắc ngày 28/12/2026); AI không ghi đè ô lễ tân đã gõ. Phần còn lại của panel (giỏ món, tóm tắt) vẫn chỉ điền khi lễ tân bấm "✦ Tích hợp".
+  - Khách nói "đã chuyển khoản" thì AI chỉ ghi mốc và báo lễ tân kiểm tra; chỉ lễ tân bấm "Đã thu tiền". Đơn giao hàng vừa thu tiền thì tự gắn shipper quen đang ít đơn nhất (nếu quán đã lưu danh sách).
   - QR đặt cọc cần đủ họ tên, số điện thoại, quốc gia và ngày nhận phòng (ảnh giấy tờ không bắt buộc), và do lễ tân tự bấm gửi.
   - Không giảm giá, không bịa thông tin — thiếu dữ liệu thì nói sẽ kiểm tra lại với chủ nhà.
   - Trả lời đúng câu khách hỏi trước; chỉ hỏi tên/SĐT/quốc tịch khi khách đã đặt phòng. Với dịch vụ (vd. đưa đón sân bay): báo giá, chờ khách đồng ý, rồi mới hỏi chi tiết.

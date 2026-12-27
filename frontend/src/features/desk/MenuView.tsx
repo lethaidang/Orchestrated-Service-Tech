@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api } from '../../shared/api/client';
 import { errorMessage } from '../../shared/lib/errors';
 import { formatMoney } from '../../shared/lib/format';
-import { DeskHead, EmptyState, ErrorState, LoadingRows } from './DeskParts';
+import { DeskHead, EmptyState, ErrorState, LoadingRows, StatStrip } from './DeskParts';
 
 interface StaffMenuItem {
   id: string;
@@ -49,7 +49,13 @@ export function MenuView() {
 
   return (
     <section className="desk" aria-labelledby="desk-title">
-      <DeskHead title="Thực đơn">
+      <DeskHead
+        icon="thuc-don"
+        title="Thực đơn"
+        count={soldOut}
+        countLabel="Món đang tạm hết"
+        sub="Bật tắt món tạm hết; AI và panel Tích hợp chỉ đưa ra món đang bán."
+      >
         <label className="desk-search">
           <span className="sr-only">Tìm món</span>
           <input
@@ -60,10 +66,19 @@ export function MenuView() {
           />
         </label>
       </DeskHead>
-      {!menu.isPending && !menu.isError && (
-        <p className="desk-sub">
-          {(menu.data ?? []).length} món{soldOut ? `, ${soldOut} món đang tạm hết` : ''}
-        </p>
+      {menu.isSuccess && (
+        <StatStrip
+          items={[
+            { label: 'Tổng số món', value: (menu.data ?? []).length, tone: 'brand' },
+            { label: 'Đang bán', value: (menu.data ?? []).length - soldOut, note: 'món', tone: 'ok' },
+            { label: 'Tạm hết', value: soldOut, note: 'món', tone: soldOut ? 'warn' : 'muted' },
+            {
+              label: 'Nhóm món',
+              value: new Set((menu.data ?? []).map((item) => item.category)).size,
+              tone: 'leaf',
+            },
+          ]}
+        />
       )}
       <p className="desk-notice" role="status" hidden={!notice}>
         {notice}
@@ -73,14 +88,19 @@ export function MenuView() {
       ) : menu.isError ? (
         <ErrorState error={menu.error} onRetry={() => void menu.refetch()} />
       ) : !list.length ? (
-        <EmptyState title={search ? 'Không có món nào khớp' : 'Thực đơn đang trống'}>
+        <EmptyState icon="thuc-don" title={search ? 'Không có món nào khớp' : 'Thực đơn đang trống'}>
           {search ? 'Thử gõ tên ngắn hơn.' : 'Liên hệ quản trị để nhập thực đơn cho quán.'}
         </EmptyState>
       ) : (
         <div className="desk-menu">
           {categories.map((category) => (
             <section key={category} className="desk-menu-group" aria-label={category}>
-              <h2>{category}</h2>
+              <h2>
+                {category}
+                <span className="desk-h2-count">
+                  {list.filter((item) => item.category === category).length} món
+                </span>
+              </h2>
               <ul>
                 {list
                   .filter((item) => item.category === category)

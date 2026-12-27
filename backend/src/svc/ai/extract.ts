@@ -119,11 +119,11 @@ const SHORT: Record<string, string> = {
 // Xưng hô theo tên (ý chủ quán): tên rõ nam → "anh", rõ nữ → "chị"; tên dùng cho cả hai (Minh, Anh, Linh, Hà…) hoặc lạ → null (gọi "anh/chị").
 // "Văn" ở tên lót → nam, "Thị" → nữ. Tên gọi = chữ cuối.
 const MALE =
-  'Tuấn Hùng Dũng Cường Huy Khoa Khang Phúc Long Nam Quân Đức Thắng Trung Hiếu Hoàng Sơn Tùng Vinh Việt Đạt Duy Hưng Kiên Lâm Lộc Luân Nhân Phong Quang Tài Thịnh Toàn Trí Vũ Khải Hào Tín Trọng Chiến Công Định Hậu Thuận Vương Bách Cảnh Chính Danh Hiển Huân Khiêm Kiệt Lực Lượng Mạnh Nghĩa Nhật Phát Quốc Quý Sang Sĩ Tấn Thông Thức Tiến Trường Tường Huỳnh Hải Bảo Hoà Hòa Thái Toản Tú Đông Nguyên Khôi Phước Lợi Đăng Hiệp Phú Thiện Tâm_'.split(
+  'Tuấn Hùng Dũng Cường Huy Khoa Khang Phúc Long Nam Quân Đức Thắng Trung Hiếu Hoàng Sơn Tùng Vinh Việt Đạt Duy Hưng Kiên Lâm Lộc Luân Nhân Phong Quang Tài Thịnh Toàn Trí Vũ Khải Hào Tín Trọng Chiến Công Định Hậu Thuận Vương Bách Cảnh Chính Danh Hiển Huân Khiêm Kiệt Lực Lượng Mạnh Nghĩa Nhật Phát Quốc Quý Sang Sĩ Tấn Thông Thức Tiến Trường Tường Huỳnh Hải Bảo Hoà Hòa Thái Toản Tú Đông Nguyên Khôi Phước Lợi Đăng Hiệp Phú Thiện Thành Tân Vĩnh Hữu Nghị Quyết Thọ Triết Trực Vĩ Vỹ Thiên Đại Điền Kỳ Nhựt Sỹ Thạch Bằng Cương Tâm_'.split(
     ' ',
   );
 const FEMALE =
-  'Lan Hoa Hương Hằng Hạnh Huyền Mai My Nga Nhung Oanh Quỳnh Thảo Thu Thủy Thuỷ Trang Trinh Tuyết Uyên Vân Vy Yến Loan Liên Dung Diệp Giao Hiền Hồng Kiều Lệ Ly Nhi Nhàn Như Phượng Thơm Thắm Thương Tiên Trâm Ngân Hân Diễm Duyên Đào Hảo Cúc Huệ Khuê Lụa Miên Nguyệt Nhiên Nương Sen Xuyến Thùy Thuỳ Ngọc Diệu Hà_'.split(
+  'Lan Hoa Hương Hằng Hạnh Huyền Mai My Nga Nhung Oanh Quỳnh Thảo Thu Thủy Thuỷ Trang Trinh Tuyết Uyên Vân Vy Yến Loan Liên Dung Diệp Giao Hiền Hồng Kiều Lệ Ly Nhi Nhàn Như Phượng Thơm Thắm Thương Tiên Trâm Ngân Hân Diễm Duyên Đào Hảo Cúc Huệ Khuê Lụa Miên Nguyệt Nhiên Nương Sen Xuyến Thùy Thuỳ Ngọc Diệu Chi Kim Mỹ Nhã Quyên Sương Thoa Thúy Thuý Thư Thy Trà Trúc Tuyền Vi Châm Gấm Hường Ngát Quế Hiên Ngà Hà_'.split(
     ' ',
   );
 // "_" ở cuối = tên dùng cho cả hai giới, không đoán (Tâm, Hà)
