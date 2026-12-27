@@ -135,7 +135,7 @@ export function genderSaid(texts: string[]): 'anh' | 'chị' | null {
   }
   return null;
 }
-// Xưng hô theo tên khách (ý chủ quán): tên rõ nam → anh, rõ nữ → chị, không rõ → "mình". Khách tự xưng thì theo khách.
+// Xưng hô theo tên khách (ý chủ quán): tên rõ nam → anh, rõ nữ → chị, tên dùng cho cả hai → "anh/chị <tên>". Khách tự xưng thì theo khách.
 async function addressHint(ctx: any, guestTexts: string[]) {
   if (!ctx?.conversation_id) return '';
   const row = {
@@ -156,7 +156,7 @@ async function addressHint(ctx: any, guestTexts: string[]) {
       .replace(/^\p{L}/u, (c: string) => c.toUpperCase());
   return t
     ? `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" → gọi khách là "${t} ${call}" hoặc "${t}", xưng "em"; nếu khách tự xưng khác thì theo cách khách xưng)`
-    : `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" không rõ nam hay nữ → gọi khách là "mình" (vd "mình lấy mấy phần ạ"), không viết "anh/chị")`;
+    : `\n(Ghi chú cho AI, khách không thấy: tên khách "${name}" dùng được cho cả nam và nữ → gọi khách là "anh/chị ${call}", xưng "em"; khách tự xưng hay nói giới tính thì theo khách)`;
 }
 // Lưu thông tin khách tự nói vào hồ sơ: chỉ trường hợp lệ; ghi mốc "đã tích hợp" trước để panel hiện ngay.
 async function saveGuestFacts(ctx: any, args: any) {
