@@ -10,7 +10,8 @@
   --nav-muted: #5f6b7c;
   --header-tint: #e3eefc;
   --header-line: #c9dbf3;
-  --side-collapsed: 64px;
+  --top-row: 68px;
+  --top-label: 36px;
   --side-expanded: 248px;
   --side-ink: #1f2f4a;
   --side-line: #e3e8ef;
@@ -19,7 +20,6 @@
   --side-backdrop: rgba(16, 40, 104, 0.28);
   --side-flame: #ffd060;
   --side-heart: #f8a828;
-  --side-dots: #d7e2f1;
   --app-chatos: #2454b4;
   --app-rotaos: #2f7d2a;
   --app-pennyos: #a86b00;
@@ -117,35 +117,176 @@ html[data-theme='ngoc'] .co {
   display: none;
 }
 
-/* ── Cột trái kiểu Meta Business Suite: mảng trắng chỉ biểu tượng, rê chuột vào mở ra hiện hết tên ── */
-body:has(.app-side) {
-  padding-left: var(--side-collapsed);
-}
-.app-side {
-  position: fixed;
+/* ── Thanh trắng trên cùng (máy tính): chỉ biểu tượng; rê chuột vào cả thanh trượt xuống hiện hết tên ── */
+.top-nav {
+  position: absolute;
   top: 0;
-  bottom: 0;
+  right: 0;
   left: 0;
   z-index: 60;
   display: flex;
-  flex-direction: column;
-  width: var(--side-expanded);
-  padding: 12px 0;
-  overflow-y: auto;
-  overflow-x: clip;
-  border-right: 1px solid var(--side-line);
+  align-items: flex-start;
+  gap: 4px;
+  height: calc(var(--top-row) + var(--top-label));
+  padding: 0 max(16px, calc((100% - 1500px) / 2));
+  border-bottom: 1px solid var(--side-line);
   background: var(--nav-panel);
-  /* thu gọn = chỉ thấy phần biểu tượng bên trái; mở = thấy hết, kèm bóng đổ */
-  clip-path: inset(0 calc(100% - var(--side-collapsed)) 0 0);
+  /* thu gọn: chỉ thấy hàng biểu tượng; mở: thấy cả hàng tên bên dưới, kèm bóng đổ */
+  clip-path: inset(0 0 var(--top-label) 0);
   transition:
     clip-path 0.2s ease,
     box-shadow 0.2s ease;
 }
-.app-side:hover,
-.app-side:focus-within,
-.app-side.open {
-  clip-path: inset(0 -32px 0 0);
-  box-shadow: 8px 0 28px var(--nav-shadow);
+.top-nav:hover,
+.top-nav:focus-within {
+  clip-path: inset(0 0 -32px 0);
+  box-shadow: 0 10px 28px var(--nav-shadow);
+}
+/* đường đáy thật của thanh khi thu gọn (viền dưới của .top-nav bị cắt) */
+.site-header:has(.top-nav) {
+  background: var(--nav-panel);
+  box-shadow: 0 1px 0 var(--side-line);
+}
+.site-header:has(.top-nav) .main-logo,
+.site-header:has(.top-nav) .partner-logo {
+  visibility: hidden;
+}
+.top-brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: var(--top-row);
+  margin-right: 8px;
+  padding-right: 20px;
+  border-right: 2px dashed var(--side-line);
+  color: var(--side-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.top-brand img {
+  width: 36px;
+  height: 36px;
+}
+.top-brand span {
+  display: grid;
+  line-height: 1.25;
+}
+.top-brand strong {
+  font-size: 15px;
+}
+.top-brand small {
+  color: var(--nav-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.top-brand:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -4px;
+  border-radius: 10px;
+}
+.top-group {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* vạch ngăn nét đứt như trang vở giữa nhóm ứng dụng và nhóm ChatOS */
+.top-sep {
+  flex: none;
+  align-self: flex-start;
+  height: 32px;
+  margin: calc((var(--top-row) - 32px) / 2) 8px 0;
+  border-left: 2px dashed var(--side-line);
+}
+.top-item {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--top-row) var(--top-label);
+  justify-items: center;
+  min-width: 68px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--side-ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.top-end {
+  margin-left: auto;
+}
+.top-tile {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  transition: background-color 0.15s ease;
+}
+.top-item:hover .top-tile {
+  background: var(--side-hover);
+}
+.top-item:active .top-tile {
+  background: var(--side-current);
+}
+.top-item:focus-visible {
+  outline: none;
+}
+.top-item:focus-visible .top-tile {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.top-item[aria-current='page'] .top-tile,
+.top-item.is-current .top-tile {
+  background: var(--side-current);
+  color: var(--primary);
+}
+/* khu đang mở: vạch vàng ngọn lửa → cam trái tim dưới ô biểu tượng */
+.top-item[aria-current='page']::after {
+  position: absolute;
+  top: calc(var(--top-row) - 6px);
+  right: 18px;
+  left: 18px;
+  height: 4px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(90deg, var(--side-flame), var(--side-heart));
+  content: '';
+}
+.top-item[aria-disabled='true'] {
+  color: var(--nav-muted);
+  cursor: default;
+}
+.top-label {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  padding-top: 2px;
+  color: var(--side-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+.top-item[aria-current='page'] .top-label,
+.top-item.is-current .top-label {
+  color: var(--primary);
+}
+.top-label small {
+  color: var(--nav-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.top-nav:not(:hover, :focus-within) .top-label {
+  opacity: 0;
+}
+
+/* ── Danh sách dọc cho điện thoại (nút ☰ mở) ── */
+.app-side {
+  display: none;
 }
 .side-list {
   display: grid;
@@ -205,70 +346,12 @@ body:has(.app-side) {
   color: var(--nav-muted);
   cursor: default;
 }
-.side-item[aria-disabled='true']:hover {
-  background: var(--side-hover);
-}
-.side-icon,
-.app-icon {
-  flex: none;
-  width: 24px;
-  height: 24px;
-}
-.app-icon {
-  display: block;
-  background: var(--app, currentColor);
-  transition: background-color 0.15s ease;
-  mask: var(--icon) center / contain no-repeat;
-}
-/* mỗi ứng dụng một màu logo; ứng dụng chưa ra mắt để xám, rê chuột mới hiện màu */
-.side-item[data-app='chatos'] {
-  --app: var(--app-chatos);
-}
-.side-item[data-app='rotaos'] {
-  --app: var(--app-rotaos);
-}
-.side-item[data-app='pennyos'] {
-  --app: var(--app-pennyos);
-}
-.side-item[data-app='pilotos'] {
-  --app: var(--app-pilotos);
-}
-.side-item[aria-disabled='true'] .app-icon {
-  background: var(--nav-muted);
-}
-.side-item[aria-disabled='true']:hover .app-icon {
-  background: var(--app);
-}
-.app-icon-chatos {
-  --icon: url('/brand/os-chatos.png');
-}
-.app-icon-rotaos {
-  --icon: url('/brand/os-rotaos.png');
-}
-.app-icon-pennyos {
-  --icon: url('/brand/os-pennyos.png');
-}
-.app-icon-pilotos {
-  --icon: url('/brand/os-pilotos.png');
-}
-/* thu gọn: giấu chữ để không lòi ra mép; mở ra thì hiện dần */
-.side-label,
-.side-heading {
-  transition: opacity 0.15s ease;
-}
-.app-side:not(:hover, :focus-within, .open) .side-label {
-  opacity: 0;
-}
-.app-side:not(:hover, :focus-within, .open) .side-heading {
-  color: transparent;
-}
 .side-label small {
   margin-left: 4px;
   color: var(--nav-muted);
   font-size: 12px;
   font-weight: 500;
 }
-/* thu gọn: một vạch ngăn; mở ra: hiện chữ "ChatOS" làm tiêu đề nhóm */
 .side-heading {
   margin: 12px 20px 8px;
   padding-top: 12px;
@@ -276,7 +359,6 @@ body:has(.app-side) {
   color: var(--nav-muted);
   font-size: 12.5px;
   font-weight: 600;
-  white-space: nowrap;
 }
 .side-brand {
   display: flex;
@@ -315,51 +397,100 @@ body:has(.app-side) {
 .side-bottom {
   margin-top: auto;
 }
-.app-side::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: -1;
-  height: 160px;
-  background: radial-gradient(var(--side-dots) 1px, transparent 1.5px) 0 0 / 12px 12px;
-  mask: linear-gradient(transparent, #000);
-  content: '';
-  pointer-events: none;
-}
-.app-side {
-  isolation: isolate;
-}
-/* có cột trái thì logo trên thanh đầu trang thừa (điện thoại vẫn giữ) */
-@media (min-width: 641px) {
-  .site-header:has(.khu-nav) .main-logo {
-    display: none;
-  }
-}
 .side-backdrop {
   position: fixed;
   inset: 0;
   z-index: 55;
   background: var(--side-backdrop);
 }
+
+/* biểu tượng ứng dụng: mỗi cái một màu logo; chưa ra mắt để xám, rê chuột mới hiện màu */
+.side-icon,
+.app-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.app-icon {
+  display: block;
+  background: var(--app, currentColor);
+  mask: var(--icon) center / contain no-repeat;
+  transition: background-color 0.15s ease;
+}
+[data-app='chatos'] {
+  --app: var(--app-chatos);
+}
+[data-app='rotaos'] {
+  --app: var(--app-rotaos);
+}
+[data-app='pennyos'] {
+  --app: var(--app-pennyos);
+}
+[data-app='pilotos'] {
+  --app: var(--app-pilotos);
+}
+[aria-disabled='true'] .app-icon {
+  background: var(--nav-muted);
+}
+[aria-disabled='true']:hover .app-icon {
+  background: var(--app);
+}
+.app-icon-chatos {
+  --icon: url('/brand/os-chatos.png');
+}
+.app-icon-rotaos {
+  --icon: url('/brand/os-rotaos.png');
+}
+.app-icon-pennyos {
+  --icon: url('/brand/os-pennyos.png');
+}
+.app-icon-pilotos {
+  --icon: url('/brand/os-pilotos.png');
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .top-nav,
   .app-side {
     transition: none;
   }
 }
+/* màn vừa: bỏ chữ cạnh logo cho đủ chỗ */
+@media (max-width: 1180px) {
+  .top-brand span {
+    display: none;
+  }
+  .top-item {
+    min-width: 60px;
+  }
+}
+@media (max-width: 900px) {
+  .top-item {
+    min-width: 52px;
+    padding: 0;
+  }
+}
 @media (max-width: 640px) {
-  body:has(.app-side) {
-    padding-left: 0;
+  .top-nav {
+    display: none;
+  }
+  .site-header:has(.top-nav) .main-logo {
+    visibility: visible;
   }
   .app-side {
-    clip-path: none;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    width: var(--side-expanded);
+    padding: 12px 0;
+    overflow-y: auto;
+    border-right: 1px solid var(--side-line);
+    background: var(--nav-panel);
     transform: translateX(-100%);
     transition: transform 0.2s ease;
-  }
-  .app-side:hover,
-  .app-side:focus-within {
-    clip-path: none;
-    box-shadow: none;
   }
   .app-side.open {
     transform: none;
@@ -371,7 +502,7 @@ body:has(.app-side) {
     width: 40px;
     height: 40px;
     margin-left: auto;
-    border: 1px solid var(--header-line);
+    border: 1px solid var(--side-line);
     border-radius: 10px;
     background: var(--nav-panel);
     color: var(--side-ink);
