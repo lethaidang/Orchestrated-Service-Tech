@@ -10,6 +10,10 @@
   --nav-hover: rgba(255, 255, 255, 0.1);
   --nav-current: rgba(255, 255, 255, 0.16);
   --nav-mark: #ffd060;
+  --nav-panel: #ffffff;
+  --nav-panel-ink: #15233a;
+  --nav-panel-hover: #eef3fb;
+  --nav-shadow: rgba(16, 40, 104, 0.22);
 }
 
 /* ── Bộ màu quán: chủ quán chọn ở Cài đặt quán, gắn lên <html data-theme> ── */
@@ -65,7 +69,7 @@ html[data-theme='ngoc'] .co {
   --co-focus: rgba(15, 118, 110, 0.24);
 }
 
-/* ── Thanh chuyển khu ── */
+/* ── Thanh trên cùng: nút ChatOS gom các khu, và Cài đặt quán ── */
 .khu-slot {
   flex: 1;
   min-width: 0;
@@ -75,49 +79,102 @@ html[data-theme='ngoc'] .co {
 }
 .khu-nav {
   display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  align-items: center;
+  gap: 8px;
 }
-.khu-nav::-webkit-scrollbar {
-  display: none;
-}
-.khu-nav a {
-  position: relative;
+.khu-nav > a,
+.khu-menu-button {
   flex: none;
   padding: 8px 12px;
+  border: 0;
   border-radius: 8px;
+  background: transparent;
   color: var(--nav-ink);
+  font: inherit;
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition: background-color 0.15s ease;
 }
-.khu-nav a:hover {
+.khu-nav > a {
+  margin-left: auto;
+}
+.khu-nav > a:hover,
+.khu-menu-button:hover {
   background: var(--nav-hover);
   color: var(--nav-ink-strong);
 }
-.khu-nav a:focus-visible {
+.khu-nav a:focus-visible,
+.khu-menu-button:focus-visible {
   outline: 2px solid var(--nav-mark);
   outline-offset: 1px;
 }
-.khu-nav a[aria-current='page'] {
+.khu-menu {
+  position: relative;
+}
+.khu-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: var(--nav-current);
   color: var(--nav-ink-strong);
 }
-.khu-nav a[aria-current='page']::after {
-  position: absolute;
-  right: 12px;
-  bottom: 3px;
-  left: 12px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--nav-mark);
-  content: '';
+.khu-menu-button[aria-expanded='true'] {
+  background: var(--nav-hover);
 }
-.khu-nav a[href='/workspace'] {
-  margin-left: auto;
+.khu-menu-name {
+  font-weight: 700;
+}
+/* tên khu đang mở, gạch vàng bên dưới như dấu "đang ở đây" */
+.khu-menu-current {
+  padding-left: 8px;
+  border-left: 1px solid var(--nav-hover);
+  box-shadow: inset 0 -2px 0 var(--nav-mark);
+}
+.khu-menu-caret {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s ease;
+}
+.khu-menu-button[aria-expanded='true'] .khu-menu-caret {
+  transform: rotate(180deg);
+}
+.khu-menu-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 50;
+  min-width: 220px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--co-line, #e1e5ea);
+  border-radius: 10px;
+  background: var(--nav-panel);
+  box-shadow: 0 12px 28px var(--nav-shadow);
+  list-style: none;
+}
+.khu-menu-list[hidden] {
+  display: none;
+}
+.khu-menu-list a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 6px;
+  color: var(--nav-panel-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.khu-menu-list a:hover {
+  background: var(--nav-panel-hover);
+}
+.khu-menu-list a[aria-current='page'] {
+  box-shadow: inset 3px 0 0 var(--nav-mark);
+  background: var(--nav-panel-hover);
+  color: var(--primary, #2454b4);
 }
 .co .sr-only {
   position: absolute;
@@ -682,9 +739,6 @@ html[data-theme='ngoc'] .co {
   .desk-report {
     grid-template-columns: minmax(0, 1fr);
   }
-  .khu-nav a[href='/workspace'] {
-    margin-left: 0;
-  }
 }
 @media (max-width: 640px) {
   /* điện thoại: thanh trên cùng nhường chỗ cho thanh chuyển khu */
@@ -747,7 +801,8 @@ html[data-theme='ngoc'] .co {
 }
 
 /* nhấn giữ: nền đậm hơn một nấc, không nhún */
-.khu-nav a:active {
+.khu-nav > a:active,
+.khu-menu-button:active {
   background: var(--nav-current);
 }
 .co .desk-seg:active,
