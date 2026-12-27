@@ -125,7 +125,7 @@ html[data-theme='ngoc'] .co {
   align-items: center;
   gap: 12px;
 }
-/* tên website bên trái: ChatOS, kèm tên khu đang mở */
+/* tên website bên trái: Your Hearths, rồi ứng dụng đang dùng (ChatOS) và khu đang mở */
 .header-title {
   display: flex;
   align-items: baseline;
@@ -143,26 +143,21 @@ html[data-theme='ngoc'] .co {
   overflow: hidden;
   padding-left: 12px;
   border-left: 2px solid var(--header-line);
-  color: var(--primary);
+  color: var(--night);
   font-size: 16px;
   font-weight: 600;
   text-overflow: ellipsis;
 }
+.header-title span:last-child {
+  color: var(--primary);
+}
 @media (max-width: 640px) {
-  .header-title span,
-  .header-brand {
+  .header-title span {
     display: none;
   }
   .header-title strong {
     font-size: 19px;
   }
-}
-.header-brand {
-  margin-left: auto;
-  color: var(--night);
-  font-size: 18px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 /* ── Cột dọc bên trái: mảng trắng chỉ biểu tượng, rê chuột vào mở ra hiện hết tên (điện thoại: nút ☰) ── */

@@ -56,6 +56,16 @@ export function DeskNav({
   onSelect: (next: DeskSection) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const current = SECTIONS.find((item) => item.id === section)?.label ?? '';
+
+  // Tên website là Your Hearths (gom ChatOS, RotaOS, PennyOS, PilotOS); tab trình duyệt ghi khu đang mở.
+  useEffect(() => {
+    const before = document.title;
+    document.title = `${current} | ChatOS | Your Hearths`;
+    return () => {
+      document.title = before;
+    };
+  }, [current]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -78,10 +88,10 @@ export function DeskNav({
         createPortal(
           <div className="khu-nav">
             <p className="header-title">
-              <strong>ChatOS</strong>
-              <span>{SECTIONS.find((item) => item.id === section)?.label}</span>
+              <strong>Your Hearths</strong>
+              <span>ChatOS</span>
+              <span>{current}</span>
             </p>
-            <span className="header-brand">Your Hearths</span>
             <button
               type="button"
               className="side-toggle"
