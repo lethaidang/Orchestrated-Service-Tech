@@ -77,6 +77,11 @@ export function DeskNav({
       {headerSlot &&
         createPortal(
           <div className="khu-nav">
+            <p className="header-title">
+              <strong>ChatOS</strong>
+              <span>{SECTIONS.find((item) => item.id === section)?.label}</span>
+            </p>
+            <span className="header-brand">Your Hearths</span>
             <button
               type="button"
               className="side-toggle"
