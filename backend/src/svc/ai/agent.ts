@@ -526,7 +526,15 @@ export const toolDefs = [
           type: 'array',
           items: {
             type: 'object',
-            properties: { name: { type: 'string' }, qty: { type: 'integer' }, note: { type: 'string' } },
+            properties: {
+              name: { type: 'string' },
+              qty: { type: 'integer' },
+              note: {
+                type: 'string',
+                description:
+                  'Yêu cầu riêng cho món khách nói, ghi nguyên văn: ít đá, ít ngọt, nóng, size L, không hành, không cay…',
+              },
+            },
             required: ['name', 'qty'],
           },
         },
@@ -536,7 +544,11 @@ export const toolDefs = [
         area: { type: 'string' },
         guest_name: { type: 'string' },
         guest_phone: { type: 'string' },
-        notes: { type: 'string' },
+        notes: {
+          type: 'string',
+          description:
+            'Yêu cầu khách nói cho buổi đặt bàn: ghế em bé, sinh nhật, mang bánh kem, dị ứng, kiêng…',
+        },
       },
       required: ['date', 'time', 'party_size', 'guest_name', 'guest_phone'],
     },
@@ -563,7 +575,15 @@ export const toolDefs = [
           type: 'array',
           items: {
             type: 'object',
-            properties: { name: { type: 'string' }, qty: { type: 'integer' }, note: { type: 'string' } },
+            properties: {
+              name: { type: 'string' },
+              qty: { type: 'integer' },
+              note: {
+                type: 'string',
+                description:
+                  'Yêu cầu riêng cho món khách nói, ghi nguyên văn: ít đá, ít ngọt, nóng, size L, không hành, không cay…',
+              },
+            },
             required: ['name', 'qty'],
           },
         },
@@ -572,7 +592,11 @@ export const toolDefs = [
         address: { type: 'string' },
         date: { type: 'string', description: 'YYYY-MM-DD (nếu khách hẹn giờ)' },
         time: { type: 'string', description: 'HH:MM' },
-        notes: { type: 'string' },
+        notes: {
+          type: 'string',
+          description:
+            'Ghi chú chung cho đơn khách nói: dị ứng, kiêng, muỗng đũa / ống hút, gọi trước khi giao, tầng / cổng…',
+        },
       },
       required: ['fulfillment', 'items', 'guest_name', 'guest_phone'],
     },

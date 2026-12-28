@@ -132,7 +132,7 @@ describe('panel Tích hợp: ghi chú & lưu ý, số điện thoại có mã qu
     const got = (
       await app.inject({ url: `/api/v1/inbox/conversations/${c}/profile`, headers: staff })
     ).json();
-    expect(got.notes).toBe('Khách quen · ko hành nha, mình dị ứng tôm');
+    expect(got.notes).toBe('Khách quen · ko hành · dị ứng tôm');
   });
   it('gọi món: AI hỏi dị ứng / lưu ý; "có" thì hỏi là gì; trả lời xong chốt tiếp; Tích hợp đưa vào ghi chú', async () => {
     const ext = 'diet-flow-' + crypto.randomUUID();

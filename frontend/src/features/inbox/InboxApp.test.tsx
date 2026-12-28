@@ -151,6 +151,27 @@ it('chỉ điền thông tin AI đọc được sau khi nhân viên bấm "Tích
   expect(server.sent('POST', `${LAN}/messages`)).toHaveLength(0);
 });
 
+it('"Tích hợp" điền ghi chú từng món, cách nhận, giờ, ghi chú đơn và bản nháp đặt bàn; không tự giữ bàn', async () => {
+  const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1, note: 'không hành' }];
+  server.handlers[`POST ${LAN}/analyze`] = () => ({
+    cart,
+    order: { fulfillment: 'dine_in', date: null, time: '19:00', note: 'Dị ứng đậu phộng' },
+    booking: { date: null, time: '19:00', people: 5, area: null, note: 'Ghế em bé' },
+  });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  expect(await screen.findByText(/ăn tại quán lúc 19:00/)).toBeTruthy();
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  expect(panel.getByLabelText<HTMLInputElement>('Ghi chú cho Phở').value).toBe('không hành');
+  expect(panel.getByRole('button', { name: 'Ăn tại quán' }).getAttribute('aria-pressed')).toBe('true');
+  expect(panel.getByDisplayValue('Dị ứng đậu phộng')).toBeTruthy();
+  await user.click(panel.getByRole('tab', { name: 'Đặt bàn' }));
+  expect(panel.getByDisplayValue('Ghế em bé')).toBeTruthy();
+  expect(server.sent('POST', `${LAN}/bookings`)).toHaveLength(0);
+  expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
+});
+
 it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {
   server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json;
   const user = await openLan();

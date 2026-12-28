@@ -1,4 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
+import type { Fulfillment } from '../inbox/types';
+import { EMPTY_BOOKING, type BookingDraft } from './booking/bookingDraft';
 import type { DeliveryQuote } from './delivery/mapApi';
 
 export type PanelTab = 'guest' | 'order' | 'ship' | 'book';
@@ -8,18 +10,43 @@ export interface CartItem {
   name: string;
   price: number;
   qty: number;
+  /** Yêu cầu riêng cho món: ít đá, không hành… (in lên đơn và bill). */
+  note?: string;
 }
+
+/** Cách nhận món, giờ hẹn, ghi chú chung của đơn đang lên. */
+export interface OrderOptions {
+  /** Rỗng: tự chọn (đã chọn địa chỉ giao thì giao tận nơi, chưa thì mang về). */
+  way: Fulfillment | '';
+  /** YYYY-MM-DD; rỗng là hôm nay. */
+  date: string;
+  /** HH:MM; rỗng là làm ngay. */
+  time: string;
+  note: string;
+}
+
+export const EMPTY_ORDER_OPTIONS: OrderOptions = { way: '', date: '', time: '', note: '' };
 
 export interface PanelDraft {
   cart: CartItem[];
   /** Địa chỉ giao chọn ở tab Giao hàng; chưa lên đơn nên chưa có trên máy chủ. */
   delivery: DeliveryQuote | null;
+  orderOptions: OrderOptions;
+  booking: BookingDraft;
   menuCategory: string;
   tab: PanelTab | '';
 }
 
-const EMPTY_DRAFT: PanelDraft = { cart: [], delivery: null, menuCategory: '', tab: '' };
+const EMPTY_DRAFT: PanelDraft = {
+  cart: [],
+  delivery: null,
+  orderOptions: EMPTY_ORDER_OPTIONS,
+  booking: EMPTY_BOOKING,
+  menuCategory: '',
+  tab: '',
+};
 const storageKey = (conversationId: string) => `chatos.cart.${conversationId}`;
+const isEmpty = (value: object, empty: object) => JSON.stringify(value) === JSON.stringify(empty);
 
 function readDraft(conversationId: string | null): PanelDraft {
   if (!conversationId) return EMPTY_DRAFT;
@@ -29,6 +56,8 @@ function readDraft(conversationId: string | null): PanelDraft {
     return {
       cart: saved.cart,
       delivery: saved.dShip || null,
+      orderOptions: { ...EMPTY_ORDER_OPTIONS, ...saved.order },
+      booking: { ...EMPTY_BOOKING, ...saved.booking, freeTables: null },
       menuCategory: saved.menuCat || '',
       tab: saved.tab || '',
     };
@@ -37,13 +66,17 @@ function readDraft(conversationId: string | null): PanelDraft {
   }
 }
 
-function writeDraft(conversationId: string, { cart, delivery, menuCategory, tab }: PanelDraft) {
+function writeDraft(conversationId: string, draft: PanelDraft) {
+  const { cart, delivery, orderOptions, booking, menuCategory, tab } = draft;
+  const order = isEmpty(orderOptions, EMPTY_ORDER_OPTIONS) ? undefined : orderOptions;
+  const { freeTables: _checked, ...bookingChoice } = booking;
+  const bookingSaved = isEmpty(booking, EMPTY_BOOKING) ? undefined : bookingChoice;
   try {
-    if (cart.length || delivery || tab)
+    if (cart.length || delivery || tab || order || bookingSaved)
       // Giữ tên trường của bản cũ để giỏ món đang chọn dở không mất khi cập nhật trang.
       localStorage.setItem(
         storageKey(conversationId),
-        JSON.stringify({ cart, dShip: delivery, menuCat: menuCategory, tab }),
+        JSON.stringify({ cart, dShip: delivery, menuCat: menuCategory, tab, order, booking: bookingSaved }),
       );
     else localStorage.removeItem(storageKey(conversationId));
   } catch {
@@ -70,3 +103,7 @@ export function usePanelDraft(conversationId: string | null) {
 }
 
 export type PanelDraftState = ReturnType<typeof usePanelDraft>;
+
+/** Cách nhận món thật sự sẽ dùng khi lên đơn. */
+export const wayOf = (draft: Pick<PanelDraft, 'orderOptions' | 'delivery'>): Fulfillment =>
+  draft.orderOptions.way || (draft.delivery ? 'delivery' : 'takeaway');

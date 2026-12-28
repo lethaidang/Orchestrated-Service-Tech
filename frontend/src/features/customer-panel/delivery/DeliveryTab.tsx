@@ -1,7 +1,10 @@
-import { formatMoney } from '../../../shared/lib/format';
+import { formatMoney, formatShortDateTime } from '../../../shared/lib/format';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
+import type { Order } from '../../inbox/types';
 import { usePanel } from '../PanelContext';
 import { patchOrder } from '../order/orderApi';
+import { cartTotals } from '../order/menu';
+import { wayOf } from '../usePanelDraft';
 import { AddressPicker } from './AddressPicker';
 import { ShipperCard } from './ShipperCard';
 import type { DeliveryQuote } from './mapApi';
@@ -15,12 +18,24 @@ function mapUrl(delivery: DeliveryQuote | null) {
   return `${base}&saddr=${SHOP_LOCATION}&daddr=${encodeURIComponent(destination)}`;
 }
 
+const STEPS = ['Địa chỉ', 'Lên đơn', 'Thu tiền', 'Shipper', 'Đã giao'];
+
+/** Bước hiện tại của đơn giao: 0 chưa có địa chỉ … 4 đã giao xong. */
+function stepOf(order: Order | null, hasAddress: boolean) {
+  if (!order) return hasAddress ? 1 : 0;
+  if (order.status === 'completed') return 5;
+  if (order.payment_status !== 'paid') return 2;
+  return 3;
+}
+
 export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuote | null }) {
-  const { order, setOrder, profile, updateDraft } = usePanel();
+  const { order, setOrder, profile, draft, updateDraft } = usePanel();
   const deliveryOrder = order?.fulfillment === 'delivery' ? order : null;
+  const step = stepOf(deliveryOrder, deliveryAddress !== null);
 
   const pickAddress = async (quote: DeliveryQuote) => {
-    updateDraft({ delivery: quote });
+    // Chọn địa chỉ giao: đơn đang lên chuyển sang giao tận nơi.
+    updateDraft({ delivery: quote, orderOptions: { ...draft.orderOptions, way: 'delivery' } });
     profile.change({ address: quote.address });
     await profile.save();
     if (!deliveryOrder) return;
@@ -35,17 +50,126 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
   };
 
   return (
-    <div className="co-fnb">
+    <div className="co-fnb co-ship">
+      <ol className="co-ship-steps" aria-label="Các bước giao hàng">
+        {STEPS.map((label, index) => (
+          <li
+            key={label}
+            className={index < step ? 'done' : index === step ? 'now' : ''}
+            aria-current={index === step ? 'step' : undefined}
+          >
+            {label}
+          </li>
+        ))}
+      </ol>
       <AddressPicker
         currentAddress={deliveryAddress?.address || profile.values.address}
         successMessage={deliveryOrder ? 'Đã đổi địa chỉ giao của đơn.' : 'Đã chọn địa chỉ giao.'}
         onPick={pickAddress}
       />
       {deliveryAddress && <RouteCard delivery={deliveryAddress} />}
-      {deliveryOrder && <ShipperCard key={deliveryOrder.id} order={deliveryOrder} />}
+      <Recipient order={deliveryOrder} />
+      {deliveryOrder ? (
+        <>
+          <Money order={deliveryOrder} />
+          <ShipperCard key={deliveryOrder.id} order={deliveryOrder} />
+        </>
+      ) : (
+        <NextStep hasAddress={deliveryAddress !== null} />
+      )}
       <div className="co-map-frame">
         <iframe title="Bản đồ giao hàng" loading="lazy" src={mapUrl(deliveryAddress)} />
       </div>
+    </div>
+  );
+}
+
+/** Người nhận, giờ giao, ghi chú: những thứ shipper cần biết. */
+function Recipient({ order }: { order: Order | null }) {
+  const { profile, draft } = usePanel();
+  const name = order?.guest_name || profile.values.full_name.trim();
+  const phone = order?.guest_phone || profile.values.phone.trim();
+  const { time, date, note } = draft.orderOptions;
+  const when = order
+    ? order.wanted_at
+      ? formatShortDateTime(order.wanted_at)
+      : 'Giao ngay khi xong món'
+    : time
+      ? `${time}${date ? ` ngày ${date.split('-').reverse().slice(0, 2).join('/')}` : ' hôm nay'}`
+      : 'Giao ngay khi xong món';
+  const notes = order ? order.notes : note.trim();
+  return (
+    <div className="co-ship-card">
+      <span className="co-ship-card-title">Người nhận</span>
+      <Line icon="user" label="Tên">
+        {name || <em>Chưa có, điền ở tab Khách</em>}
+      </Line>
+      <Line icon="phone" label="SĐT">
+        {phone ? <a href={`tel:${phone}`}>{phone}</a> : <em>Chưa có, điền ở tab Khách</em>}
+      </Line>
+      <Line icon="clock" label="Giờ giao">
+        {when}
+      </Line>
+      {notes && (
+        <Line icon="note" label="Dặn">
+          {notes}
+        </Line>
+      )}
+    </div>
+  );
+}
+
+/** Tiền món trả quán (QR), phí ship khách trả shipper khi nhận hàng. */
+function Money({ order }: { order: Order }) {
+  const isPaid = order.payment_status === 'paid';
+  return (
+    <div className="co-ship-card">
+      <span className="co-ship-card-title">Tiền</span>
+      <div className="co-ship-money">
+        <span>Tiền món</span>
+        <b>{formatMoney(order.subtotal)}</b>
+        <span className={`co-ship-paid${isPaid ? ' ok' : ''}`}>{isPaid ? 'Đã thu' : 'Chưa thu'}</span>
+      </div>
+      {order.delivery_fee != null && (
+        <div className="co-ship-money">
+          <span>Phí ship</span>
+          <b>{formatMoney(order.delivery_fee)}</b>
+          <span className="co-ship-paid">Shipper thu</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NextStep({ hasAddress }: { hasAddress: boolean }) {
+  const { draft, updateDraft } = usePanel();
+  const portions = cartTotals(draft.cart).portions;
+  const isDelivery = wayOf(draft) === 'delivery';
+  const text = !hasAddress
+    ? 'Gõ địa chỉ khách rồi chọn gợi ý để tính phí ship.'
+    : !portions
+      ? 'Đã có địa chỉ. Chọn món ở tab Món rồi lên đơn giao tận nơi.'
+      : isDelivery
+        ? `Giỏ có ${portions} phần. Kiểm tra rồi bấm lên đơn ở tab Món.`
+        : 'Đơn đang để mang về. Đổi sang “Giao tận nơi” ở tab Món.';
+  return (
+    <div className="co-ship-next">
+      <p>{text}</p>
+      {hasAddress && (
+        <button type="button" className="co-btn" onClick={() => updateDraft({ tab: 'order' })}>
+          Sang tab Món
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Line({ icon, label, children }: { icon: IconName; label: string; children: React.ReactNode }) {
+  return (
+    <div className="co-ship-line">
+      <Icon name={icon} />
+      <span className="co-ship-line-label">{label}</span>
+      <span className="co-ship-line-value">{children}</span>
     </div>
   );
 }

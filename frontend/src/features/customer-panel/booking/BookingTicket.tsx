@@ -21,6 +21,7 @@ export function BookingTicket({ booking, onCancelled }: { booking: Booking; onCa
     ['table', 'Bàn', [booking.table_code, booking.area].filter(Boolean).join(' · ')],
     ['user', 'Khách', booking.guest_name],
     ['phone', 'Điện thoại', booking.guest_phone],
+    ['note', 'Ghi chú', booking.notes ?? null],
   ];
 
   const updateStatus = (status: BookingStatus) =>

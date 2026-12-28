@@ -8,7 +8,7 @@ export function OrderTab() {
   return <div className="co-fnb">{order ? <OrderProgress order={order} /> : <MenuPicker />}</div>;
 }
 
-/** Nằm trên cùng tab Món để nhân viên thấy "ít cay, dị ứng…" trước khi lên món. AI không tự viết vào đây. */
+/** Ghi chú về khách (dị ứng, kiêng, khách quen…) ở tab Khách; tab Món hiện bản gọn để nhân viên thấy trước khi lên món. */
 export function NotesField({ profile: { values, edit } }: { profile: GuestProfileState }) {
   return (
     <label className="co-field co-notes-field">

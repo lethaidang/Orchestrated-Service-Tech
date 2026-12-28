@@ -746,7 +746,7 @@ paths:
     post:
       tags: [Tích hợp AI & hồ sơ khách]
       operationId: integrateConversation
-      summary: Nút "✦ Tích hợp" - AI đọc chat, tóm tắt, điền hồ sơ và giỏ món
+      summary: Nút "✦ Tích hợp" - AI đọc chat, tóm tắt, điền hồ sơ, giỏ món, đơn và đặt bàn
       description: Không tự lên đơn, gửi QR hay đặt shipper.
       responses:
         '200':
@@ -765,6 +765,27 @@ paths:
                       - $ref: '#/components/schemas/Profile'
                       - type: 'null'
                   cart: { type: array, items: { $ref: '#/components/schemas/CartItem' } }
+                  order:
+                    description: Cách nhận món, giờ hẹn và ghi chú đơn khách nói (null nếu chưa nói gì).
+                    oneOf:
+                      - type: object
+                        properties:
+                          fulfillment: { type: [string, 'null'], enum: [delivery, takeaway, dine_in, null] }
+                          date: { type: [string, 'null'], format: date }
+                          time: { type: [string, 'null'], example: '19:00' }
+                          note: { type: [string, 'null'] }
+                      - type: 'null'
+                  booking:
+                    description: Bản nháp đặt bàn khách nói (chưa giữ bàn; null nếu khách không đặt bàn).
+                    oneOf:
+                      - type: object
+                        properties:
+                          date: { type: [string, 'null'], format: date }
+                          time: { type: [string, 'null'], example: '19:00' }
+                          people: { type: [integer, 'null'] }
+                          area: { type: [string, 'null'] }
+                          note: { type: [string, 'null'] }
+                      - type: 'null'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
@@ -1016,6 +1037,14 @@ paths:
                   close_time: { type: string, examples: ['22:00'] }
                   delivery_fee: { type: integer }
                   ship_price: { type: object, description: Bảng giá ship theo km }
+                  shippers:
+                    type: array
+                    description: Shipper quen của quán, nhân viên bấm chọn nhanh khi giao đơn
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        phone: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/v1/inbox/conversations/{id}/fnb:
@@ -2068,6 +2097,7 @@ components:
         name: { type: string }
         price: { type: integer }
         qty: { type: integer }
+        note: { type: string, description: 'Yêu cầu riêng cho món (ít đá, không hành…)' }
 
     QuickReply:
       type: object

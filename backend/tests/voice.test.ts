@@ -72,6 +72,8 @@ describe('tin nhắn thoại: AI nghe rồi điền panel khi bấm Tích hợp'
         if (String(url) === 'http://stt.test/v1/audio/transcriptions') {
           expect(init.body).toBeInstanceOf(FormData);
           expect((init.body as FormData).get('model')).toBe('whisper-1');
+          // tên món của quán đi kèm để chép lời đúng chính tả
+          expect(String((init.body as FormData).get('prompt'))).toContain('Phở bò tái');
           return new Response(JSON.stringify({ text: 'Nguyễn Văn An, số điện thoại 0912 345 678' }), {
             status: 200,
             headers: { 'content-type': 'application/json' },

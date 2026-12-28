@@ -92,7 +92,7 @@
   box-shadow: 0 0 0 3px rgba(255, 138, 31, 0.18);
 }
 /* Tab Món (kiểu thực đơn app đặt đồ ăn). Server ghép các file trong frontend/chatos/css theo thứ tự tên thành /chatos.css. */
-/* đầu thẻ xanh than + ô tìm món → nhóm món → lưới thẻ món 2 cột (nổi nhẹ khi rê chuột) → phiếu gọi món dính đáy + nút vàng */
+/* phiếu gọi món ở trên → đầu thẻ xanh than + ô tìm món → nhóm món → lưới thẻ món 2 cột */
 .co-pick {
   display: flex;
   flex-direction: column;
@@ -200,7 +200,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--co-faint);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -257,39 +257,6 @@
 .co .co-food-qty .co-btn.primary:hover:not(:disabled) {
   background: var(--co-heart);
   transform: scale(1.08);
-}
-/* phiếu gọi món dính ở đáy panel */
-.co-pick .co-cart {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  box-shadow: 0 -8px 20px rgba(16, 40, 104, 0.12);
-}
-.co-pick .co-cart.empty {
-  position: static;
-  box-shadow: none;
-}
-/* nhiều món thì cuộn trong phiếu, không che hết thực đơn phía sau */
-.co-cart-lines {
-  display: grid;
-  gap: inherit;
-  max-height: 84px;
-  overflow-y: auto;
-}
-.co-cart.empty .co-cart-head {
-  color: var(--co-sub);
-  font-weight: 600;
-}
-.co-cart-sum {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 2px;
-  padding-top: 6px;
-  border-top: 1px solid var(--co-line-2);
-  font-size: 14px;
-}
-.co-cart .co-btn.co-make {
-  margin-top: 4px;
 }
 @media (prefers-reduced-motion: reduce) {
   .co-food {

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { api } from '../../../shared/api/client';
 import { Icon } from '../../../shared/ui/Icon';
 import { conversationPath } from '../../inbox/queries';
 import type { Booking } from '../../inbox/types';
 import { ActionButton } from '../ActionButton';
 import { usePanel } from '../PanelContext';
+import type { BookingDraft, FreeTable } from './bookingDraft';
 import {
   addDays,
   bookingSlots,
@@ -16,35 +17,25 @@ import {
   weekdayOf,
 } from './bookingTime';
 
-interface FreeTable {
-  id: string;
-  code: string;
-  area: string;
-  seats: number;
-}
-
-export interface BookingDraft {
-  date: string;
-  time: string;
-  people: number;
-  /** Bàn trống theo lần kiểm tra gần nhất; đổi lựa chọn thì phải kiểm tra lại. */
-  freeTables: FreeTable[] | null;
-}
-
-export const EMPTY_BOOKING: BookingDraft = { date: '', time: '', people: 2, freeTables: null };
-
 const MAX_PEOPLE = 50;
-const QUICK_PEOPLE = [2, 4, 6, 8, 10];
+const QUICK_PEOPLE = [2, 4, 6, 8];
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase();
 
 interface BookingFormProps {
   draft: BookingDraft;
   onChange: (draft: BookingDraft) => void;
 }
 
+/** Giữ bàn gọn trong một khung: ngày, buổi + giờ, số người, ghi chú; kiểm tra bàn trống rồi giữ. */
 export function BookingForm({ draft, onChange }: BookingFormProps) {
-  const { conversationId, profile, setBooking } = usePanel();
+  const { conversationId, profile, setBooking, updateDraft } = usePanel();
   const { data: shop } = useQuery({
     queryKey: ['shop'],
     queryFn: () => api<{ open_time?: string; close_time?: string }>('/api/v1/inbox/shop'),
@@ -54,22 +45,36 @@ export function BookingForm({ draft, onChange }: BookingFormProps) {
   const date = draft.date >= today ? draft.date : today;
   const slots = bookingSlots(date, shop?.open_time || '07:00', shop?.close_time || '22:00', now);
   const time = resolveSlot(slots, draft.time);
+  const periods = groupByPeriod(slots);
   const { people, freeTables } = draft;
+  const [openPeriod, setOpenPeriod] = useState('');
+  // Buổi đang xem: buổi nhân viên bấm, không thì buổi của giờ đang chọn.
+  const period =
+    periods.find((item) => item.name === openPeriod) ??
+    periods.find((item) => item.slots.includes(time)) ??
+    periods[0];
   const nearDays = [
     { date: today, label: 'Hôm nay' },
     { date: addDays(today, 1), label: 'Ngày mai' },
-    { date: addDays(today, 2), label: weekdayOf(addDays(today, 2)) },
+    { date: addDays(today, 2), label: capitalize(weekdayOf(addDays(today, 2))) },
   ];
+  const guestName = profile.values.full_name.trim();
+  const guestPhone = profile.values.phone.trim();
+  const missing = [!guestName && 'họ tên', !guestPhone && 'SĐT'].filter(Boolean);
 
   const pick = (choice: Partial<BookingDraft>) =>
-    onChange({ date, time, people, ...choice, freeTables: null });
+    onChange({ ...draft, date, time, ...choice, freeTables: null });
 
   const checkTables = async () => {
     const params = new URLSearchParams({ date, time, party_size: String(people) });
     const { tables } = await api<{ tables: FreeTable[] }>(`/api/v1/inbox/tables?${params}`);
-    onChange({ date, time, people, freeTables: tables });
+    onChange({ ...draft, date, time, freeTables: tables });
   };
-  const holdTable = async () => {
+  const holdTable = async (area: string) => {
+    if (missing.length) {
+      updateDraft({ tab: 'guest' });
+      throw new Error(`Cần ${missing.join(' và ')} của khách để giữ bàn. Điền ở tab Khách.`);
+    }
     await profile.save();
     const booking = await api<Booking>(`${conversationPath(conversationId)}/bookings`, {
       method: 'POST',
@@ -77,182 +82,214 @@ export function BookingForm({ draft, onChange }: BookingFormProps) {
         date,
         time,
         party_size: people,
-        guest_name: profile.values.full_name,
-        guest_phone: profile.values.phone,
+        guest_name: guestName,
+        guest_phone: guestPhone,
+        ...(area && { area }),
+        ...(draft.note.trim() && { notes: draft.note.trim() }),
       },
     });
-    onChange({ date, time, people, freeTables: null });
+    onChange({ ...draft, date, time, freeTables: null });
     setBooking(booking);
   };
 
   return (
-    <>
-      <div className="co-book-form">
-        <div className="co-book-hero">
-          <Icon name="calendar" />
-          <div>
-            <strong>Giữ bàn cho khách</strong>
-            <span>Chọn ngày, giờ đến và số người</span>
-          </div>
-        </div>
-        <div className="co-book-body">
-          <FormSection label="Ngày">
-            <div className="co-book-days">
-              {nearDays.map((day) => (
-                <Choice
-                  key={day.date}
-                  className="co-book-day"
-                  isOn={day.date === date}
-                  onClick={() => pick({ date: day.date })}
-                >
-                  <b>{day.label}</b>
-                  <small>{formatDayMonth(day.date)}</small>
-                </Choice>
-              ))}
-              <label className={`co-book-day other${nearDays.some((day) => day.date === date) ? '' : ' on'}`}>
-                <b>Khác</b>
-                <input
-                  className="co-input co-book-other"
-                  type="date"
-                  min={today}
-                  value={date}
-                  onChange={(event) => pick({ date: event.target.value })}
-                />
-              </label>
-            </div>
-          </FormSection>
-          <FormSection label="Giờ đến">
-            <div className="co-book-times">
-              {!slots.length && (
-                <p className="co-fnb-hint">Hôm nay đã hết giờ nhận đặt bàn, chọn ngày khác nhé.</p>
-              )}
-              {groupByPeriod(slots).map((period) => (
-                <div key={period.name} className="co-book-period">
-                  <small>{period.name}</small>
-                  <div className="co-book-slots">
-                    {period.slots.map((slot) => (
-                      <Choice
-                        key={slot}
-                        className="co-book-slot"
-                        isOn={slot === time}
-                        onClick={() => pick({ time: slot })}
-                      >
-                        {slot}
-                      </Choice>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </FormSection>
-          <FormSection label="Số người">
-            <div className="co-book-people-row">
-              <div className="co-dish-qty co-book-people">
-                <button
-                  type="button"
-                  className="co-btn"
-                  aria-label="Bớt 1 người"
-                  disabled={people <= 1}
-                  onClick={() => pick({ people: people - 1 })}
-                >
-                  −
-                </button>
-                <b>
-                  <Icon name="users" />
-                  {people} người
-                </b>
-                <button
-                  type="button"
-                  className="co-btn"
-                  aria-label="Thêm 1 người"
-                  disabled={people >= MAX_PEOPLE}
-                  onClick={() => pick({ people: people + 1 })}
-                >
-                  +
-                </button>
-              </div>
-              <div className="co-book-quick">
-                {QUICK_PEOPLE.map((count) => (
-                  <Choice
-                    key={count}
-                    className="co-book-slot"
-                    isOn={count === people}
-                    onClick={() => pick({ people: count })}
-                  >
-                    {count}
-                  </Choice>
-                ))}
-              </div>
-            </div>
-          </FormSection>
-        </div>
-      </div>
-      <div className="co-book-sum">
-        <Icon name="clock" />
-        <span>
+    <div className="co-hold">
+      <div className="co-hold-sum" aria-live="polite">
+        <Icon name="calendar" />
+        <strong>
           {capitalize(weekdayOf(date))} {formatDayMonth(date)}
-          {time && ` · ${time}`} · {people} người
+        </strong>
+        <span>{time || '--:--'}</span>
+        <span>
+          <Icon name="users" />
+          {people} người
         </span>
       </div>
-      {freeTables && <FreeTableResult tables={freeTables} onHold={holdTable} />}
-      {!freeTables?.length && (
-        <ActionButton className="primary co-book-check" disabled={!time} onAction={checkTables}>
+
+      <Row label="Ngày">
+        <div className="co-hold-days">
+          {nearDays.map((day) => (
+            <Choice key={day.date} isOn={day.date === date} onClick={() => pick({ date: day.date })}>
+              {day.label}
+            </Choice>
+          ))}
+          <input
+            className={`co-input co-hold-date${nearDays.some((day) => day.date === date) ? '' : ' on'}`}
+            type="date"
+            min={today}
+            aria-label="Chọn ngày khác"
+            value={date}
+            onChange={(event) => event.target.value && pick({ date: event.target.value })}
+          />
+        </div>
+      </Row>
+
+      <Row label="Giờ đến">
+        {!slots.length ? (
+          <p className="co-fnb-hint">Hôm nay đã hết giờ nhận đặt bàn, chọn ngày khác nhé.</p>
+        ) : (
+          <>
+            <div className="co-hold-periods" role="group" aria-label="Buổi">
+              {periods.map((item) => (
+                <Choice
+                  key={item.name}
+                  isOn={item.name === period?.name}
+                  onClick={() => setOpenPeriod(item.name)}
+                >
+                  {item.name}
+                </Choice>
+              ))}
+            </div>
+            <div className="co-hold-slots">
+              {period?.slots.map((slot) => (
+                <Choice key={slot} isOn={slot === time} onClick={() => pick({ time: slot })}>
+                  {slot}
+                </Choice>
+              ))}
+            </div>
+          </>
+        )}
+      </Row>
+
+      <Row label="Số người">
+        <div className="co-hold-people">
+          <div className="co-hold-step">
+            <button
+              type="button"
+              className="co-btn"
+              aria-label="Bớt 1 người"
+              disabled={people <= 1}
+              onClick={() => pick({ people: people - 1 })}
+            >
+              −
+            </button>
+            <b>{people}</b>
+            <button
+              type="button"
+              className="co-btn"
+              aria-label="Thêm 1 người"
+              disabled={people >= MAX_PEOPLE}
+              onClick={() => pick({ people: people + 1 })}
+            >
+              +
+            </button>
+          </div>
+          {QUICK_PEOPLE.map((count) => (
+            <Choice key={count} isOn={count === people} onClick={() => pick({ people: count })}>
+              {count}
+            </Choice>
+          ))}
+        </div>
+      </Row>
+
+      <label className="co-hold-note">
+        <span>Ghi chú</span>
+        <input
+          className="co-input"
+          maxLength={300}
+          placeholder="Ghế em bé, sinh nhật, ngồi ngoài trời…"
+          value={draft.note}
+          onChange={(event) => onChange({ ...draft, note: event.target.value })}
+        />
+      </label>
+      {draft.area && (
+        <p className="co-hold-want">
+          Khách muốn ngồi: <b>{draft.area}</b>
+        </p>
+      )}
+
+      <div className={`co-hold-guest${missing.length ? ' missing' : ''}`}>
+        <Icon name="user" />
+        {missing.length ? (
+          <span>
+            Thiếu {missing.join(' và ')} của khách.{' '}
+            <button type="button" className="co-link" onClick={() => updateDraft({ tab: 'guest' })}>
+              Điền ở tab Khách
+            </button>
+          </span>
+        ) : (
+          <span>
+            {guestName} · {guestPhone}
+          </span>
+        )}
+      </div>
+
+      {freeTables ? (
+        <FreeTableResult tables={freeTables} wantedArea={draft.area} onHold={holdTable} />
+      ) : (
+        <ActionButton className="primary co-hold-check" disabled={!time} onAction={checkTables}>
           Kiểm tra bàn trống
         </ActionButton>
       )}
-    </>
+    </div>
   );
 }
 
-function FreeTableResult({ tables, onHold }: { tables: FreeTable[]; onHold: () => Promise<void> }) {
-  const [best] = tables; // máy chủ xếp bàn vừa số người nhất lên đầu
-  if (!best)
+interface FreeTableResultProps {
+  tables: FreeTable[];
+  wantedArea: string;
+  onHold: (area: string) => Promise<void>;
+}
+
+/** Bàn trống theo khu; khu khách muốn (nếu khớp) được chọn sẵn. Máy chủ chọn bàn vừa số người nhất trong khu. */
+function FreeTableResult({ tables, wantedArea, onHold }: FreeTableResultProps) {
+  const areas = [...new Set(tables.map((table) => table.area))];
+  const matched = areas.find((area) => wantedArea && plain(area).includes(plain(wantedArea))) ?? '';
+  const [area, setArea] = useState(matched);
+  if (!tables.length)
     return (
-      <div className="co-book-result bad">
+      <div className="co-hold-result bad">
         <strong>Khung giờ này đã hết bàn phù hợp</strong>
         <span>Thử giờ khác hoặc ngày khác nhé.</span>
       </div>
     );
+  const best = tables.find((table) => !area || table.area === area) ?? tables[0]; // máy chủ xếp bàn vừa nhất lên đầu
   return (
-    <div className="co-book-result">
-      <div className="co-book-result-head">
+    <div className="co-hold-result">
+      <div className="co-hold-result-head">
         <strong>Còn {tables.length} bàn trống</strong>
-        <span className="co-book-table">{best.code}</span>
+        <span className="co-hold-table">{best.code}</span>
       </div>
-      <span>
-        Gợi ý {best.code} · {best.area} · {best.seats} chỗ
+      {areas.length > 1 && (
+        <div className="co-hold-areas" role="group" aria-label="Khu">
+          <Choice isOn={!area} onClick={() => setArea('')}>
+            Khu nào cũng được
+          </Choice>
+          {areas.map((name) => (
+            <Choice key={name} isOn={name === area} onClick={() => setArea(name)}>
+              {name}
+            </Choice>
+          ))}
+        </div>
+      )}
+      <span className="co-hold-result-sub">
+        Bàn {best.code} · {best.area} · {best.seats} chỗ
       </span>
-      <ActionButton className="co-book-hold" onAction={onHold} successMessage="Đã giữ bàn.">
+      <ActionButton className="primary" onAction={() => onHold(area)} successMessage="Đã giữ bàn.">
         Giữ bàn {best.code}
       </ActionButton>
     </div>
   );
 }
 
-function FormSection({ label, children }: { label: string; children: ReactNode }) {
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="co-book-sec">
-      <span className="co-book-label">{label}</span>
-      {children}
+    <div className="co-hold-row">
+      <span className="co-hold-label">{label}</span>
+      <div className="co-hold-row-body">{children}</div>
     </div>
   );
 }
 
 interface ChoiceProps {
-  className: string;
   isOn: boolean;
   onClick: () => void;
   children: ReactNode;
 }
 
-function Choice({ className, isOn, onClick, children }: ChoiceProps) {
+function Choice({ isOn, onClick, children }: ChoiceProps) {
   return (
-    <button
-      type="button"
-      className={`${className}${isOn ? ' on' : ''}`}
-      aria-pressed={isOn}
-      onClick={onClick}
-    >
+    <button type="button" className={`co-choice${isOn ? ' on' : ''}`} aria-pressed={isOn} onClick={onClick}>
       {children}
     </button>
   );

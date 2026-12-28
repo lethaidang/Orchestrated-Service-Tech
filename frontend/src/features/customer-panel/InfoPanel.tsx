@@ -12,6 +12,7 @@ import { DeliveryTab } from './delivery/DeliveryTab';
 import { deliveryAddressOf } from './delivery/deliveryAddress';
 import { GuestTab } from './guest/GuestTab';
 import { NotesField, OrderTab } from './order/OrderTab';
+import { GuestNotes } from './order/GuestNotes';
 import { bookingChip, deliveryChip, guestChip, orderChip, type StatusChip } from './statusChips';
 import { useAnalyze } from './useAnalyze';
 import { useGuestProfile } from './useGuestProfile';
@@ -47,6 +48,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
   const { isSpinning, analyze, showActivity } = useAnalyze({
     conversationId,
     order,
+    booking,
     setOrder: records.setOrder,
     draft,
     updateDraft,
@@ -101,7 +103,6 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
       chip={conversationId ? chips[tab] : null}
       isActive={activeTab === tab}
     >
-      {tab === 'order' && <NotesField profile={profile} />}
       {conversationId ? (
         content
       ) : (
@@ -186,13 +187,22 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
         <form ref={form} className="co-info-form" noValidate onSubmit={(event) => event.preventDefault()}>
           <section className="co-sec guest" hidden={activeTab !== 'guest'}>
             <GuestTab profile={profile} />
+            <NotesField profile={profile} />
           </section>
           <PanelContext
             value={
               conversationId ? { conversationId, profile, notify, draft, updateDraft, ...records } : null
             }
           >
-            {renderTab('order', 'Đặt món ăn', 'lên món', <OrderTab />)}
+            {renderTab(
+              'order',
+              'Đặt món ăn',
+              'lên món',
+              <>
+                <GuestNotes notes={profile.values.notes} onEdit={() => selectTab('guest')} />
+                <OrderTab />
+              </>,
+            )}
             {renderTab(
               'ship',
               'Giao hàng',

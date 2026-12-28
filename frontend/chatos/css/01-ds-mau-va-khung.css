@@ -48,6 +48,15 @@
   --co-ok-text: #0b6b38;
   --co-danger: #a12a2a;
   --co-danger-bg: #fdeeec;
+  --co-warn-line: #f6d29a; /* viền khung cảnh báo / lưu ý */
+  --co-ok-line: #b9dfc5;
+  --co-danger-line: #f2c4bf;
+  --co-input-line: #cde3f3; /* viền ô nhập, nút trắng */
+  --co-night-sub: #c9d3e6; /* chữ phụ trên nền xanh than */
+  --co-on-night: #f5f8ff; /* chữ trên nền xanh than */
+  --co-panel-bg: #eaf3fc; /* nền khung ứng dụng: xanh trời nhạt phẳng */
+  --co-shadow-soft: rgba(16, 40, 104, 0.06);
+  --co-shadow-raise: rgba(16, 40, 104, 0.12);
   --co-focus: rgba(48, 108, 216, 0.24);
 
   position: relative;

@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import { usePanel } from '../PanelContext';
-import { BookingForm, EMPTY_BOOKING, type BookingDraft } from './BookingForm';
+import { BookingForm } from './BookingForm';
 import { BookingTicket } from './BookingTicket';
+import { EMPTY_BOOKING } from './bookingDraft';
 
 export function BookingTab() {
-  const { booking, setBooking } = usePanel();
-  // Đặt ở đây để "Đặt bàn khác" vẫn giữ ngày, giờ và số người vừa chọn.
-  const [draft, setDraft] = useState<BookingDraft>(EMPTY_BOOKING);
+  const { booking, setBooking, draft, updateDraft } = usePanel();
+  // Bản nháp nằm trong panel (lưu trên máy): "Đặt bàn khác" vẫn giữ ngày, giờ, số người vừa chọn,
+  // và "✦ Tích hợp" điền sẵn được từ đoạn chat.
   return (
     <div className="co-fnb">
       {booking ? (
@@ -14,11 +14,11 @@ export function BookingTab() {
           booking={booking}
           onCancelled={() => {
             setBooking(null);
-            setDraft(EMPTY_BOOKING);
+            updateDraft({ booking: EMPTY_BOOKING });
           }}
         />
       ) : (
-        <BookingForm draft={draft} onChange={setDraft} />
+        <BookingForm draft={draft.booking} onChange={(next) => updateDraft({ booking: next })} />
       )}
     </div>
   );

@@ -20,6 +20,8 @@ export function MenuPicker() {
 
   return (
     <div className="co-pick">
+      {/* Phiếu gọi món ở trên: AI vừa tích hợp thì nhân viên xem lại phiếu trước, thiếu món mới chọn thêm bên dưới. */}
+      <CartSummary />
       <div className="co-menu-hero">
         <div className="co-menu-title">
           <Icon name="dish" />
@@ -63,7 +65,6 @@ export function MenuPicker() {
           />
         ))}
       </div>
-      <CartSummary />
     </div>
   );
 }

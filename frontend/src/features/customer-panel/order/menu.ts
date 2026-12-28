@@ -45,6 +45,10 @@ export function setQuantity(cart: CartItem[], item: MenuItem, quantity: number):
   return [...cart, { menu_item_id: item.id, name: item.name, price: Number(item.price), qty }];
 }
 
+/** Ghi chú riêng của một món trong giỏ (ít đá, không hành…). */
+export const setNote = (cart: CartItem[], menuItemId: string, note: string): CartItem[] =>
+  cart.map((line) => (line.menu_item_id === menuItemId ? { ...line, note } : line));
+
 export const cartTotals = (cart: CartItem[]) => ({
   portions: cart.reduce((sum, line) => sum + line.qty, 0),
   subtotal: cart.reduce((sum, line) => sum + line.price * line.qty, 0),

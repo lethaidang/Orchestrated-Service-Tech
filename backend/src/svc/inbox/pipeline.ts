@@ -30,7 +30,16 @@ import {
 } from '../ai/index.js';
 import { inferDates, aiSection } from '../ai/index.js';
 import { getMenu, getProperty } from '../shop/index.js';
-import { orderDraftFromText, qrSentFor, lastOrderAt, orderPayload, type OrderDraft } from '../order/index.js';
+import {
+  orderDraftFromText,
+  qrSentFor,
+  lastOrderAt,
+  orderPayload,
+  wantedFulfillment,
+  FULFILLMENTS,
+  type OrderDraft,
+} from '../order/index.js';
+import { latestBooking } from '../booking/index.js';
 import { findPhone } from '../customer/index.js';
 import { detectGuestLanguage } from '../customer/index.js';
 import type { ChannelAccount, ChannelAdapter, ChannelName, NormalizedInbound } from '../channel/index.js';
@@ -1076,6 +1085,12 @@ export function findAddress(history: any[]) {
     if (m) {
       const a = m[1]
         .split(/\n|\.\s/)[0]
+        // bỏ phần giờ hẹn / dặn thêm phía sau: "…, quận 1 lúc 7h tối nhé, nhớ cho muỗng đũa"
+        .replace(/\s+(?:lúc|luc|vào lúc|vào|vao|khoảng|khoang|tầm|tam|trước|truoc)\s+\d.*$/iu, '')
+        .replace(
+          /[,;]\s*(?:nhớ|nho|nhé|nhe|nha|cho (?:mình|em|tui|tôi)|lúc|luc|giao lúc|với|voi)(?![\p{L}]).*$/iu,
+          '',
+        )
         .replace(/[.!?…]+\s*$/u, '')
         .replace(/(?:[\s,]+(?:nhé|nhe|nha|ạ|à|với|em|giúp (?:em|mình|anh|chị)))+\s*$/iu, '')
         .trim();
@@ -1155,7 +1170,7 @@ async function askMeteredModelJson(
   transcript: string,
   conversationId: string,
   propertyId: string,
-  purpose: 'contact_facts' | 'cart_draft',
+  purpose: 'contact_facts' | 'cart_draft' | 'booking_draft',
 ): Promise<any | null> {
   const provider = process.env.OPENAI_API_KEY ? 'openai' : 'gemini';
   const model = process.env.OPENAI_API_KEY
@@ -1319,82 +1334,285 @@ Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc khôn
     if (typeof p.address === 'string' && p.address.trim().length >= 6)
       out.address = p.address.trim().slice(0, 300);
     // lưu ý: mỗi ý phải có ít nhất một chữ chính khách thật sự nói (chống bịa; "Dị ứng tôm" cần chữ "tôm")
-    if (typeof p.notes === 'string') {
-      const said2 = ' ' + expandShort(guest) + ' ',
-        filler = /^(di|ung|luu|y|can|khong|an|duoc|mon|it|nhieu|them|bot|kieng|chay)$/;
-      const kept = p.notes
-        .split(/\s*·\s*/)
-        .map((x: string) => x.trim())
-        .filter((x: string) => {
-          const w = expandShort(x)
-            .split(/\s+/)
-            .filter((y) => y.length > 1 && !filler.test(y));
-          return (
-            x &&
-            x.length <= 120 &&
-            (!w.length
-              ? said2.includes(' ' + expandShort(x) + ' ')
-              : w.some((y) => said2.includes(' ' + y + ' ')))
-          );
-        });
-      if (kept.length) out.notes = kept.join(' · ');
-    }
+    const notes = keepSaid(p.notes, guest, 600);
+    if (notes) out.notes = notes;
     return out;
   } catch {
     return {};
   }
 }
 
-// "Tích hợp": món khách muốn đặt → điền sẵn giỏ ở tab Món. Không tạo đơn, không đụng địa chỉ giao / tiền ship.
-// Chỉ đọc tin nhắn sau đơn gần nhất để món đã lên đơn không bị chọn lại.
-async function draftCart(conversationId: string, propertyId: string): Promise<OrderDraft['items']> {
+// Ý khách nói (lưu ý món, ghi chú đơn / đặt bàn): mỗi ý phải có ít nhất một chữ chính khách thật sự nói (chống bịa;
+// "Dị ứng tôm" cần chữ "tôm"). Nhiều ý ngăn bằng " · ".
+const NOTE_FILLER = /^(di|ung|luu|y|can|khong|an|duoc|mon|it|nhieu|them|bot|kieng|chay)$/;
+export function keepSaid(note: unknown, guestText: string, max = 200): string | null {
+  if (typeof note !== 'string') return null;
+  const said = ' ' + expandShort(guestText) + ' ';
+  // So cả dấu: khách gõ "phở" thì "phô" (phô mai) không tính là đã nói. Chữ khách gõ không dấu thì so không dấu.
+  const tokens = guestText
+    .toLowerCase()
+    .normalize('NFC')
+    .split(/[^\p{L}\d]+/u)
+    .filter(Boolean);
+  const withMarks = new Set(tokens);
+  const plain = new Set(tokens.filter((t) => fold(t) === t).flatMap((t) => expandShort(t).split(' ')));
+  const isSaid = (word: string) => withMarks.has(word) || plain.has(fold(word));
+  const kept = note
+    .split(/\s*[·;]\s*/)
+    .map((x) => x.trim())
+    .filter((x) => {
+      if (!x || x.length > 120) return false;
+      const words = x
+        .toLowerCase()
+        .normalize('NFC')
+        .split(/[^\p{L}\d]+/u)
+        .filter((y) => y.length > 1 && !NOTE_FILLER.test(fold(y)));
+      if (!words.length) return said.includes(' ' + expandShort(x) + ' ');
+      // phần lớn chữ (≥ 60%) phải là chữ khách nói: "Thêm phô mai" khi khách chỉ nói "tối mai" bị bỏ
+      return words.filter(isSaid).length / words.length >= 0.6;
+    });
+  return kept.length ? kept.join(' · ').slice(0, max) : null;
+}
+const SHOP_TZ = 'Asia/Ho_Chi_Minh';
+const vnToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }).format(now);
+const todayLine = () => {
+  const now = new Date();
+  const weekday = now.toLocaleDateString('vi-VN', { timeZone: SHOP_TZ, weekday: 'long' });
+  return `Hôm nay là ${weekday}, ${vnToday(now)} (giờ Việt Nam).`;
+};
+const isClock = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const isFutureDay = (v: unknown): v is string =>
+  typeof v === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(v) && v >= vnToday();
+// Giờ khách nói ("7h tối", "19h30", "18:30", "lúc 12 giờ trưa") → "HH:MM"; không rõ → null.
+export function clockFromText(text: string): string | null {
+  let found: string | null = null;
+  // Buổi nói trước giờ: "tối mai 7h", "chiều nay lúc 3h", "tối 7h". Không dấu ("toi") chỉ nhận khi có "mai / nay"
+  // đi kèm, để "tôi 7h tới" không thành 19h.
+  const clock =
+    /(?:^|[^\d:\p{L}])(?:(?:(sáng|trưa|chiều|tối|đêm)\s+(?:(?:hôm|ngày)\s+)?(?:(?:mai|nay|kia)\s+)?|(sang|trua|chieu|toi|dem)\s+(?:(?:hom|ngay)\s+)?(?:mai|nay|kia)\s+)(?:lúc\s+|luc\s+)?)?(\d{1,2})\s*(?:h|g|giờ|gio|:)\s*(\d{2})?(?:\s*(?:phút|phut|p))?\s*(sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem|am|pm)?(?![\d\p{L}])/gu;
+  for (const m of text.toLowerCase().normalize('NFC').matchAll(clock)) {
+    let hour = Number(m[3]);
+    const minute = Number(m[4] || 0),
+      part = fold(m[5] || m[1] || m[2] || '');
+    if (hour > 23 || minute > 59) continue;
+    if ((part === 'chieu' || part === 'toi' || part === 'pm' || part === 'dem') && hour < 12) hour += 12;
+    if (part === 'trua' && hour < 5) hour += 12;
+    found = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`; // lần nhắc cuối là ý cuối
+  }
+  return found;
+}
+
+// Không có AI: lưu ý "trà đào cam sả ít đá" gắn vào món Trà đào cam sả (ghi "ít đá"); lưu ý không nói món nào
+// (dị ứng đậu phộng…) thành ghi chú chung của đơn.
+function splitDietNotes(notes: string, cart: DraftItem[]) {
+  const items: Record<string, string> = {},
+    rest: string[] = [];
+  for (const clause of notes ? notes.split(' · ') : []) {
+    if (clause.startsWith('Lưu ý: ')) {
+      rest.push(clause);
+      continue;
+    }
+    const words = clause.split(/\s+/);
+    let best: { id: string; used: number } | null = null;
+    for (const item of cart) {
+      const name = new Set(fold(item.name).split(/\s+/));
+      let used = 0;
+      while (used < words.length && name.has(fold(words[used]))) used++;
+      if (used >= Math.min(2, name.size) && used < words.length && (!best || used > best.used))
+        best = { id: item.menu_item_id, used };
+    }
+    if (best && !items[best.id]) items[best.id] = words.slice(best.used).join(' ');
+    else rest.push(clause);
+  }
+  return { items, rest };
+}
+// Dặn thêm cho đơn (muỗng đũa, ống hút, gọi trước…) và yêu cầu khi đặt bàn (ghế em bé, sinh nhật…): lấy đúng vế câu khách nói.
+const ORDER_EXTRAS = /muong|dua\b|ong hut|khan giay|tuong ot|goi (?:em |minh |truoc)|bao ve|\btang \d/;
+const BOOKING_EXTRAS =
+  /ghe (?:em be|tre em|an dam)|sinh nhat|banh kem|ngoai troi|trong nha|phong rieng|phong lanh|may lanh|cua so|yen tinh|xe lan|ky niem/;
+function saidClauses(text: string, pattern: RegExp) {
+  const out: string[] = [];
+  for (const part of text.split(/[\n,;.!?]+/)) {
+    const clause = part
+      .trim()
+      .replace(/^(?:à|a|ờ|nhớ|nho|với|voi|và|va|nha|nhé|có|co)\s+/iu, '')
+      .replace(/(?:\s+(?:nha|nhé|nhe|ạ|luôn|giúp (?:em|mình)))+$/iu, '');
+    if (clause.length <= 80 && pattern.test(fold(clause)) && !out.some((o) => fold(o) === fold(clause)))
+      out.push(clause);
+  }
+  return out;
+}
+
+export interface PanelOrderDraft {
+  fulfillment: 'delivery' | 'takeaway' | 'dine_in' | null;
+  date: string | null;
+  time: string | null;
+  note: string | null;
+}
+export interface PanelBookingDraft {
+  date: string | null;
+  time: string | null;
+  people: number | null;
+  area: string | null;
+  note: string | null;
+}
+type DraftItem = OrderDraft['items'][number] & { note?: string };
+
+// "Tích hợp": món khách muốn đặt (kèm yêu cầu riêng từng món) + cách nhận món, giờ hẹn, ghi chú đơn → điền sẵn tab Món /
+// Giao hàng. Không tạo đơn, không đụng tiền ship. Chỉ đọc tin nhắn sau đơn gần nhất để món đã lên đơn không bị chọn lại.
+async function draftOrder(
+  conversationId: string,
+  propertyId: string,
+): Promise<{ cart: DraftItem[]; order: PanelOrderDraft | null }> {
   const last = await lastOrderAt(conversationId);
   const history = (await loadHistory(conversationId, last)).filter((t) => t.role !== 'tool'),
     menu = await getMenu(propertyId);
-  if (!history.some((t) => t.role === 'guest') || !menu.length) return [];
+  if (!history.some((t) => t.role === 'guest')) return { cart: [], order: null };
+  const guest = history
+    .filter((t) => t.role === 'guest')
+    .map((t) => String(t.content || ''))
+    .join('\n');
   const system =
-    `Bạn đọc đoạn chat giữa khách và quán ăn, lấy MÓN KHÁCH MUỐN ĐẶT. Chỉ trả JSON: {"items":[{"name":…,"qty":…}]}.
-- name: chép đúng nguyên tên trong THỰC ĐƠN dưới đây (khách gõ tắt, sai chính tả hay bằng tiếng nước ngoài thì chọn món khớp rõ ràng). Món không có trong thực đơn, hoặc khớp nhiều món mà khách chưa nói rõ, thì bỏ qua.
-- qty: số lượng sau cùng khách muốn (thêm, bớt, đổi đều tính theo ý cuối); khách gọi món mà không nói số thì là 1.
-- Khách chỉ hỏi giá, hỏi món, hoặc đã bỏ món thì KHÔNG lấy. Không có món nào thì {"items":[]}. Tuyệt đối không đoán.
+    `Bạn đọc đoạn chat giữa khách và quán ăn / quán nước, lấy MÓN KHÁCH MUỐN ĐẶT và thông tin đơn. ${todayLine()}
+Chỉ trả JSON: {"items":[{"name":…,"qty":…,"note":…}],"fulfillment":…,"date":…,"time":…,"note":…}.
+- items.name: chép đúng nguyên tên trong THỰC ĐƠN dưới đây (khách gõ tắt, sai chính tả hay bằng tiếng nước ngoài thì chọn món khớp rõ ràng). Món không có trong thực đơn, hoặc khớp nhiều món mà khách chưa nói rõ, thì bỏ qua.
+- items.qty: số lượng sau cùng khách muốn (thêm, bớt, đổi đều tính theo ý cuối); khách gọi món mà không nói số thì là 1.
+- items.note: yêu cầu riêng cho ĐÚNG món đó khách nói (ít đá, không đá, ít ngọt, nóng, size L, không hành, không cay, thêm trứng, nước để riêng…), viết ngắn; không có thì null.
+- fulfillment: "delivery" nếu khách muốn giao tận nơi / ship; "takeaway" nếu mang về / tự tới lấy; "dine_in" nếu ăn tại quán; chưa nói thì null.
+- date (YYYY-MM-DD) và time (HH:MM, 24 giờ): giờ khách hẹn lấy món / giao món ("7h tối" = 19:00, "trưa mai 12h" = ngày mai 12:00). Khách nói "càng sớm càng tốt" hoặc không nói thì null. Chỉ có giờ mà không nói ngày thì date null.
+- note: ghi chú chung cho đơn khách nói: dị ứng, kiêng, xin / không lấy muỗng đũa, ống hút, tương ớt, gọi trước khi giao, gửi bảo vệ, tầng mấy… viết ngắn, nhiều ý ngăn bằng " · ". Không có thì null.
+- Khách chỉ hỏi giá, hỏi món, hoặc đã bỏ món thì KHÔNG lấy món đó. Không có món nào thì "items":[]. Tuyệt đối không đoán.
 THỰC ĐƠN:
 ` + menu.map((m: any) => '- ' + m.name).join('\n');
-  const p = hasModelKey()
-    ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'cart_draft')
-    : null;
+  const p =
+    hasModelKey() && menu.length
+      ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'cart_draft')
+      : null;
+  let cart: DraftItem[];
+  let order: PanelOrderDraft;
   if (Array.isArray(p?.items)) {
-    const out: OrderDraft['items'] = [];
+    cart = [];
     for (const x of p.items) {
       const m = menu.find((m: any) => fold(m.name) === fold(String(x?.name || ''))),
         qty = Number(x?.qty);
-      if (m && Number.isInteger(qty) && qty > 0 && qty <= 99 && !out.some((o) => o.menu_item_id === m.id))
-        out.push({ menu_item_id: m.id, name: m.name, price: m.price, qty });
+      if (m && Number.isInteger(qty) && qty > 0 && qty <= 99 && !cart.some((o) => o.menu_item_id === m.id)) {
+        const note = keepSaid(x?.note, guest, 120);
+        cart.push({ menu_item_id: m.id, name: m.name, price: m.price, qty, ...(note && { note }) });
+      }
     }
-    return out;
+    order = {
+      fulfillment: (FULFILLMENTS as readonly string[]).includes(p.fulfillment)
+        ? p.fulfillment
+        : wantedFulfillment(guest),
+      date: isFutureDay(p.date) ? p.date : null,
+      time: isClock(p.time) ? p.time : null,
+      note: keepSaid(p.note, guest),
+    };
+  } else {
+    // chưa có khoá AI / AI bận → theo quy tắc, bỏ câu chỉ hỏi giá hoặc hỏi món
+    const said = history
+      .filter(
+        (t) =>
+          t.role === 'guest' &&
+          !/bao nhieu/.test(fold(t.content)) &&
+          !(/\?\s*$/.test(t.content) && !/\d/.test(t.content)),
+      )
+      .map((t) => t.content)
+      .join('\n');
+    cart = orderDraftFromText(said, menu).items;
+    const notes = splitDietNotes(dietNotes(history), cart);
+    cart = cart.map((item) =>
+      notes.items[item.menu_item_id] ? { ...item, note: notes.items[item.menu_item_id] } : item,
+    );
+    // giờ hẹn: chỉ đọc câu nói về giao / lấy món, để giờ đặt bàn không lẫn vào
+    const when = guest
+      .split(/\n|[.!?]\s/)
+      .filter((line) => /giao|ship|lay|mang ve|qua lay|toi lay|ghe lay/.test(fold(line)))
+      .join('\n');
+    const note = [...notes.rest, ...saidClauses(guest, ORDER_EXTRAS)].join(' · ').slice(0, 300);
+    order = {
+      fulfillment: wantedFulfillment(guest),
+      date: null,
+      time: clockFromText(when),
+      note: note || null,
+    };
   }
-  // chưa có khoá AI / AI bận → theo quy tắc, bỏ câu chỉ hỏi giá hoặc hỏi món
-  const said = history
-    .filter(
-      (t) =>
-        t.role === 'guest' &&
-        !/bao nhieu/.test(fold(t.content)) &&
-        !(/\?\s*$/.test(t.content) && !/\d/.test(t.content)),
-    )
-    .map((t) => t.content)
-    .join('\n');
-  return orderDraftFromText(said, menu).items;
+  const hasOrder = order.fulfillment || order.time || order.note;
+  return { cart, order: hasOrder ? order : null };
 }
 
-// "Tích hợp": đọc lại cả đoạn chat, điền panel (không ghi đè phần nhân viên đã gõ) và làm mới tóm tắt.
+const BOOKING_TALK =
+  /\b(dat ban|giu ban|con ban|dat cho|giu cho|ban (?:cho )?\d+|book|booking|reserve|reservation|table)\b|\d+\s*(nguoi|ng|khach|people|pax|persons?)\b/;
+// "Tích hợp": khách muốn đặt bàn → điền sẵn ngày, giờ, số người, khu, ghi chú ở tab Đặt bàn (chưa giữ bàn).
+// Chỉ đọc tin nhắn sau lần đặt bàn gần nhất.
+async function draftBooking(conversationId: string, propertyId: string): Promise<PanelBookingDraft | null> {
+  const last = await latestBooking(conversationId);
+  const history = (await loadHistory(conversationId, last?.created_at ?? null)).filter(
+    (t) => t.role !== 'tool',
+  );
+  const guest = history
+    .filter((t) => t.role === 'guest')
+    .map((t) => String(t.content || ''))
+    .join('\n');
+  if (!guest || !BOOKING_TALK.test(fold(guest))) return null;
+  const system = `Bạn đọc đoạn chat giữa khách và quán ăn, lấy thông tin ĐẶT BÀN (giữ chỗ ngồi ăn tại quán) khách muốn. ${todayLine()}
+Chỉ trả JSON: {"booking":{"date":…,"time":…,"people":…,"area":…,"note":…}} hoặc {"booking":null} nếu khách không đặt bàn.
+- date (YYYY-MM-DD): "tối nay" = hôm nay, "mai" = ngày mai, "thứ 7" = thứ 7 sắp tới. Không nói thì null.
+- time (HH:MM, 24 giờ): "7h tối" = 19:00, "12h trưa" = 12:00. Không nói thì null.
+- people: số người khách nói ("bàn 4", "đi 6 người", "2 vợ chồng + 1 bé" = 3). Không nói thì null.
+- area: khu khách muốn ngồi (trong nhà, ngoài trời, gần cửa sổ, phòng riêng, tầng 2…). Không nói thì null.
+- note: yêu cầu thêm khách nói: ghế em bé, sinh nhật, mang bánh kem, dị ứng, kiêng… viết ngắn, nhiều ý ngăn bằng " · ". Không có thì null.
+Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
+  const p = hasModelKey()
+    ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'booking_draft')
+    : null;
+  let out: PanelBookingDraft;
+  if (p && typeof p === 'object' && 'booking' in p) {
+    const b = p.booking;
+    if (!b || typeof b !== 'object') return null;
+    const people = Number(b.people);
+    out = {
+      date: isFutureDay(b.date) ? b.date : null,
+      time: isClock(b.time) ? b.time : null,
+      people: Number.isInteger(people) && people >= 1 && people <= 50 ? people : null,
+      area: keepSaid(b.area, guest, 60),
+      note: keepSaid(b.note, guest),
+    };
+  } else {
+    // chưa có khoá AI / AI bận → theo quy tắc: ngày tương đối, giờ, số người
+    const f = fold(guest);
+    const people = Number((f.match(/(?:ban\s*|di\s*)?(\d{1,2})\s*(?:nguoi|ng|khach|people|pax)\b/) || [])[1]);
+    const day = inferDates(guest)?.check_in;
+    out = {
+      date: isFutureDay(day) ? day : null,
+      time: clockFromText(
+        guest
+          .split(/\n|[.!?]\s/)
+          .filter((line) => BOOKING_TALK.test(fold(line)))
+          .join('\n'),
+      ),
+      people: people >= 1 && people <= 50 ? people : null,
+      area: null,
+      note: saidClauses(guest, BOOKING_EXTRAS).join(' · ').slice(0, 300) || null,
+    };
+    // không có AI: chỉ số người ("cho 2 người ăn") chưa đủ biết là đặt bàn
+    if (!out.date && !out.time) return null;
+  }
+  return out.date || out.time || out.people ? out : null;
+}
+
+// "Tích hợp": đọc lại cả đoạn chat (kể cả lời đã chép từ tin nhắn thoại), điền panel (không ghi đè phần nhân viên đã gõ)
+// và làm mới tóm tắt. Thông tin khách → hồ sơ; món + cách nhận + giờ + ghi chú đơn → tab Món / Giao hàng; đặt bàn → tab Đặt bàn.
 export async function integrateConversation(conversationId: string, propertyId: string) {
   await ensureProfile(conversationId, propertyId);
   await transcribePending(conversationId); // nghe tin nhắn thoại trước để AI điền được thông tin khách nói
-  const [found, cart]: [any, OrderDraft['items']] = await Promise.all([
+  const [found, drafted, booking] = await Promise.all([
     chatFacts(conversationId, propertyId),
-    draftCart(conversationId, propertyId),
+    draftOrder(conversationId, propertyId),
+    draftBooking(conversationId, propertyId),
   ]);
-  const { notes, ...facts } = found;
+  const { notes, ...facts } = found as any;
   if (Object.keys(facts).length) await mergeProfile(conversationId, propertyId, facts, 'ai');
   if (notes) await appendNotes(conversationId, notes); // lưu ý món khách nói → ô Ghi chú & lưu ý
-  return { summary: await refreshSummary(conversationId), cart };
+  return { summary: await refreshSummary(conversationId), cart: drafted.cart, order: drafted.order, booking };
 }

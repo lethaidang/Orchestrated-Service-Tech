@@ -429,13 +429,19 @@ export const dietNo = (t: string) =>
     expandShort(t),
   );
 export const dietYes = (t: string) => /^(da |dạ )?co( a| nha| nhe| em| chu| ne)*$/.test(expandShort(t));
-// Lưu ý món ăn khách nói (ít cay, không hành, dị ứng tôm, không ăn được…): lấy nguyên câu của khách,
-// gộp bằng " · ". Câu khách trả lời ngay sau câu hỏi dị ứng / lưu ý của quán cũng tính (vd. chỉ "tôm" → "Lưu ý: tôm").
+// Lưu ý món ăn khách nói (ít cay, không hành, dị ứng tôm, không ăn được…): lấy đúng vế câu có lưu ý (bỏ "cho mình 2",
+// "nha"… để "cho mình 2 trà đào ít đá với 1 phở không hành nha" thành "trà đào ít đá · phở không hành"), gộp bằng " · ". Câu khách trả lời ngay sau câu hỏi dị ứng / lưu ý của quán cũng tính (vd. chỉ "tôm" → "Lưu ý: tôm").
 // Dùng cho ô "Ghi chú & lưu ý" khi nhân viên bấm "Tích hợp" (khi chưa có khoá AI / AI bận).
 const DIET =
   /\b(it|khong|bot|them|nhieu|de rieng) (cay|ot|hanh|ngo|rau|ngot|duong|da|beo|nuoc mam|tieu|toi|mi chinh|bot ngot|tuong)\b|di ung|khong an duoc|khong an\b|an chay|an kieng|kieng\b|khong uong duoc/;
+const DIET_LEAD =
+  /^(?:(?:cho|lấy|lay|thêm|them|đặt|dat|gọi|goi|order|làm|lam)\s+)?(?:(?:mình|minh|mik|em|tui|tôi|toi|anh|chị|chi)\s+)?(?:(?:\d{1,2}|một|mot|hai|ba|bốn|bon|năm)\s+)?(?:(?:phần|phan|ly|tô|to|cốc|coc|suất|suat|dĩa|dia|chai|lon)\s+)?/iu;
+const DIET_TAIL = /(?:[\s,]+(?:nha|nhé|nhe|nhen|ạ|đó|với|luôn|giúp (?:em|mình|anh|chị)))+\s*$/iu;
 export function dietNotes(history: Turn[]) {
   const out: string[] = [];
+  const add = (note: string) => {
+    if (note && !out.some((o) => fold(o) === fold(note))) out.push(note);
+  };
   let asked = false;
   for (const t of history) {
     if (t.role === 'ai' || t.role === 'staff') asked = ASK_DIET.test(t.content);
@@ -443,8 +449,16 @@ export function dietNotes(history: Turn[]) {
     for (const s of String(t.content).split(/[.!?\n]+/)) {
       const x = s.trim().replace(/[,\s]+$/, '');
       if (!x || x.length > 120 || dietNo(x) || dietYes(x)) continue;
-      const note = DIET.test(expandShort(x)) ? x : asked ? 'Lưu ý: ' + x : '';
-      if (note && !out.some((o) => fold(o) === fold(note))) out.push(note);
+      let found = false;
+      // vế câu: ngăn bằng dấu phẩy, hoặc "với / và" đứng trước số lượng ("ít đá với 1 phở")
+      for (const part of x.split(/[,;]|\s+(?:với|voi|và|va)\s+(?=\d|(?:một|mot|hai|ba)\s)/iu)) {
+        const clause = part.trim().replace(DIET_TAIL, '').replace(DIET_LEAD, '').trim();
+        if (clause && DIET.test(expandShort(clause))) {
+          add(clause);
+          found = true;
+        }
+      }
+      if (!found && asked) add('Lưu ý: ' + x);
     }
     asked = false;
   }

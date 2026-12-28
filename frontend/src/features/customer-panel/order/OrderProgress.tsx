@@ -9,6 +9,12 @@ import { isPaidAndOpen } from '../statusChips';
 import { patchOrder } from './orderApi';
 import { PaymentStep } from './PaymentStep';
 
+const FULFILLMENT_TITLE: Record<string, string> = {
+  delivery: 'Đơn giao tận nơi',
+  takeaway: 'Đơn mang về',
+  dine_in: 'Đơn ăn tại quán',
+};
+
 export function OrderProgress({ order }: { order: Order }) {
   const { setOrder, updateDraft } = usePanel();
   const isOpen = isOrderOpen(order.status);
@@ -29,7 +35,7 @@ export function OrderProgress({ order }: { order: Order }) {
       <div className="co-book-hero co-order-hero">
         <Icon name="dish" />
         <div>
-          <strong>{order.fulfillment === 'delivery' ? 'Đơn giao tận nơi' : 'Đơn mang về'}</strong>
+          <strong>{FULFILLMENT_TITLE[order.fulfillment] ?? 'Đơn mang về'}</strong>
           <span>
             {isPaidAndOpen(order) ? 'Đã thanh toán' : ORDER_STATUS[order.status]} ·{' '}
             {formatMoney(order.subtotal)}
@@ -60,6 +66,7 @@ export function OrderProgress({ order }: { order: Order }) {
             <strong>{formatShortDateTime(order.wanted_at)}</strong>
           </div>
         )}
+        {order.notes && <p className="co-order-note">Ghi chú: {order.notes}</p>}
       </Step>
       <Step
         number={2}

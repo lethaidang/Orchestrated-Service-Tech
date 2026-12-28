@@ -5,17 +5,25 @@ import { broadcast } from '../../shared/events.js';
 import { findMedia } from './media.js';
 import { fetchSafeExternalUrl } from '../../shared/security.js';
 import { reserveAiOperationQuota, recordAiUsage } from '../tenant/index.js';
+import { getMenu } from '../shop/index.js';
 
 // Chép lời tin nhắn thoại (speech-to-text).
 // OPENAI_API_KEY → endpoint /audio/transcriptions kiểu OpenAI (OpenAI Whisper, hoặc FreeLLMAPI qua OPENAI_BASE_URL);
 // không có thì GEMINI_API_KEY → Gemini nghe file âm thanh. Không có khoá nào → null (không bịa lời).
 
-export async function transcribeAudio(data: Buffer, mime: string, name: string): Promise<string | null> {
+// hint: tên món của quán, để nghe "bún bò", "trà đào"… viết đúng chính tả (không bắt buộc).
+export async function transcribeAudio(
+  data: Buffer,
+  mime: string,
+  name: string,
+  hint = '',
+): Promise<string | null> {
   if (process.env.OPENAI_API_KEY) {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(data)], { type: mime }), name);
     form.append('model', process.env.TRANSCRIBE_MODEL || 'whisper-1');
     form.append('response_format', 'json');
+    if (hint) form.append('prompt', `Tin nhắn khách gửi quán ăn. Tên món: ${hint}`.slice(0, 800));
     const r = await fetch(
       (process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1') + '/audio/transcriptions',
       {
@@ -44,7 +52,11 @@ export async function transcribeAudio(data: Buffer, mime: string, name: string):
               parts: [
                 { inline_data: { mime_type: mime, data: data.toString('base64') } },
                 {
-                  text: 'Chép lại nguyên văn lời nói trong đoạn âm thanh, giữ đúng ngôn ngữ người nói. Chỉ trả về lời nói; nếu không nghe được lời nào thì trả về chuỗi rỗng.',
+                  text:
+                    'Chép lại nguyên văn lời nói trong đoạn âm thanh, giữ đúng ngôn ngữ người nói. Chỉ trả về lời nói; nếu không nghe được lời nào thì trả về chuỗi rỗng.' +
+                    (hint
+                      ? `\nĐây là tin nhắn khách gửi quán ăn / quán nước (gọi món, đặt bàn, giao hàng). Tên món của quán, nghe giống thì viết đúng như sau: ${hint}. Số điện thoại, giờ, số lượng viết bằng chữ số.`
+                      : ''),
                 },
               ],
             },
@@ -113,6 +125,14 @@ export async function transcribePending(conversationId: string, transcribe = tra
     )
   ).rows;
   const pending = rows.filter((r) => (Array.isArray(r.attachments) ? r.attachments : []).some(isAudio));
+  // tên món của quán giúp chép lời đúng chính tả; lấy một lần, lỗi thì bỏ qua
+  const hint =
+    pending.length && propertyId
+      ? (await getMenu(propertyId).catch(() => []))
+          .map((m: any) => m.name)
+          .slice(0, 80)
+          .join(', ')
+      : '';
   const out = { done: 0, failed: 0, missingProvider: 0, quotaExceeded: 0 };
   for (const row of pending) {
     let activeReservation: string | null = null;
@@ -166,7 +186,7 @@ export async function transcribePending(conversationId: string, transcribe = tra
           break;
         }
         activeReservation = idempotencyKey;
-        const text = await transcribe(audio.data, audio.mime, audio.name);
+        const text = await transcribe(audio.data, audio.mime, audio.name, hint);
         const provider = process.env.OPENAI_API_KEY
           ? 'openai'
           : process.env.GEMINI_API_KEY || process.env.GCP_API_KEY

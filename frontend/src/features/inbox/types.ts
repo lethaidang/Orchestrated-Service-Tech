@@ -66,7 +66,7 @@ export interface Message {
 
 export type OrderStatus = 'confirmed' | 'preparing' | 'ready' | 'delivering' | 'completed' | 'cancelled';
 export type PaymentStatus = 'unpaid' | 'qr_sent' | 'paid';
-export type Fulfillment = 'delivery' | 'takeaway';
+export type Fulfillment = 'delivery' | 'takeaway' | 'dine_in';
 
 export interface Order {
   id: string;
@@ -78,6 +78,8 @@ export interface Order {
   items: { name: string; qty: number; price: number; note?: string }[];
   subtotal: number | string;
   total: number | string;
+  guest_name?: string | null;
+  guest_phone?: string | null;
   address: string | null;
   delivery_fee: number | string | null;
   delivery_km: number | string | null;
@@ -87,6 +89,8 @@ export interface Order {
   paid_at: string | null;
   /** Khách nhắn "đã chuyển khoản" (AI ghi lại); quán chưa xác nhận đã nhận tiền. */
   transfer_claimed_at?: string | null;
+  /** Ghi chú chung của đơn: dị ứng, muỗng đũa, dặn shipper… */
+  notes?: string | null;
   created_at: string;
 }
 
@@ -103,6 +107,8 @@ export interface Booking {
   area: string | null;
   guest_name: string | null;
   guest_phone: string | null;
+  /** Yêu cầu thêm: ghế em bé, sinh nhật, dị ứng… */
+  notes?: string | null;
   created_at: string;
 }
 

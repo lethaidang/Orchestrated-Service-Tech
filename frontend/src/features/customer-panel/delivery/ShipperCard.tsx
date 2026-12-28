@@ -1,8 +1,15 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { api } from '../../../shared/api/client';
 import type { Order } from '../../inbox/types';
 import { ActionButton } from '../ActionButton';
 import { usePanel } from '../PanelContext';
 import { patchOrder } from '../order/orderApi';
+
+interface Shipper {
+  name: string;
+  phone: string;
+}
 
 /** Đã nhận tiền thì đưa mã đơn cho shipper; giao xong bấm một nút, máy chủ tự nhắn cảm ơn khách. */
 export function ShipperCard({ order }: { order: Order }) {
@@ -35,6 +42,12 @@ function ShipperStep({ order }: { order: Order }) {
   const { setOrder } = usePanel();
   const [name, setName] = useState(order.shipper_name ?? '');
   const [phone, setPhone] = useState(order.shipper_phone ?? '');
+  // Shipper quen chủ quán đã lưu ở Cài đặt: bấm một lần là điền tên + số.
+  const { data: shop } = useQuery({
+    queryKey: ['shop'],
+    queryFn: () => api<{ shippers?: Shipper[] }>('/api/v1/inbox/shop'),
+  });
+  const saved = shop?.shippers ?? [];
 
   if (order.status === 'completed')
     return <p className="co-fnb-hint">Đã giao thành công, đã gửi lời cảm ơn cho khách.</p>;
@@ -55,6 +68,27 @@ function ShipperStep({ order }: { order: Order }) {
 
   return (
     <>
+      {saved.length > 0 && (
+        <div className="co-shipper-saved" role="group" aria-label="Shipper quen">
+          {saved.map((shipper) => {
+            const isOn = shipper.phone === phone.replace(/[^\d+]/g, '');
+            return (
+              <button
+                key={shipper.phone}
+                type="button"
+                className={`co-choice${isOn ? ' on' : ''}`}
+                aria-pressed={isOn}
+                onClick={() => {
+                  setName(shipper.name);
+                  setPhone(shipper.phone);
+                }}
+              >
+                {shipper.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="co-shipper-who">
         <input
           className="co-input"
