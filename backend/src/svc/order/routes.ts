@@ -2,6 +2,7 @@
 import type { FastifyInstance } from 'fastify';
 import { staffOnly as staff, run } from '../../shared/http.js';
 import { createOrder, getOrder, listOrders, updateOrder } from './order.js';
+import { bookCourier, cancelCourier, quoteCourier, refreshCourier } from './courier.js';
 import { getConversationOf, sendOutbound } from '../inbox/index.js';
 import { callGuest } from '../ai/index.js';
 
@@ -45,5 +46,22 @@ export async function registerOrderRoutes(app: FastifyInstance, property: any) {
       if (c) await sendOutbound(c, doneMessage(o), 'staff', null);
       return o;
     });
+  });
+  // Đặt tài xế giao hàng (Grab; chưa có khoá Grab thì chế độ thử): báo giá → đặt → cập nhật trạng thái → huỷ
+  app.post('/api/v1/inbox/orders/:id/courier/quote', async (r: any, p) => {
+    if (!staff(r, p)) return;
+    return run(p, () => quoteCourier(property.id, r.params.id, r.body || {}));
+  });
+  app.post('/api/v1/inbox/orders/:id/courier', async (r: any, p) => {
+    if (!staff(r, p)) return;
+    return run(p, () => bookCourier(property.id, r.params.id, r.body || {}));
+  });
+  app.post('/api/v1/inbox/orders/:id/courier/refresh', async (r: any, p) => {
+    if (!staff(r, p)) return;
+    return run(p, () => refreshCourier(property.id, r.params.id));
+  });
+  app.delete('/api/v1/inbox/orders/:id/courier', async (r: any, p) => {
+    if (!staff(r, p)) return;
+    return run(p, () => cancelCourier(property.id, r.params.id));
   });
 }

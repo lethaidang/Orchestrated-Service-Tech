@@ -42,31 +42,6 @@
   box-shadow: inset 0 -3px 0 var(--tab-c);
 }
 
-/* 5. Thẻ món: vạch vàng→cam hiện trên đầu khi rê hoặc đã chọn */
-.co-food {
-  overflow: hidden;
-}
-.co-food::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #ffd060, #ff8a3d);
-  content: '';
-  transform: scaleX(0);
-  transform-origin: left;
-}
-.co-food:hover::before,
-.co-food.picked::before {
-  transform: scaleX(1);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .co-food::before {
-    transition: transform 0.2s ease;
-  }
-}
-
 /* 6. Thanh cuộn mảnh màu xanh logo */
 .co ::-webkit-scrollbar {
   width: 8px;

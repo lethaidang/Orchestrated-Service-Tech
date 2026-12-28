@@ -51,6 +51,9 @@ export async function bookTable(propertyId: string, b: any) {
   const when = vnTime(b.date, b.time);
   checkOpen(shop, when, 'Giờ đặt bàn');
   const area = b.area || null;
+  // nhân viên chọn đúng một bàn trên sơ đồ; không chọn thì quán xếp bàn vừa số người nhất
+  const tableId = typeof b.table_id === 'string' && /^[0-9a-f-]{36}$/i.test(b.table_id) ? b.table_id : null;
+  if (b.table_id && !tableId) throw new FnbError('Bàn không hợp lệ.');
 
   // Serialize bookings for eligible table rows. A second statement checks availability
   // after locks are acquired, so concurrent API instances cannot both reserve one table.
@@ -58,13 +61,15 @@ export async function bookTable(propertyId: string, b: any) {
     await run(
       `select id from svc_booking.dining_tables
        where property_id=$1 and is_active and seats >= $2 and ($3::text is null or area=$3)
+         and ($4::uuid is null or id=$4)
        order by seats,code for update`,
-      [propertyId, partySize, area],
+      [propertyId, partySize, area, tableId],
     );
     const table = (
       await run<any>(
         `select t.id,t.code,t.area,t.seats from svc_booking.dining_tables t
          where t.property_id=$1 and t.is_active and t.seats >= $2 and ($4::text is null or t.area=$4)
+           and ($5::uuid is null or t.id=$5)
            and not exists(
              select 1 from svc_booking.table_bookings b
               where b.table_id=t.id and b.status in ('booked','seated')
@@ -72,9 +77,11 @@ export async function bookTable(propertyId: string, b: any) {
                     && tstzrange($3::timestamptz,$3::timestamptz+interval '120 minutes')
            )
          order by t.seats,t.code limit 1`,
-        [propertyId, partySize, when.toISOString(), area],
+        [propertyId, partySize, when.toISOString(), area, tableId],
       )
     ).rows[0];
+    if (!table && tableId)
+      throw new FnbError('Bàn này vừa có người giữ hoặc không đủ chỗ, chọn bàn khác nhé.', 409);
     if (!table) throw new FnbError('Khung giờ này đã hết bàn phù hợp, anh/chị chọn giờ khác giúp em ạ.', 409);
     const row = (
       await run<any>(

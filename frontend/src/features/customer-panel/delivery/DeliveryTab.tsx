@@ -1,11 +1,15 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { api } from '../../../shared/api/client';
 import { formatMoney, formatShortDateTime } from '../../../shared/lib/format';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { Order } from '../../inbox/types';
 import { usePanel } from '../PanelContext';
-import { patchOrder } from '../order/orderApi';
 import { cartTotals } from '../order/menu';
+import { patchOrder } from '../order/orderApi';
 import { wayOf } from '../usePanelDraft';
 import { AddressPicker } from './AddressPicker';
+import { CourierPanel } from './CourierPanel';
 import { ShipperCard } from './ShipperCard';
 import type { DeliveryQuote } from './mapApi';
 
@@ -18,24 +22,23 @@ function mapUrl(delivery: DeliveryQuote | null) {
   return `${base}&saddr=${SHOP_LOCATION}&daddr=${encodeURIComponent(destination)}`;
 }
 
-const STEPS = ['Địa chỉ', 'Lên đơn', 'Thu tiền', 'Shipper', 'Đã giao'];
-
-/** Bước hiện tại của đơn giao: 0 chưa có địa chỉ … 4 đã giao xong. */
-function stepOf(order: Order | null, hasAddress: boolean) {
-  if (!order) return hasAddress ? 1 : 0;
-  if (order.status === 'completed') return 5;
-  if (order.payment_status !== 'paid') return 2;
-  return 3;
-}
-
+/** Tab Giao hàng kiểu app gọi xe giao hàng: bản đồ, lộ trình quán → khách, người nhận, rồi đặt tài xế hoặc giao bằng shipper quán. */
 export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuote | null }) {
   const { order, setOrder, profile, draft, updateDraft } = usePanel();
   const deliveryOrder = order?.fulfillment === 'delivery' ? order : null;
-  const step = stepOf(deliveryOrder, deliveryAddress !== null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [mode, setMode] = useState<'courier' | 'shipper'>(
+    deliveryOrder?.shipper_name && !deliveryOrder.courier ? 'shipper' : 'courier',
+  );
+  const { data: shop } = useQuery({
+    queryKey: ['shop'],
+    queryFn: () => api<{ name?: string; address?: string }>('/api/v1/inbox/shop'),
+  });
 
   const pickAddress = async (quote: DeliveryQuote) => {
     // Chọn địa chỉ giao: đơn đang lên chuyển sang giao tận nơi.
     updateDraft({ delivery: quote, orderOptions: { ...draft.orderOptions, way: 'delivery' } });
+    setIsEditing(false);
     profile.change({ address: quote.address });
     await profile.save();
     if (!deliveryOrder) return;
@@ -48,43 +51,89 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
       }),
     );
   };
+  const tripStarted = Boolean(deliveryOrder?.courier && deliveryOrder.courier.status !== 'cancelled');
 
   return (
-    <div className="co-fnb co-ship">
-      <ol className="co-ship-steps" aria-label="Các bước giao hàng">
-        {STEPS.map((label, index) => (
-          <li
-            key={label}
-            className={index < step ? 'done' : index === step ? 'now' : ''}
-            aria-current={index === step ? 'step' : undefined}
-          >
-            {label}
-          </li>
-        ))}
-      </ol>
-      <AddressPicker
-        currentAddress={deliveryAddress?.address || profile.values.address}
-        successMessage={deliveryOrder ? 'Đã đổi địa chỉ giao của đơn.' : 'Đã chọn địa chỉ giao.'}
-        onPick={pickAddress}
-      />
-      {deliveryAddress && <RouteCard delivery={deliveryAddress} />}
+    <div className="co-fnb co-go">
+      <div className="co-map-frame co-go-map">
+        <iframe title="Bản đồ giao hàng" loading="lazy" src={mapUrl(deliveryAddress)} />
+      </div>
+      <div className="co-go-route">
+        <div className="co-go-stop from">
+          <span className="co-go-dot" aria-hidden="true" />
+          <span className="co-go-stop-text">
+            <small>Lấy hàng</small>
+            <b>{shop?.name || 'Quán'}</b>
+            {shop?.address && <span>{shop.address}</span>}
+          </span>
+        </div>
+        <div className="co-go-stop to">
+          <span className="co-go-dot" aria-hidden="true" />
+          <span className="co-go-stop-text">
+            <small>Giao tới</small>
+            <b>{deliveryAddress?.address || <em>Chưa chọn địa chỉ</em>}</b>
+            {deliveryAddress && (
+              <span>
+                {deliveryAddress.km == null ? '' : `${deliveryAddress.km.toLocaleString('vi-VN')} km`}
+                {deliveryAddress.minutes ? `, ~${deliveryAddress.minutes} phút` : ''}
+                {deliveryAddress.fee == null
+                  ? ', ngoài vùng giao: hỏi lại chủ quán'
+                  : `, phí ship ${formatMoney(deliveryAddress.fee)}`}
+              </span>
+            )}
+          </span>
+          {deliveryAddress && !tripStarted && (
+            <button type="button" className="co-link" onClick={() => setIsEditing((open) => !open)}>
+              {isEditing ? 'Đóng' : 'Đổi'}
+            </button>
+          )}
+        </div>
+      </div>
+      {(!deliveryAddress || isEditing) && (
+        <AddressPicker
+          currentAddress={deliveryAddress?.address || profile.values.address}
+          successMessage={deliveryOrder ? 'Đã đổi địa chỉ giao của đơn.' : 'Đã chọn địa chỉ giao.'}
+          onPick={pickAddress}
+        />
+      )}
       <Recipient order={deliveryOrder} />
       {deliveryOrder ? (
         <>
+          <div className="co-way" role="group" aria-label="Cách giao">
+            <button
+              type="button"
+              className={`co-way-btn${mode === 'courier' ? ' on' : ''}`}
+              aria-pressed={mode === 'courier'}
+              onClick={() => setMode('courier')}
+            >
+              <Icon name="truck" />
+              Đặt tài xế
+            </button>
+            <button
+              type="button"
+              className={`co-way-btn${mode === 'shipper' ? ' on' : ''}`}
+              aria-pressed={mode === 'shipper'}
+              onClick={() => setMode('shipper')}
+            >
+              <Icon name="user" />
+              Shipper quán
+            </button>
+          </div>
+          {mode === 'courier' ? (
+            <CourierPanel order={deliveryOrder} />
+          ) : (
+            <ShipperCard key={deliveryOrder.id} order={deliveryOrder} />
+          )}
           <Money order={deliveryOrder} />
-          <ShipperCard key={deliveryOrder.id} order={deliveryOrder} />
         </>
       ) : (
         <NextStep hasAddress={deliveryAddress !== null} />
       )}
-      <div className="co-map-frame">
-        <iframe title="Bản đồ giao hàng" loading="lazy" src={mapUrl(deliveryAddress)} />
-      </div>
     </div>
   );
 }
 
-/** Người nhận, giờ giao, ghi chú: những thứ shipper cần biết. */
+/** Người nhận, giờ giao, ghi chú: những thứ tài xế cần biết. */
 function Recipient({ order }: { order: Order | null }) {
   const { profile, draft } = usePanel();
   const name = order?.guest_name || profile.values.full_name.trim();
@@ -99,13 +148,15 @@ function Recipient({ order }: { order: Order | null }) {
       : 'Giao ngay khi xong món';
   const notes = order ? order.notes : note.trim();
   return (
-    <div className="co-ship-card">
-      <span className="co-ship-card-title">Người nhận</span>
-      <Line icon="user" label="Tên">
+    <div className="co-go-card">
+      <Line icon="user" label="Người nhận">
         {name || <em>Chưa có, điền ở tab Khách</em>}
-      </Line>
-      <Line icon="phone" label="SĐT">
-        {phone ? <a href={`tel:${phone}`}>{phone}</a> : <em>Chưa có, điền ở tab Khách</em>}
+        {phone && (
+          <>
+            {', '}
+            <a href={`tel:${phone}`}>{phone}</a>
+          </>
+        )}
       </Line>
       <Line icon="clock" label="Giờ giao">
         {when}
@@ -119,22 +170,24 @@ function Recipient({ order }: { order: Order | null }) {
   );
 }
 
-/** Tiền món trả quán (QR), phí ship khách trả shipper khi nhận hàng. */
+/** Tiền món trả quán (QR hoặc tài xế thu hộ), phí ship khách trả tài xế khi nhận hàng. */
 function Money({ order }: { order: Order }) {
   const isPaid = order.payment_status === 'paid';
+  const cod = order.courier && order.courier.status !== 'cancelled' ? order.courier.cod : 0;
   return (
-    <div className="co-ship-card">
-      <span className="co-ship-card-title">Tiền</span>
-      <div className="co-ship-money">
+    <div className="co-go-card">
+      <div className="co-go-money">
         <span>Tiền món</span>
         <b>{formatMoney(order.subtotal)}</b>
-        <span className={`co-ship-paid${isPaid ? ' ok' : ''}`}>{isPaid ? 'Đã thu' : 'Chưa thu'}</span>
+        <span className={`co-go-paid${isPaid ? ' ok' : ''}`}>
+          {isPaid ? 'Đã thu' : cod ? 'Tài xế thu hộ' : 'Chưa thu'}
+        </span>
       </div>
       {order.delivery_fee != null && (
-        <div className="co-ship-money">
+        <div className="co-go-money">
           <span>Phí ship</span>
           <b>{formatMoney(order.delivery_fee)}</b>
-          <span className="co-ship-paid">Shipper thu</span>
+          <span className="co-go-paid">Khách trả tài xế</span>
         </div>
       )}
     </div>
@@ -146,14 +199,14 @@ function NextStep({ hasAddress }: { hasAddress: boolean }) {
   const portions = cartTotals(draft.cart).portions;
   const isDelivery = wayOf(draft) === 'delivery';
   const text = !hasAddress
-    ? 'Gõ địa chỉ khách rồi chọn gợi ý để tính phí ship.'
+    ? 'Gõ địa chỉ khách rồi chọn gợi ý để tính quãng đường và phí ship.'
     : !portions
-      ? 'Đã có địa chỉ. Chọn món ở tab Món rồi lên đơn giao tận nơi.'
+      ? 'Đã có địa chỉ. Chọn món ở tab Món rồi lên đơn giao tận nơi, sau đó đặt tài xế ở đây.'
       : isDelivery
-        ? `Giỏ có ${portions} phần. Kiểm tra rồi bấm lên đơn ở tab Món.`
+        ? `Giỏ có ${portions} phần. Lên đơn ở tab Món, rồi quay lại đặt tài xế.`
         : 'Đơn đang để mang về. Đổi sang “Giao tận nơi” ở tab Món.';
   return (
-    <div className="co-ship-next">
+    <div className="co-go-next">
       <p>{text}</p>
       {hasAddress && (
         <button type="button" className="co-btn" onClick={() => updateDraft({ tab: 'order' })}>
@@ -164,55 +217,12 @@ function NextStep({ hasAddress }: { hasAddress: boolean }) {
   );
 }
 
-function Line({ icon, label, children }: { icon: IconName; label: string; children: React.ReactNode }) {
+function Line({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) {
   return (
-    <div className="co-ship-line">
+    <div className="co-go-line">
       <Icon name={icon} />
-      <span className="co-ship-line-label">{label}</span>
-      <span className="co-ship-line-value">{children}</span>
-    </div>
-  );
-}
-
-function RouteCard({ delivery }: { delivery: DeliveryQuote }) {
-  const { address, km, minutes, fee, straight_line } = delivery;
-  const travel = straight_line ? ' (đường chim bay)' : minutes ? ` · ~${minutes} phút` : '';
-  const isOutOfZone = fee == null;
-  return (
-    <div className="co-route">
-      <RouteStep icon="pin" label="Giao tới" value={address} />
-      <RouteStep
-        icon="route"
-        label="Quãng đường từ quán"
-        value={km == null ? '— km' : `${km.toLocaleString('vi-VN')} km${travel}`}
-      />
-      <RouteStep
-        icon="wallet"
-        label="Phí ship"
-        value={isOutOfZone ? 'Ngoài vùng giao, hỏi lại chủ quán' : formatMoney(fee)}
-        className={isOutOfZone ? ' fee out-of-zone' : ' fee'}
-      />
-    </div>
-  );
-}
-
-interface RouteStepProps {
-  icon: IconName;
-  label: string;
-  value: string;
-  className?: string;
-}
-
-function RouteStep({ icon, label, value, className = '' }: RouteStepProps) {
-  return (
-    <div className={`co-route-step${className}`}>
-      <span className="co-route-ico">
-        <Icon name={icon} />
-      </span>
-      <div className="co-route-txt">
-        <small>{label}</small>
-        <strong>{value}</strong>
-      </div>
+      <span className="co-go-line-label">{label}</span>
+      <span className="co-go-line-value">{children}</span>
     </div>
   );
 }

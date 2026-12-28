@@ -23,9 +23,11 @@ export interface OrderOptions {
   /** HH:MM; rỗng là làm ngay. */
   time: string;
   note: string;
+  /** Số bàn khi khách ăn tại quán (in lên đơn). */
+  table: string;
 }
 
-export const EMPTY_ORDER_OPTIONS: OrderOptions = { way: '', date: '', time: '', note: '' };
+export const EMPTY_ORDER_OPTIONS: OrderOptions = { way: '', date: '', time: '', note: '', table: '' };
 
 export interface PanelDraft {
   cart: CartItem[];
@@ -35,6 +37,8 @@ export interface PanelDraft {
   booking: BookingDraft;
   menuCategory: string;
   tab: PanelTab | '';
+  /** Tab Món đang xem thực đơn hay phiếu gọi món. */
+  orderView: 'menu' | 'sheet' | '';
 }
 
 const EMPTY_DRAFT: PanelDraft = {
@@ -44,6 +48,7 @@ const EMPTY_DRAFT: PanelDraft = {
   booking: EMPTY_BOOKING,
   menuCategory: '',
   tab: '',
+  orderView: '',
 };
 const storageKey = (conversationId: string) => `chatos.cart.${conversationId}`;
 const isEmpty = (value: object, empty: object) => JSON.stringify(value) === JSON.stringify(empty);
@@ -60,6 +65,7 @@ function readDraft(conversationId: string | null): PanelDraft {
       booking: { ...EMPTY_BOOKING, ...saved.booking, freeTables: null },
       menuCategory: saved.menuCat || '',
       tab: saved.tab || '',
+      orderView: saved.view || '',
     };
   } catch {
     return EMPTY_DRAFT; // bộ nhớ trình duyệt bị chặn hoặc dữ liệu hỏng
@@ -67,7 +73,7 @@ function readDraft(conversationId: string | null): PanelDraft {
 }
 
 function writeDraft(conversationId: string, draft: PanelDraft) {
-  const { cart, delivery, orderOptions, booking, menuCategory, tab } = draft;
+  const { cart, delivery, orderOptions, booking, menuCategory, tab, orderView } = draft;
   const order = isEmpty(orderOptions, EMPTY_ORDER_OPTIONS) ? undefined : orderOptions;
   const { freeTables: _checked, ...bookingChoice } = booking;
   const bookingSaved = isEmpty(booking, EMPTY_BOOKING) ? undefined : bookingChoice;
@@ -76,7 +82,15 @@ function writeDraft(conversationId: string, draft: PanelDraft) {
       // Giữ tên trường của bản cũ để giỏ món đang chọn dở không mất khi cập nhật trang.
       localStorage.setItem(
         storageKey(conversationId),
-        JSON.stringify({ cart, dShip: delivery, menuCat: menuCategory, tab, order, booking: bookingSaved }),
+        JSON.stringify({
+          cart,
+          dShip: delivery,
+          menuCat: menuCategory,
+          tab,
+          view: orderView,
+          order,
+          booking: bookingSaved,
+        }),
       );
     else localStorage.removeItem(storageKey(conversationId));
   } catch {

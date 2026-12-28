@@ -346,6 +346,7 @@ export function orderPayload(o: any) {
     paid_at: o.paid_at,
     transfer_claimed_at: o.transfer_claimed_at ?? null,
     notes: o.notes,
+    courier: o.courier ?? null,
     created_at: o.created_at,
     updated_at: o.updated_at,
   };

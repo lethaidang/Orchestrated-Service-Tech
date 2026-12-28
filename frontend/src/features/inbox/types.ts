@@ -68,6 +68,26 @@ export type OrderStatus = 'confirmed' | 'preparing' | 'ready' | 'delivering' | '
 export type PaymentStatus = 'unpaid' | 'qr_sent' | 'paid';
 export type Fulfillment = 'delivery' | 'takeaway' | 'dine_in';
 
+export type CourierStatus =
+  'finding' | 'assigned' | 'picking_up' | 'delivering' | 'delivered' | 'cancelled' | 'failed';
+
+/** Chuyến tài xế của đơn giao hàng. provider "demo": chế độ thử, chưa có khoá Grab, không có tài xế thật. */
+export interface CourierTrip {
+  provider: 'grab' | 'demo';
+  live: boolean;
+  delivery_id: string;
+  status: CourierStatus;
+  service: 'INSTANT' | 'SAME_DAY';
+  vehicle: 'BIKE' | 'CAR';
+  fee: number | null;
+  cod: number;
+  note: string | null;
+  driver: { name: string | null; phone: string | null; plate: string | null; vehicle: string | null } | null;
+  tracking_url: string | null;
+  booked_at: string;
+  updated_at: string;
+}
+
 export interface Order {
   id: string;
   conversation_id: string;
@@ -91,6 +111,7 @@ export interface Order {
   transfer_claimed_at?: string | null;
   /** Ghi chú chung của đơn: dị ứng, muỗng đũa, dặn shipper… */
   notes?: string | null;
+  courier?: CourierTrip | null;
   created_at: string;
 }
 

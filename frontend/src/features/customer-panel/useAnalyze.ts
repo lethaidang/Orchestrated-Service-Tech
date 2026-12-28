@@ -97,6 +97,7 @@ export function useAnalyze(options: AnalyzeOptions) {
         if (order) setOrder(null);
         aiCart.current = JSON.stringify(cart);
         changes.cart = cart;
+        changes.orderView = 'sheet'; // mở phiếu để nhân viên xem lại món AI chọn
         filled.push(`${cart.reduce((sum, item) => sum + item.qty, 0)} phần món trong giỏ`);
       }
 
@@ -108,6 +109,7 @@ export function useAnalyze(options: AnalyzeOptions) {
           date: wanted.date ?? '',
           time: wanted.time ?? '',
           note: wanted.note ?? '',
+          table: '',
         };
         aiOrder.current = next;
         changes.orderOptions = next;

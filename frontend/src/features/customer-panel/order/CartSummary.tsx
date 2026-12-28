@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../shared/api/client';
 import { formatMoney } from '../../../shared/lib/format';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
@@ -7,7 +8,7 @@ import { ActionButton } from '../ActionButton';
 import { usePanel } from '../PanelContext';
 import { addDays, shopDate } from '../booking/bookingTime';
 import { EMPTY_ORDER_OPTIONS, wayOf, type CartItem, type OrderOptions } from '../usePanelDraft';
-import { cartTotals, setNote } from './menu';
+import { cartTotals, categoryOf, menuQuery, setNote, type MenuItem } from './menu';
 
 const MAX_QUANTITY = 99;
 const WAYS: { id: Fulfillment; icon: IconName; label: string }[] = [
@@ -18,17 +19,43 @@ const WAYS: { id: Fulfillment; icon: IconName; label: string }[] = [
 const WHEN_LABEL: Record<Fulfillment, string> = {
   takeaway: 'Giờ lấy',
   delivery: 'Giờ giao',
-  dine_in: 'Giờ đến',
+  dine_in: 'Giờ dọn',
 };
+// Ghi chú hay gặp: bấm để thêm / bỏ, khỏi gõ.
+const DRINK_NOTES = ['Ít đá', 'Không đá', 'Ít ngọt', 'Nóng'];
+const FOOD_NOTES = ['Không hành', 'Ít cay', 'Không rau', 'Nước để riêng'];
+const isDrink = (item: MenuItem | undefined) =>
+  !!item &&
+  /uống|uong|nước|nuoc|cà phê|ca phe|trà|tra |sinh tố|sinh to|drink|coffee|tea/i.test(
+    `${categoryOf(item)} ${item.name}`,
+  );
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+const noteParts = (note: string | undefined) =>
+  (note ?? '')
+    .split(/\s*,\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 
-/** Phiếu gọi món: món + ghi chú từng món, cách nhận, giờ hẹn, ghi chú đơn; xong bấm lên đơn và tạo QR. */
-export function CartSummary() {
+function toggleNote(note: string | undefined, chip: string) {
+  const parts = noteParts(note);
+  const has = parts.some((part) => plain(part) === plain(chip));
+  return (has ? parts.filter((part) => plain(part) !== plain(chip)) : [...parts, chip]).join(', ');
+}
+
+/** Phiếu gọi món: món + ghi chú từng món, cách nhận, giờ, ghi chú đơn; xong bấm lên đơn và tạo QR. */
+export function CartSummary({ onAddMore }: { onAddMore: () => void }) {
   const { conversationId, draft, updateDraft, profile, setOrder } = usePanel();
+  const { data: menu = [] } = useQuery(menuQuery);
   const { cart, delivery, orderOptions } = draft;
   const way = wayOf(draft);
   const { portions, subtotal } = cartTotals(cart);
   const today = shopDate(new Date());
   const tomorrow = addDays(today, 1);
+  const fee = way === 'delivery' ? delivery?.fee : null;
   const setOptions = (changes: Partial<OrderOptions>) =>
     updateDraft({ orderOptions: { ...orderOptions, ...changes } });
   const setLine = (line: CartItem, qty: number) =>
@@ -37,6 +64,11 @@ export function CartSummary() {
         ? cart.map((item) => (item === line ? { ...item, qty: Math.min(MAX_QUANTITY, qty) } : item))
         : cart.filter((item) => item !== line),
     });
+  const missing = [
+    !profile.values.full_name.trim() && 'họ tên',
+    !profile.values.phone.trim() && 'SĐT',
+    way === 'delivery' && !delivery && 'địa chỉ giao',
+  ].filter(Boolean);
 
   const createOrder = async () => {
     if (way === 'delivery' && !delivery) {
@@ -59,82 +91,108 @@ export function CartSummary() {
             delivery_km: delivery.km,
           }
         : { fulfillment: way };
-    const note = orderOptions.note.trim();
+    const table = way === 'dine_in' ? orderOptions.table.trim() : '';
+    const notes = [table && `Bàn ${table}`, orderOptions.note.trim()].filter(Boolean).join(' · ');
     const order = await api<Order>(`${conversationPath(conversationId)}/orders`, {
       method: 'POST',
       json: {
         ...fulfillment,
-        items: cart.map(({ menu_item_id, qty, note: itemNote }) => ({
+        items: cart.map(({ menu_item_id, qty, note }) => ({
           menu_item_id,
           qty,
-          ...(itemNote?.trim() && { note: itemNote.trim() }),
+          ...(note?.trim() && { note: note.trim() }),
         })),
         ...(orderOptions.time && { date: orderOptions.date || today, time: orderOptions.time }),
-        ...(note && { notes: note }),
+        ...(notes && { notes }),
         guest_name: profile.values.full_name,
         guest_phone: profile.values.phone,
       },
     });
-    updateDraft({ cart: [], orderOptions: EMPTY_ORDER_OPTIONS });
+    updateDraft({ cart: [], orderOptions: EMPTY_ORDER_OPTIONS, orderView: '' });
     setOrder(order);
   };
 
-  return (
-    <div className={`co-sheet${portions ? '' : ' empty'}`}>
-      <div className="co-sheet-head">
-        <Icon name="dish" />
-        <strong>Phiếu gọi món</strong>
-        {portions > 0 && <span className="co-sheet-count">{portions} phần</span>}
+  if (!portions)
+    return (
+      <div className="co-bill-empty">
+        <Icon name="note" />
+        <p>Phiếu chưa có món. Bấm “✦ Tích hợp” để AI chọn theo chat, hoặc chọn ở thực đơn.</p>
+        <button type="button" className="co-btn" onClick={onAddMore}>
+          Mở thực đơn
+        </button>
       </div>
-      {portions ? (
-        <ul className="co-sheet-lines">
-          {cart.map((line) => (
-            <li key={line.menu_item_id} className="co-sheet-line">
-              <div className="co-sheet-top">
-                <span className="co-sheet-name">{line.name}</span>
-                <b>{formatMoney(line.price * line.qty)}</b>
-              </div>
-              <div className="co-sheet-ctl">
-                <div className="co-sheet-qty">
-                  <button
-                    type="button"
-                    className="co-btn"
-                    aria-label={`Bớt ${line.name}`}
-                    onClick={() => setLine(line, line.qty - 1)}
-                  >
-                    −
-                  </button>
-                  <b aria-label={`${line.qty} phần`}>{line.qty}</b>
-                  <button
-                    type="button"
-                    className="co-btn"
-                    aria-label={`Thêm ${line.name}`}
-                    onClick={() => setLine(line, line.qty + 1)}
-                  >
-                    +
-                  </button>
+    );
+
+  return (
+    <div className="co-bill">
+      <section className="co-bill-part" aria-label="Món">
+        <ul className="co-bill-lines">
+          {cart.map((line) => {
+            const chips = isDrink(menu.find((item) => item.id === line.menu_item_id))
+              ? DRINK_NOTES
+              : FOOD_NOTES;
+            return (
+              <li key={line.menu_item_id} className="co-bill-line">
+                <div className="co-bill-top">
+                  <div className="co-qty" role="group" aria-label={`Số phần ${line.name}`}>
+                    <button
+                      type="button"
+                      aria-label={`Bớt ${line.name}`}
+                      onClick={() => setLine(line, line.qty - 1)}
+                    >
+                      −
+                    </button>
+                    <b aria-label={`${line.qty} phần`}>{line.qty}</b>
+                    <button
+                      type="button"
+                      aria-label={`Thêm ${line.name}`}
+                      onClick={() => setLine(line, line.qty + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+                  <span className="co-bill-name">{line.name}</span>
+                  <b className="co-bill-price">{formatMoney(line.price * line.qty)}</b>
                 </div>
                 <input
-                  className="co-input co-sheet-note"
+                  className="co-bill-note"
                   maxLength={200}
-                  placeholder="Ghi chú món: ít đá, không hành…"
+                  placeholder="Ghi chú món"
                   aria-label={`Ghi chú cho ${line.name}`}
                   value={line.note ?? ''}
                   onChange={(event) =>
                     updateDraft({ cart: setNote(cart, line.menu_item_id, event.target.value) })
                   }
                 />
-              </div>
-            </li>
-          ))}
+                <div className="co-bill-chips" role="group" aria-label={`Ghi chú nhanh cho ${line.name}`}>
+                  {chips.map((chip) => {
+                    const isOn = noteParts(line.note).some((part) => plain(part) === plain(chip));
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        className={`co-nchip${isOn ? ' on' : ''}`}
+                        aria-pressed={isOn}
+                        onClick={() =>
+                          updateDraft({ cart: setNote(cart, line.menu_item_id, toggleNote(line.note, chip)) })
+                        }
+                      >
+                        {chip}
+                      </button>
+                    );
+                  })}
+                </div>
+              </li>
+            );
+          })}
         </ul>
-      ) : (
-        <p className="co-sheet-empty">
-          Chưa có món. Bấm “✦ Tích hợp” để AI chọn theo chat, hoặc chọn ở thực đơn.
-        </p>
-      )}
+        <button type="button" className="co-link co-bill-more" onClick={onAddMore}>
+          + Thêm món
+        </button>
+      </section>
 
-      <div className="co-sheet-opts">
+      <section className="co-bill-part" aria-label="Nhận món">
+        <span className="co-bill-title">Nhận món</span>
         <div className="co-way" role="group" aria-label="Cách nhận món">
           {WAYS.map(({ id, icon, label }) => (
             <button
@@ -150,27 +208,35 @@ export function CartSummary() {
           ))}
         </div>
         {way === 'delivery' && (
-          <div className={`co-sheet-addr${delivery ? '' : ' missing'}`}>
+          <div className={`co-bill-addr${delivery ? '' : ' missing'}`}>
             <Icon name="pin" />
-            {delivery ? (
-              <span>
-                {delivery.address}
+            <span>
+              {delivery ? delivery.address : 'Chưa chọn địa chỉ giao.'}
+              {delivery && (
                 <small>
                   {delivery.fee == null ? 'Ngoài vùng giao' : `Phí ship ${formatMoney(delivery.fee)}`}
                 </small>
-              </span>
-            ) : (
-              <span>
-                Chưa chọn địa chỉ giao.{' '}
-                <button type="button" className="co-link" onClick={() => updateDraft({ tab: 'ship' })}>
-                  Chọn ở tab Giao hàng
-                </button>
-              </span>
-            )}
+              )}
+            </span>
+            <button type="button" className="co-link" onClick={() => updateDraft({ tab: 'ship' })}>
+              {delivery ? 'Đổi' : 'Chọn'}
+            </button>
           </div>
         )}
-        <div className="co-sheet-when">
-          <span className="co-sheet-label">{WHEN_LABEL[way]}</span>
+        {way === 'dine_in' && (
+          <label className="co-bill-row">
+            <span className="co-bill-label">Bàn số</span>
+            <input
+              className="co-input co-bill-small"
+              maxLength={20}
+              placeholder="Vd. A3"
+              value={orderOptions.table}
+              onChange={(event) => setOptions({ table: event.target.value })}
+            />
+          </label>
+        )}
+        <div className="co-bill-row">
+          <span className="co-bill-label">{WHEN_LABEL[way]}</span>
           <button
             type="button"
             className={`co-choice${orderOptions.time ? '' : ' on'}`}
@@ -180,7 +246,7 @@ export function CartSummary() {
             Làm ngay
           </button>
           <input
-            className="co-input co-sheet-time"
+            className="co-input co-bill-small"
             type="time"
             step={300}
             aria-label={WHEN_LABEL[way]}
@@ -189,7 +255,7 @@ export function CartSummary() {
           />
           {orderOptions.time && (
             <select
-              className="co-input co-sheet-day"
+              className="co-input co-bill-small"
               aria-label="Ngày hẹn"
               value={orderOptions.date || today}
               onChange={(event) =>
@@ -204,8 +270,8 @@ export function CartSummary() {
             </select>
           )}
         </div>
-        <label className="co-sheet-field">
-          <span className="co-sheet-label">Ghi chú đơn</span>
+        <label className="co-bill-field">
+          <span className="co-bill-label">Ghi chú đơn</span>
           <input
             className="co-input"
             maxLength={300}
@@ -214,27 +280,29 @@ export function CartSummary() {
             onChange={(event) => setOptions({ note: event.target.value })}
           />
         </label>
-      </div>
+      </section>
 
-      <div className="co-sheet-sum">
-        <span>Tiền món</span>
-        <b>{formatMoney(subtotal)}</b>
-      </div>
-      {way === 'delivery' && delivery?.fee != null && (
-        <div className="co-sheet-sum ship">
-          <span>Phí ship (khách trả shipper)</span>
-          <b>{formatMoney(delivery.fee)}</b>
+      <section className="co-bill-total" aria-label="Tiền">
+        <div>
+          <span>Tiền món, {portions} phần</span>
+          <b>{formatMoney(subtotal)}</b>
         </div>
-      )}
-      <ActionButton
-        className="primary co-make"
-        title="Tạo đơn và bill QR thanh toán; nhân viên xem lại rồi tự bấm gửi khách."
-        disabled={!portions}
-        onAction={createOrder}
-        successMessage="Đã lên đơn. Xem lại bill rồi bấm “Gửi khách”."
-      >
-        Lên đơn & tạo QR{portions > 0 && ` · ${formatMoney(subtotal)}`}
-      </ActionButton>
+        {fee != null && (
+          <div className="ship">
+            <span>Phí ship, khách trả shipper</span>
+            <b>{formatMoney(fee)}</b>
+          </div>
+        )}
+        {missing.length > 0 && <p className="co-bill-missing">Còn thiếu {missing.join(', ')} của khách.</p>}
+        <ActionButton
+          className="primary co-make"
+          title="Tạo đơn và bill QR thanh toán; nhân viên xem lại rồi tự bấm gửi khách."
+          onAction={createOrder}
+          successMessage="Đã lên đơn. Xem lại bill rồi bấm “Gửi khách”."
+        >
+          Lên đơn & tạo QR · {formatMoney(subtotal)}
+        </ActionButton>
+      </section>
     </div>
   );
 }

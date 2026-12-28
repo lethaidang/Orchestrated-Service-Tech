@@ -1151,6 +1151,108 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/v1/inbox/orders/{orderId}/courier/quote:
+    parameters: [{ $ref: '#/components/parameters/OrderId' }]
+    post:
+      tags: [Đơn món]
+      operationId: quoteCourier
+      summary: Báo giá đặt tài xế (Grab; chưa có khoá Grab thì chế độ thử)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                service: { type: string, enum: [INSTANT, SAME_DAY], default: INSTANT }
+                vehicle: { type: string, enum: [BIKE, CAR], default: BIKE }
+                cod: { type: boolean, description: Tài xế thu hộ tiền món }
+                note: { type: string, description: Ghi chú cho tài xế }
+                to:
+                  type: object
+                  description: Toạ độ điểm giao (nếu đã chọn trên bản đồ)
+                  properties:
+                    lat: { type: number }
+                    lon: { type: number }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  provider: { type: string, enum: [grab, demo] }
+                  live: { type: boolean }
+                  quotes: { type: array, items: { $ref: '#/components/schemas/CourierQuote' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
+  /api/v1/inbox/orders/{orderId}/courier:
+    parameters: [{ $ref: '#/components/parameters/OrderId' }]
+    post:
+      tags: [Đơn món]
+      operationId: bookCourier
+      summary: Đặt tài xế cho đơn giao hàng (chưa thanh toán thì phải bật thu hộ)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                service: { type: string, enum: [INSTANT, SAME_DAY], default: INSTANT }
+                vehicle: { type: string, enum: [BIKE, CAR], default: BIKE }
+                cod: { type: boolean, description: Tài xế thu hộ tiền món }
+                note: { type: string, description: Ghi chú cho tài xế }
+                to:
+                  type: object
+                  description: Toạ độ điểm giao (nếu đã chọn trên bản đồ)
+                  properties:
+                    lat: { type: number }
+                    lon: { type: number }
+      responses:
+        '200':
+          description: Đã đặt, đơn có courier
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+    delete:
+      tags: [Đơn món]
+      operationId: cancelCourier
+      summary: Huỷ chuyến tài xế (chỉ khi tài xế chưa lấy hàng)
+      responses:
+        '200':
+          description: Đã huỷ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
+  /api/v1/inbox/orders/{orderId}/courier/refresh:
+    parameters: [{ $ref: '#/components/parameters/OrderId' }]
+    post:
+      tags: [Đơn món]
+      operationId: refreshCourier
+      summary: Hỏi hãng trạng thái chuyến (tài xế, đang lấy hàng, đang giao, đã giao)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
   /api/v1/inbox/orders/{orderId}/paid:
     parameters: [{ $ref: '#/components/parameters/OrderId' }]
     post:
@@ -1349,6 +1451,12 @@ paths:
                 time: { type: string, examples: ['19:00'] }
                 party_size: { type: integer, minimum: 1, maximum: 50 }
                 area: { type: string, examples: ['Sân vườn'] }
+                table_id:
+                  {
+                    type: string,
+                    format: uuid,
+                    description: Bàn nhân viên chọn trên sơ đồ; không gửi thì quán tự xếp,
+                  }
                 guest_name: { type: string }
                 guest_phone: { type: string }
                 notes: { type: string }
@@ -2146,6 +2254,37 @@ components:
       type: string
       enum: [booked, seated, completed, cancelled, no_show]
 
+    CourierQuote:
+      type: object
+      properties:
+        service: { type: string, enum: [INSTANT, SAME_DAY] }
+        vehicle: { type: string, enum: [BIKE, CAR] }
+        fee: { type: integer, description: Phí hãng tính (VND) }
+        eta_minutes: { type: [integer, 'null'], description: Ước tính số phút tới lúc giao }
+    CourierTrip:
+      type: object
+      description: Chuyến tài xế của đơn giao hàng. provider demo là chế độ thử (chưa có khoá Grab, không có tài xế thật).
+      properties:
+        provider: { type: string, enum: [grab, demo] }
+        live: { type: boolean }
+        delivery_id: { type: string }
+        status:
+          { type: string, enum: [finding, assigned, picking_up, delivering, delivered, cancelled, failed] }
+        service: { type: string, enum: [INSTANT, SAME_DAY] }
+        vehicle: { type: string, enum: [BIKE, CAR] }
+        fee: { type: [integer, 'null'] }
+        cod: { type: integer, description: Tiền tài xế thu hộ (0 là không thu hộ) }
+        note: { type: [string, 'null'] }
+        driver:
+          type: [object, 'null']
+          properties:
+            name: { type: [string, 'null'] }
+            phone: { type: [string, 'null'] }
+            plate: { type: [string, 'null'] }
+            vehicle: { type: [string, 'null'] }
+        tracking_url: { type: [string, 'null'] }
+        booked_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     Order:
       type: object
       properties:
@@ -2178,6 +2317,8 @@ components:
         qr_sent_at: { type: [string, 'null'], format: date-time }
         paid_at: { type: [string, 'null'], format: date-time }
         notes: { type: [string, 'null'] }
+        courier:
+          oneOf: [{ $ref: '#/components/schemas/CourierTrip' }, { type: 'null' }]
         source: { type: string, enum: [ai_chat, ai_voice, staff, web_form] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

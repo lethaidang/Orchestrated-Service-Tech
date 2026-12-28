@@ -1735,108 +1735,6 @@ select.co-input {
   height: 100%;
   border: 0;
 }
-.co-route-step.fee.out-of-zone strong {
-  color: var(--co-danger);
-  font-size: 13px;
-}
-/* Bảng nhỏ giao hàng: địa chỉ giao · quãng đường · tiền ship */
-/* thẻ giao hàng: 📍 giao tới → 🛣️ quãng đường → 🛵 phí ship, nối bằng đường chấm */
-.co-route {
-  display: flex;
-  flex-direction: column;
-  padding: 10px 12px;
-  border: 1px solid var(--co-line);
-  border-radius: 14px;
-  background: var(--co-surface);
-  box-shadow: 0 2px 10px rgba(20, 60, 110, 0.05);
-}
-.co-route-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  gap: 10px;
-  align-items: start;
-  padding: 6px 0;
-}
-.co-route-step:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: 14px;
-  top: 36px;
-  bottom: -6px;
-  border-left: 2px dotted var(--co-accent);
-}
-.co-route-ico {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: var(--co-tint);
-  color: var(--co-brand-2);
-}
-.co-route-ico .co-icon {
-  width: 16px;
-  height: 16px;
-}
-.co-route-txt {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  padding-top: 1px;
-}
-.co-route-txt small {
-  color: var(--co-sub);
-  font-size: 13px;
-  font-weight: 700;
-}
-.co-route-txt strong {
-  color: var(--co-ink);
-  font-size: 13px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.co-route-step.fee {
-  margin-top: 4px;
-  padding: 8px 10px 8px 0;
-  border-top: 1px dashed var(--co-line);
-}
-.co-route-step.fee .co-route-ico {
-  background: var(--co-brand-2);
-  color: #fff;
-}
-.co-route-step.fee strong {
-  color: var(--co-brand-2);
-  font-size: 17px;
-  font-weight: 700;
-}
-
-/* ---- Lên món (giao diện mới): nhóm món · lưới món · giỏ hàng · hình thức nhận · tổng ---- */
-.co-cat-chips {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-  max-width: 100%;
-}
-.co-cat-chips::-webkit-scrollbar {
-  display: none;
-}
-.co .co-btn.chip {
-  flex: none;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 99px;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-.co .co-btn.chip.on {
-  border-color: var(--co-brand-2);
-  background: var(--co-brand-2);
-  color: #fff;
-}
 .co-map-picker {
   position: relative;
   display: flex;
@@ -2021,18 +1919,6 @@ select.co-input {
 .co-bk.booked {
   background: var(--co-plum-bg);
   color: var(--co-plum);
-}
-/* thẻ giao hàng: ghim xanh logo, quãng đường xanh lá, phí ship vàng */
-.co-route-step:nth-child(2) .co-route-ico {
-  background: var(--co-leaf-bg);
-  color: var(--co-leaf);
-}
-.co-route-step.fee .co-route-ico {
-  background: var(--co-gold-bg);
-  color: var(--co-gold);
-}
-.co-route-step.fee strong {
-  color: var(--co-gold);
 }
 /* khung shipper: vạch xanh lá */
 .co-shipper {
