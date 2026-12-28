@@ -235,8 +235,8 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
       last_error: null,
     });
   });
-  it('trang + chatos.js/css gửi cache-control: no-cache → sửa xong, tải lại là có bản mới', async () => {
-    for (const u of ['/', '/chatos.js', '/chatos.css'])
+  it('trang + chatos.css gửi cache-control: no-cache → sửa xong, tải lại là có bản mới', async () => {
+    for (const u of ['/', '/chatos.css'])
       expect((await app.inject({ url: u })).headers['cache-control']).toBe('no-cache');
   });
   it('bản đồ chặn máy chủ → báo link cần lấy; trình duyệt gửi dữ liệu lấy giúp → máy chủ tìm + tính km như thường', async () => {

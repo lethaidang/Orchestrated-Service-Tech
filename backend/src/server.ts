@@ -1,5 +1,5 @@
 // API Gateway của ChatOS: khởi động Fastify, đăng ký API của từng service (backend/src/svc/*/routes.ts),
-// phục vụ trang web (frontend/index.html), giao diện nhân viên (/chatos.js, /chatos.css) và file tĩnh (frontend/public).
+// phục vụ trang web (frontend/index.html), giao diện nhân viên (/public/app/inbox.js, /chatos.css) và file tĩnh (frontend/public).
 // Chạy: npm run dev (bản chạy thử, cổng 3000) hoặc npm start (bản chính thức).
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
@@ -138,12 +138,6 @@ export async function buildApp(
       .header('cache-control', 'no-cache')
       .type('text/css; charset=utf-8')
       .send(await chatosAsset(chatosRoot, 'css')),
-  );
-  app.get('/chatos.js', async (_req, reply) =>
-    reply
-      .header('cache-control', 'no-cache')
-      .type('text/javascript; charset=utf-8')
-      .send(await chatosAsset(chatosRoot, 'js')),
   );
   app.get('/widget.js', async (_req, reply) =>
     reply

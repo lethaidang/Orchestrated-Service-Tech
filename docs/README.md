@@ -20,7 +20,7 @@ Mỗi thư mục có **một người phụ trách**, người đó review mọi
 
 | Vai trò | Phụ trách | Thư mục / file |
 |---|---|---|
-| **FE-1** | Hộp thư nhân viên, panel "Tích hợp ChatOS", đăng nhập | `frontend/chatos/js/` (cả `05-fe1-panel/`), `frontend/index.html` |
+| **FE-1** | Hộp thư nhân viên, panel "Tích hợp ChatOS", đăng nhập | `frontend/src/` (React, build ra `frontend/public/app/`), `frontend/index.html` |
 | **FE-2** | Widget chat của khách, các trang SaaS | `frontend/widget/`, `frontend/public/widget.js`, phần `.js` / `.html` của `frontend/platform/`, `workspace/`, `invite/` |
 | **DS** | Màu, chữ, khoảng cách, chuyển động, logo, bill | `frontend/chatos/css/`, các file `.css` trong `platform/`, `workspace/`, `invite/`, `frontend/public/brand/`, [THEME](#giao-diện-màu-theme) |
 | **BE-1** | AI và hội thoại | `backend/src/svc/ai/`, `inbox/`, `customer/`, [AI-HOC.md](AI-HOC.md) |
@@ -45,7 +45,7 @@ backend/                     MÁY CHỦ (TypeScript, Fastify, Postgres / PGlite)
 ├── src/server.ts            Khởi động web, đăng ký API, phục vụ giao diện
 ├── src/worker.ts            Tiến trình nền: gửi tin ra kênh, webhook, việc định kỳ
 ├── src/db.ts                Kết nối DB + danh sách migration
-├── src/gateway/             API gộp nhiều service; ghép giao diện thành /chatos.js, /chatos.css
+├── src/gateway/             API gộp nhiều service; ghép CSS giao diện thành /chatos.css
 ├── src/shared/              Dùng chung: lỗi, bảo mật, hàng đợi việc, sự kiện, lưu file
 ├── src/svc/<service>/       Mỗi domain một thư mục (bảng dưới)
 ├── src/cli/                 Lệnh quản trị (npm run admin:create)
@@ -54,7 +54,8 @@ backend/                     MÁY CHỦ (TypeScript, Fastify, Postgres / PGlite)
 └── tests/                   Test Vitest
 frontend/                    GIAO DIỆN (JS, CSS thuần, không framework, không bước build)
 ├── index.html               Trang hộp thư nhân viên
-├── chatos/js/, chatos/css/  Hộp thư nhân viên, ghép theo thứ tự tên
+├── src/                     Hộp thư nhân viên + các trang quản lý (React) → public/app/ (npm run build:frontend)
+├── chatos/css/              CSS hộp thư nhân viên, ghép theo thứ tự tên
 ├── widget/widget.ts         Khung chat cho KHÁCH (nguồn) → public/widget.js (bản build, không sửa tay)
 ├── platform/                /platform: quản trị nền tảng (tạo doanh nghiệp, gói)
 ├── workspace/               /workspace: chủ quán quản lý nhân viên, chi nhánh, kênh
@@ -67,28 +68,14 @@ docs/                        Tài liệu (mục lục: docs/README.md)
 
 #### Frontend: `frontend/chatos/`
 
-Server (`backend/src/gateway/frontend-assets.ts`) **ghép file theo thứ tự tên** thành `/chatos.js` và `/chatos.css`:
-- Biến / hàm ở file trước dùng được ở file sau, không cần `import`.
-- **Không đổi số đầu tên file.** File mới đặt số đúng chỗ, vd. `05-fe1-panel/04-ten-moi.js`.
+Giao diện hộp thư chạy bằng React (`frontend/src/`, build ra `frontend/public/app/inbox.js`). Giao diện cũ `chatos/js/` đã xoá (29/12/2026).
+
+Server (`backend/src/gateway/frontend-assets.ts`) **ghép CSS theo thứ tự tên** thành `/chatos.css`:
+- **Không đổi số đầu tên file.**
 - CSS file sau đè file trước: đổi màu chung thì sửa biến ở `01-ds-mau-va-khung.css`, đừng thêm luật đè ở cuối.
 - `npm run dev` ghép lại mỗi lần tải trang: sửa rồi F5 là thấy.
 
-Tên file có vai trò người phụ trách: `fe1` = FE-1, `ds` = Design. Trong mỗi file, các phần cách nhau bằng dòng chú thích mô tả phần đó.
-
-| JS `chatos/js/` | Phần giao diện |
-|---|---|
-| `01-fe1-nen-tang.js` | Hằng số, trạng thái chung `state`; `el()`, `icon()`, định dạng giờ, `api()` gọi máy chủ, avatar, tên khách |
-| `02-fe1-khung-trang.js` | Khung: cột trái (tìm, lọc, danh sách, tài khoản) + khung giữa; ghi âm tin thoại; gắn khung, tạo panel phải, hộp "Câu cần chủ nhà trả lời" |
-| `03-fe1-danh-sach-va-tin-nhan.js` | Cột trái: danh sách chat, lọc, tìm, ghim / xoá; mở chat, đầu chat; bong bóng tin, sửa / thu hồi / xoá, cảm xúc, tệp, gửi tin |
-| `04-fe1-cap-nhat-dang-nhap-tep.js` | Cập nhật trực tiếp (SSE); bản chạy thử; màn đăng nhập; bấm / gõ ở cột trái và khung giữa; gửi ảnh / tệp, cuộn xem tin cũ |
-| `05-fe1-panel/` | Panel phải "Tích hợp ChatOS" (thân hàm `buildInfoPanel()`, bảng dưới) |
-| `06-fe1-khoi-dong.js` | Khởi động trang |
-
-| `05-fe1-panel/` | Phần |
-|---|---|
-| `01-khach-va-tab.js` | Quốc gia, mã điện thoại; đầu panel (✦ Tích hợp, ⋯), mẫu trả lời nhanh; thẻ tóm tắt AI, ô thông tin khách; 4 tab, ghi chú, giỏ; tải / tự lưu hồ sơ, đơn, đặt bàn; vẽ lại panel |
-| `02-mon-giao-hang-dat-ban.js` | Tab Món: đơn đã lên, bill QR, giỏ, "Lên đơn & tạo QR"; tab Giao hàng: địa chỉ, quãng đường, phí ship; tab Đặt bàn |
-| `03-su-kien-va-ai.js` | Bấm / gõ trong panel; tóm tắt AI, cập nhật trực tiếp, `panelApi` |
+Tên file CSS có `ds` = Design. Trong mỗi file, các phần cách nhau bằng dòng chú thích mô tả phần đó.
 
 | CSS `chatos/css/` | Phần |
 |---|---|
@@ -123,12 +110,12 @@ Chi tiết: [MICROSERVICES.md](#kiến-trúc-service), [DATABASE.md](#cơ-sở-d
 | Muốn sửa | Mở file |
 |---|---|
 | Màu chung | `frontend/chatos/css/01-ds-mau-va-khung.css` + `frontend/index.html` + `frontend/widget/widget.ts` (xem [THEME.md](#giao-diện-màu-theme)) |
-| Danh sách chat | `chatos/js/03-fe1-danh-sach-va-tin-nhan.js`, CSS `02-ds-danh-sach-va-khung-chat.css` |
-| Bong bóng tin nhắn | `chatos/js/03-fe1-danh-sach-va-tin-nhan.js`, CSS `02-ds-danh-sach-va-khung-chat.css` |
-| Tab Món / giỏ | `05-fe1-panel/02-mon-giao-hang-dat-ban.js`, CSS `04-ds-mau-chi-tiet-ghi-chu-mon.css` |
-| Bill QR | `05-fe1-panel/02-mon-giao-hang-dat-ban.js` (`BILL_BOX`), ảnh `frontend/public/brand/bill-christmas.png` |
-| Giao hàng / Đặt bàn | `05-fe1-panel/02-mon-giao-hang-dat-ban.js` / `02-mon-giao-hang-dat-ban.js` |
-| Màn đăng nhập | `chatos/js/04-fe1-cap-nhat-dang-nhap-tep.js`, CSS `05-ds-dang-nhap-va-chuyen-dong.css` |
+| Danh sách chat | `frontend/src/features/conversations/`, CSS `02-ds-danh-sach-va-khung-chat.css` |
+| Bong bóng tin nhắn | `frontend/src/features/messages/`, CSS `02-ds-danh-sach-va-khung-chat.css` |
+| Tab Món / giỏ | `frontend/src/features/customer-panel/order/`, CSS `04-ds-mau-chi-tiet-ghi-chu-mon.css` |
+| Bill QR | `frontend/src/features/customer-panel/order/drawBill.ts`, ảnh `frontend/public/brand/bill-christmas.png` |
+| Giao hàng / Đặt bàn | `frontend/src/features/customer-panel/` |
+| Màn đăng nhập | `frontend/src/features/auth/`, CSS `05-ds-dang-nhap-va-chuyen-dong.css` |
 | Khung chat của khách | `frontend/widget/widget.ts`, rồi `npm run build:widget` |
 | Lời dặn / kiến thức AI | [AI-HOC.md](AI-HOC.md) (có hiệu lực ngay, không cần sửa code) |
 | Công cụ AI / AI dự phòng | `toolDefs`, `executeTool`, `mockAgent` trong `backend/src/svc/ai/agent.ts` |
@@ -313,7 +300,7 @@ flowchart LR
 backend/src/
   server.ts                     API Gateway: khởi động, đăng ký API của các service, phục vụ trang web
   gateway/composite-routes.ts   API gộp dữ liệu nhiều service
-  gateway/frontend-assets.ts    Ghép giao diện nhân viên (frontend/chatos) thành /chatos.js, /chatos.css
+  gateway/frontend-assets.ts    Ghép CSS giao diện nhân viên (frontend/chatos/css) thành /chatos.css
   db.ts                         Kết nối Postgres / PGlite + chạy migration
   shared/                       Dùng chung, không có dữ liệu riêng: bảo mật, lỗi, sự kiện trực tiếp, kho file, http
   svc/<service>/
@@ -1324,7 +1311,7 @@ Tin khách từ mọi kênh đi chung một đường: lưu tin → AI trả l�
 
 #### 11. Tệp tĩnh
 
-`GET /` (trang ChatOS), `/chatos.js`, `/chatos.css`, `/widget.js`, `/brand/:name`, `/flags/:name`, `/media/:name` (ảnh / tệp đã gửi trong chat).
+`GET /` (trang ChatOS), `/public/app/inbox.js`, `/chatos.css`, `/widget.js`, `/brand/:name`, `/flags/:name`, `/media/:name` (ảnh / tệp đã gửi trong chat).
 
 ---
 
@@ -1668,7 +1655,7 @@ Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút. Sửa trong `backend/src/svc/
 | Widget đã build, **không sửa tay** | `frontend/public/widget.js` |
 | Logo, icon tab | `frontend/public/brand/chatos-your-hearths.png`, `frontend/public/brand/chatos-icon.png` |
 | Mẫu bill Giáng Sinh (864×1152) | `frontend/public/brand/bill-christmas.png` |
-| Toạ độ chữ và QR trên bill | `frontend/chatos/js/05-fe1-panel/02-mon-giao-hang-dat-ban.js` (`BILL_TEMPLATE`, `BILL_BOX`) |
+| Toạ độ chữ và QR trên bill | `frontend/src/features/customer-panel/order/drawBill.ts` |
 | Quy tắc cho Claude khi làm dự án | `CLAUDE.md` |
 | Prompt theme Claude chuyển động trong Orca | `tools/orca-theme/claude/PROMPT-THEME-CLAUDE.md` |
 | Prompt panel trời sáng cho Codex, trời đêm cho Claude | `tools/orca-theme/codex/PROMPT-THEME-CODEX.md` |
