@@ -276,6 +276,8 @@ async function pollMessages() {
   try {
     const rows = await apiCall(
       `/chat/messages?conversation_id=${encodeURIComponent(conversation)}&external_user_id=${encodeURIComponent(getExternal())}&after=${lastMessageId}&changed_after=${encodeURIComponent(changedAfter)}${historyLoaded ? '' : '&history=1'}`,
+      undefined,
+      15000,
     );
     for (const m of rows) {
       if (m.changed_at && m.changed_at > changedAfter) changedAfter = m.changed_at;
@@ -287,7 +289,10 @@ async function pollMessages() {
       renderAssistantAction(m);
     }
     historyLoaded = true;
+    pollFails = 0;
   } catch (e: any) {
+    pollFails++;
+    pollSkip = Math.min(2 ** pollFails - 1, 11); // lỗi liên tiếp → giãn dần, tối đa ~30 giây một lần
     /* hội thoại đã bị xoá → quên mã cũ, tin nhắn kế tiếp sẽ tạo hội thoại mới */ if (e?.status === 404) {
       conversation = '';
       lastMessageId = 0;
@@ -295,8 +300,24 @@ async function pollMessages() {
     }
   }
 }
-setInterval(() => void pollMessages(), 2500);
-setTimeout(() => void pollMessages(), 300);
+// Mỗi lần chỉ một yêu cầu hỏi tin; tab đang ẩn thì tạm nghỉ, mở lại thì hỏi ngay.
+let pollBusy = false,
+  pollFails = 0,
+  pollSkip = 0;
+function pollTick(force = false) {
+  if (pollBusy || (!force && document.hidden)) return;
+  if (!force && pollSkip > 0) {
+    pollSkip--;
+    return;
+  }
+  pollBusy = true;
+  void pollMessages().finally(() => (pollBusy = false));
+}
+setInterval(() => pollTick(), 2500);
+setTimeout(() => pollTick(true), 300);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) pollTick(true);
+});
 // Bộ màu quán (chủ quán chọn ở Cài đặt quán). Lỗi mạng thì giữ màu mặc định.
 const SHOP_THEMES: Record<string, Record<string, string>> = {
   cam: {
@@ -330,11 +351,13 @@ apiCall('/widget/config')
       host.style.setProperty(name, value as string);
   })
   .catch(() => {});
-async function apiCall(path: string, body?: any) {
+async function apiCall(path: string, body?: any, timeoutMs?: number) {
   const r = await fetch(api + path, {
     method: body ? 'POST' : 'GET',
     headers: { 'content-type': 'application/json', 'X-HostIA-Key': key },
     body: body ? JSON.stringify(body) : undefined,
+    signal:
+      timeoutMs && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
   });
   const j = await r.json();
   if (!r.ok) throw Object.assign(new Error(j.error || 'Có lỗi xảy ra'), { status: r.status });
@@ -445,7 +468,7 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
         out = await apiCall('/chat/message', payload);
         break;
       } catch (error: any) {
-        const retryable = !error?.status || [502, 503, 504].includes(Number(error.status));
+        const retryable = !error?.status || [500, 502, 503, 504].includes(Number(error.status));
         if (!retryable || attempt === 2) throw error;
         await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
       }

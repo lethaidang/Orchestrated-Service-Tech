@@ -5,6 +5,7 @@ import { query, transaction, withConversationLock } from '../../db.js';
 import {
   providerAgent,
   mockAgent,
+  committedReply,
   flagStaff,
   fixStatusClaims,
   fixMenuPrices,
@@ -443,8 +444,9 @@ export async function replyAsAi(
   await ensureProfile(conv.id, propertyId);
   // quy tắc chủ quán: thông tin khách chỉ được điền vào panel khi nhân viên bấm "Tích hợp" (POST /analyze)
   const property = await getProperty(propertyId);
+  let context: any = null;
   try {
-    const context: any = {
+    context = {
       property,
       conversation_id: conv.id,
       actionFromTools: null,
@@ -572,7 +574,8 @@ export async function replyAsAi(
         return { aiReply: null, action: { type: 'NONE' }, error: 'conversation_handed_off' };
       }
       const fctx: any = { property, conversation_id: conv.id };
-      const fallback = await mockAgent(text, fctx);
+      // đơn / bàn đã ghi trước khi AI lỗi → xác nhận theo kết quả đó, không chạy câu soạn sẵn
+      const fallback = (context && (await committedReply(context))) || (await mockAgent(text, fctx));
       const content =
         fallback.content || 'Dạ em xin lỗi, mình chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';
       return await withConversationLock(conv.id, async () => {

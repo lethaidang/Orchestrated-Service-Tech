@@ -1424,7 +1424,7 @@ export async function providerAgent(message: string, ctx: any) {
       const results = [];
       for (const c of calls) {
         const result = await executeTool(c.name, c.input, ctx);
-        ctx.actionFromTools = actionFor(c.name, result);
+        noteAction(ctx, c.name, result);
         results.push({ type: 'tool_result', tool_use_id: c.id, content: JSON.stringify(result) });
       }
       msgs = [...msgs, { role: 'user', content: results }];
@@ -1456,7 +1456,7 @@ export async function providerAgent(message: string, ctx: any) {
       msgs.push(m as any);
       for (const call of calls) {
         const result = await executeTool(call.function.name, JSON.parse(call.function.arguments), ctx);
-        ctx.actionFromTools = actionFor(call.function.name, result);
+        noteAction(ctx, call.function.name, result);
         msgs.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
       }
     }
@@ -1493,7 +1493,7 @@ export async function providerAgent(message: string, ctx: any) {
         const parts = [];
         for (const call of calls) {
           const result = await executeTool(call.name || '', call.args || {}, ctx);
-          ctx.actionFromTools = actionFor(call.name || '', result);
+          noteAction(ctx, call.name || '', result);
           parts.push({ functionResponse: { name: call.name, response: { result } } });
         }
         contents = [
@@ -1527,7 +1527,7 @@ export async function providerAgent(message: string, ctx: any) {
             'other',
         ),
       };
-      return mockAgent(message, ctx);
+      return (await committedReply(ctx)) || mockAgent(message, ctx);
     }
   }
   return mockAgent(message, ctx);
@@ -1591,4 +1591,26 @@ function actionFor(name: string, result: any) {
   if (name === 'create_order' && !result?.staff_notified) return { type: 'ORDER', data: result };
   if (name === 'handoff_to_human' && !result?.noted) return { type: 'HANDOFF', data: result };
   return { type: 'NONE' };
+}
+// Đơn / bàn đã ghi thật vào DB thì giữ lại, kể cả khi công cụ sau (vd. get_menu) đổi actionFromTools.
+function noteAction(ctx: any, name: string, result: any) {
+  ctx.actionFromTools = actionFor(name, result);
+  if (['ORDER', 'BOOKING'].includes(ctx.actionFromTools.type)) ctx.committedAction = ctx.actionFromTools;
+}
+// AI lỗi SAU khi đã tạo đơn / giữ bàn: không chạy câu soạn sẵn (có thể tạo lại hoặc nói sai), mà trả câu
+// xác nhận theo đúng kết quả đã ghi, kèm thẻ đơn / bàn, và báo nhân viên kiểm tra.
+export async function committedReply(ctx: any) {
+  const action = ctx?.committedAction;
+  if (!action) return null;
+  const order = action.type === 'ORDER';
+  await flagStaff(
+    ctx.conversation_id,
+    `AI đã ${order ? 'tạo đơn' : 'giữ bàn'} nhưng mất kết nối trước khi trả lời xong. Nhân viên vui lòng kiểm tra rồi nhắn khách.`,
+  ).catch(() => {});
+  const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id).catch(() => 'vi') : 'vi';
+  const content =
+    lang === 'en'
+      ? `We have noted your ${order ? 'order' : 'table booking'}. Our staff will check and message you shortly.`
+      : `Dạ em đã ghi nhận ${order ? 'đơn' : 'yêu cầu giữ bàn'} của anh/chị, nhân viên sẽ kiểm tra và nhắn lại ngay ạ.`;
+  return { content, action };
 }

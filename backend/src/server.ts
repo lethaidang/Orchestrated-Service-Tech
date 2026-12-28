@@ -29,6 +29,15 @@ import { chatosAsset } from './gateway/frontend-assets.js';
 import { currentTenantContext, runWithTenantContext } from './shared/request-context.js';
 import { registerTenantRoutes } from './svc/tenant/index.js';
 
+// TRUST_PROXY_HOPS: số nguyên 0–5. Chưa đặt thì giữ cách cũ (production tin 1 lớp, máy thử 0) để web đang chạy không đổi.
+export function trustProxyHops(env: NodeJS.ProcessEnv = process.env) {
+  const raw = String(env.TRUST_PROXY_HOPS ?? '').trim();
+  if (!raw) return env.NODE_ENV === 'production' ? 1 : 0;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0 || n > 5)
+    throw new Error('TRUST_PROXY_HOPS phải là số nguyên từ 0 đến 5.');
+  return n;
+}
 export async function buildApp(
   options: { property?: any; initialize?: boolean; logger?: boolean } = {},
 ): Promise<FastifyInstance> {
@@ -41,10 +50,11 @@ export async function buildApp(
     (!process.env.STAFF_TOKEN || process.env.STAFF_TOKEN === 'demo-staff')
   )
     throw new Error('STAFF_TOKEN is required in production (đặt mã riêng, không dùng demo-staff)');
-  // Trên hosting, web đứng sau 1 lớp proxy → lấy IP thật của khách từ lớp đó (dùng cho giới hạn gửi tin)
+  // Số lớp proxy đứng trước web (Render: 1) → lấy IP thật của khách cho giới hạn gửi tin / nhật ký.
+  const hops = trustProxyHops();
   const app = Fastify({
     logger: options.logger ?? false,
-    trustProxy: process.env.NODE_ENV === 'production' ? (_ip: string, hop: number) => hop === 0 : false,
+    trustProxy: hops > 0 ? (_ip: string, hop: number) => hop < hops : false,
   });
   // Mã/ID sai định dạng (vd. "abc" thay vì UUID) → Postgres báo 22P02 → trả 400 thay vì lỗi máy chủ 500.
   app.setErrorHandler((error: any, _req, reply) => {
@@ -427,12 +437,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   await app.listen({ port, host: '0.0.0.0' });
   // Ctrl+C / tắt máy: đóng server rồi đóng DB cho xong việc ghi (tắt ngang lúc đang ghi là cách DB PGlite bị hỏng)
   let closing = false;
+  let workerDone: Promise<unknown> | null = null;
   const shutdown = async (sig: string) => {
     if (closing) return;
     closing = true;
     app.log.info(`${sig}: đóng server và DB…`);
     try {
       await app.close();
+      // worker thấy closing=true thì thôi nhận việc mới; chờ việc đang làm xong (tối đa 10 giây) rồi mới đóng DB.
+      // Quá giờ thì việc dở tự được nhận lại khi hết hạn khoá (lease), không mất.
+      if (workerDone) {
+        const done = await Promise.race([
+          workerDone.then(() => true),
+          new Promise((resolve) => setTimeout(() => resolve(false), 10_000)),
+        ]);
+        if (!done) app.log.warn('Worker chưa xong việc sau 10 giây, đóng DB; việc dở sẽ được nhận lại sau.');
+      }
       await closeDb();
     } finally {
       process.exit(0);
@@ -443,7 +463,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   // thuê thêm dịch vụ worker. Đã chạy worker riêng (npm run worker) thì có thể tắt bằng WORKER_IN_WEB=0;
   // để cả hai cùng chạy vẫn an toàn (mỗi việc chỉ một bên nhận nhờ khoá SKIP LOCKED).
   if (process.env.WORKER_IN_WEB !== '0')
-    void import('./worker.js')
+    workerDone = import('./worker.js')
       .then((w) => {
         app.log.info('Worker chạy chung trong web (WORKER_IN_WEB=0 để tắt)');
         return w.workerLoop(() => closing);

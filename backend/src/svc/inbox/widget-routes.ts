@@ -49,11 +49,22 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
       },
     };
   });
-  app.post('/api/v1/chat/message', async (req: any, reply) => {
+  // Kiểm tra ở máy chủ (không tin giới hạn của khung chat): kiểu, độ dài, định dạng mã.
+  const MAX_MESSAGE_CHARS = 4000;
+  const idOk = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(v);
+  app.post('/api/v1/chat/message', { bodyLimit: 64 * 1024 }, async (req: any, reply) => {
     if (!guard(req, reply)) return;
     const b = req.body || {};
-    if (!b.message || !b.external_user_id)
+    if (typeof b.message !== 'string' || !b.message.trim() || !idOk(b.external_user_id))
       return reply.code(400).send({ error: 'Vui lòng nhập nội dung và mã phiên khách.' });
+    if (b.message.length > MAX_MESSAGE_CHARS)
+      return reply
+        .code(413)
+        .send({ error: `Tin nhắn dài quá, vui lòng gửi dưới ${MAX_MESSAGE_CHARS} ký tự.` });
+    if (b.external_message_id != null && !idOk(b.external_message_id))
+      return reply.code(400).send({ error: 'Mã tin nhắn không hợp lệ.' });
+    if (b.guest_name != null && (typeof b.guest_name !== 'string' || b.guest_name.length > 120))
+      return reply.code(400).send({ error: 'Tên khách không hợp lệ.' });
     if (
       !(await distributedRateLimit('widget.chat.ip', String(req.ip), 120, 60_000)) ||
       !(await distributedRateLimit(
@@ -72,7 +83,7 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
         externalUserId: String(b.external_user_id),
         externalMessageId: b.external_message_id ? String(b.external_message_id) : null,
         text: String(b.message),
-        senderName: b.guest_name || null,
+        senderName: b.guest_name?.trim() || null,
         avatarUrl: null,
         attachments: [],
         createdAt: new Date(),
@@ -88,7 +99,14 @@ export async function registerApiRoutes(app: FastifyInstance, property: any) {
         action: result.action,
       };
     } catch (error: any) {
-      return reply.code(400).send({ error: error.message });
+      // Lỗi nghiệp vụ có mã riêng thì giữ; còn lại là lỗi hệ thống (DB, AI, mạng): 503, không lộ chi tiết.
+      // Khung chat giữ tin chờ và gửi lại cùng external_message_id nên không tạo tin trùng.
+      const code = Number(error?.statusCode);
+      if (code >= 400 && code < 500) return reply.code(code).send({ error: error.message });
+      req.log.error({ err: error }, 'widget chat/message failed');
+      return reply
+        .code(503)
+        .send({ error: 'Hệ thống đang bận, tin nhắn sẽ được gửi lại ạ.', request_id: req.id });
     }
   });
   app.get('/api/v1/chat/messages', async (req: any, reply) => {

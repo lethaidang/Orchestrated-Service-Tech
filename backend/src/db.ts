@@ -120,6 +120,18 @@ export function usesPostgres() {
 export function databaseSslOptions(connectionString: string) {
   const url = new URL(connectionString);
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
+  // DATABASE_SSL_MODE: verify-full (mặc định, kiểm chứng chỉ + tên máy) hoặc disable (chỉ cho mạng nội bộ như
+  // Docker Compose, host "db"). Không cho tắt TLS với Supabase.
+  const mode = String(process.env.DATABASE_SSL_MODE || 'verify-full')
+    .trim()
+    .toLowerCase();
+  if (!['verify-full', 'disable'].includes(mode))
+    throw new Error('DATABASE_SSL_MODE chỉ nhận verify-full hoặc disable.');
+  if (mode === 'disable') {
+    if (/(^|\.)supabase\.(co|com)$/.test(hostname))
+      throw new Error('Không được tắt TLS (DATABASE_SSL_MODE=disable) khi kết nối Supabase.');
+    return undefined;
+  }
   if (['localhost', '127.0.0.1', '::1'].includes(hostname)) return undefined;
 
   const caFile = process.env.DATABASE_SSL_CA_FILE;

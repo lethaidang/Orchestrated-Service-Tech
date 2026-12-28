@@ -30,6 +30,10 @@ services:
       NODE_VERSION: "22"
       PORT: "3000"
       DATABASE_URL: postgresql://chatos:${POSTGRES_PASSWORD}@db:5432/chatos
+      # Postgres trong mạng nội bộ Docker không bật TLS; Supabase / production vẫn mặc định verify-full.
+      DATABASE_SSL_MODE: disable
+      # Cổng 3000 mở thẳng ra ngoài, không có proxy đứng trước.
+      TRUST_PROXY_HOPS: "0"
       STAFF_TOKEN: ${STAFF_TOKEN:?Set STAFF_TOKEN in .env}
       CHANNEL_CREDENTIALS_ENCRYPTION_KEY: ${CHANNEL_CREDENTIALS_ENCRYPTION_KEY:?Set CHANNEL_CREDENTIALS_ENCRYPTION_KEY in .env}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
