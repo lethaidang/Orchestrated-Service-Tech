@@ -4,6 +4,7 @@ import { Icon, type IconName } from '../../../shared/ui/Icon';
 import { BOOKING_STATUS } from '../../inbox/labels';
 import type { Booking, BookingStatus } from '../../inbox/types';
 import { ActionButton } from '../ActionButton';
+import { deskLink, openDeskLink, toDayString } from '../../desk/sections';
 import { usePanel } from '../PanelContext';
 import { formatDayMonth, SHOP_TIME_ZONE, shopDate, shortWeekday } from './bookingTime';
 
@@ -88,6 +89,13 @@ export function BookingTicket({ booking, onCancelled }: { booking: Booking; onCa
             </ActionButton>
           </>
         )}
+        <a
+          className="co-btn co-desk-link"
+          href={deskLink('dat-ban', toDayString(new Date(booking.booked_at)), booking.code)}
+          onClick={(event) => openDeskLink(event, event.currentTarget.getAttribute('href')!)}
+        >
+          Xem ở trang Đặt bàn
+        </a>
         <button type="button" className="co-btn" onClick={() => setBooking(null)}>
           Đặt bàn khác
         </button>

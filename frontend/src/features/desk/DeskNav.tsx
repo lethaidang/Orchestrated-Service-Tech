@@ -20,7 +20,7 @@ const line = {
 } as const;
 
 /**
- * Cột dọc bên trái: mảng trắng chỉ có biểu tượng, rê chuột vào thì cả cột mở ra hiện hết tên.
+ * Cột dọc bên trái: mỗi khu có biểu tượng kèm chữ nhỏ bên dưới; rê chuột vào thì cả cột mở ra hiện hết tên.
  * Điện thoại: cột ẩn, nút ☰ trên thanh đầu trang mở ra.
  */
 export function DeskNav({
@@ -132,6 +132,9 @@ export function DeskNav({
                   >
                     <LineIcon name={id} />
                     <span className="side-label">{label}</span>
+                    <span className="side-cap" aria-hidden="true">
+                      {label}
+                    </span>
                   </a>
                 </li>
               ))}
@@ -139,6 +142,9 @@ export function DeskNav({
             <a className="side-item side-bottom" href="/workspace">
               <LineIcon name="cai-dat" />
               <span className="side-label">Cài đặt quán</span>
+              <span className="side-cap" aria-hidden="true">
+                Cài đặt
+              </span>
             </a>
           </nav>
           {isOpen && <div className="side-backdrop" onClick={() => setIsOpen(false)} />}

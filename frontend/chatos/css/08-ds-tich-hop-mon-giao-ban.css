@@ -856,6 +856,12 @@
   flex: 1 1 120px;
   min-height: 40px;
 }
+/* "Xem ở trang Đơn hàng / Đặt bàn": nằm riêng một hàng cuối, chữ không bị gãy */
+.co .co-btn.co-desk-link {
+  order: 1;
+  flex: 1 1 100%;
+  text-decoration: none;
+}
 
 /* ---- Tab Giao hàng ---- */
 .co-go .co-go-map {

@@ -4,6 +4,7 @@ import { Icon } from '../../../shared/ui/Icon';
 import { ORDER_STATUS, PAYMENT_STATUS, isOrderOpen } from '../../inbox/labels';
 import type { Order } from '../../inbox/types';
 import { ActionButton } from '../ActionButton';
+import { deskLink, openDeskLink, toDayString } from '../../desk/sections';
 import { usePanel } from '../PanelContext';
 import { isPaidAndOpen } from '../statusChips';
 import { patchOrder } from './orderApi';
@@ -82,6 +83,13 @@ export function OrderProgress({ order }: { order: Order }) {
             Huỷ đơn
           </ActionButton>
         )}
+        <a
+          className="co-btn co-desk-link"
+          href={deskLink('don-hang', toDayString(new Date(order.created_at)), order.code)}
+          onClick={(event) => openDeskLink(event, event.currentTarget.getAttribute('href')!)}
+        >
+          Xem ở trang Đơn hàng
+        </a>
         <button
           type="button"
           className="co-btn"

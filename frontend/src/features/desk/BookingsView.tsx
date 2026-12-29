@@ -6,7 +6,7 @@ import { formatClockTime } from '../../shared/lib/format';
 import { BOOKING_STATUS } from '../inbox/labels';
 import type { BookingStatus } from '../inbox/types';
 import { Avatar, DayPicker, DeskHead, EmptyState, ErrorState, LoadingRows, StatStrip } from './DeskParts';
-import { dayRange, toDayString } from './sections';
+import { dayRange, deskFocusFromUrl } from './sections';
 
 export interface DeskBooking {
   id: string;
@@ -39,8 +39,12 @@ function periodOf(iso: string) {
   return hour < 11 ? 'Sáng' : hour < 14 ? 'Trưa' : hour < 17 ? 'Chiều' : 'Tối';
 }
 
+// Vào từ link panel chat: cuộn tới lượt đặt bàn của mã đó và tô sáng.
+const scrollToFocus = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'center' });
+
 export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: string) => void }) {
-  const [day, setDay] = useState(() => toDayString(new Date()));
+  const [focus] = useState(() => deskFocusFromUrl());
+  const [day, setDay] = useState(focus.day);
   const [notice, setNotice] = useState('');
   const bookings = useQuery(bookingsQuery(day));
   const list = bookings.data ?? [];
@@ -115,7 +119,8 @@ export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: stri
                 {period.rows.map((booking) => (
                   <li
                     key={booking.id}
-                    className={`desk-slot ${booking.status}`}
+                    ref={booking.code === focus.code ? scrollToFocus : undefined}
+                    className={`desk-slot ${booking.status}${booking.code === focus.code ? ' is-focus' : ''}`}
                     aria-label={`${formatClockTime(booking.booked_at)}, ${booking.guest_name || 'khách'}`}
                   >
                     <time className="desk-slot-time" dateTime={booking.booked_at}>

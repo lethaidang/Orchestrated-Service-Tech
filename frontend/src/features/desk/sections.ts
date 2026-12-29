@@ -9,6 +9,31 @@ export const SECTIONS: { id: DeskSection; label: string }[] = [
   { id: 'bao-cao', label: 'Báo cáo' },
 ];
 
+/** Link mở đúng một đơn / lượt đặt bàn: ?khu=don-hang&ngay=2026-12-29&ma=DON-ABC. */
+export const deskLink = (section: DeskSection, day: string, code: string) =>
+  `/?khu=${section}&ngay=${day}&ma=${encodeURIComponent(code)}`;
+
+/** Ngày và mã cần mở khi vào khu từ link (panel chat); không có thì hôm nay, không tô dòng nào. */
+export function deskFocusFromUrl(search = location.search) {
+  const params = new URLSearchParams(search);
+  const day = params.get('ngay') ?? '';
+  return {
+    day: /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : toDayString(new Date()),
+    code: params.get('ma') ?? '',
+  };
+}
+
+/** Mở khu trong trang (không tải lại): InboxApp nghe popstate để đổi khu. */
+export function openDeskLink(
+  event: Pick<MouseEvent, 'metaKey' | 'ctrlKey' | 'shiftKey' | 'button' | 'preventDefault'>,
+  href: string,
+) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+  event.preventDefault();
+  history.pushState(null, '', href);
+  dispatchEvent(new PopStateEvent('popstate'));
+}
+
 export function sectionFromUrl(search = location.search): DeskSection {
   const value = new URLSearchParams(search).get('khu');
   return SECTIONS.some((section) => section.id === value) ? (value as DeskSection) : 'hop-thu';
@@ -16,6 +41,8 @@ export function sectionFromUrl(search = location.search): DeskSection {
 
 export function writeSectionToUrl(section: DeskSection) {
   const url = new URL(location.href);
+  url.searchParams.delete('ngay');
+  url.searchParams.delete('ma');
   if (section === 'hop-thu') url.searchParams.delete('khu');
   else url.searchParams.set('khu', section);
   history.pushState(null, '', url);

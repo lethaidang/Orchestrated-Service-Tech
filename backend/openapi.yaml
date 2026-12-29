@@ -1115,6 +1115,23 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /api/v1/inbox/orders:
+    get:
+      tags: [Đơn món]
+      operationId: listOrders
+      summary: Đơn trong khoảng thời gian (trang Đơn hàng, Báo cáo)
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /api/v1/inbox/orders/{orderId}:
     parameters: [{ $ref: '#/components/parameters/OrderId' }]
     patch:
@@ -1504,6 +1521,23 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/inbox/bookings:
+    get:
+      tags: [Đặt bàn]
+      operationId: listBookings
+      summary: Lượt giữ bàn trong khoảng thời gian (trang Đặt bàn)
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Booking' } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/v1/inbox/bookings/{bookingId}:
     parameters:

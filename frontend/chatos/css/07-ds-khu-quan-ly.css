@@ -223,6 +223,31 @@ body:has(.app-side) {
 .app-side:not(:hover, :focus-within, .open) .side-heading {
   color: transparent;
 }
+/* thu gọn: khu nào cũng có chữ nhỏ dưới biểu tượng, khỏi phải đoán; mở ra thì chữ đứng cạnh như cũ */
+.side-cap {
+  display: none;
+}
+.app-side:not(:hover, :focus-within, .open) .side-item:has(.side-cap) {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 64px;
+  height: 56px;
+  margin-inline: 4px;
+  padding: 0;
+}
+.app-side:not(:hover, :focus-within, .open) .side-item:has(.side-cap) .side-label {
+  display: none;
+}
+.app-side:not(:hover, :focus-within, .open) .side-cap {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.app-side:not(:hover, :focus-within, .open) .side-item[aria-current='page']::before {
+  left: -4px;
+}
 .side-list {
   display: grid;
   gap: 6px;
@@ -730,6 +755,18 @@ ul.side-list:first-of-type {
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+/* mở từ nút "Xem ở trang…" trong panel chat: dòng của mã đó tô vàng nhạt, viền vàng */
+.desk-table tr.is-focus td {
+  background: var(--co-gold-bg);
+}
+.desk-table tr.is-focus td:first-child {
+  box-shadow: inset 4px 0 0 var(--co-flame);
+}
+.desk-slot.is-focus {
+  border-color: var(--co-flame);
+  background: var(--co-gold-bg);
 }
 
 /* đơn đã thu tiền hoặc đã xong: nền nhạt xanh lá cho dễ phân biệt khi xem "Tất cả" */

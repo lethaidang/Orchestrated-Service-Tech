@@ -16,7 +16,7 @@ import {
   LoadingRows,
   StatStrip,
 } from './DeskParts';
-import { dayRange, toDayString } from './sections';
+import { dayRange, deskFocusFromUrl } from './sections';
 
 export interface DeskOrder {
   id: string;
@@ -57,9 +57,13 @@ export const ordersQuery = (day: string) => ({
   },
 });
 
+// Vào từ link panel chat: cuộn tới dòng của mã đó và tô sáng.
+const scrollToFocus = (row: HTMLElement | null) => row?.scrollIntoView({ block: 'center' });
+
 export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string) => void }) {
-  const [day, setDay] = useState(() => toDayString(new Date()));
-  const [view, setView] = useState<View>('open');
+  const [focus] = useState(() => deskFocusFromUrl());
+  const [day, setDay] = useState(focus.day);
+  const [view, setView] = useState<View>(focus.code ? 'all' : 'open');
   const [notice, setNotice] = useState('');
   const orders = useQuery(ordersQuery(day));
   const list = orders.data ?? [];
@@ -175,7 +179,15 @@ export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string
               {shown.map((order) => (
                 <tr
                   key={order.id}
-                  className={order.status === 'cancelled' ? 'is-off' : isOpen(order) ? undefined : 'is-done'}
+                  ref={order.code === focus.code ? scrollToFocus : undefined}
+                  className={
+                    [
+                      order.status === 'cancelled' ? 'is-off' : isOpen(order) ? '' : 'is-done',
+                      order.code === focus.code && 'is-focus',
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
                 >
                   <td className="mono">{order.code}</td>
                   <td className="num">{formatClockTime(order.created_at)}</td>

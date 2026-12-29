@@ -58,6 +58,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
+  history.replaceState(null, '', '/'); // test mở trang khu (?khu=…) không lây sang test sau
   expect(server.problems).toEqual([]);
 });
 
@@ -382,6 +383,29 @@ it('đặt bàn: bàn trống tự hiện theo ngày, giờ, số người; ch�
   await user.click(panel.getByRole('button', { name: 'Chép mã' }));
   expect(await panel.findByText(/Đã chép mã BAN-7T2FF9/)).toBeTruthy();
   expect(await navigator.clipboard.readText()).toBe('BAN-7T2FF9'); // user-event giả lập bộ nhớ chép
+
+  // nút trên phiếu mở trang Đặt bàn đúng ngày, tô sáng lượt của mã này
+  const booked = server.sent('POST', `${LAN}/bookings`)[0].json;
+  server.handlers['GET /api/v1/inbox/bookings'] = () => [
+    {
+      id: 'b1',
+      conversation_id: 'lan',
+      code: 'BAN-7T2FF9',
+      status: 'booked',
+      booked_at: `${booked.date}T12:00:00Z`,
+      party_size: 3,
+      table_code: 'P01',
+      area: 'Phòng riêng',
+      guest_name: 'Lan',
+      guest_phone: null,
+      notes: null,
+    },
+  ];
+  await user.click(panel.getByRole('link', { name: 'Xem ở trang Đặt bàn' }));
+  expect(location.search).toContain(`ngay=${booked.date}`);
+  expect(location.search).toContain('ma=BAN-7T2FF9');
+  const slot = await screen.findByRole('listitem', { name: /Lan/ });
+  expect(slot.className).toContain('is-focus');
 });
 
 it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {
