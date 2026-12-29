@@ -204,6 +204,8 @@ const deliveryOrder = {
   created_at: '2026-12-29T07:50:00Z',
 };
 
+const paidOrder = { ...deliveryOrder, payment_status: 'paid', paid_at: '2026-12-29T08:00:00Z' };
+
 it('lên món giao tận nơi không cần địa chỉ: ghi chú món, dị ứng vào đơn; chưa thanh toán thì Giao hàng chờ', async () => {
   const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 }];
   server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
@@ -274,6 +276,42 @@ it('khách thanh toán xong mà địa chỉ không khớp bản đồ: báo rõ
   expect(await panel.findByText('Địa chỉ không khớp vị trí trên bản đồ', {}, { timeout: 3000 })).toBeTruthy();
   expect(panel.getByLabelText<HTMLInputElement>('Tìm địa chỉ giao hàng').value).toBe(address);
   expect(server.sent('PATCH', '/api/v1/inbox/orders/o1')).toHaveLength(0);
+});
+
+it('tab Giao hàng luôn sửa được địa chỉ: chọn trước khi có đơn thì lưu cho khách; khách thanh toán xong gắn đúng vị trí đó vào đơn', async () => {
+  const picked = { address, km: 2.9, minutes: 6, fee: 21000, to: { lat: 10.780256, lon: 106.7041131 } };
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`PUT ${LAN}/profile`] = ({ json }) => ({ ...profileWithAddress, ...json });
+  server.handlers['POST /api/v1/inbox/maps/suggest'] = () => [
+    { place_id: 'osm:10.780256,106.7041131', main: '25 Lê Thánh Tôn', secondary: 'Sài Gòn', address },
+  ];
+  server.handlers['POST /api/v1/inbox/maps/quote'] = () => picked;
+  server.handlers['PATCH /api/v1/inbox/orders/o1'] = ({ json }) => ({ ...paidOrder, ...json });
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
+  server.handlers['POST /api/v1/inbox/orders/o1/courier/quote'] = () => ({ live: false, quotes: [] });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
+  // chưa có đơn: vẫn có bản đồ + ô địa chỉ (điền sẵn địa chỉ khách) để sửa và chọn
+  const box = panel.getByLabelText<HTMLInputElement>('Tìm địa chỉ giao hàng');
+  expect(box.value).toBe(address);
+  expect(panel.getByText(/Chưa có đơn giao tận nơi/)).toBeTruthy();
+  await user.click(box);
+  await user.click(await panel.findByText('25 Lê Thánh Tôn'));
+  expect(await panel.findByText(/2,9 km, ~6 phút, phí ship 21\.000/)).toBeTruthy();
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1')).toHaveLength(0);
+
+  // lễ tân bấm "Đã thu tiền" cho đơn giao chưa có địa chỉ → gắn đúng vị trí đã chọn, không tìm lại
+  events.push('order.updated', paidOrder);
+  await waitFor(
+    () =>
+      expect(server.sent('PATCH', '/api/v1/inbox/orders/o1').map((call) => call.json)).toEqual([
+        { address, delivery_km: 2.9, delivery_fee: 21000 },
+      ]),
+    { timeout: 3000 }, // panel chờ ~1 giây cho chắc địa chỉ đã gõ xong
+  );
+  expect(server.sent('POST', '/api/v1/inbox/maps/locate')).toHaveLength(0);
+  expect(panel.getByLabelText<HTMLInputElement>('Tìm địa chỉ giao hàng').value).toBe(address); // vẫn sửa được
 });
 
 it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {

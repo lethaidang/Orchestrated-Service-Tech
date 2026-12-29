@@ -107,8 +107,7 @@ export function CartSummary() {
         guest_phone: profile.values.phone,
       },
     });
-    // Đơn mới: địa chỉ giao sẽ tìm lại sau khi khách thanh toán.
-    updateDraft({ cart: [], orderOptions: EMPTY_ORDER_OPTIONS, delivery: null, located: '' });
+    updateDraft({ cart: [], orderOptions: EMPTY_ORDER_OPTIONS });
     setOrder(order);
   };
 

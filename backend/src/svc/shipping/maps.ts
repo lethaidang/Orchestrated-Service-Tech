@@ -334,12 +334,15 @@ export async function suggestPlaces(input: string) {
       .slice(1)
       .map((x) => x.trim())
       .join(', ');
-  const [a, b] = await Promise.all([
+  // bản đồ không biết tên phường / quận cũ ("Bến Nghé, Quận 1") → tìm thêm "số nhà + tên đường" để ra đúng số nhà nếu bản đồ có
+  const short = `${typed.number} ${typed.street}`;
+  const [a, b, c] = await Promise.all([
     photon(q),
     photon([typed.street, rest].filter(Boolean).join(', ')).catch(() => []),
+    short === q ? [] : photon(short).catch(() => []),
   ]);
   const seen = new Set<string>(),
-    onStreet = [...a, ...b].filter((s: any) => {
+    onStreet = [...a, ...b, ...c].filter((s: any) => {
       const st = fold(s.p.street || s.p.name || '')
         .replace(/^(duong|hem \S+) /, '')
         .split(/\s+/)
@@ -349,7 +352,10 @@ export async function suggestPlaces(input: string) {
       seen.add(k);
       return true;
     });
-  const exact = onStreet.find((s: any) => String(s.p.housenumber || '').toLowerCase() === typed.number);
+  // đúng số nhà: lấy cái gần quán nhất (đường trùng tên ở tỉnh khác xuống sau)
+  const exact = onStreet
+    .filter((s: any) => String(s.p.housenumber || '').toLowerCase() === typed.number)
+    .sort((x: any, y: any) => near(x) - near(y))[0];
   if (exact) return [exact, ...onStreet.filter((s: any) => s !== exact)].slice(0, 6).map(out);
   const base = [...onStreet].sort((x: any, y: any) => near(x) - near(y))[0];
   if (!base) return [];
@@ -499,7 +505,10 @@ export async function locateAddress(text: string) {
   const street = q.split(',')[0]!.trim();
   for (const t of street && street !== q ? [q, street] : [q]) {
     const best = (await suggestPlaces(t)).find(fits);
-    if (best) return deliveryQuote(best.place_id, best.approx ? q : best.address);
+    // OpenStreetMap hay kèm tên cửa hàng / phường mới vào địa chỉ → giữ đúng chữ khách nói, vị trí lấy theo bản đồ.
+    // Link / toạ độ đã ghim thì lấy tên trên bản đồ.
+    const keepWords = !pinned && (best?.approx || String(best?.place_id).startsWith('osm:'));
+    if (best) return deliveryQuote(best.place_id, keepWords ? q : best.address);
   }
   return null;
 }

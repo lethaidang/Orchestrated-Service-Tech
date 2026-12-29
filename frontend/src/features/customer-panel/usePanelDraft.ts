@@ -40,7 +40,7 @@ export const EMPTY_ORDER_OPTIONS: OrderOptions = {
 
 export interface PanelDraft {
   cart: CartItem[];
-  /** Vị trí đã chọn cho địa chỉ giao của đơn: toạ độ, số phút để vẽ bản đồ và đặt tài xế (địa chỉ, km, phí lưu ở đơn). */
+  /** Vị trí đã chọn ở tab Giao hàng: toạ độ, số phút để vẽ bản đồ và đặt tài xế (đơn giao lưu địa chỉ, km, phí). */
   delivery: DeliveryQuote | null;
   /** Địa chỉ khách (tab Khách) panel đã tự tìm sau khi khách thanh toán đơn giao. Đơn vẫn chưa có địa chỉ: không khớp vị trí nào. */
   located: string;

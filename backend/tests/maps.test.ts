@@ -543,8 +543,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     expect(asked).toEqual([
       '25 Lê Thánh Tôn, Bến Nghé, Quận 1',
       'Lê Thánh Tôn, Bến Nghé, Quận 1',
-      '25 Lê Thánh Tôn',
-      'Lê Thánh Tôn',
+      '25 Lê Thánh Tôn', // tìm thêm "số nhà + tên đường" ngay lượt đầu → ra đúng số nhà, khỏi thử lại
     ]); // AI không lấy vị trí gần đúng
     expect(await quoteAddress('99 Hai Bà Trưng, Quận 1')).toBeNull(); // chỉ có "Lê Duẩn" → không đoán
   });
@@ -688,6 +687,43 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
       to: { lat: 10.776, lon: 106.701 },
     });
     expect(await locateAddress('99 Hai Bà Trưng, Quận 1')).toBeNull(); // bản đồ chỉ có Lê Duẩn → không đoán
+
+    // bản đồ có đúng số nhà nhưng chỉ tìm ra khi bỏ tên phường / quận cũ → lấy đúng vị trí số nhà đó,
+    // địa chỉ giữ chữ khách nói (không kèm tên cửa hàng bản đồ ghi)
+    globalThis.fetch = vi.fn(async (url: any) => {
+      const u = String(url);
+      const ok = (j: any) => new Response(JSON.stringify(j), { status: 200 });
+      if (u.includes('router.project-osrm.org'))
+        return ok({ code: 'Ok', routes: [{ distance: 2900, duration: 320 }] });
+      const q = new URL(u).searchParams.get('q') || '';
+      const f = (housenumber: string | undefined, name: string | undefined, lon: number, lat: number) => ({
+        properties: {
+          countrycode: 'VN',
+          housenumber,
+          name,
+          street: 'Lê Thánh Tôn',
+          city: 'Thành phố Hồ Chí Minh',
+        },
+        geometry: { coordinates: [lon, lat] },
+      });
+      return ok({
+        features:
+          q === '25 Lê Thánh Tôn'
+            ? [
+                f('25', 'Văn phòng tiếp dân', 106.7041131, 10.780256),
+                f(undefined, undefined, 106.6958, 10.772),
+              ]
+            : [
+                f('29A', 'Cà phê Chateraise', 106.7035922, 10.77908),
+                f(undefined, undefined, 106.6958, 10.772),
+              ],
+      });
+    }) as any;
+    expect(await locateAddress('25 Lê Thánh Tôn, Bến Nghé, Quận 1')).toMatchObject({
+      address: '25 Lê Thánh Tôn, Bến Nghé, Quận 1',
+      km: 2.9,
+      to: { lat: 10.780256, lon: 106.7041131 },
+    });
     asked.length = 0;
     expect(await locateAddress('Quận 7')).toBeNull(); // chỉ có quận → nhân viên tự chọn
     expect(asked).toEqual([]);
