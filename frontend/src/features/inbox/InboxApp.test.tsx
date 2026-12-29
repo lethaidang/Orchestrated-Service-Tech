@@ -206,6 +206,31 @@ const deliveryOrder = {
 
 const paidOrder = { ...deliveryOrder, payment_status: 'paid', paid_at: '2026-12-29T08:00:00Z' };
 
+it('ghi chú nhanh: nước có mức ngọt, mức đá (mỗi nhóm chọn một); ô dị ứng chỉ hiện khi có món ăn', async () => {
+  const tra = { menu_item_id: 'tra', name: 'Trà đào', price: 45000, qty: 1 };
+  server.handlers['GET /api/v1/inbox/menu'] = () => [
+    { id: 'tra', name: 'Trà đào', category: 'Đồ uống', description: null, price: 45000 },
+    { id: 'pho', name: 'Phở', category: 'Món nước', description: null, price: 65000 },
+  ];
+  server.handlers[`POST ${LAN}/analyze`] = () => ({ cart: [tra], order: null });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  await screen.findByText(/1 phần món trong giỏ/);
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  await user.click(await panel.findByRole('button', { name: 'Ít đường' }));
+  await user.click(panel.getByRole('button', { name: 'Rất ngọt' }));
+  await user.click(panel.getByRole('button', { name: 'Ít đá' }));
+  expect(panel.getByLabelText<HTMLInputElement>('Ghi chú cho Trà đào').value).toBe('Rất ngọt, Ít đá');
+  expect(panel.queryByText('Dị ứng / không ăn được')).toBeNull(); // chỉ có nước
+  expect(panel.queryByRole('button', { name: 'Không hành' })).toBeNull();
+
+  await user.click(panel.getByRole('button', { name: /Thêm Phở/ }));
+  expect(await panel.findByText('Dị ứng / không ăn được')).toBeTruthy();
+  expect(panel.getByRole('button', { name: 'Không hành' })).toBeTruthy();
+  expect(panel.getByRole('button', { name: 'Rất ngọt' })).toBeTruthy(); // cả hai cùng hiện
+});
+
 it('lên món giao tận nơi không cần địa chỉ: ghi chú món, dị ứng vào đơn; chưa thanh toán thì Giao hàng chờ', async () => {
   const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 }];
   server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;

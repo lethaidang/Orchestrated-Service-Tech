@@ -8,7 +8,7 @@ import { ActionButton } from '../ActionButton';
 import { usePanel } from '../PanelContext';
 import { addDays, shopDate } from '../booking/bookingTime';
 import { EMPTY_ORDER_OPTIONS, wayOf, type CartItem, type OrderOptions } from '../usePanelDraft';
-import { cartTotals, categoryOf, menuQuery, setNote, type MenuItem } from './menu';
+import { cartTotals, menuQuery, setNote, type MenuItem } from './menu';
 
 const MAX_QUANTITY = 99;
 const WAYS: { id: Fulfillment; icon: IconName; label: string }[] = [
@@ -21,15 +21,21 @@ const WHEN_LABEL: Record<Fulfillment, string> = {
   delivery: 'Giờ giao',
   dine_in: 'Giờ dọn',
 };
-// Ghi chú hay gặp: bấm để thêm / bỏ, khỏi gõ.
-const DRINK_NOTES = ['Ít đường', 'Không đường', 'Ít đá', 'Không đá', 'Nóng'];
-const FOOD_NOTES = ['Không hành', 'Ít cay', 'Không rau', 'Nước để riêng'];
+// Ghi chú hay gặp: bấm để thêm / bỏ, khỏi gõ. Chip cùng nhóm loại nhau (chọn "Rất ngọt" thì bỏ "Ít đường").
+const DRINK_NOTES = [
+  ['Không đường', 'Ít đường', 'Vừa ngọt', 'Rất ngọt'],
+  ['Không đá', 'Ít đá', 'Nhiều đá', 'Nóng'],
+];
+const FOOD_NOTES = [['Không cay', 'Ít cay', 'Cay nhiều'], ['Không hành'], ['Không rau'], ['Nước để riêng']];
 const CANNOT_EAT = ['Đậu phộng', 'Hải sản', 'Sữa', 'Trứng', 'Ăn chay'];
-const isDrink = (item: MenuItem | undefined) =>
-  !!item &&
-  /uống|uong|nước|nuoc|cà phê|ca phe|trà|tra |sinh tố|sinh to|drink|coffee|tea/i.test(
-    `${categoryOf(item)} ${item.name}`,
-  );
+const DRINK_WORDS = /uống|uong|nước|nuoc|cà phê|ca phe|trà|tra |sinh tố|sinh to|drink|coffee|tea/i;
+// Nhóm món quyết định trước ("Món nước" như phở, bún là món ăn); nhóm không rõ thì xem tên món.
+const isDrink = (item: MenuItem | undefined) => {
+  if (!item) return false;
+  const category = item.category?.trim() ?? '';
+  if (/^món/i.test(category)) return false;
+  return DRINK_WORDS.test(category) || DRINK_WORDS.test(item.name);
+};
 const plain = (text: string) =>
   text
     .normalize('NFD')
@@ -41,10 +47,12 @@ const noteParts = (note: string | undefined) =>
     .map((part) => part.trim())
     .filter(Boolean);
 
-function toggleNote(note: string | undefined, chip: string) {
+function toggleNote(note: string | undefined, chip: string, group: string[]) {
   const parts = noteParts(note);
   const has = parts.some((part) => plain(part) === plain(chip));
-  return (has ? parts.filter((part) => plain(part) !== plain(chip)) : [...parts, chip]).join(', ');
+  if (has) return parts.filter((part) => plain(part) !== plain(chip)).join(', ');
+  const others = group.map(plain);
+  return [...parts.filter((part) => !others.includes(plain(part))), chip].join(', ');
 }
 // Dị ứng: "Dị ứng đậu phộng" (AI điền) cũng tính là đã chọn "Đậu phộng"; bỏ chọn thì bỏ cả vế đó.
 const mentions = (text: string, chip: string) => plain(text).includes(plain(chip));
@@ -71,6 +79,7 @@ export function CartSummary() {
         ? cart.map((item) => (item === line ? { ...item, qty: Math.min(MAX_QUANTITY, qty) } : item))
         : cart.filter((item) => item !== line),
     });
+  const hasFood = cart.some((line) => !isDrink(menu.find((item) => item.id === line.menu_item_id)));
   const missing = [
     !profile.values.full_name.trim() && 'họ tên',
     !profile.values.phone.trim() && 'SĐT',
@@ -117,7 +126,7 @@ export function CartSummary() {
         <span className="co-bill-title">Món đã chọn</span>
         <ul className="co-bill-lines">
           {cart.map((line) => {
-            const chips = isDrink(menu.find((item) => item.id === line.menu_item_id))
+            const groups = isDrink(menu.find((item) => item.id === line.menu_item_id))
               ? DRINK_NOTES
               : FOOD_NOTES;
             return (
@@ -154,53 +163,61 @@ export function CartSummary() {
                   }
                 />
                 <div className="co-bill-chips" role="group" aria-label={`Ghi chú nhanh cho ${line.name}`}>
-                  {chips.map((chip) => {
-                    const isOn = noteParts(line.note).some((part) => plain(part) === plain(chip));
-                    return (
-                      <button
-                        key={chip}
-                        type="button"
-                        className={`co-nchip${isOn ? ' on' : ''}`}
-                        aria-pressed={isOn}
-                        onClick={() =>
-                          updateDraft({ cart: setNote(cart, line.menu_item_id, toggleNote(line.note, chip)) })
-                        }
-                      >
-                        {chip}
-                      </button>
-                    );
-                  })}
+                  {groups
+                    .flatMap((group) => group.map((chip) => [chip, group] as const))
+                    .map(([chip, group]) => {
+                      const isOn = noteParts(line.note).some((part) => plain(part) === plain(chip));
+                      return (
+                        <button
+                          key={chip}
+                          type="button"
+                          className={`co-nchip${isOn ? ' on' : ''}`}
+                          aria-pressed={isOn}
+                          onClick={() =>
+                            updateDraft({
+                              cart: setNote(cart, line.menu_item_id, toggleNote(line.note, chip, group)),
+                            })
+                          }
+                        >
+                          {chip}
+                        </button>
+                      );
+                    })}
                 </div>
               </li>
             );
           })}
         </ul>
         <div className="co-bill-notes" role="group" aria-label="Ghi chú">
-          <span className="co-bill-label warn">Dị ứng / không ăn được</span>
-          <div className="co-bill-chips" role="group" aria-label="Dị ứng hay gặp">
-            {CANNOT_EAT.map((chip) => {
-              const isOn = mentions(orderOptions.allergy, chip);
-              return (
-                <button
-                  key={chip}
-                  type="button"
-                  className={`co-nchip${isOn ? ' on' : ''}`}
-                  aria-pressed={isOn}
-                  onClick={() => setOptions({ allergy: toggleCannotEat(orderOptions.allergy, chip) })}
-                >
-                  {chip}
-                </button>
-              );
-            })}
-          </div>
-          <input
-            className="co-bill-note"
-            maxLength={200}
-            placeholder="Món khác khách không ăn được…"
-            aria-label="Dị ứng / không ăn được"
-            value={orderOptions.allergy}
-            onChange={(event) => setOptions({ allergy: event.target.value })}
-          />
+          {(hasFood || orderOptions.allergy.trim() !== '') && (
+            <>
+              <span className="co-bill-label warn">Dị ứng / không ăn được</span>
+              <div className="co-bill-chips" role="group" aria-label="Dị ứng hay gặp">
+                {CANNOT_EAT.map((chip) => {
+                  const isOn = mentions(orderOptions.allergy, chip);
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      className={`co-nchip${isOn ? ' on' : ''}`}
+                      aria-pressed={isOn}
+                      onClick={() => setOptions({ allergy: toggleCannotEat(orderOptions.allergy, chip) })}
+                    >
+                      {chip}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                className="co-bill-note"
+                maxLength={200}
+                placeholder="Món khác khách không ăn được…"
+                aria-label="Dị ứng / không ăn được"
+                value={orderOptions.allergy}
+                onChange={(event) => setOptions({ allergy: event.target.value })}
+              />
+            </>
+          )}
           <span className="co-bill-label">Ghi chú thêm</span>
           <input
             className="co-bill-note"
