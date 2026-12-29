@@ -72,7 +72,7 @@ function readDraft(conversationId: string | null): PanelDraft {
       delivery: saved.dShip || null,
       located: saved.located || '',
       orderOptions: { ...EMPTY_ORDER_OPTIONS, ...saved.order },
-      booking: { ...EMPTY_BOOKING, ...saved.booking, freeTables: null },
+      booking: { ...EMPTY_BOOKING, ...saved.booking },
       menuCategory: saved.menuCat || '',
       tab: saved.tab || '',
     };
@@ -84,8 +84,7 @@ function readDraft(conversationId: string | null): PanelDraft {
 function writeDraft(conversationId: string, draft: PanelDraft) {
   const { cart, delivery, located, orderOptions, booking, menuCategory, tab } = draft;
   const order = isEmpty(orderOptions, EMPTY_ORDER_OPTIONS) ? undefined : orderOptions;
-  const { freeTables: _checked, ...bookingChoice } = booking;
-  const bookingSaved = isEmpty(booking, EMPTY_BOOKING) ? undefined : bookingChoice;
+  const bookingSaved = isEmpty(booking, EMPTY_BOOKING) ? undefined : booking;
   try {
     if (cart.length || delivery || located || tab || order || bookingSaved)
       // Giữ tên trường của bản cũ để giỏ món đang chọn dở không mất khi cập nhật trang.

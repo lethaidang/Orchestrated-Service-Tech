@@ -154,6 +154,7 @@
   .co .co-qty button,
   .co-tbl-day,
   .co-tbl-tile,
+  .co .co-tbl-pill,
   .co-ride-option {
     transition:
       background-color 0.12s,
@@ -463,51 +464,84 @@
 .co-tbl {
   display: grid;
   gap: 12px;
-  padding: 12px;
+}
+/* ba ô Ngày / Giờ đến / Số người trên một hàng; bấm ô nào mở phần chọn ô đó ngay bên dưới */
+.co-tbl-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
   border: 1px solid var(--co-line);
   border-top: 3px solid var(--co-night);
   border-radius: 12px;
   background: var(--co-surface);
 }
-.co-tbl-sum {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.co .co-tbl-pill {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
   padding: 8px 12px;
-  border-bottom: 2px solid var(--co-flame);
-  border-radius: 8px;
-  background: var(--co-night);
-  color: var(--co-on-night);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  border: 0;
+  border-radius: 0;
+  background: var(--co-surface);
+  color: var(--co-ink);
+  text-align: left;
+  cursor: pointer;
 }
-.co-tbl-sum .co-icon {
-  width: 18px;
-  height: 18px;
-  color: var(--co-flame);
+.co .co-tbl-pill + .co-tbl-pill {
+  border-left: 1px solid var(--co-line);
 }
-.co-tbl-sum strong {
-  flex: 1;
-  color: var(--co-flame);
-}
-.co-tbl-sum span {
+.co-tbl-pill small {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-weight: 700;
+  color: var(--co-faint);
+  font-size: 12px;
 }
-.co-tbl-sum span .co-icon {
-  width: 16px;
-  height: 16px;
+.co-tbl-pill small .co-icon {
+  width: 14px;
+  height: 14px;
+}
+.co-tbl-pill b {
+  overflow: hidden;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.co .co-tbl-pill:hover:not(.on) {
+  background: var(--co-tint);
+}
+.co .co-tbl-pill.on {
+  background: var(--co-night);
+  color: var(--co-flame);
+}
+.co-tbl-pill.on small {
   color: var(--co-night-sub);
+}
+/* ô đang mở nối liền với phần chọn bên dưới */
+.co-tbl-pick:has(.co-tbl-pill.on) {
+  border-radius: 12px 12px 0 0;
+}
+.co-tbl-drop {
+  display: grid;
+  gap: 8px;
+  margin: -12px 0 0;
+  padding: 12px;
+  border: 1px solid var(--co-line);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--co-tint);
 }
 .co-tbl-part {
   display: grid;
   gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--co-line);
+  border-radius: 12px;
+  background: var(--co-surface);
 }
-/* dải 7 ngày + chọn lịch */
+/* dải 6 ngày + chọn lịch */
 .co-tbl-days {
-  display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
@@ -574,6 +608,10 @@
 .co .co-tbl-slots .co-choice {
   padding: 0;
   border-radius: 8px;
+  background: var(--co-surface);
+}
+.co .co-tbl-slots .co-choice.on {
+  background: var(--co-night);
 }
 .co-tbl-people {
   display: flex;
@@ -583,61 +621,28 @@
 }
 .co-tbl-people .co-qty {
   margin-right: 4px;
+  background: var(--co-surface);
 }
-.co .co-input.co-tbl-note {
-  height: 36px;
-  font-size: 13.5px;
-}
-.co-tbl-guest {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* bàn trống: tự tải theo ngày, giờ, số người */
+.co-tbl-none {
+  margin: 0;
   padding: 8px 12px;
   border-radius: 8px;
-  background: var(--co-ok-bg);
-  color: var(--co-ok-text);
+  background: var(--co-danger-bg);
+  color: var(--co-danger);
   font-size: 13px;
   font-weight: 600;
 }
-.co-tbl-guest.missing {
-  background: var(--co-warn-bg);
-  color: var(--co-warn-text);
-}
-.co-tbl-guest .co-icon {
-  flex: none;
-  width: 17px;
-  height: 17px;
-}
-.co .co-btn.co-tbl-go {
-  width: 100%;
-  min-height: 44px;
-  font-size: 14.5px;
-}
-/* sơ đồ bàn trống */
 .co-tbl-map {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--co-ok-line);
-  border-radius: 12px;
-  background: var(--co-ok-bg);
-  color: var(--co-ink);
-  font-size: 13px;
 }
-.co-tbl-map.bad {
-  border-color: var(--co-danger-line);
-  background: var(--co-danger-bg);
-  color: var(--co-danger);
-}
-.co-tbl-map-head {
+.co .co-tbl-auto {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 14px;
-}
-.co .co-tbl-auto {
-  min-height: 36px;
+  min-height: 38px;
   padding: 0 12px;
   border: 1px dashed var(--co-ok-text);
   border-radius: 8px;
@@ -647,10 +652,14 @@
   font-weight: 600;
   text-align: left;
 }
+.co-tbl-auto small {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+}
 .co .co-tbl-auto.on {
   border-style: solid;
-  background: var(--co-ok-text);
-  color: var(--co-surface);
+  background: var(--co-ok-bg);
 }
 .co-tbl-area {
   display: grid;
@@ -658,7 +667,7 @@
 }
 .co-tbl-area-name {
   color: var(--co-sub);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
 }
 .co-tbl-tiles {
@@ -694,6 +703,158 @@
 }
 .co-tbl-tile.on small {
   color: var(--co-night-sub);
+}
+.co-tbl-guest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--co-ok-bg);
+  color: var(--co-ok-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.co-tbl-guest.missing {
+  background: var(--co-warn-bg);
+  color: var(--co-warn-text);
+}
+.co-tbl-guest .co-icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.co .co-btn.co-tbl-go {
+  width: 100%;
+  min-height: 44px;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+/* phiếu đặt bàn kiểu vé: mã to ở đầu, đường xé chấm, ba số lớn, rồi bàn / khách / yêu cầu */
+.co-ticket {
+  overflow: hidden;
+  border: 1px solid var(--co-line);
+  border-radius: 12px;
+  background: var(--co-surface);
+}
+.co-ticket-head {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px 16px;
+  border-bottom: 2px dashed var(--co-flame);
+  background: var(--co-night);
+  color: var(--co-on-night);
+}
+.co-ticket.seated .co-ticket-head,
+.co-ticket.completed .co-ticket-head {
+  border-bottom-color: var(--co-ok-line);
+  background: var(--co-leaf);
+}
+.co-ticket.no_show .co-ticket-head {
+  border-bottom-color: var(--co-line);
+  background: var(--co-sub);
+}
+.co-ticket-state {
+  justify-self: start;
+  margin-bottom: 8px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--co-flame);
+  color: var(--co-night);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.co-ticket-head small {
+  color: var(--co-night-sub);
+  font-size: 12px;
+}
+.co-ticket-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.co-ticket-code {
+  min-width: 0;
+  color: var(--co-flame);
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.co .co-btn.co-ticket-copy {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border-color: var(--co-night-sub);
+  background: transparent;
+  color: var(--co-on-night);
+  font-size: 13px;
+}
+.co .co-btn.co-ticket-copy:hover {
+  border-color: var(--co-flame);
+  color: var(--co-flame);
+}
+.co-ticket-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid var(--co-line-2);
+}
+.co-ticket-facts > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px;
+}
+.co-ticket-facts > div + div {
+  border-left: 1px solid var(--co-line-2);
+}
+.co-ticket-facts small {
+  color: var(--co-faint);
+  font-size: 12px;
+}
+.co-ticket-facts b {
+  color: var(--co-ink);
+  font-size: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.co-ticket-rows {
+  display: grid;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.co-ticket-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.co-ticket-row span {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--co-sub);
+  font-weight: 600;
+}
+.co-ticket-row .co-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--co-gold);
+}
+.co-ticket-row strong {
+  min-width: 0;
+  color: var(--co-ink);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.co-ticket-row a {
+  color: var(--co-brand);
+}
+.co-ticket-acts .co-btn {
+  flex: 1 1 120px;
+  min-height: 40px;
 }
 
 /* ---- Tab Giao hàng ---- */

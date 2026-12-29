@@ -14,8 +14,6 @@ export interface BookingDraft {
   area: string;
   /** Ghế em bé, sinh nhật, dị ứng… gửi kèm khi giữ bàn. */
   note: string;
-  /** Bàn trống theo lần kiểm tra gần nhất; đổi lựa chọn thì phải kiểm tra lại. */
-  freeTables: FreeTable[] | null;
 }
 
 export const EMPTY_BOOKING: BookingDraft = {
@@ -24,5 +22,4 @@ export const EMPTY_BOOKING: BookingDraft = {
   people: 2,
   area: '',
   note: '',
-  freeTables: null,
 };

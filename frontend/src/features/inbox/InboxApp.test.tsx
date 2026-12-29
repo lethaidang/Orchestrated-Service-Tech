@@ -314,6 +314,51 @@ it('tab Giao hàng luôn sửa được địa chỉ: chọn trước khi có đ
   expect(panel.getByLabelText<HTMLInputElement>('Tìm địa chỉ giao hàng').value).toBe(address); // vẫn sửa được
 });
 
+it('đặt bàn: bàn trống tự hiện theo ngày, giờ, số người; chọn bàn rồi giữ; phiếu hiện mã đặt bàn chép được', async () => {
+  const tables = [
+    { id: 't-s02', code: 'S02', area: 'Sân vườn', seats: 6 },
+    { id: 't-p01', code: 'P01', area: 'Phòng riêng', seats: 10 },
+  ];
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`PUT ${LAN}/profile`] = ({ json }) => ({ ...profileWithAddress, ...json });
+  server.handlers['GET /api/v1/inbox/tables'] = () => ({
+    tables,
+    areas: ['Sân vườn', 'Phòng riêng'],
+    available: true,
+  });
+  server.handlers[`POST ${LAN}/bookings`] = ({ json }) => ({
+    id: 'b1',
+    conversation_id: 'lan',
+    code: 'BAN-7T2FF9',
+    status: 'booked',
+    booked_at: `${json.date}T12:00:00Z`,
+    party_size: json.party_size,
+    table_code: 'P01',
+    area: 'Phòng riêng',
+    guest_name: json.guest_name,
+    guest_phone: json.guest_phone,
+    notes: null,
+    created_at: '2026-12-29T08:00:00Z',
+  });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Đặt bàn' }));
+  // không cần bấm "Xem bàn trống": bàn trống tự tải
+  await user.click(await panel.findByRole('button', { name: 'Bàn P01, 10 chỗ, khu Phòng riêng' }));
+  await user.click(panel.getByRole('button', { name: /Số người: 2/ }));
+  await user.click(panel.getByRole('button', { name: 'Thêm 1 người' }));
+  // đổi số người: bỏ bàn đã chọn, tải lại bàn trống cho 3 người
+  await waitFor(() => expect(server.sent('GET', '/api/v1/inbox/tables').length).toBeGreaterThanOrEqual(2));
+  await user.click(await panel.findByRole('button', { name: 'Bàn P01, 10 chỗ, khu Phòng riêng' }));
+  await user.click(panel.getByRole('button', { name: /^Giữ bàn P01 · .* · 3 người$/ }));
+  await waitFor(() => expect(server.sent('POST', `${LAN}/bookings`)).toHaveLength(1));
+  expect(server.sent('POST', `${LAN}/bookings`)[0].json).toMatchObject({ party_size: 3, table_id: 't-p01' });
+  expect(await panel.findByText('BAN-7T2FF9')).toBeTruthy();
+  await user.click(panel.getByRole('button', { name: 'Chép mã' }));
+  expect(await panel.findByText(/Đã chép mã BAN-7T2FF9/)).toBeTruthy();
+  expect(await navigator.clipboard.readText()).toBe('BAN-7T2FF9'); // user-event giả lập bộ nhớ chép
+});
+
 it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {
   server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json;
   const user = await openLan();

@@ -27,6 +27,12 @@ export const weekdayOf = (date: string) =>
 
 export const formatDayMonth = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
 
+/** Thứ viết gọn: "T2"… "T7", "CN". */
+export const shortWeekday = (date: string) => {
+  const day = noonOf(date).getUTCDay();
+  return day === 0 ? 'CN' : `T${day + 1}`;
+};
+
 function toMinutes(time: string) {
   const [hours, minutes = 0] = time.split(':').map(Number);
   return hours * 60 + minutes;

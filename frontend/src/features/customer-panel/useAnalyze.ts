@@ -124,7 +124,7 @@ export function useAnalyze(options: AnalyzeOptions) {
       }
 
       const asked = result.booking;
-      const current = { ...draft.booking, freeTables: null };
+      const current = draft.booking;
       if (asked && !booking && (same(current, EMPTY_BOOKING) || same(current, aiBooking.current))) {
         const next: BookingDraft = {
           ...EMPTY_BOOKING,
