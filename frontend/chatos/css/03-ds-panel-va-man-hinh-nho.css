@@ -20,7 +20,7 @@
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--co-line);
-  background: transparent;
+  background: var(--co-paper); /* cùng màu nền khung tin nhắn bên cạnh */
 }
 .co-info-head {
   display: flex;
@@ -30,13 +30,13 @@
   padding: 10px 16px;
   position: relative;
   overflow: hidden;
-  background: var(--co-night);
-  border-bottom: 2px solid var(--co-flame);
+  background: var(--co-surface); /* sáng, cùng kiểu đầu khung chat bên cạnh */
+  border-bottom: 1px solid var(--co-line);
 }
 .co-info-head h3 {
   flex: 1;
   margin: 0;
-  color: #fff;
+  color: var(--co-ink);
   font-size: 15.5px;
   font-weight: 700;
 }
@@ -46,11 +46,11 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #dceefa;
+  color: var(--co-sub);
   font-size: 16px;
 }
 .co-info-close:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--co-soft);
 }
 /* nút "✦ Tích hợp": ngôi sao quay khi AI đang đọc chat */
 .co .co-ai {
@@ -99,17 +99,17 @@
   width: 36px;
   height: 34px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid var(--co-line);
   border-radius: 9px;
   background: transparent;
-  color: #fff;
+  color: var(--co-ink);
   font-size: 20px;
   font-weight: 800;
   line-height: 1;
 }
 .co .co-more:hover:not(:disabled),
 .co .co-more[aria-expanded='true'] {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--co-soft);
 }
 .co .co-more:disabled {
   opacity: 0.45;

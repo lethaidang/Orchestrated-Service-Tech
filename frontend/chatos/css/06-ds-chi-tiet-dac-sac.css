@@ -20,7 +20,7 @@
 
 /* 2. Khung tin nhắn: nền chấm nhỏ như giấy ô ly; bong bóng có bóng mềm */
 .co-msgs {
-  background-color: #f6f9fd;
+  background-color: var(--co-paper);
   background-image: radial-gradient(rgba(36, 84, 180, 0.08) 1px, transparent 1.3px);
   background-size: 18px 18px;
 }

@@ -39,9 +39,9 @@
   border-color: var(--co-night);
 }
 .co .co-choice.on {
-  border-color: var(--co-night);
-  background: var(--co-night);
-  color: var(--co-flame);
+  border-color: var(--co-brand);
+  background: var(--co-tint);
+  color: var(--co-night);
 }
 
 /* ghi chú nhanh: "Ít đá", "Không hành", "Ghế em bé"… bấm để thêm / bỏ */
@@ -471,7 +471,6 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-top: 3px solid var(--co-night);
   border-radius: 12px;
   background: var(--co-surface);
 }
@@ -512,11 +511,11 @@
   background: var(--co-tint);
 }
 .co .co-tbl-pill.on {
-  background: var(--co-night);
-  color: var(--co-flame);
+  background: var(--co-tint);
+  color: var(--co-night);
 }
 .co-tbl-pill.on small {
-  color: var(--co-night-sub);
+  color: var(--co-brand);
 }
 /* ô đang mở nối liền với phần chọn bên dưới */
 .co-tbl-pick:has(.co-tbl-pill.on) {
@@ -574,12 +573,12 @@
   border-color: var(--co-night);
 }
 .co .co-tbl-day.on {
-  border-color: var(--co-night);
-  background: var(--co-night);
-  color: var(--co-flame);
+  border-color: var(--co-brand);
+  background: var(--co-tint);
+  color: var(--co-night);
 }
 .co-tbl-day.on small {
-  color: var(--co-night-sub);
+  color: var(--co-sub);
 }
 .co-tbl-cal .co-icon {
   width: 16px;
@@ -611,7 +610,7 @@
   background: var(--co-surface);
 }
 .co .co-tbl-slots .co-choice.on {
-  background: var(--co-night);
+  background: var(--co-tint);
 }
 .co-tbl-people {
   display: flex;
@@ -697,12 +696,12 @@
   border-color: var(--co-night);
 }
 .co .co-tbl-tile.on {
-  border-color: var(--co-night);
-  background: var(--co-night);
-  color: var(--co-flame);
+  border-color: var(--co-brand);
+  background: var(--co-tint);
+  color: var(--co-night);
 }
 .co-tbl-tile.on small {
-  color: var(--co-night-sub);
+  color: var(--co-sub);
 }
 .co-tbl-guest {
   display: flex;

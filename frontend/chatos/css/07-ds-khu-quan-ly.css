@@ -11,12 +11,11 @@
   --header-tint: #e3eefc;
   --header-line: #c9dbf3;
   --side-collapsed: 72px;
-  --side-expanded: 264px;
+  --side-expanded: 232px;
   --side-ink: #1f2f4a;
   --side-line: #e3e8ef;
   --side-hover: #f0f4fa;
   --side-current: #e6eefb;
-  --side-glow: rgba(36, 84, 180, 0.28);
   --side-backdrop: rgba(16, 40, 104, 0.28);
   --side-flame: #ffd060;
   --side-heart: #f8a828;
@@ -30,7 +29,6 @@
 html[data-theme='cam'] {
   --header-tint: #fdeee2;
   --side-current: #fff1e6;
-  --side-glow: rgba(194, 65, 12, 0.28);
   --header-line: #f3d2b8;
   --night: #431407;
   --primary: #c2410c;
@@ -51,7 +49,6 @@ html[data-theme='cam'] .co {
 html[data-theme='la'] {
   --header-tint: #e6f3e3;
   --side-current: #eaf6e8;
-  --side-glow: rgba(47, 125, 42, 0.28);
   --header-line: #c4e0bd;
   --night: #14361a;
   --primary: #2f7d2a;
@@ -72,7 +69,6 @@ html[data-theme='la'] .co {
 html[data-theme='ngoc'] {
   --header-tint: #def1ee;
   --side-current: #e3f4f2;
-  --side-glow: rgba(15, 118, 110, 0.28);
   --header-line: #b6ddd7;
   --night: #083b38;
   --primary: #0f766e;
@@ -173,9 +169,10 @@ html[data-theme='ngoc'] .co {
   }
 }
 
-/* ── Cột dọc bên trái: mảng trắng chỉ biểu tượng, rê chuột vào mở ra hiện hết tên (điện thoại: nút ☰) ── */
+/* ── Cột dọc bên trái, cố định: màn rộng luôn mở sẵn đủ tên; màn vừa chỉ biểu tượng + chữ nhỏ (không bung khi rê chuột);
+   điện thoại: nút ☰ ── */
 body:has(.app-side) {
-  padding-left: var(--side-collapsed);
+  padding-left: var(--side-expanded);
 }
 /* logo ngọn lửa đã nằm đầu cột, thanh trên không nhắc lại */
 .site-header:has(.khu-nav) .main-logo {
@@ -195,58 +192,49 @@ body:has(.app-side) {
   overflow-x: clip;
   border-right: 1px solid var(--side-line);
   background: var(--nav-panel);
-  clip-path: inset(0 calc(100% - var(--side-collapsed)) 0 0);
-  transition:
-    clip-path 0.2s ease,
-    box-shadow 0.2s ease;
 }
-.app-side:hover,
-.app-side:focus-within,
-.app-side.open {
-  clip-path: inset(0 -32px 0 0);
-  box-shadow: 8px 0 28px var(--nav-shadow);
-}
-/* thu gọn: giấu chữ để không lòi ra mép; mở ra thì hiện dần */
-.side-label,
-.side-heading {
-  transition:
-    opacity 0.15s ease,
-    color 0.15s ease;
-}
-.app-side:not(:hover, :focus-within, .open) .side-label {
-  opacity: 0;
-}
-/* thu gọn: mỗi ô vừa đúng biểu tượng, bo đủ 4 góc thay vì bị cắt ở mép */
-.app-side:not(:hover, :focus-within, .open) .side-item {
-  width: 48px;
-}
-.app-side:not(:hover, :focus-within, .open) .side-heading {
-  color: transparent;
-}
-/* thu gọn: khu nào cũng có chữ nhỏ dưới biểu tượng, khỏi phải đoán; mở ra thì chữ đứng cạnh như cũ */
 .side-cap {
   display: none;
 }
-.app-side:not(:hover, :focus-within, .open) .side-item:has(.side-cap) {
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  width: 64px;
-  height: 56px;
-  margin-inline: 4px;
-  padding: 0;
-}
-.app-side:not(:hover, :focus-within, .open) .side-item:has(.side-cap) .side-label {
-  display: none;
-}
-.app-side:not(:hover, :focus-within, .open) .side-cap {
-  display: block;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-.app-side:not(:hover, :focus-within, .open) .side-item[aria-current='page']::before {
-  left: -4px;
+/* màn vừa: cột hẹp cố định, mỗi khu có chữ nhỏ dưới biểu tượng */
+@media (max-width: 1279px) {
+  body:has(.app-side) {
+    padding-left: var(--side-collapsed);
+  }
+  .app-side:not(.open) {
+    width: var(--side-collapsed);
+  }
+  .app-side:not(.open) .side-label,
+  .app-side:not(.open) .side-brand .side-label {
+    display: none;
+  }
+  .app-side:not(.open) .side-item {
+    width: 48px;
+  }
+  .app-side:not(.open) .side-heading {
+    color: transparent;
+  }
+  .app-side:not(.open) .side-item:has(.side-cap) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    width: 64px;
+    height: 56px;
+    margin-inline: 4px;
+    padding: 0;
+  }
+  .app-side:not(.open) .side-item:has(.side-cap) .side-label {
+    display: none;
+  }
+  .app-side:not(.open) .side-cap {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .app-side:not(.open) .side-item[aria-current='page']::before {
+    left: -4px;
+  }
 }
 .side-list {
   display: grid;
@@ -291,13 +279,14 @@ ul.side-list:first-of-type {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
+/* khu đang mở: nền xanh nhạt, chữ xanh đậm, vạch vàng bên trái (nhạt hơn khối xanh đặc trước đây) */
 .side-item[aria-current='page'] {
-  background: var(--primary);
-  color: var(--nav-panel);
-  box-shadow: 0 6px 16px var(--side-glow);
+  background: var(--side-current);
+  color: var(--primary);
+  font-weight: 700;
 }
 .side-item[aria-current='page']:hover {
-  background: var(--primary);
+  background: var(--side-current);
 }
 .side-item.is-current {
   font-weight: 700;
