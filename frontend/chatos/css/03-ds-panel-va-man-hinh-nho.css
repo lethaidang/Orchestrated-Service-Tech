@@ -131,7 +131,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   display: grid;
-  align-content: start;
+  align-content: stretch; /* thẻ tab đang mở kéo tới đáy, dài bằng khung tin nhắn */
   gap: 10px;
   padding: 12px;
 }
@@ -139,6 +139,10 @@
 .co-box > * {
   min-width: 0;
   max-width: 100%;
+}
+/* thẻ kéo dài nhưng nội dung vẫn xếp từ trên */
+.co-info-form > .co-sec {
+  align-content: start;
 }
 /* các thẻ: Thông tin khách · Đơn món · Đặt bàn · Ghi chú */
 .co-sec,
@@ -582,19 +586,20 @@ select.co-input {
   color: var(--co-brand);
   font-size: 13px;
 }
+/* thông báo của panel: thanh đáy trắng, viền trên mảnh, cùng kiểu thanh gõ tin nhắn bên cạnh */
 .co .co-info-msg:not(:empty) {
   flex: none;
-  margin: 0 12px 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--co-line);
-  border-radius: 10px;
-  background: var(--co-tint);
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--co-line);
+  background: var(--co-surface);
   font-size: 13px;
   font-weight: 600;
-  box-shadow: 0 -2px 10px rgba(20, 60, 110, 0.06);
 }
 .co .co-info-msg.bad:not(:empty) {
-  border-color: #f3d19c;
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
 }

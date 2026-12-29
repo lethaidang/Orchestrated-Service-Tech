@@ -8,8 +8,8 @@
   --nav-panel: #ffffff;
   --nav-shadow: rgba(16, 40, 104, 0.18);
   --nav-muted: #5f6b7c;
-  --header-tint: #e3eefc;
-  --header-line: #c9dbf3;
+  --header-tint: #f1f6fc;
+  --header-line: #dde7f3;
   --side-collapsed: 72px;
   --side-expanded: 232px;
   --side-ink: #1f2f4a;
@@ -169,6 +169,10 @@ html[data-theme='ngoc'] .co {
   }
 }
 
+/* nền trang sau khi đăng nhập: nhạt hơn nền trang đăng nhập (trang đăng nhập giữ nguyên) */
+body:has(.app-side) {
+  background: color-mix(in srgb, var(--header-tint) 70%, var(--nav-panel)); /* theo bộ màu quán, nhạt hơn */
+}
 /* ── Cột dọc bên trái, cố định: màn rộng luôn mở sẵn đủ tên; màn vừa chỉ biểu tượng + chữ nhỏ (không bung khi rê chuột);
    điện thoại: nút ☰ ── */
 body:has(.app-side) {

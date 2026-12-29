@@ -54,7 +54,7 @@
   --co-input-line: #cde3f3; /* viền ô nhập, nút trắng */
   --co-night-sub: #c9d3e6; /* chữ phụ trên nền xanh than */
   --co-on-night: #f5f8ff; /* chữ trên nền xanh than */
-  --co-panel-bg: #eaf3fc; /* nền khung ứng dụng: xanh trời nhạt phẳng */
+  --co-panel-bg: #f1f6fc; /* nền khung ứng dụng: xanh trời rất nhạt, phẳng */
   --co-paper: #f6f9fd; /* nền khung tin nhắn và panel phải: cùng một màu giấy nhạt */
   --co-shadow-soft: rgba(16, 40, 104, 0.06);
   --co-shadow-raise: rgba(16, 40, 104, 0.12);
@@ -70,7 +70,7 @@
   overflow: hidden;
   border: 1px solid var(--co-line);
   border-radius: 12px;
-  background: #eaf3fc; /* xanh trời nhạt phẳng; màu logo để ở nền trang bên ngoài */
+  background: var(--co-panel-bg); /* xanh trời rất nhạt phẳng; màu logo để ở nền trang bên ngoài */
   color: var(--co-ink);
   font:
     15px/1.45 'Be Vietnam Pro',
