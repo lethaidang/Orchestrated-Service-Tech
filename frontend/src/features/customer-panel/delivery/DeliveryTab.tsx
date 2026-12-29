@@ -5,9 +5,7 @@ import { formatMoney, formatShortDateTime } from '../../../shared/lib/format';
 import { Icon, type IconName } from '../../../shared/ui/Icon';
 import type { Order } from '../../inbox/types';
 import { usePanel } from '../PanelContext';
-import { cartTotals } from '../order/menu';
 import { patchOrder } from '../order/orderApi';
-import { wayOf } from '../usePanelDraft';
 import { AddressPicker } from './AddressPicker';
 import { CourierPanel } from './CourierPanel';
 import { ShipperCard } from './ShipperCard';
@@ -28,43 +26,53 @@ function mapUrl(delivery: DeliveryQuote | null) {
   return `${base}&saddr=${SHOP_LOCATION}&daddr=${encodeURIComponent(destination)}`;
 }
 
-/** Tab Giao hàng kiểu app gọi xe giao hàng: bản đồ, lộ trình quán → khách, người nhận, rồi đặt tài xế hoặc giao bằng shipper quán. */
+/**
+ * Tab Giao hàng kiểu app gọi xe giao hàng, chỉ dành cho đơn giao tận nơi đã lên: bản đồ, lộ trình quán → khách,
+ * người nhận, rồi đặt tài xế hoặc giao bằng shipper quán. Khách thanh toán xong, địa chỉ khách tự chuyển sang đây.
+ */
 export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuote | null }) {
-  const { order, setOrder, profile, draft, updateDraft } = usePanel();
+  const { order } = usePanel();
   const deliveryOrder = order?.fulfillment === 'delivery' ? order : null;
+  if (!deliveryOrder)
+    return (
+      <div className="co-fnb co-go">
+        <p className="co-go-next">
+          Chưa có đơn giao tận nơi. Lên món chọn “Giao tận nơi” rồi tạo QR; khách thanh toán xong, địa chỉ
+          khách tự chuyển sang đây và tự chọn vị trí trên bản đồ.
+        </p>
+      </div>
+    );
+  return <DeliveryBoard order={deliveryOrder} deliveryAddress={deliveryAddress} />;
+}
+
+function DeliveryBoard({ order, deliveryAddress }: { order: Order; deliveryAddress: DeliveryQuote | null }) {
+  const { setOrder, profile, draft, updateDraft } = usePanel();
   const [isEditing, setIsEditing] = useState(false);
   const [mode, setMode] = useState<'courier' | 'shipper'>(
-    deliveryOrder?.shipper_name && !deliveryOrder.courier ? 'shipper' : 'courier',
+    order.shipper_name && !order.courier ? 'shipper' : 'courier',
   );
   const { data: shop } = useQuery({
     queryKey: ['shop'],
     queryFn: () => api<{ name?: string; address?: string }>('/api/v1/inbox/shop'),
   });
 
+  // Nhân viên tự chọn vị trí (địa chỉ không khớp, hoặc đổi chỗ giao): gắn luôn vào đơn.
   const pickAddress = async (quote: DeliveryQuote) => {
-    // Chọn địa chỉ giao: đơn đang lên chuyển sang giao tận nơi.
-    // located: địa chỉ tab Khách đổi theo địa chỉ vừa chọn, panel không tự tìm lại
-    updateDraft({
-      delivery: quote,
-      located: quote.address,
-      orderOptions: { ...draft.orderOptions, way: 'delivery' },
-    });
+    updateDraft({ delivery: quote, located: quote.address });
     setIsEditing(false);
     profile.change({ address: quote.address });
     await profile.save();
-    if (!deliveryOrder) return;
-    // Đơn đã thanh toán vẫn đổi được: phí ship khách trả riêng cho shipper.
     setOrder(
-      await patchOrder(deliveryOrder.id, {
+      await patchOrder(order.id, {
         address: quote.address,
         delivery_km: quote.km,
         ...(quote.fee != null && { delivery_fee: quote.fee }),
       }),
     );
   };
-  const tripStarted = Boolean(deliveryOrder?.courier && deliveryOrder.courier.status !== 'cancelled');
-  // Địa chỉ khách nói mà bản đồ không khớp: để trống, nhân viên sửa rồi chọn gợi ý.
-  const notFound = !deliveryAddress && draft.located !== '';
+  const tripStarted = Boolean(order.courier && order.courier.status !== 'cancelled');
+  const isPaid = order.payment_status === 'paid';
+  const said = profile.values.address.trim();
   const saidElse =
     deliveryAddress && draft.located && plain(draft.located) !== plain(deliveryAddress.address)
       ? draft.located
@@ -88,21 +96,20 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
           <span className="co-go-dot" aria-hidden="true" />
           <span className="co-go-stop-text">
             <small>Giao tới</small>
-            <b>
-              {deliveryAddress?.address || (
-                <em>{notFound ? 'Địa chỉ không khớp vị trí trên bản đồ' : 'Chưa chọn địa chỉ'}</em>
-              )}
-            </b>
-            {notFound && <span>Khách nói: {draft.located}. Sửa lại cho đúng rồi chọn gợi ý bên dưới.</span>}
-            {saidElse && <span>Khách nói: {saidElse}</span>}
-            {deliveryAddress && (
-              <span>
-                {deliveryAddress.km == null ? '' : `${deliveryAddress.km.toLocaleString('vi-VN')} km`}
-                {deliveryAddress.minutes ? `, ~${deliveryAddress.minutes} phút` : ''}
-                {deliveryAddress.fee == null
-                  ? ', ngoài vùng giao: hỏi lại chủ quán'
-                  : `, phí ship ${formatMoney(deliveryAddress.fee)}`}
-              </span>
+            {deliveryAddress ? (
+              <>
+                <b>{deliveryAddress.address}</b>
+                {saidElse && <span>Khách nói: {saidElse}</span>}
+                <span>
+                  {deliveryAddress.km == null ? '' : `${deliveryAddress.km.toLocaleString('vi-VN')} km`}
+                  {deliveryAddress.minutes ? `, ~${deliveryAddress.minutes} phút` : ''}
+                  {deliveryAddress.fee == null
+                    ? ', ngoài vùng giao: hỏi lại chủ quán'
+                    : `, phí ship ${formatMoney(deliveryAddress.fee)}`}
+                </span>
+              </>
+            ) : (
+              <WaitingAddress isPaid={isPaid} said={said} located={draft.located} />
             )}
           </span>
           {deliveryAddress && !tripStarted && (
@@ -114,13 +121,13 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
       </div>
       {(!deliveryAddress || isEditing) && (
         <AddressPicker
-          currentAddress={deliveryAddress?.address || profile.values.address}
-          successMessage={deliveryOrder ? 'Đã đổi địa chỉ giao của đơn.' : 'Đã chọn địa chỉ giao.'}
+          currentAddress={deliveryAddress?.address || said}
+          successMessage="Đã gắn địa chỉ giao vào đơn."
           onPick={pickAddress}
         />
       )}
-      <Recipient order={deliveryOrder} />
-      {deliveryOrder ? (
+      <Recipient order={order} />
+      {deliveryAddress && (
         <>
           <div className="co-way" role="group" aria-label="Cách giao">
             <button
@@ -142,34 +149,58 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
               Shipper quán
             </button>
           </div>
-          {mode === 'courier' ? (
-            <CourierPanel order={deliveryOrder} />
-          ) : (
-            <ShipperCard key={deliveryOrder.id} order={deliveryOrder} />
-          )}
-          <Money order={deliveryOrder} />
+          {mode === 'courier' ? <CourierPanel order={order} /> : <ShipperCard key={order.id} order={order} />}
         </>
-      ) : (
-        <NextStep hasAddress={deliveryAddress !== null} />
       )}
+      <Money order={order} />
     </div>
   );
 }
 
+/** Đơn chưa có địa chỉ giao: chờ khách thanh toán, đang tự tìm, hoặc địa chỉ khách nói không khớp bản đồ. */
+function WaitingAddress({ isPaid, said, located }: { isPaid: boolean; said: string; located: string }) {
+  if (!isPaid)
+    return (
+      <>
+        <b>
+          <em>Chờ khách thanh toán</em>
+        </b>
+        <span>
+          Thanh toán xong, địa chỉ khách tự chuyển sang đây. Giao thu hộ (khách trả khi nhận) thì chọn địa chỉ
+          ngay bên dưới.
+        </span>
+      </>
+    );
+  if (!said)
+    return (
+      <>
+        <b>
+          <em>Khách chưa nói địa chỉ</em>
+        </b>
+        <span>Gõ địa chỉ bên dưới rồi chọn gợi ý.</span>
+      </>
+    );
+  if (located !== said)
+    return (
+      <b>
+        <em>Đang tìm vị trí địa chỉ khách…</em>
+      </b>
+    );
+  return (
+    <>
+      <b>
+        <em>Địa chỉ không khớp vị trí trên bản đồ</em>
+      </b>
+      <span>Khách nói: {said}. Sửa lại cho đúng rồi chọn gợi ý bên dưới.</span>
+    </>
+  );
+}
+
 /** Người nhận, giờ giao, ghi chú: những thứ tài xế cần biết. */
-function Recipient({ order }: { order: Order | null }) {
-  const { profile, draft } = usePanel();
-  const name = order?.guest_name || profile.values.full_name.trim();
-  const phone = order?.guest_phone || profile.values.phone.trim();
-  const { time, date, note } = draft.orderOptions;
-  const when = order
-    ? order.wanted_at
-      ? formatShortDateTime(order.wanted_at)
-      : 'Giao ngay khi xong món'
-    : time
-      ? `${time}${date ? ` ngày ${date.split('-').reverse().slice(0, 2).join('/')}` : ' hôm nay'}`
-      : 'Giao ngay khi xong món';
-  const notes = order ? order.notes : note.trim();
+function Recipient({ order }: { order: Order }) {
+  const { profile } = usePanel();
+  const name = order.guest_name || profile.values.full_name.trim();
+  const phone = order.guest_phone || profile.values.phone.trim();
   return (
     <div className="co-go-card">
       <Line icon="user" label="Người nhận">
@@ -182,11 +213,11 @@ function Recipient({ order }: { order: Order | null }) {
         )}
       </Line>
       <Line icon="clock" label="Giờ giao">
-        {when}
+        {order.wanted_at ? formatShortDateTime(order.wanted_at) : 'Giao ngay khi xong món'}
       </Line>
-      {notes && (
+      {order.notes && (
         <Line icon="note" label="Dặn">
-          {notes}
+          {order.notes}
         </Line>
       )}
     </div>
@@ -206,35 +237,12 @@ function Money({ order }: { order: Order }) {
           {isPaid ? 'Đã thu' : cod ? 'Tài xế thu hộ' : 'Chưa thu'}
         </span>
       </div>
-      {order.delivery_fee != null && (
+      {order.address && order.delivery_fee != null && (
         <div className="co-go-money">
           <span>Phí ship</span>
           <b>{formatMoney(order.delivery_fee)}</b>
           <span className="co-go-paid">Khách trả tài xế</span>
         </div>
-      )}
-    </div>
-  );
-}
-
-function NextStep({ hasAddress }: { hasAddress: boolean }) {
-  const { draft, updateDraft } = usePanel();
-  const portions = cartTotals(draft.cart).portions;
-  const isDelivery = wayOf(draft) === 'delivery';
-  const text = !hasAddress
-    ? 'Gõ địa chỉ khách rồi chọn gợi ý để tính quãng đường và phí ship.'
-    : !portions
-      ? 'Đã có địa chỉ. Chọn món ở tab Món rồi lên đơn giao tận nơi, sau đó đặt tài xế ở đây.'
-      : isDelivery
-        ? `Giỏ có ${portions} phần. Lên đơn ở tab Món, rồi quay lại đặt tài xế.`
-        : 'Đơn đang để mang về. Đổi sang “Giao tận nơi” ở tab Món.';
-  return (
-    <div className="co-go-next">
-      <p>{text}</p>
-      {hasAddress && (
-        <button type="button" className="co-btn" onClick={() => updateDraft({ tab: 'order' })}>
-          Sang tab Món
-        </button>
       )}
     </div>
   );

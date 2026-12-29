@@ -4,60 +4,74 @@ import { formatMoney } from '../../../shared/lib/format';
 import type { Notify } from '../../../shared/ui/notice';
 import { isOrderOpen } from '../../inbox/labels';
 import type { Order } from '../../inbox/types';
+import { patchOrder } from '../order/orderApi';
 import type { PanelDraftState } from '../usePanelDraft';
 import { locateAddress, type DeliveryQuote } from './mapApi';
 
-/** Chờ AI / nhân viên ghi xong địa chỉ rồi mới tìm, không tìm theo từng chữ đang gõ. */
+/** Nhân viên đang sửa địa chỉ ở tab Khách: chờ gõ xong mới tìm, không tìm theo từng chữ. */
 const WAIT_MS = 1200;
 const MIN_LENGTH = 6;
 
 interface AutoLocateOptions extends PanelDraftState {
   address: string;
   order: Order | null;
-  isOrderLoaded: boolean;
+  setOrder: (order: Order) => void;
   notify: Notify;
 }
 
 /**
- * Khách nói địa chỉ (AI lưu vào tab Khách) hoặc nhân viên sửa địa chỉ ở tab Khách: tự tìm trên bản đồ và chọn
- * vị trí khớp nhất cho tab Giao hàng, như nhân viên tự dán rồi bấm gợi ý. Không khớp thì để trống để nhân viên sửa.
- * Đơn đang làm thì không tự đổi địa chỉ của đơn: nhân viên bấm "Đổi" ở tab Giao hàng.
+ * Khách thanh toán đơn giao tận nơi xong: lấy địa chỉ khách (tab Khách, AI lưu khi khách nói), tự tìm trên bản đồ,
+ * chọn vị trí khớp nhất rồi gắn vào đơn như nhân viên tự dán và bấm gợi ý. Không khớp thì để trống ở tab Giao hàng
+ * để nhân viên sửa. Lên món không dính tới địa chỉ.
  */
-export function useAutoLocate({
-  address,
-  order,
-  isOrderLoaded,
-  draft,
-  updateDraft,
-  notify,
-}: AutoLocateOptions) {
+export function useAutoLocate({ address, order, setOrder, draft, updateDraft, notify }: AutoLocateOptions) {
   const text = address.trim();
-  const shouldLocate = (wanted: string) =>
-    wanted === text && wanted !== draft.located && isOrderLoaded && !isOrderOpen(order?.status);
+  const waiting =
+    order?.fulfillment === 'delivery' &&
+    order.payment_status === 'paid' &&
+    isOrderOpen(order.status) &&
+    !order.address
+      ? order
+      : null;
+  const shouldLocate = (wanted: string) => waiting !== null && wanted === text && wanted !== draft.located;
 
-  // Đọc trạng thái mới nhất lúc tìm xong: trong lúc chờ bản đồ, địa chỉ có thể đã đổi hoặc nhân viên đã chọn tay.
-  const finish = useEffectEvent((wanted: string, quote: DeliveryQuote | null) => {
-    if (!shouldLocate(wanted)) return;
-    updateDraft({ located: wanted, delivery: quote });
-    if (!quote) notify('Địa chỉ khách không khớp vị trí nào trên bản đồ. Sửa ở tab Giao hàng.', true);
-    else
-      notify(
-        `Đã tìm thấy vị trí địa chỉ khách: ${quote.km == null ? '?' : quote.km.toLocaleString('vi-VN')} km, ` +
-          (quote.fee == null ? 'ngoài vùng giao.' : `phí ship ${formatMoney(quote.fee)}.`),
-      );
+  // Đọc trạng thái mới nhất lúc bản đồ trả về: trong lúc chờ, địa chỉ có thể đã đổi hoặc nhân viên đã chọn tay.
+  const finish = useEffectEvent(async (wanted: string, quote: DeliveryQuote | null) => {
+    if (!waiting || !shouldLocate(wanted)) return;
+    updateDraft({ located: wanted, ...(quote && { delivery: quote }) });
+    if (!quote) {
+      notify('Địa chỉ khách không khớp vị trí nào trên bản đồ. Sửa ở tab Giao hàng.', true);
+      return;
+    }
+    setOrder(
+      await patchOrder(waiting.id, {
+        address: quote.address,
+        delivery_km: quote.km,
+        ...(quote.fee != null && { delivery_fee: quote.fee }),
+      }),
+    );
+    notify(
+      `Đã chuyển địa chỉ khách sang Giao hàng: ${quote.km == null ? '?' : quote.km.toLocaleString('vi-VN')} km, ` +
+        (quote.fee == null ? 'ngoài vùng giao.' : `phí ship ${formatMoney(quote.fee)}.`),
+    );
   });
   const locate = useEffectEvent(async (wanted: string) => {
     if (!shouldLocate(wanted)) return;
     try {
-      finish(wanted, await locateAddress(wanted));
+      await finish(wanted, await locateAddress(wanted));
     } catch (error) {
-      notify(`Chưa tự tìm được vị trí địa chỉ khách: ${errorMessage(error)}. Chọn ở tab Giao hàng.`, true);
+      if (shouldLocate(wanted)) updateDraft({ located: wanted }); // bản đồ lỗi: hiện ô chọn tay, không treo "đang tìm"
+      notify(
+        `Chưa tự chuyển được địa chỉ sang Giao hàng: ${errorMessage(error)}. Chọn ở tab Giao hàng.`,
+        true,
+      );
     }
   });
 
+  const waitingId = waiting?.id ?? '';
   useEffect(() => {
-    if (text.length < MIN_LENGTH) return;
+    if (!waitingId || text.length < MIN_LENGTH) return;
     const timer = setTimeout(() => locate(text), WAIT_MS);
     return () => clearTimeout(timer);
-  }, [text, isOrderLoaded]);
+  }, [text, waitingId]);
 }

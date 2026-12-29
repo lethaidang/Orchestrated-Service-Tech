@@ -56,11 +56,11 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
     profile,
     notify,
   });
-  // Khách nói địa chỉ → tự tìm vị trí cho tab Giao hàng
+  // Khách thanh toán đơn giao xong → địa chỉ khách tự chuyển sang tab Giao hàng
   useAutoLocate({
     address: profile.values.address,
     order,
-    isOrderLoaded: records.isLoaded,
+    setOrder: records.setOrder,
     draft,
     updateDraft,
     notify,

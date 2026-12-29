@@ -17,6 +17,7 @@ import {
 } from './usePanelDraft';
 
 const MIN_SPIN_MS = 900;
+const CANNOT_EAT = /dị ứng|di ung|không ăn|khong an|ko ăn|kiêng|kieng|ăn chay|an chay/i;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Cách nhận món, giờ hẹn, ghi chú đơn AI đọc được trong chat. */
@@ -97,19 +98,24 @@ export function useAnalyze(options: AnalyzeOptions) {
         if (order) setOrder(null);
         aiCart.current = JSON.stringify(cart);
         changes.cart = cart;
-        changes.orderView = 'sheet'; // mở phiếu để nhân viên xem lại món AI chọn
         filled.push(`${cart.reduce((sum, item) => sum + item.qty, 0)} phần món trong giỏ`);
       }
 
       const wanted = result.order;
       const options = draft.orderOptions;
       if (wanted && canDraftOrder && (same(options, EMPTY_ORDER_OPTIONS) || same(options, aiOrder.current))) {
+        // Vế nói về dị ứng / món không ăn được → ô "Dị ứng / không ăn được", phần còn lại → ghi chú thêm.
+        const clauses = (wanted.note ?? '')
+          .split(/\s*·\s*/)
+          .map((clause) => clause.trim())
+          .filter(Boolean);
         const next: OrderOptions = {
           way: wanted.fulfillment ?? '',
           date: wanted.date ?? '',
           time: wanted.time ?? '',
-          note: wanted.note ?? '',
+          note: clauses.filter((clause) => !CANNOT_EAT.test(clause)).join(' · '),
           table: '',
+          allergy: clauses.filter((clause) => CANNOT_EAT.test(clause)).join(', '),
         };
         aiOrder.current = next;
         changes.orderOptions = next;

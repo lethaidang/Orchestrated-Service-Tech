@@ -39,6 +39,13 @@ export function CourierPanel({ order }: { order: Order }) {
   return <RideBooking order={order} lastTrip={trip ?? null} />;
 }
 
+/** Ghi chú cho tài xế: bỏ phần dành cho bếp / phục vụ (dị ứng, số bàn). */
+const driverNote = (notes: string | null | undefined) =>
+  (notes ?? '')
+    .split(' · ')
+    .filter((part) => !/^(Dị ứng \/ không ăn:|Bàn )/.test(part))
+    .join(' · ');
+
 function ProviderBadge({ live }: { live: boolean }) {
   return live ? (
     <span className="co-ride-badge live">GrabExpress</span>
@@ -50,10 +57,11 @@ function ProviderBadge({ live }: { live: boolean }) {
 function RideBooking({ order, lastTrip }: { order: Order; lastTrip: CourierTrip | null }) {
   const { draft, setOrder } = usePanel();
   const isPaid = order.payment_status === 'paid';
-  const to = draft.delivery?.to;
+  // toạ độ điểm giao chỉ dùng khi đúng địa chỉ của đơn
+  const to = draft.delivery?.address === order.address ? draft.delivery.to : undefined;
   const [service, setService] = useState<CourierQuote['service']>('INSTANT');
   const [cod, setCod] = useState(!isPaid);
-  const [note, setNote] = useState(order.notes ?? '');
+  const [note, setNote] = useState(driverNote(order.notes));
   const { data, error, isPending } = useQuery({
     queryKey: ['courier-quote', order.id, order.address],
     queryFn: () => courierApi.quote(order.id, { ...(to && { to }) }),

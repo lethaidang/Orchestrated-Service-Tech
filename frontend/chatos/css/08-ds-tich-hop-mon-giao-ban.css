@@ -1,4 +1,4 @@
-/* Panel Tích hợp: tab Món (thực đơn dạng danh sách + phiếu gọi món), Đặt bàn (dải ngày, sơ đồ bàn),
+/* Panel Tích hợp: tab Món (một màn: thực đơn + món đã chọn), Đặt bàn (dải ngày, sơ đồ bàn),
    Giao hàng (lộ trình quán → khách, đặt tài xế như app gọi xe giao hàng).
    Màu theo tab: Món cam trái tim, Giao hàng xanh lá, Đặt bàn xanh than + vàng ngọn lửa. Quy tắc ở .claude/skills/phong-cach-quan. */
 
@@ -152,7 +152,6 @@
   .co .co-nchip,
   .co .co-way-btn,
   .co .co-qty button,
-  .co-mon-switch button,
   .co-tbl-day,
   .co-tbl-tile,
   .co-ride-option {
@@ -209,50 +208,6 @@
   position: relative;
   display: grid;
   gap: 12px;
-}
-/* hai màn: Thực đơn / Phiếu gọi món */
-.co-mon-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-bottom: 2px solid var(--co-line-2);
-}
-.co .co-mon-switch button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  margin-bottom: -2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--co-sub);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.co-mon-switch .co-icon {
-  width: 17px;
-  height: 17px;
-}
-.co .co-mon-switch button:hover:not(.on) {
-  color: var(--co-ink);
-}
-.co .co-mon-switch button.on {
-  border-bottom-color: var(--co-heart);
-  color: var(--co-night);
-  font-weight: 700;
-}
-.co-mon-count {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 99px;
-  background: var(--co-heart);
-  color: var(--co-night);
-  font-size: 12.5px;
-  font-weight: 800;
-  line-height: 20px;
-  text-align: center;
 }
 /* tìm món */
 .co-mon-find {
@@ -360,7 +315,7 @@
   background: var(--co-brand);
   color: var(--co-surface);
 }
-/* thanh giỏ dính đáy: 3 phần · 155.000 ₫ · Xem phiếu */
+/* thanh giỏ dính đáy: 3 phần, 155.000 ₫, Xem món đã chọn */
 .co .co-mon-bar {
   position: sticky;
   bottom: 0;
@@ -393,29 +348,10 @@
   color: var(--co-night);
   font-weight: 800;
 }
-/* phiếu gọi món */
-.co-bill,
-.co-bill-empty {
+/* món đã chọn: ghi chú từng món, dị ứng, cách nhận, tạo QR */
+.co-bill {
   display: grid;
   gap: 12px;
-}
-.co-bill-empty {
-  justify-items: center;
-  padding: 20px 16px;
-  border: 1px dashed var(--co-line);
-  border-radius: 12px;
-  background: var(--co-surface);
-  color: var(--co-sub);
-  font-size: 13.5px;
-  text-align: center;
-}
-.co-bill-empty .co-icon {
-  width: 26px;
-  height: 26px;
-  color: var(--co-amber);
-}
-.co-bill-empty p {
-  margin: 0;
 }
 .co-bill-part,
 .co-bill-total {
@@ -428,6 +364,11 @@
 }
 .co-bill-part:first-child {
   border-top: 3px solid var(--co-heart);
+}
+/* dị ứng / không ăn được: khung cam cảnh báo để bếp và lễ tân không bỏ sót */
+.co-bill-part.allergy {
+  border-color: var(--co-warn-line);
+  background: var(--co-warn-bg);
 }
 .co-bill-lines {
   display: grid;
@@ -482,9 +423,6 @@
   border-bottom-color: var(--co-brand-2);
   background: var(--co-tint);
 }
-.co .co-bill-more {
-  justify-self: start;
-}
 .co-bill-title,
 .co-bill-label {
   color: var(--co-ink);
@@ -514,36 +452,6 @@
   height: 36px;
   font-size: 13.5px;
 }
-.co-bill-addr {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--co-leaf-bg);
-  color: var(--co-leaf);
-  font-size: 13px;
-  font-weight: 600;
-}
-.co-bill-addr.missing {
-  background: var(--co-warn-bg);
-  color: var(--co-warn-text);
-}
-.co-bill-addr .co-icon {
-  flex: none;
-  width: 17px;
-  height: 17px;
-}
-.co-bill-addr > span {
-  flex: 1;
-  min-width: 0;
-}
-.co-bill-addr small {
-  display: block;
-  color: var(--co-sub);
-  font-size: 13px;
-  font-weight: 500;
-}
 .co-bill-total > div {
   display: flex;
   justify-content: space-between;
@@ -551,10 +459,6 @@
   color: var(--co-ink);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-}
-.co-bill-total > div.ship {
-  color: var(--co-sub);
-  font-size: 13px;
 }
 .co-bill-missing {
   margin: 0;
@@ -926,23 +830,16 @@
   background: var(--co-ok-bg);
   color: var(--co-ok-text);
 }
+/* chưa có đơn giao tận nơi */
 .co-go-next {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
+  margin: 0;
+  padding: 12px;
   border-radius: 12px;
   background: var(--co-leaf-bg);
   color: var(--co-leaf);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
-}
-.co-go-next p {
-  margin: 0;
-}
-.co-go-next .co-btn {
-  flex: none;
+  line-height: 1.5;
 }
 /* đặt tài xế */
 .co-ride {

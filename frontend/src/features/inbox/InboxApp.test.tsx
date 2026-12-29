@@ -172,38 +172,108 @@ it('"Tích hợp" điền ghi chú từng món, cách nhận, giờ, ghi chú đ
   expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
 });
 
-it('khách nói địa chỉ: tự tìm vị trí cho tab Giao hàng; bản đồ không khớp thì báo rõ và để nhân viên sửa', async () => {
-  const address = '25 Lê Thánh Tôn, Bến Nghé, Quận 1';
-  const saidProfile = (text: string) => ({
-    ...aiProfile,
-    conversation_id: 'lan',
-    address: text,
-    filled_by: { ...aiProfile.filled_by, address: 'ai' },
-    integrated_at: '2026-12-29T08:00:00Z', // AI lưu thông tin khách tự nói thì panel hiện ngay
+const address = '25 Lê Thánh Tôn, Bến Nghé, Quận 1';
+const profileWithAddress = {
+  ...aiProfile,
+  conversation_id: 'lan',
+  address,
+  filled_by: { ...aiProfile.filled_by, address: 'ai' },
+  integrated_at: '2026-12-29T08:00:00Z', // AI lưu thông tin khách tự nói thì panel hiện ngay
+};
+const deliveryOrder = {
+  id: 'o1',
+  conversation_id: 'lan',
+  code: 'DON-ABC',
+  status: 'confirmed',
+  payment_status: 'unpaid',
+  fulfillment: 'delivery',
+  items: [{ name: 'Phở', qty: 1, price: 65000 }],
+  subtotal: 65000,
+  total: 65000,
+  guest_name: 'Nguyễn Lan',
+  guest_phone: '+84912345678',
+  address: null,
+  delivery_fee: 15000,
+  delivery_km: null,
+  shipper_name: null,
+  shipper_phone: null,
+  wanted_at: null,
+  paid_at: null,
+  notes: null,
+  courier: null,
+  created_at: '2026-12-29T07:50:00Z',
+};
+
+it('lên món giao tận nơi không cần địa chỉ: ghi chú món, dị ứng vào đơn; chưa thanh toán thì Giao hàng chờ', async () => {
+  const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 }];
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`POST ${LAN}/analyze`] = () => ({
+    cart,
+    order: { fulfillment: 'delivery', date: null, time: null, note: 'Dị ứng đậu phộng · Cho muỗng đũa' },
   });
-  server.handlers[`GET ${LAN}/profile`] = () => saidProfile(address);
-  server.handlers['POST /api/v1/inbox/maps/locate'] = ({ json }) => ({
-    quote:
-      json.address === address
-        ? { address, km: 2.5, minutes: 6, fee: 19000, to: { lat: 10.776, lon: 106.701 } }
-        : null,
+  server.handlers[`POST ${LAN}/orders`] = () => deliveryOrder;
+  server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json; // lên đơn lưu thông tin khách trước để in bill
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  await screen.findByText(/1 phần món trong giỏ/);
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  expect(panel.getByLabelText<HTMLInputElement>('Dị ứng / không ăn được', { selector: 'input' }).value).toBe(
+    'Dị ứng đậu phộng',
+  );
+  expect(panel.getByRole('button', { name: 'Đậu phộng' }).getAttribute('aria-pressed')).toBe('true');
+  await user.click(panel.getByRole('button', { name: 'Ít cay' }));
+  expect(panel.queryByText(/Chưa chọn địa chỉ/)).toBeNull(); // tab Món không còn phần địa chỉ
+  await user.click(panel.getByRole('button', { name: /Tạo QR thanh toán/ }));
+  await waitFor(() => expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(1));
+  const sent = server.sent('POST', `${LAN}/orders`)[0].json;
+  expect(sent).toMatchObject({
+    fulfillment: 'delivery',
+    items: [{ menu_item_id: 'pho', qty: 1, note: 'Ít cay' }],
+    notes: 'Dị ứng / không ăn: Dị ứng đậu phộng · Cho muỗng đũa',
   });
+  expect(sent.address).toBeUndefined();
+
+  await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
+  expect(await panel.findByText('Chờ khách thanh toán')).toBeTruthy();
+  expect(panel.queryByRole('button', { name: /Sang tab Món/ })).toBeNull();
+  expect(server.sent('POST', '/api/v1/inbox/maps/locate')).toHaveLength(0);
+});
+
+it('khách thanh toán xong: địa chỉ khách tự chuyển sang Giao hàng, chọn vị trí khớp nhất và gắn vào đơn', async () => {
+  const paid = { ...deliveryOrder, payment_status: 'paid', paid_at: '2026-12-29T08:00:00Z' };
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`GET ${LAN}/fnb`] = () => ({ order: paid, booking: null });
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
+  server.handlers['POST /api/v1/inbox/maps/locate'] = () => ({
+    quote: { address, km: 2.5, minutes: 6, fee: 19000, to: { lat: 10.776, lon: 106.701 } },
+  });
+  server.handlers['PATCH /api/v1/inbox/orders/o1'] = ({ json }) => ({ ...paid, ...json });
+  server.handlers['POST /api/v1/inbox/orders/o1/courier/quote'] = () => ({ live: false, quotes: [] });
   const user = await openLan();
   const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
   await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
-  // lộ trình quán → khách: địa chỉ khách nói, km, phút, phí ship
   expect(await panel.findByText(/2,5 km, ~6 phút, phí ship 19\.000/, {}, { timeout: 3000 })).toBeTruthy();
   expect(document.querySelector('.co-go-stop.to')?.textContent).toContain(address);
-  expect(server.sent('POST', '/api/v1/inbox/maps/locate').map((call) => call.json.address)).toEqual([
-    address,
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1').map((call) => call.json)).toEqual([
+    { address, delivery_km: 2.5, delivery_fee: 19000 },
   ]);
+  expect(panel.getByRole('group', { name: 'Cách giao' })).toBeTruthy(); // có địa chỉ mới hiện đặt tài xế / shipper
+});
 
-  // Khách đổi địa chỉ mà bản đồ không có: không giữ vị trí cũ, ô tìm địa chỉ giữ chữ khách nói để sửa.
-  const other = 'Hẻm 99 Đường Không Có, Quận 1';
-  events.push('profile.updated', saidProfile(other));
+it('khách thanh toán xong mà địa chỉ không khớp bản đồ: báo rõ, không gắn vào đơn, ô tìm giữ chữ khách nói để sửa', async () => {
+  const paid = { ...deliveryOrder, payment_status: 'paid', paid_at: '2026-12-29T08:00:00Z' };
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`GET ${LAN}/fnb`] = () => ({ order: paid, booking: null });
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
+  server.handlers['POST /api/v1/inbox/maps/locate'] = () => ({ quote: null });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
   expect(await panel.findByText('Địa chỉ không khớp vị trí trên bản đồ', {}, { timeout: 3000 })).toBeTruthy();
-  expect(panel.getByLabelText<HTMLInputElement>('Tìm địa chỉ giao hàng').value).toBe(other);
-  expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
+  expect(panel.getByLabelText<HTMLInputElement>('Tìm địa chỉ giao hàng').value).toBe(address);
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1')).toHaveLength(0);
 });
 
 it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {

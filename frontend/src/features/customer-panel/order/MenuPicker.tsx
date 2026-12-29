@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { errorMessage } from '../../../shared/lib/errors';
 import { formatMoney } from '../../../shared/lib/format';
-import { Icon } from '../../../shared/ui/Icon';
 import { usePanel } from '../PanelContext';
 import { CartSummary } from './CartSummary';
 import {
@@ -17,43 +16,30 @@ import {
 
 const NO_ITEMS: MenuItem[] = [];
 
-/** Tab Món: hai màn, "Thực đơn" để chọn món và "Phiếu" để xem lại, ghi chú, chọn cách nhận rồi lên đơn. */
+/** Tab Món một màn: thực đơn ở trên; món đã chọn kèm ghi chú, dị ứng, cách nhận và nút tạo QR ngay bên dưới. */
 export function MenuPicker() {
-  const { draft, updateDraft } = usePanel();
+  const { draft } = usePanel();
   const { portions, subtotal } = cartTotals(draft.cart);
-  const view = draft.orderView || (portions ? 'sheet' : 'menu');
-  const show = (orderView: 'menu' | 'sheet') => updateDraft({ orderView });
+  const picked = useRef<HTMLDivElement>(null);
 
   return (
     <div className="co-mon">
-      <div className="co-mon-switch" role="group" aria-label="Màn tab Món">
-        <button
-          type="button"
-          className={view === 'menu' ? 'on' : ''}
-          aria-pressed={view === 'menu'}
-          onClick={() => show('menu')}
-        >
-          <Icon name="dish" />
-          Thực đơn
-        </button>
-        <button
-          type="button"
-          className={view === 'sheet' ? 'on' : ''}
-          aria-pressed={view === 'sheet'}
-          onClick={() => show('sheet')}
-        >
-          <Icon name="note" />
-          Phiếu gọi món
-          {portions > 0 && <span className="co-mon-count">{portions}</span>}
-        </button>
-      </div>
-      {view === 'menu' ? <MenuList /> : <CartSummary onAddMore={() => show('menu')} />}
-      {view === 'menu' && portions > 0 && (
-        <button type="button" className="co-mon-bar" onClick={() => show('sheet')}>
-          <span className="co-mon-bar-count">{portions} phần</span>
-          <b>{formatMoney(subtotal)}</b>
-          <span className="co-mon-bar-go">Xem phiếu</span>
-        </button>
+      <MenuList />
+      {portions > 0 && (
+        <>
+          <button
+            type="button"
+            className="co-mon-bar"
+            onClick={() => picked.current?.scrollIntoView({ block: 'start' })}
+          >
+            <span className="co-mon-bar-count">{portions} phần</span>
+            <b>{formatMoney(subtotal)}</b>
+            <span className="co-mon-bar-go">Xem món đã chọn</span>
+          </button>
+          <div ref={picked}>
+            <CartSummary />
+          </div>
+        </>
       )}
     </div>
   );

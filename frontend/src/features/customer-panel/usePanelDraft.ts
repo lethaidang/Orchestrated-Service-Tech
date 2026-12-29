@@ -16,7 +16,7 @@ export interface CartItem {
 
 /** Cách nhận món, giờ hẹn, ghi chú chung của đơn đang lên. */
 export interface OrderOptions {
-  /** Rỗng: tự chọn (đã chọn địa chỉ giao thì giao tận nơi, chưa thì mang về). */
+  /** Rỗng: mang về. */
   way: Fulfillment | '';
   /** YYYY-MM-DD; rỗng là hôm nay. */
   date: string;
@@ -25,22 +25,29 @@ export interface OrderOptions {
   note: string;
   /** Số bàn khi khách ăn tại quán (in lên đơn). */
   table: string;
+  /** Dị ứng / món khách không ăn được (in đầu ghi chú đơn cho bếp). */
+  allergy: string;
 }
 
-export const EMPTY_ORDER_OPTIONS: OrderOptions = { way: '', date: '', time: '', note: '', table: '' };
+export const EMPTY_ORDER_OPTIONS: OrderOptions = {
+  way: '',
+  date: '',
+  time: '',
+  note: '',
+  table: '',
+  allergy: '',
+};
 
 export interface PanelDraft {
   cart: CartItem[];
-  /** Địa chỉ giao chọn ở tab Giao hàng; chưa lên đơn nên chưa có trên máy chủ. */
+  /** Vị trí đã chọn cho địa chỉ giao của đơn: toạ độ, số phút để vẽ bản đồ và đặt tài xế (địa chỉ, km, phí lưu ở đơn). */
   delivery: DeliveryQuote | null;
-  /** Địa chỉ khách (tab Khách) panel đã tự tìm trên bản đồ. Có mà delivery trống: địa chỉ không khớp vị trí nào. */
+  /** Địa chỉ khách (tab Khách) panel đã tự tìm sau khi khách thanh toán đơn giao. Đơn vẫn chưa có địa chỉ: không khớp vị trí nào. */
   located: string;
   orderOptions: OrderOptions;
   booking: BookingDraft;
   menuCategory: string;
   tab: PanelTab | '';
-  /** Tab Món đang xem thực đơn hay phiếu gọi món. */
-  orderView: 'menu' | 'sheet' | '';
 }
 
 const EMPTY_DRAFT: PanelDraft = {
@@ -51,7 +58,6 @@ const EMPTY_DRAFT: PanelDraft = {
   booking: EMPTY_BOOKING,
   menuCategory: '',
   tab: '',
-  orderView: '',
 };
 const storageKey = (conversationId: string) => `chatos.cart.${conversationId}`;
 const isEmpty = (value: object, empty: object) => JSON.stringify(value) === JSON.stringify(empty);
@@ -69,7 +75,6 @@ function readDraft(conversationId: string | null): PanelDraft {
       booking: { ...EMPTY_BOOKING, ...saved.booking, freeTables: null },
       menuCategory: saved.menuCat || '',
       tab: saved.tab || '',
-      orderView: saved.view || '',
     };
   } catch {
     return EMPTY_DRAFT; // bộ nhớ trình duyệt bị chặn hoặc dữ liệu hỏng
@@ -77,7 +82,7 @@ function readDraft(conversationId: string | null): PanelDraft {
 }
 
 function writeDraft(conversationId: string, draft: PanelDraft) {
-  const { cart, delivery, located, orderOptions, booking, menuCategory, tab, orderView } = draft;
+  const { cart, delivery, located, orderOptions, booking, menuCategory, tab } = draft;
   const order = isEmpty(orderOptions, EMPTY_ORDER_OPTIONS) ? undefined : orderOptions;
   const { freeTables: _checked, ...bookingChoice } = booking;
   const bookingSaved = isEmpty(booking, EMPTY_BOOKING) ? undefined : bookingChoice;
@@ -92,7 +97,6 @@ function writeDraft(conversationId: string, draft: PanelDraft) {
           located,
           menuCat: menuCategory,
           tab,
-          view: orderView,
           order,
           booking: bookingSaved,
         }),
@@ -124,5 +128,5 @@ export function usePanelDraft(conversationId: string | null) {
 export type PanelDraftState = ReturnType<typeof usePanelDraft>;
 
 /** Cách nhận món thật sự sẽ dùng khi lên đơn. */
-export const wayOf = (draft: Pick<PanelDraft, 'orderOptions' | 'delivery'>): Fulfillment =>
-  draft.orderOptions.way || (draft.delivery ? 'delivery' : 'takeaway');
+export const wayOf = (draft: Pick<PanelDraft, 'orderOptions'>): Fulfillment =>
+  draft.orderOptions.way || 'takeaway';

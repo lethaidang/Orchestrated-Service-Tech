@@ -82,8 +82,7 @@ export async function createOrder(
   const fulfillment = FULFILLMENTS.includes(b.fulfillment) ? b.fulfillment : 'takeaway';
   if (!String(b.guest_name || '').trim() || !String(b.guest_phone || '').trim())
     throw new FnbError('Cần họ tên và số điện thoại để lên đơn.');
-  if (fulfillment === 'delivery' && !String(b.address || '').trim())
-    throw new FnbError('Đơn giao hàng cần địa chỉ nhận hàng.');
+  // Đơn giao hàng lên trước, chưa cần địa chỉ: khách thanh toán xong, panel mới gắn địa chỉ + vị trí (tab Giao hàng).
   const items = await priceItems(propertyId, b.items);
   let wanted: Date | null = null;
   if (b.date && b.time) {
@@ -116,7 +115,7 @@ export async function createOrder(
         subtotal,
         String(b.guest_name).trim(),
         String(b.guest_phone).trim(),
-        fulfillment === 'delivery' ? String(b.address).trim() : b.address || null,
+        String(b.address || '').trim() || null,
         wanted ? wanted.toISOString() : null,
         b.notes || null,
         b.source || 'ai_chat',
@@ -153,8 +152,6 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
           .slice(0, 500) || null;
   const items = b.items !== undefined ? await priceItems(propertyId, b.items) : old.items;
   const fulfillment = next.fulfillment || old.fulfillment;
-  if (fulfillment === 'delivery' && !(next.address !== undefined ? next.address : old.address))
-    throw new FnbError('Đơn giao hàng cần địa chỉ nhận hàng.');
   if (
     next.status === 'delivering' &&
     fulfillment === 'delivery' &&

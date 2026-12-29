@@ -165,15 +165,16 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     expect(last.content).toContain('Khách huỷ đặt bàn — ' + b2.code); // direction 'in' → API khách không trả về
   });
 
-  it('đơn giao hàng: giá lấy từ thực đơn, bill chỉ tính tiền món (ship riêng), bắt buộc địa chỉ; shipper trước khi "đang giao"', async () => {
-    await expect(
-      createOrder(P, {
+  it('đơn giao hàng: giá lấy từ thực đơn, bill chỉ tính tiền món (ship riêng), lên đơn chưa cần địa chỉ; shipper trước khi "đang giao"', async () => {
+    // địa chỉ giao gắn sau khi khách thanh toán (tab Giao hàng), lên món không cần
+    expect(
+      await createOrder(P, {
         fulfillment: 'delivery',
         guest_name: 'An',
         guest_phone: '0911',
         items: [{ name: 'Phở bò tái', qty: 1 }],
       }),
-    ).rejects.toThrow(/địa chỉ/);
+    ).toMatchObject({ fulfillment: 'delivery', address: null });
     await expect(
       createOrder(P, { guest_name: 'An', guest_phone: '0911', items: [{ name: 'Pizza hải sản', qty: 1 }] }),
     ).rejects.toThrow(/thực đơn/);

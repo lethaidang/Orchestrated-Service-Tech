@@ -125,6 +125,39 @@ describe('đặt tài xế: chế độ thử khi chưa có khoá Grab', () => {
     expect((await call('POST', `/api/v1/inbox/orders/${o.id}/courier`, { cod: true })).statusCode).toBe(200);
   });
 
+  it('lên đơn giao tận nơi chưa cần địa chỉ; thanh toán xong gắn địa chỉ; chưa có địa chỉ thì chưa đặt tài xế', async () => {
+    const conv = (
+      await call('POST', '/api/v1/inbox/dev/simulate', {
+        channel: 'web',
+        sender_name: 'Lan',
+        text: 'cho 1 phở bò tái giao tận nơi',
+        external_user_id: 'no-address-' + crypto.randomUUID(),
+      })
+    ).json().conversation_id;
+    const pho = (await call('GET', '/api/v1/inbox/menu')).json().find((m: any) => m.name === 'Phở bò tái');
+    const r = await call('POST', `/api/v1/inbox/conversations/${conv}/orders`, {
+      fulfillment: 'delivery',
+      items: [{ menu_item_id: pho.id, qty: 1 }],
+      guest_name: 'Lan',
+      guest_phone: '0912345678',
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    const o = r.json();
+    expect(o).toMatchObject({ fulfillment: 'delivery', address: null, total: o.subtotal });
+    expect((await call('POST', `/api/v1/inbox/orders/${o.id}/courier/quote`, {})).json().error).toMatch(
+      /đã có địa chỉ giao/,
+    );
+    expect((await call('POST', `/api/v1/inbox/orders/${o.id}/paid`)).statusCode).toBe(200);
+    const placed = await call('PATCH', `/api/v1/inbox/orders/${o.id}`, {
+      address: '25 Lê Thánh Tôn, Bến Nghé, Quận 1',
+      delivery_km: 2.5,
+      delivery_fee: 19000,
+    });
+    expect(placed.statusCode, placed.body).toBe(200);
+    expect(placed.json()).toMatchObject({ address: '25 Lê Thánh Tôn, Bến Nghé, Quận 1', delivery_km: 2.5 });
+    expect((await call('POST', `/api/v1/inbox/orders/${o.id}/courier/quote`, {})).statusCode).toBe(200);
+  });
+
   it('đơn mang về không đặt tài xế được', async () => {
     const o = await deliveryOrder();
     await call('PATCH', `/api/v1/inbox/orders/${o.id}`, { fulfillment: 'takeaway' });

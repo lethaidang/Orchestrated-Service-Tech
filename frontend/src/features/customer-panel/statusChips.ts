@@ -33,11 +33,12 @@ export function orderChip(order: Order | null): StatusChip {
 }
 
 export function deliveryChip(order: Order | null, hasAddress: boolean): StatusChip {
-  if (order?.fulfillment === 'delivery') {
-    if (order.status === 'completed') return { text: 'Đã giao', tone: 'accepted' };
-    if (order.payment_status === 'paid') return { text: `Mã ${order.code}`, tone: 'accepted' };
-  }
-  return hasAddress ? { text: 'Đã chọn địa chỉ', tone: 'sent' } : { text: 'Chưa chọn địa chỉ', tone: 'none' };
+  if (order?.fulfillment !== 'delivery') return { text: 'Chưa có đơn giao', tone: 'none' };
+  if (order.status === 'completed') return { text: 'Đã giao', tone: 'accepted' };
+  if (order.payment_status !== 'paid') return { text: 'Chờ thanh toán', tone: 'none' };
+  return hasAddress
+    ? { text: `Mã ${order.code}`, tone: 'accepted' }
+    : { text: 'Chưa có địa chỉ', tone: 'sent' };
 }
 
 export function bookingChip(booking: Booking | null): StatusChip {

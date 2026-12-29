@@ -25,7 +25,7 @@ async function deliveryOrder(propertyId: string, id: string) {
   ).rows[0];
   if (!o) throw new FnbError('Không tìm thấy đơn.', 404);
   if (o.fulfillment !== 'delivery' || !o.address)
-    throw new FnbError('Chỉ đặt tài xế cho đơn giao tận nơi có địa chỉ.');
+    throw new FnbError('Chỉ đặt tài xế cho đơn giao tận nơi đã có địa chỉ giao.');
   if (o.status === 'cancelled' || o.status === 'completed')
     throw new FnbError('Đơn đã đóng, không đặt tài xế được.');
   return o;
