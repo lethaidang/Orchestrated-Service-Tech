@@ -218,15 +218,6 @@ select.co-input {
   color: var(--co-sub);
   cursor: not-allowed;
 }
-.co .co-notes {
-  height: auto;
-  min-height: 76px;
-  padding: 9px 12px;
-  font: inherit;
-  font-size: 13.5px;
-  line-height: 1.5;
-  resize: vertical;
-}
 .co-stay {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1425,20 +1416,6 @@ select.co-input {
   background: var(--co-danger-bg);
   color: var(--co-danger);
   font-weight: 600;
-}
-/* Ghi chú nằm trong thẻ khách, dưới Quốc gia */
-.co-notes-field {
-  padding-top: 12px !important;
-  border-top: 1px dashed var(--co-line-2);
-  margin: 0 14px;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-}
-.co .co-notes-field .co-label {
-  justify-content: space-between;
-}
-.co .co-notes-field .co-sec-tag {
-  font-size: 13px;
 }
 
 /* Đơn hàng theo bước: 1. Lên món → 2. Thanh toán → 3. Giao hàng */

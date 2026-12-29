@@ -162,32 +162,6 @@
   }
 }
 
-/* lưu ý về khách trên đầu tab Món */
-.co-guest-notes {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--co-warn-line);
-  border-radius: 12px;
-  background: var(--co-warn-bg);
-  color: var(--co-warn-text);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-.co-guest-notes .co-icon {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-}
-.co-guest-notes p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
 /* đơn đã lên: ghi chú đơn */
 .co-order-note {
   margin: 0;
@@ -266,7 +240,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-left: 3px solid transparent;
 }
 .co-mon-row + .co-mon-row {
@@ -282,7 +256,15 @@
   min-width: 0;
   gap: 1px;
 }
+/* tên món + giá cùng một dòng, mô tả một dòng bên dưới */
+.co-mon-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
 .co-mon-row-text strong {
+  min-width: 0;
   color: var(--co-ink);
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -295,6 +277,7 @@
   text-overflow: ellipsis;
 }
 .co-mon-row-text b {
+  flex: none;
   color: var(--co-amber);
   font-size: 13.5px;
   font-variant-numeric: tabular-nums;
@@ -365,11 +348,6 @@
 .co-bill-part:first-child {
   border-top: 3px solid var(--co-heart);
 }
-/* dị ứng / không ăn được: khung cam cảnh báo để bếp và lễ tân không bỏ sót */
-.co-bill-part.allergy {
-  border-color: var(--co-warn-line);
-  background: var(--co-warn-bg);
-}
 .co-bill-lines {
   display: grid;
   margin: 0;
@@ -428,6 +406,16 @@
   color: var(--co-ink);
   font-size: 13px;
   font-weight: 700;
+}
+/* ghi chú cả đơn ngay dưới các món: dị ứng / không ăn được (chữ cam để bếp không bỏ sót), dặn thêm */
+.co-bill-notes {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--co-line);
+}
+.co-bill-label.warn {
+  color: var(--co-warn-text);
 }
 .co-bill-row {
   display: flex;

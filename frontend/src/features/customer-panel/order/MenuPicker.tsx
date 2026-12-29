@@ -111,9 +111,11 @@ function MenuRow({ item, quantity, onChange }: MenuRowProps) {
   return (
     <li className={`co-mon-row${quantity ? ' picked' : ''}`}>
       <div className="co-mon-row-text">
-        <strong>{item.name}</strong>
+        <div className="co-mon-row-head">
+          <strong>{item.name}</strong>
+          <b>{formatMoney(item.price)}</b>
+        </div>
         {item.description && <span>{item.description}</span>}
-        <b>{formatMoney(item.price)}</b>
       </div>
       {quantity > 0 ? (
         <div className="co-qty" role="group" aria-label={`Số phần ${item.name}`}>

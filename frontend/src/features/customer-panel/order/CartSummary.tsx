@@ -54,7 +54,7 @@ function toggleCannotEat(text: string, chip: string) {
   return (has ? parts.filter((part) => !mentions(part, chip)) : [...parts, chip]).join(', ');
 }
 
-/** Món đã chọn: ghi chú từng món, dị ứng / không ăn được, cách nhận, giờ; xong bấm tạo QR thanh toán. */
+/** Món đã chọn kèm ghi chú (từng món, dị ứng / không ăn được, dặn thêm), rồi cách nhận, giờ; xong bấm tạo QR thanh toán. */
 export function CartSummary() {
   const { conversationId, draft, updateDraft, profile, setOrder } = usePanel();
   const { data: menu = [] } = useQuery(menuQuery);
@@ -175,34 +175,42 @@ export function CartSummary() {
             );
           })}
         </ul>
-      </section>
-
-      <section className="co-bill-part allergy" aria-label="Dị ứng / không ăn được">
-        <span className="co-bill-title">Dị ứng / không ăn được</span>
-        <div className="co-bill-chips" role="group" aria-label="Dị ứng hay gặp">
-          {CANNOT_EAT.map((chip) => {
-            const isOn = mentions(orderOptions.allergy, chip);
-            return (
-              <button
-                key={chip}
-                type="button"
-                className={`co-nchip${isOn ? ' on' : ''}`}
-                aria-pressed={isOn}
-                onClick={() => setOptions({ allergy: toggleCannotEat(orderOptions.allergy, chip) })}
-              >
-                {chip}
-              </button>
-            );
-          })}
+        <div className="co-bill-notes" role="group" aria-label="Ghi chú">
+          <span className="co-bill-label warn">Dị ứng / không ăn được</span>
+          <div className="co-bill-chips" role="group" aria-label="Dị ứng hay gặp">
+            {CANNOT_EAT.map((chip) => {
+              const isOn = mentions(orderOptions.allergy, chip);
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  className={`co-nchip${isOn ? ' on' : ''}`}
+                  aria-pressed={isOn}
+                  onClick={() => setOptions({ allergy: toggleCannotEat(orderOptions.allergy, chip) })}
+                >
+                  {chip}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            className="co-bill-note"
+            maxLength={200}
+            placeholder="Món khác khách không ăn được…"
+            aria-label="Dị ứng / không ăn được"
+            value={orderOptions.allergy}
+            onChange={(event) => setOptions({ allergy: event.target.value })}
+          />
+          <span className="co-bill-label">Ghi chú thêm</span>
+          <input
+            className="co-bill-note"
+            maxLength={300}
+            placeholder="Muỗng đũa, dặn thêm…"
+            aria-label="Ghi chú thêm"
+            value={orderOptions.note}
+            onChange={(event) => setOptions({ note: event.target.value })}
+          />
         </div>
-        <input
-          className="co-input"
-          maxLength={200}
-          placeholder="Món khác khách không ăn được…"
-          aria-label="Dị ứng / không ăn được"
-          value={orderOptions.allergy}
-          onChange={(event) => setOptions({ allergy: event.target.value })}
-        />
       </section>
 
       <section className="co-bill-part" aria-label="Nhận món">
@@ -271,16 +279,6 @@ export function CartSummary() {
             </select>
           )}
         </div>
-        <label className="co-bill-field">
-          <span className="co-bill-label">Ghi chú thêm</span>
-          <input
-            className="co-input"
-            maxLength={300}
-            placeholder="Muỗng đũa, dặn thêm…"
-            value={orderOptions.note}
-            onChange={(event) => setOptions({ note: event.target.value })}
-          />
-        </label>
       </section>
 
       <section className="co-bill-total" aria-label="Tiền">

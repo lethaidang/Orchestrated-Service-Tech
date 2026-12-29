@@ -64,22 +64,6 @@ export async function ensureProfile(id: string, propertyId: string) {
   );
   return getProfile(id);
 }
-// "Tích hợp": THÊM lưu ý khách nói (ít cay, không hành, dị ứng…) vào cuối ô Ghi chú & lưu ý.
-// Không xoá hay ghi đè chữ nhân viên đã gõ, không thêm ý đã có. Chỉ gọi khi nhân viên bấm "Tích hợp".
-export async function appendNotes(id: string, notes: string) {
-  const had = String((await getProfile(id))?.notes ?? '').trim(),
-    low = had.toLowerCase(),
-    add = String(notes)
-      .split(/\s*·\s*/)
-      .map((x) => x.trim())
-      .filter((x) => x && !low.includes(x.toLowerCase()));
-  if (!add.length) return;
-  const n = ((had ? had + ' · ' : '') + add.join(' · ')).slice(0, 2000);
-  await query('update svc_customer.guest_profiles set notes=$1,updated_at=now() where conversation_id=$2', [
-    n,
-    id,
-  ]);
-}
 export async function mergeProfile(
   id: string,
   propertyId: string,
@@ -116,7 +100,7 @@ export async function mergeProfile(
             : fields[k];
       filled[k] = source;
     }
-  // Ghi chú & lưu ý: chỉ nhân viên ghi; được phép xoá trống (lưu ý khách nói: appendNotes khi bấm Tích hợp)
+  // Ghi chú & lưu ý: chỉ nhân viên ghi qua API; được phép xoá trống. AI không ghi (lưu ý món khách nói vào ghi chú tab Món)
   if (source === 'staff' && fields.notes != null) {
     const n = String(fields.notes).slice(0, 2000);
     if (n !== (old?.notes ?? '')) next.notes = n;
@@ -285,13 +269,13 @@ export async function fixAiPhones() {
 
   return phonesCleared;
 }
-// Danh sách chat: tên / SĐT / quốc gia / có ghi chú của mỗi hội thoại
+// Danh sách chat: tên / SĐT / quốc gia của mỗi hội thoại
 export async function profileBadges(conversationIds: string[]) {
   const m = new Map<string, any>();
   if (!conversationIds.length) return m;
   for (const p of (
     await query<any>(
-      "select conversation_id,full_name,phone,country,(coalesce(notes,'')<>'') has_notes from svc_customer.guest_profiles where conversation_id=any($1::uuid[])",
+      'select conversation_id,full_name,phone,country from svc_customer.guest_profiles where conversation_id=any($1::uuid[])',
       [conversationIds],
     )
   ).rows)

@@ -102,7 +102,6 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
         guest_full_name: p?.full_name ?? null,
         guest_phone: p?.phone ?? null,
         guest_country: p?.country ?? null,
-        has_notes: !!p?.has_notes,
         guest_language: detectGuestLanguage(c.guest_language_text || ''),
       };
     });

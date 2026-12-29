@@ -8,12 +8,12 @@ import type { GuestProfile } from '../inbox/types';
 const SAVE_DELAY_MS = 600;
 
 /** Các ô nhân viên sửa được; cũng là thuộc tính `name` của ô nhập. */
-const TEXT_FIELDS = ['full_name', 'phone', 'address', 'notes'] as const;
+const TEXT_FIELDS = ['full_name', 'phone', 'address'] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 
 export type ProfileValues = Record<TextField | 'country', string>;
 
-const EMPTY_PROFILE: ProfileValues = { full_name: '', phone: '', address: '', notes: '', country: 'VN' };
+const EMPTY_PROFILE: ProfileValues = { full_name: '', phone: '', address: '', country: 'VN' };
 
 const isFocused = (field: TextField) => document.activeElement?.getAttribute('name') === field;
 
@@ -37,8 +37,7 @@ export function useGuestProfile(conversationId: string | null, notify: Notify) {
 
   const applyRemote = useCallback(
     (remote: GuestProfile, showsAiValues: boolean, force = false) => {
-      const canShow = (field: keyof ProfileValues) =>
-        showsAiValues || field === 'notes' || remote.filled_by?.[field] === 'staff';
+      const canShow = (field: keyof ProfileValues) => showsAiValues || remote.filled_by?.[field] === 'staff';
       const changes: Partial<ProfileValues> = {};
       for (const field of TEXT_FIELDS) {
         // force: vừa bấm "✦ Tích hợp" (phần đang gõ đã lưu trước) → điền cả ô đang trỏ chuột

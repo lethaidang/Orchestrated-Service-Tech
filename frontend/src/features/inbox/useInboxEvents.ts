@@ -63,7 +63,7 @@ export function useInboxEvents(options: InboxEventOptions) {
 
 type BadgeEvent = Extract<InboxEvent, { name: 'profile.updated' | 'order.updated' | 'booking.updated' }>;
 
-/** Nhãn đơn, bàn, ghi chú ở danh sách chat lấy từ cùng dữ liệu với panel Tích hợp. */
+/** Nhãn đơn, bàn ở danh sách chat lấy từ cùng dữ liệu với panel Tích hợp. */
 function conversationBadges(event: BadgeEvent): Partial<Conversation> {
   switch (event.name) {
     case 'profile.updated':
@@ -71,7 +71,6 @@ function conversationBadges(event: BadgeEvent): Partial<Conversation> {
         guest_full_name: event.data.full_name || null,
         guest_phone: event.data.phone || null,
         guest_country: event.data.country || null,
-        has_notes: Boolean(event.data.notes?.trim()),
       };
     case 'order.updated':
       return {

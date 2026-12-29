@@ -17,7 +17,7 @@ import { WebAdapter, activeAccount } from '../channel/index.js';
 import { broadcast } from '../../shared/events.js';
 import { enqueueJob } from '../../shared/jobs.js';
 import { isWithinQuota, consumeAiQuota, reserveAiOperationQuota, recordAiUsage } from '../tenant/index.js';
-import { mergeProfile, ensureProfile, guestLanguage, appendNotes } from '../customer/index.js';
+import { mergeProfile, ensureProfile, guestLanguage } from '../customer/index.js';
 import { refreshSummary } from './summary.js';
 import { transcribePending } from './transcribe.js';
 import { extractFromChat, COUNTRY_CODES, fold, expandShort, dietNotes } from '../ai/index.js';
@@ -1126,10 +1126,10 @@ export function findHomeAddress(history: any[]) {
   }
   return out;
 }
-// "Tích hợp" (F&B): họ tên, SĐT, quốc gia, địa chỉ khách đưa (địa chỉ giao khách trả lời khi quán hỏi, không có thì nơi ở),
-// lưu ý món ăn khách nói (ít cay, không hành, dị ứng… → ô Ghi chú & lưu ý). Có khoá AI → AI đọc cả đoạn chat và điền mọi ô (giá trị được kiểm tra lại);
-// ô AI bỏ trống (hoặc chưa có khoá AI) thì lấy theo quy tắc.
-const FACT_KEYS = ['full_name', 'phone', 'country', 'address', 'notes'];
+// "Tích hợp" (F&B): họ tên, SĐT, quốc gia, địa chỉ khách đưa (địa chỉ giao khách trả lời khi quán hỏi, không có thì nơi ở).
+// Lưu ý món ăn khách nói (ít cay, không hành, dị ứng…) đi vào ghi chú ở tab Món (draftOrder), không vào thông tin khách.
+// Có khoá AI → AI đọc cả đoạn chat và điền mọi ô (giá trị được kiểm tra lại); ô AI bỏ trống (hoặc chưa có khoá AI) thì lấy theo quy tắc.
+const FACT_KEYS = ['full_name', 'phone', 'country', 'address'];
 async function chatFacts(conversationId: string, _propertyId?: string) {
   const history = await loadHistory(conversationId);
   const base: any = extractFromChat(history, [], inferDates),
@@ -1137,8 +1137,6 @@ async function chatFacts(conversationId: string, _propertyId?: string) {
   for (const k of ['full_name', 'phone', 'country']) if (base[k]) rules[k] = base[k];
   const address = findAddress(history) ?? findHomeAddress(history);
   if (address) rules.address = address; // địa chỉ khách đưa → ô Địa chỉ của khách (shipper nhân viên tự đặt tay)
-  const notes = dietNotes(history);
-  if (notes) rules.notes = notes;
   const ai = hasModelKey() ? await modelFacts(history, conversationId, _propertyId) : {};
   const facts: any = {};
   for (const k of FACT_KEYS) {
@@ -1291,12 +1289,11 @@ async function askModelJsonOnce(system: string, transcript: string): Promise<any
 }
 async function modelFacts(history: any[], conversationId: string, propertyId?: string) {
   const system =
-    `Bạn đọc toàn bộ đoạn chat giữa khách và quán ăn, lấy thông tin của KHÁCH. Chỉ trả JSON đúng 5 khoá: {"full_name":…,"phone":…,"country":…,"address":…,"notes":…}.
+    `Bạn đọc toàn bộ đoạn chat giữa khách và quán ăn, lấy thông tin của KHÁCH. Chỉ trả JSON đúng 4 khoá: {"full_name":…,"phone":…,"country":…,"address":…}.
 - full_name: họ tên khách tự nói (vd. trả lời khi quán hỏi tên, hoặc "mình là Lan"). Bỏ xưng hô (anh, chị, em, Mr…). Không lấy tên quán, tên món, tên đường, tên nhân viên.
 - phone: số điện thoại khách đưa, giữ nguyên chữ số.
 - country: mã ISO 2 chữ CHỈ khi khách nói rõ quốc tịch / đến từ nước nào; không suy ra từ ngôn ngữ hay đầu số.
 - address: địa chỉ khách đưa (địa chỉ giao hàng khi quán hỏi, hoặc nơi ở khách tự nói), viết đầy đủ như khách nói. Khách đưa nhiều địa chỉ thì ưu tiên địa chỉ giao hàng nói sau cùng.
-- notes: lưu ý về món ăn KHÁCH nói: yêu cầu riêng (ít cay, không hành, ít đá, ít ngọt…), món / chất không ăn được, dị ứng, ăn chay — kể cả câu khách trả lời khi quán hỏi "có bị dị ứng hay cần lưu ý gì" (quán hỏi, khách đáp "tôm" → "Dị ứng tôm"). Viết ngắn, nhiều ý thì ngăn bằng " · " (vd. "Không hành · Dị ứng tôm"). Khách trả lời "không", "không có", "không cần" thì null.
 Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc không chắc thì để null, tuyệt đối không đoán.` +
     (() => {
       const t = aiSection('Đọc tên và số điện thoại khách');
@@ -1333,9 +1330,6 @@ Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc khôn
       out.country = p.country.toUpperCase();
     if (typeof p.address === 'string' && p.address.trim().length >= 6)
       out.address = p.address.trim().slice(0, 300);
-    // lưu ý: mỗi ý phải có ít nhất một chữ chính khách thật sự nói (chống bịa; "Dị ứng tôm" cần chữ "tôm")
-    const notes = keepSaid(p.notes, guest, 600);
-    if (notes) out.notes = notes;
     return out;
   } catch {
     return {};
@@ -1602,7 +1596,7 @@ Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
 }
 
 // "Tích hợp": đọc lại cả đoạn chat (kể cả lời đã chép từ tin nhắn thoại), điền panel (không ghi đè phần nhân viên đã gõ)
-// và làm mới tóm tắt. Thông tin khách → hồ sơ; món + cách nhận + giờ + ghi chú đơn → tab Món / Giao hàng; đặt bàn → tab Đặt bàn.
+// và làm mới tóm tắt. Thông tin khách → hồ sơ; món + ghi chú (lưu ý món, dị ứng) + cách nhận + giờ → tab Món; đặt bàn → tab Đặt bàn.
 export async function integrateConversation(conversationId: string, propertyId: string) {
   await ensureProfile(conversationId, propertyId);
   await transcribePending(conversationId); // nghe tin nhắn thoại trước để AI điền được thông tin khách nói
@@ -1611,8 +1605,6 @@ export async function integrateConversation(conversationId: string, propertyId: 
     draftOrder(conversationId, propertyId),
     draftBooking(conversationId, propertyId),
   ]);
-  const { notes, ...facts } = found as any;
-  if (Object.keys(facts).length) await mergeProfile(conversationId, propertyId, facts, 'ai');
-  if (notes) await appendNotes(conversationId, notes); // lưu ý món khách nói → ô Ghi chú & lưu ý
+  if (Object.keys(found).length) await mergeProfile(conversationId, propertyId, found, 'ai');
   return { summary: await refreshSummary(conversationId), cart: drafted.cart, order: drafted.order, booking };
 }

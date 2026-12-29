@@ -22,7 +22,6 @@ export interface Conversation {
   needs_staff_at: string | null;
   needs_staff_reason: string | null;
   qr_sent: boolean;
-  has_notes: boolean;
   order_code: string | null;
   order_status: OrderStatus | null;
   order_total: number | string | null;

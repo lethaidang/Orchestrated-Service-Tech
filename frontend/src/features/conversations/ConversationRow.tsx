@@ -82,16 +82,6 @@ export function ConversationRow(props: ConversationRowProps) {
               📌
             </span>
           )}
-          {conversation.has_notes && (
-            <span
-              className="co-pin"
-              role="img"
-              title="Có ghi chú & lưu ý trong panel Tích hợp"
-              aria-label="Có ghi chú"
-            >
-              📝
-            </span>
-          )}
           <span className="co-time">{formatListTime(conversation.last_message_at)}</span>
           <ActionMenu trigger="⋯" label="Thao tác với đoạn chat" title="Thao tác">
             <div className="co-menu" role="menu">

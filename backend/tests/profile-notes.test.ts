@@ -94,7 +94,7 @@ describe('panel Tích hợp: ghi chú & lưu ý, số điện thoại có mã qu
     });
     expect((await get(b)).integrated_at).toBeTruthy();
   });
-  it('bấm Tích hợp: lưu ý món khách nói được THÊM vào ghi chú (không xoá chữ nhân viên, không trùng)', async () => {
+  it('bấm Tích hợp: lưu ý món khách nói vào ghi chú tab Món, không ghi vào thông tin khách', async () => {
     const c = (
       await query<any>(
         "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
@@ -127,14 +127,18 @@ describe('panel Tích hợp: ghi chú & lưu ý, số điện thoại có mã qu
         headers: staff,
         payload: {},
       });
-    expect((await analyze()).statusCode).toBe(200);
-    await analyze(); // bấm lại không thêm trùng
+    const r = await analyze();
+    expect(r.statusCode).toBe(200);
+    const { cart, order } = r.json();
+    const monNotes = JSON.stringify({ cart, order }); // ghi chú từng món + ghi chú đơn ở tab Món
+    expect(monNotes).toMatch(/ko hành/);
+    expect(monNotes).toMatch(/dị ứng tôm/);
     const got = (
       await app.inject({ url: `/api/v1/inbox/conversations/${c}/profile`, headers: staff })
     ).json();
-    expect(got.notes).toBe('Khách quen · ko hành · dị ứng tôm');
+    expect(got.notes).toBe('Khách quen'); // thông tin khách không bị ghi thêm
   });
-  it('gọi món: AI hỏi dị ứng / lưu ý; "có" thì hỏi là gì; trả lời xong chốt tiếp; Tích hợp đưa vào ghi chú', async () => {
+  it('gọi món: AI hỏi dị ứng / lưu ý; "có" thì hỏi là gì; trả lời xong chốt tiếp; Tích hợp đưa vào ghi chú tab Món', async () => {
     const ext = 'diet-flow-' + crypto.randomUUID();
     let conv: string | undefined;
     const say = async (message: string) => {
@@ -160,10 +164,11 @@ describe('panel Tích hợp: ghi chú & lưu ý, số điện thoại có mã qu
       payload: {},
     });
     expect(r.statusCode).toBe(200);
+    expect(r.json().order.note).toBe('Lưu ý: tôm'); // vào ghi chú tab Món
     const got = (
       await app.inject({ url: `/api/v1/inbox/conversations/${conv}/profile`, headers: staff })
     ).json();
-    expect(got.notes).toBe('Lưu ý: tôm');
+    expect(got.notes).toBe('');
   });
   it('gọi món: khách trả lời không thì chốt món tiếp, không ghi chú', async () => {
     const ext = 'diet-no-' + crypto.randomUUID();
