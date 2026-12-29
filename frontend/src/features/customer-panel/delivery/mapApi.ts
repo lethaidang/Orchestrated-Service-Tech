@@ -62,6 +62,14 @@ async function callMapApi<T>(path: string, params: Record<string, string>): Prom
 export const suggestPlaces = (query: string) =>
   callMapApi<PlaceSuggestion[]>('/api/v1/inbox/maps/suggest', { q: query });
 
+/** Địa chỉ khách nói → vị trí khớp nhất trên bản đồ, kèm km và phí ship. null: không khớp vị trí nào. */
+export async function locateAddress(address: string) {
+  const { quote } = await callMapApi<{ quote: DeliveryQuote | null }>('/api/v1/inbox/maps/locate', {
+    address,
+  });
+  return quote;
+}
+
 export async function quoteDelivery(place: PlaceSuggestion) {
   const quote = await callMapApi<DeliveryQuote>('/api/v1/inbox/maps/quote', {
     place_id: place.place_id,

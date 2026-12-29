@@ -211,7 +211,11 @@ export function CartSummary({ onAddMore }: { onAddMore: () => void }) {
           <div className={`co-bill-addr${delivery ? '' : ' missing'}`}>
             <Icon name="pin" />
             <span>
-              {delivery ? delivery.address : 'Chưa chọn địa chỉ giao.'}
+              {delivery
+                ? delivery.address
+                : draft.located
+                  ? 'Địa chỉ khách không khớp vị trí trên bản đồ.'
+                  : 'Chưa chọn địa chỉ giao.'}
               {delivery && (
                 <small>
                   {delivery.fee == null ? 'Ngoài vùng giao' : `Phí ship ${formatMoney(delivery.fee)}`}

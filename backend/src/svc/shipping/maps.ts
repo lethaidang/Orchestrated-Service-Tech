@@ -475,6 +475,35 @@ export function vagueAddress(text: string) {
     .trim();
   return rest.length < 3;
 }
+// Panel Tích hợp: địa chỉ khách nói (AI lưu vào tab Khách) → tự bấm gợi ý khớp nhất như nhân viên chọn tay → km + phí ship.
+// Khác quoteAddress (AI báo phí): nhận gợi ý "đúng địa chỉ bạn gõ, km gần đúng" để giữ số nhà khách nói.
+// Gợi ý phải khớp tên đường / tên địa điểm và số nhà khách nói; không khớp hay chỉ có quận / phường → null, nhân viên tự chọn.
+const STREET_WORDS = new Set(['duong', 'd', 'pho', 'hem', 'ngo', 'ngach', 'kiet', 'so']);
+const houseNumber = (text: string) => /^\s*(?:so\s*)?(\d+[a-z]?(?:\/\d+[a-z]?)*)\s/.exec(fold(text))?.[1];
+export async function locateAddress(text: string) {
+  const q = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+  if (q.length < 3 || vagueAddress(q)) return null;
+  const said = new Set(fold(q).match(/[a-z]+/g) || []),
+    number = houseNumber(q),
+    pinned = /https?:\/\//.test(q) || coordsIn(q) !== null; // link Google Maps / toạ độ: gợi ý là điểm đã ghim
+  const fits = (s: any) => {
+    if (pinned || s.approx) return true;
+    const name = (fold(s.main).match(/[a-z]+/g) || []).filter((w) => !STREET_WORDS.has(w)),
+      other = houseNumber(s.main);
+    return name.length > 0 && name.every((w) => said.has(w)) && (!number || !other || other === number);
+  };
+  // bản đồ không biết tên phường / quận cũ → thử lại với phần trước dấu phẩy đầu ("25 Lê Thánh Tôn")
+  const street = q.split(',')[0]!.trim();
+  for (const t of street && street !== q ? [q, street] : [q]) {
+    const best = (await suggestPlaces(t)).find(fits);
+    if (best) return deliveryQuote(best.place_id, best.approx ? q : best.address);
+  }
+  return null;
+}
+
 // AI: địa chỉ khách viết bằng chữ → địa điểm khớp nhất trên bản đồ → km + phí ship (null nếu không tìm được)
 export async function quoteAddress(text: string) {
   // chỉ nhận gợi ý có tên đường / tên địa điểm khớp chữ khách viết (vd. "02 Hải Triều" ≠ "2 Hàm Nghi"); không khớp → null, không đoán

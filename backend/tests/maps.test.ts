@@ -658,4 +658,83 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
       ).statusCode,
     ).toBe(400);
   });
+
+  it('panel tự tìm vị trí địa chỉ khách nói: chọn gợi ý khớp nhất, giữ số nhà; sai số nhà / sai đường / chỉ có quận → không chọn', async () => {
+    const asked: string[] = [];
+    globalThis.fetch = vi.fn(async (url: any) => {
+      const u = String(url);
+      const ok = (j: any) => new Response(JSON.stringify(j), { status: 200 });
+      if (u.includes('router.project-osrm.org'))
+        return ok({ code: 'Ok', routes: [{ distance: 2500, duration: 300 }] });
+      if (!u.includes('photon.komoot.io')) return new Response('{}', { status: 404 });
+      const q = new URL(u).searchParams.get('q') || '';
+      asked.push(q);
+      const f = (street: string, lon: number, lat: number) => ({
+        properties: { countrycode: 'VN', street, district: 'Bến Thành', city: 'Thành phố Hồ Chí Minh' },
+        geometry: { coordinates: [lon, lat] },
+      });
+      return ok({
+        features: q.includes('Lê Thánh Tôn')
+          ? [f('Lê Thánh Tôn', 106.701, 10.776)]
+          : [f('Lê Duẩn', 106.7, 10.78)],
+      });
+    }) as any;
+    const { locateAddress } = await import('../src/svc/shipping/maps.js');
+    // bản đồ chưa có số nhà → vị trí theo đường Lê Thánh Tôn, địa chỉ giữ đúng chữ khách nói
+    expect(await locateAddress('25 Lê Thánh Tôn, Bến Nghé, Quận 1')).toMatchObject({
+      address: '25 Lê Thánh Tôn, Bến Nghé, Quận 1',
+      km: 2.5,
+      fee: 19000,
+      to: { lat: 10.776, lon: 106.701 },
+    });
+    expect(await locateAddress('99 Hai Bà Trưng, Quận 1')).toBeNull(); // bản đồ chỉ có Lê Duẩn → không đoán
+    asked.length = 0;
+    expect(await locateAddress('Quận 7')).toBeNull(); // chỉ có quận → nhân viên tự chọn
+    expect(asked).toEqual([]);
+
+    // Google: gợi ý sai số nhà bị bỏ, gợi ý đúng số nhà (viết "Đ." cho đường) được chọn
+    process.env.GOOGLE_MAPS_API_KEY = 'k-test';
+    const place = (id: string, main: string) => ({
+      placePrediction: {
+        placeId: id,
+        text: { text: main + ', Bến Nghé, Quận 1, Hồ Chí Minh' },
+        structuredFormat: {
+          mainText: { text: main },
+          secondaryText: { text: 'Bến Nghé, Quận 1, Hồ Chí Minh' },
+        },
+      },
+    });
+    globalThis.fetch = vi.fn(async (url: any) => {
+      const u = String(url);
+      const ok = (j: any) => new Response(JSON.stringify(j), { status: 200 });
+      if (u.includes('places:autocomplete'))
+        return ok({
+          suggestions: [place('ChIJ52', '52 Lê Thánh Tôn'), place('ChIJ25', '25 Đ. Lê Thánh Tôn')],
+        });
+      if (u.includes('computeRoutes')) return ok({ routes: [{ distanceMeters: 3050, duration: '540s' }] });
+      return new Response('{}', { status: 404 });
+    }) as any;
+    try {
+      expect(await locateAddress('25 Lê Thánh Tôn, quận 1')).toMatchObject({
+        address: '25 Đ. Lê Thánh Tôn, Bến Nghé, Quận 1, Hồ Chí Minh',
+        km: 3.1,
+        fee: 22000,
+      });
+      // API của panel: {quote}; không khớp → quote null
+      const r = await app.inject({
+        method: 'POST',
+        url: '/api/v1/inbox/maps/locate',
+        headers: H,
+        payload: { address: '7 Nguyễn Huệ, quận 1' },
+      });
+      expect(r.statusCode, r.body).toBe(200);
+      expect(r.json()).toEqual({ quote: null });
+      expect(
+        (await app.inject({ method: 'POST', url: '/api/v1/inbox/maps/locate', payload: { address: 'x' } }))
+          .statusCode,
+      ).toBe(401);
+    } finally {
+      delete process.env.GOOGLE_MAPS_API_KEY;
+    }
+  });
 });

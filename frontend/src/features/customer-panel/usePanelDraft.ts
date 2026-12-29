@@ -33,6 +33,8 @@ export interface PanelDraft {
   cart: CartItem[];
   /** Địa chỉ giao chọn ở tab Giao hàng; chưa lên đơn nên chưa có trên máy chủ. */
   delivery: DeliveryQuote | null;
+  /** Địa chỉ khách (tab Khách) panel đã tự tìm trên bản đồ. Có mà delivery trống: địa chỉ không khớp vị trí nào. */
+  located: string;
   orderOptions: OrderOptions;
   booking: BookingDraft;
   menuCategory: string;
@@ -44,6 +46,7 @@ export interface PanelDraft {
 const EMPTY_DRAFT: PanelDraft = {
   cart: [],
   delivery: null,
+  located: '',
   orderOptions: EMPTY_ORDER_OPTIONS,
   booking: EMPTY_BOOKING,
   menuCategory: '',
@@ -61,6 +64,7 @@ function readDraft(conversationId: string | null): PanelDraft {
     return {
       cart: saved.cart,
       delivery: saved.dShip || null,
+      located: saved.located || '',
       orderOptions: { ...EMPTY_ORDER_OPTIONS, ...saved.order },
       booking: { ...EMPTY_BOOKING, ...saved.booking, freeTables: null },
       menuCategory: saved.menuCat || '',
@@ -73,18 +77,19 @@ function readDraft(conversationId: string | null): PanelDraft {
 }
 
 function writeDraft(conversationId: string, draft: PanelDraft) {
-  const { cart, delivery, orderOptions, booking, menuCategory, tab, orderView } = draft;
+  const { cart, delivery, located, orderOptions, booking, menuCategory, tab, orderView } = draft;
   const order = isEmpty(orderOptions, EMPTY_ORDER_OPTIONS) ? undefined : orderOptions;
   const { freeTables: _checked, ...bookingChoice } = booking;
   const bookingSaved = isEmpty(booking, EMPTY_BOOKING) ? undefined : bookingChoice;
   try {
-    if (cart.length || delivery || tab || order || bookingSaved)
+    if (cart.length || delivery || located || tab || order || bookingSaved)
       // Giữ tên trường của bản cũ để giỏ món đang chọn dở không mất khi cập nhật trang.
       localStorage.setItem(
         storageKey(conversationId),
         JSON.stringify({
           cart,
           dShip: delivery,
+          located,
           menuCat: menuCategory,
           tab,
           view: orderView,

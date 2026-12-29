@@ -30,7 +30,7 @@ function mergeRecord<T extends { id: string; status: string; created_at: string 
 export function useOrderAndBooking(conversationId: string | null) {
   const queryClient = useQueryClient();
   const queryKey = ['order-and-booking', conversationId];
-  const { data = NO_RECORDS } = useQuery({
+  const { data = NO_RECORDS, isSuccess } = useQuery({
     queryKey,
     queryFn: async (): Promise<Records> => {
       const { order, booking } = await api<Partial<Records>>(`${conversationPath(conversationId!)}/fnb`);
@@ -50,6 +50,8 @@ export function useOrderAndBooking(conversationId: string | null) {
   return {
     order: data.order,
     booking: data.booking,
+    /** Đã tải xong đơn / bàn của khách từ máy chủ. */
+    isLoaded: isSuccess,
     setOrder: (order: Order | null) => update(() => ({ order: ignoreCancelled(order) })),
     setBooking: (booking: Booking | null) => update(() => ({ booking: ignoreCancelled(booking) })),
     applyEvent(event: InboxEvent) {

@@ -1406,6 +1406,40 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/v1/inbox/maps/locate:
+    post:
+      tags: [Bản đồ giao hàng]
+      operationId: locateAddress
+      summary: Địa chỉ khách nói → tự chọn vị trí khớp nhất, kèm km và tiền ship
+      description: >-
+        Panel gọi khi AI lưu địa chỉ khách tự nói (hoặc nhân viên sửa ở tab Khách). Gợi ý phải khớp tên đường / tên địa điểm
+        và số nhà khách nói; không khớp hoặc chỉ có quận / phường thì `quote` là null để nhân viên tự chọn.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, examples: ['25 Lê Thánh Tôn, Bến Nghé, Quận 1'] }
+                fetched: { $ref: '#/components/schemas/Fetched' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quote]
+                properties:
+                  quote:
+                    oneOf:
+                      - { $ref: '#/components/schemas/Quote' }
+                      - { type: 'null' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/NeedBrowserHelp' }
+
   /api/v1/inbox/tables:
     get:
       tags: [Đặt bàn]

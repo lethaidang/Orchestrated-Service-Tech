@@ -10,6 +10,7 @@ import { QuickReplies } from './QuickReplies';
 import { BookingTab } from './booking/BookingTab';
 import { DeliveryTab } from './delivery/DeliveryTab';
 import { deliveryAddressOf } from './delivery/deliveryAddress';
+import { useAutoLocate } from './delivery/useAutoLocate';
 import { GuestTab } from './guest/GuestTab';
 import { NotesField, OrderTab } from './order/OrderTab';
 import { GuestNotes } from './order/GuestNotes';
@@ -53,6 +54,15 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
     draft,
     updateDraft,
     profile,
+    notify,
+  });
+  // Khách nói địa chỉ → tự tìm vị trí cho tab Giao hàng
+  useAutoLocate({
+    address: profile.values.address,
+    order,
+    isOrderLoaded: records.isLoaded,
+    draft,
+    updateDraft,
     notify,
   });
   const form = useRef<HTMLFormElement>(null);

@@ -172,6 +172,40 @@ it('"Tích hợp" điền ghi chú từng món, cách nhận, giờ, ghi chú đ
   expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
 });
 
+it('khách nói địa chỉ: tự tìm vị trí cho tab Giao hàng; bản đồ không khớp thì báo rõ và để nhân viên sửa', async () => {
+  const address = '25 Lê Thánh Tôn, Bến Nghé, Quận 1';
+  const saidProfile = (text: string) => ({
+    ...aiProfile,
+    conversation_id: 'lan',
+    address: text,
+    filled_by: { ...aiProfile.filled_by, address: 'ai' },
+    integrated_at: '2026-12-29T08:00:00Z', // AI lưu thông tin khách tự nói thì panel hiện ngay
+  });
+  server.handlers[`GET ${LAN}/profile`] = () => saidProfile(address);
+  server.handlers['POST /api/v1/inbox/maps/locate'] = ({ json }) => ({
+    quote:
+      json.address === address
+        ? { address, km: 2.5, minutes: 6, fee: 19000, to: { lat: 10.776, lon: 106.701 } }
+        : null,
+  });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
+  // lộ trình quán → khách: địa chỉ khách nói, km, phút, phí ship
+  expect(await panel.findByText(/2,5 km, ~6 phút, phí ship 19\.000/, {}, { timeout: 3000 })).toBeTruthy();
+  expect(document.querySelector('.co-go-stop.to')?.textContent).toContain(address);
+  expect(server.sent('POST', '/api/v1/inbox/maps/locate').map((call) => call.json.address)).toEqual([
+    address,
+  ]);
+
+  // Khách đổi địa chỉ mà bản đồ không có: không giữ vị trí cũ, ô tìm địa chỉ giữ chữ khách nói để sửa.
+  const other = 'Hẻm 99 Đường Không Có, Quận 1';
+  events.push('profile.updated', saidProfile(other));
+  expect(await panel.findByText('Địa chỉ không khớp vị trí trên bản đồ', {}, { timeout: 3000 })).toBeTruthy();
+  expect(panel.getByLabelText<HTMLInputElement>('Tìm địa chỉ giao hàng').value).toBe(other);
+  expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
+});
+
 it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {
   server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json;
   const user = await openLan();

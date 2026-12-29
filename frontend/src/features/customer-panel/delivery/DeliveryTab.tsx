@@ -14,6 +14,12 @@ import { ShipperCard } from './ShipperCard';
 import type { DeliveryQuote } from './mapApi';
 
 const SHOP_LOCATION = '10.7651858,106.6871501';
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/gi, '')
+    .toLowerCase();
 
 function mapUrl(delivery: DeliveryQuote | null) {
   const base = 'https://maps.google.com/maps?hl=vi&output=embed';
@@ -37,7 +43,12 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
 
   const pickAddress = async (quote: DeliveryQuote) => {
     // Chọn địa chỉ giao: đơn đang lên chuyển sang giao tận nơi.
-    updateDraft({ delivery: quote, orderOptions: { ...draft.orderOptions, way: 'delivery' } });
+    // located: địa chỉ tab Khách đổi theo địa chỉ vừa chọn, panel không tự tìm lại
+    updateDraft({
+      delivery: quote,
+      located: quote.address,
+      orderOptions: { ...draft.orderOptions, way: 'delivery' },
+    });
     setIsEditing(false);
     profile.change({ address: quote.address });
     await profile.save();
@@ -52,6 +63,12 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
     );
   };
   const tripStarted = Boolean(deliveryOrder?.courier && deliveryOrder.courier.status !== 'cancelled');
+  // Địa chỉ khách nói mà bản đồ không khớp: để trống, nhân viên sửa rồi chọn gợi ý.
+  const notFound = !deliveryAddress && draft.located !== '';
+  const saidElse =
+    deliveryAddress && draft.located && plain(draft.located) !== plain(deliveryAddress.address)
+      ? draft.located
+      : '';
 
   return (
     <div className="co-fnb co-go">
@@ -71,7 +88,13 @@ export function DeliveryTab({ deliveryAddress }: { deliveryAddress: DeliveryQuot
           <span className="co-go-dot" aria-hidden="true" />
           <span className="co-go-stop-text">
             <small>Giao tới</small>
-            <b>{deliveryAddress?.address || <em>Chưa chọn địa chỉ</em>}</b>
+            <b>
+              {deliveryAddress?.address || (
+                <em>{notFound ? 'Địa chỉ không khớp vị trí trên bản đồ' : 'Chưa chọn địa chỉ'}</em>
+              )}
+            </b>
+            {notFound && <span>Khách nói: {draft.located}. Sửa lại cho đúng rồi chọn gợi ý bên dưới.</span>}
+            {saidElse && <span>Khách nói: {saidElse}</span>}
             {deliveryAddress && (
               <span>
                 {deliveryAddress.km == null ? '' : `${deliveryAddress.km.toLocaleString('vi-VN')} km`}

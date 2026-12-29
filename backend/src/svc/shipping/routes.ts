@@ -1,7 +1,7 @@
 // Shipping-service: API gợi ý địa chỉ + báo giá ship trên bản đồ (OpenStreetMap / Google Maps).
 import type { FastifyInstance } from 'fastify';
 import { staffOnly as staff, run } from '../../shared/http.js';
-import { suggestPlaces, deliveryQuote, withBrowserHelp } from './maps.js';
+import { suggestPlaces, deliveryQuote, locateAddress, withBrowserHelp } from './maps.js';
 
 // Bản đồ giao hàng (OpenStreetMap): gợi ý địa chỉ khách → quãng đường từ quán + tiền ship theo kiểu Grab
 export async function registerShippingRoutes(app: FastifyInstance) {
@@ -28,5 +28,12 @@ export async function registerShippingRoutes(app: FastifyInstance) {
     return helped(p, r.body?.fetched, () =>
       deliveryQuote(String(r.body?.place_id || ''), String(r.body?.address || '')),
     );
+  });
+  // địa chỉ khách nói → tự chọn vị trí khớp nhất + km + phí ship; {quote: null} là không khớp
+  app.post('/api/v1/inbox/maps/locate', async (r: any, p) => {
+    if (!staff(r, p)) return;
+    return helped(p, r.body?.fetched, async () => ({
+      quote: await locateAddress(String(r.body?.address || '')),
+    }));
   });
 }
