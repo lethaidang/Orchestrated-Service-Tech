@@ -18,11 +18,9 @@
   --side-current: #e6eefb;
   --side-lift: 2px 0 6px rgba(16, 40, 104, 0.08), 18px 0 44px -8px rgba(16, 40, 104, 0.26);
   --side-backdrop: rgba(16, 40, 104, 0.28);
-  /* bốn ứng dụng cùng tông lục bảo → xanh ngọc (chủ dự án chọn 30/12/2026) */
+  /* ứng dụng đang dùng: xanh lục bảo; chưa phát hành: xám (chủ dự án chọn 30/12/2026) */
   --app-chatos: #00805a;
-  --app-rotaos: #009473;
-  --app-pennyos: #00968a;
-  --app-pilotos: #007f8c;
+  --app-unreleased: #6b7685;
 }
 
 /* ── Bộ màu quán: chủ quán chọn ở Cài đặt quán, gắn lên <html data-theme> ── */
@@ -476,17 +474,11 @@ body:has(.app-side) {
     height: 19px;
   }
 }
-[data-app='chatos'] {
+.app-tile {
+  --app: var(--app-unreleased);
+}
+.app-tile.is-current {
   --app: var(--app-chatos);
-}
-[data-app='rotaos'] {
-  --app: var(--app-rotaos);
-}
-[data-app='pennyos'] {
-  --app: var(--app-pennyos);
-}
-[data-app='pilotos'] {
-  --app: var(--app-pilotos);
 }
 .app-icon-chatos {
   --icon: url('/brand/os-chatos.png');

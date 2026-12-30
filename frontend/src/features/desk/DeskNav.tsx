@@ -81,7 +81,7 @@ export function DeskNav({
           {app.id === 'chatos' ? (
             <a
               className="app-tile is-current"
-              data-app={app.id}
+
               href="/"
               aria-current="true"
               onClick={(event) => go(event, 'hop-thu')}
@@ -94,7 +94,7 @@ export function DeskNav({
               </span>
             </a>
           ) : (
-            <span className="app-tile" data-app={app.id} title={`${app.name}: chưa phát hành`}>
+            <span className="app-tile" title={`${app.name}: chưa phát hành`}>
               <span className="app-badge" aria-hidden="true">
                 <span className={`app-icon app-icon-${app.id}`} />
               </span>
