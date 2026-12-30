@@ -18,10 +18,11 @@
   --side-current: #e6eefb;
   --side-lift: 2px 0 6px rgba(16, 40, 104, 0.08), 18px 0 44px -8px rgba(16, 40, 104, 0.26);
   --side-backdrop: rgba(16, 40, 104, 0.28);
-  --app-chatos: #2454b4;
-  --app-rotaos: #2f7d2a;
-  --app-pennyos: #a86b00;
-  --app-pilotos: #c25a00;
+  /* màu nhận diện từng ứng dụng, cố ý rực (chủ dự án chọn 30/12/2026) */
+  --app-chatos: #1f63ff;
+  --app-rotaos: #12a150;
+  --app-pennyos: #f59f00;
+  --app-pilotos: #f4433c;
 }
 
 /* ── Bộ màu quán: chủ quán chọn ở Cài đặt quán, gắn lên <html data-theme> ── */
@@ -233,18 +234,13 @@ body:has(.app-side) {
   padding: 0;
   list-style: none;
 }
-.side-list[hidden] {
-  display: none;
-}
 /* vạch mảnh ngăn Hộp thư với các khu còn lại */
 .side-main {
   margin-top: 12px;
   padding-top: 12px;
   background: linear-gradient(var(--side-line), var(--side-line)) top / calc(100% - 24px) 1px no-repeat;
 }
-.side-apps {
-  margin-top: 4px;
-}
+
 .side-item {
   display: flex;
   align-items: center;
@@ -286,35 +282,8 @@ body:has(.app-side) {
 .side-item[aria-current='page']:hover {
   background: var(--side-current);
 }
-.side-item.is-current {
-  font-weight: 700;
-}
 .side-item[aria-current='page'] .side-icon path {
   fill: color-mix(in srgb, currentColor 22%, transparent);
-}
-.side-item[aria-disabled='true'] {
-  color: var(--nav-muted);
-  cursor: default;
-}
-.side-item.is-app {
-  height: 40px;
-  font-size: 14px;
-}
-.side-item.is-app .app-icon {
-  width: 22px;
-  height: 22px;
-}
-.side-item.is-app[aria-disabled='true'] .app-icon {
-  opacity: 0.45;
-}
-.side-item.is-app[aria-disabled='true']:hover .app-icon {
-  opacity: 1;
-}
-.side-label small {
-  margin-left: 4px;
-  color: var(--nav-muted);
-  font-size: 12px;
-  font-weight: 500;
 }
 /* đầu cột: dòng nhỏ tên hãng, dưới là tên ứng dụng cỡ lớn */
 .side-brand {
@@ -394,18 +363,93 @@ body:has(.app-side) {
   background: var(--side-backdrop);
 }
 
-/* biểu tượng ứng dụng: mỗi cái một màu logo; chưa ra mắt để xám, rê chuột mới hiện màu */
-.side-icon,
-.app-icon {
+.side-icon {
   flex: none;
   width: 24px;
   height: 24px;
 }
+
+/* ── Bốn ứng dụng trên thanh đầu trang: ô màu rực riêng từng cái, biểu tượng trắng ── */
+.app-list {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  list-style: none;
+}
+.app-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px 5px 6px;
+  border: 1px solid color-mix(in srgb, var(--app) 32%, var(--nav-panel));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--app) 10%, var(--nav-panel));
+  color: var(--side-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.app-tile.is-current {
+  border-color: var(--app);
+  background: var(--app);
+  color: var(--nav-panel);
+}
+.app-tile:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.app-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--app);
+}
+.app-tile.is-current .app-badge {
+  background: var(--nav-panel);
+}
 .app-icon {
-  display: block;
-  background: var(--app, currentColor);
+  width: 25px;
+  height: 25px;
+  background: var(--nav-panel);
   mask: var(--icon) center / contain no-repeat;
-  transition: background-color 0.15s ease;
+}
+.app-tile.is-current .app-icon {
+  background: var(--app);
+}
+.app-name {
+  display: grid;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.app-name small {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.app-side .app-list {
+  display: none;
+}
+/* màn vừa: ứng dụng chưa phát hành chỉ còn ô biểu tượng, rê chuột vào hiện tên */
+@media (min-width: 641px) and (max-width: 1099px) {
+  .app-tile:not(.is-current) {
+    padding: 5px;
+  }
+  .app-tile:not(.is-current) .app-name {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .khu-nav .app-list {
+    display: none;
+  }
+  .app-side .app-list {
+    display: grid;
+    gap: 8px;
+    margin: 16px 12px;
+  }
 }
 [data-app='chatos'] {
   --app: var(--app-chatos);
@@ -418,12 +462,6 @@ body:has(.app-side) {
 }
 [data-app='pilotos'] {
   --app: var(--app-pilotos);
-}
-[aria-disabled='true'] .app-icon {
-  background: var(--nav-muted);
-}
-[aria-disabled='true']:hover .app-icon {
-  background: var(--app);
 }
 .app-icon-chatos {
   --icon: url('/brand/os-chatos.png');
@@ -468,17 +506,10 @@ body:has(.app-side) {
   .app-side:hover .side-tool:last-child {
     transition-delay: 0.06s, 0s;
   }
-  .side-apps,
   .side-backdrop {
-    transition:
-      opacity 0.24s ease,
-      transform 0.24s ease;
+    transition: opacity 0.24s ease;
   }
   @starting-style {
-    .side-apps {
-      opacity: 0;
-      transform: translateY(-8px);
-    }
     .side-backdrop {
       opacity: 0;
     }

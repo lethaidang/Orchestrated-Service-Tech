@@ -20,7 +20,8 @@ const line = {
 } as const;
 
 /**
- * Cột dọc bên trái: tên ứng dụng ở đầu, Hộp thư, vạch ngăn, các khu còn lại, "Tất cả ứng dụng"; đáy là hàng biểu tượng.
+ * Cột dọc bên trái: tên ứng dụng ở đầu, Hộp thư, vạch ngăn, các khu còn lại; đáy là hàng biểu tượng.
+ * Bốn ứng dụng nằm trên thanh đầu trang; điện thoại thì nằm trong cột này.
  * Bình thường thu gọn chỉ còn biểu tượng; đưa chuột vào thì mở ra đủ tên.
  * Điện thoại: cột ẩn, nút ☰ trên thanh đầu trang mở ra.
  */
@@ -34,7 +35,6 @@ export function DeskNav({
   onSearch: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [areAppsOpen, setAreAppsOpen] = useState(false);
   const current = SECTIONS.find((item) => item.id === section)?.label ?? '';
 
   // Tên website là Your Hearths (gom ChatOS, RotaOS, PennyOS, PilotOS); tab trình duyệt ghi khu đang mở.
@@ -74,6 +74,40 @@ export function DeskNav({
     </li>
   );
 
+  const appList = (
+    <ul className="app-list" aria-label="Các ứng dụng Your Hearths">
+      {APPS.map((app) => (
+        <li key={app.id}>
+          {app.id === 'chatos' ? (
+            <a
+              className="app-tile is-current"
+              data-app={app.id}
+              href="/"
+              aria-current="true"
+              onClick={(event) => go(event, 'hop-thu')}
+            >
+              <span className="app-badge" aria-hidden="true">
+                <span className={`app-icon app-icon-${app.id}`} />
+              </span>
+              <span className="app-name">
+                {app.name} <small>Đang dùng</small>
+              </span>
+            </a>
+          ) : (
+            <span className="app-tile" data-app={app.id} title={`${app.name}: chưa phát hành`}>
+              <span className="app-badge" aria-hidden="true">
+                <span className={`app-icon app-icon-${app.id}`} />
+              </span>
+              <span className="app-name">
+                {app.name} <small>Chưa phát hành</small>
+              </span>
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
   const headerSlot = document.getElementById('khu-nav');
   return (
     <>
@@ -83,9 +117,9 @@ export function DeskNav({
             <p className="header-title">
               <img className="header-logo" src="/brand/your-hearths.png" alt="" width={506} height={160} />
               <strong>Your Hearths</strong>
-              <span>ChatOS</span>
               <span>{current}</span>
             </p>
+            {appList}
             <button
               type="button"
               className="side-toggle"
@@ -112,57 +146,8 @@ export function DeskNav({
               <strong className="side-label">ChatOS</strong>
             </a>
             <ul className="side-list">{SECTIONS.slice(0, 1).map(sectionItem)}</ul>
-            <ul className="side-list side-main">
-              {SECTIONS.slice(1).map(sectionItem)}
-              <li>
-                <button
-                  type="button"
-                  className="side-item"
-                  aria-expanded={areAppsOpen}
-                  aria-controls="side-apps"
-                  onClick={() => setAreAppsOpen((open) => !open)}
-                >
-                  <svg className="side-icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path {...line} d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                  <span className="side-label">Tất cả ứng dụng</span>
-                </button>
-                <ul id="side-apps" className="side-list side-apps" hidden={!areAppsOpen}>
-                  {APPS.map((app) =>
-                    app.id === 'chatos' ? (
-                      <li key={app.id}>
-                        <a
-                          className="side-item is-app is-current"
-                          data-app={app.id}
-                          href="/"
-                          title={app.name}
-                          aria-current="true"
-                          onClick={(event) => go(event, 'hop-thu')}
-                        >
-                          <span className={`app-icon app-icon-${app.id}`} aria-hidden="true" />
-                          <span className="side-label">{app.name}</span>
-                        </a>
-                      </li>
-                    ) : (
-                      <li key={app.id}>
-                        <button
-                          type="button"
-                          className="side-item is-app"
-                          data-app={app.id}
-                          title={`${app.name}: sắp có`}
-                          aria-disabled="true"
-                        >
-                          <span className={`app-icon app-icon-${app.id}`} aria-hidden="true" />
-                          <span className="side-label">
-                            {app.name} <small>sắp có</small>
-                          </span>
-                        </button>
-                      </li>
-                    ),
-                  )}
-                </ul>
-              </li>
-            </ul>
+            <ul className="side-list side-main">{SECTIONS.slice(1).map(sectionItem)}</ul>
+            {appList}
             <div className="side-tools">
               <a className="side-tool" href="/workspace" title="Cài đặt quán" aria-label="Cài đặt quán">
                 <LineIcon name="cai-dat" />
