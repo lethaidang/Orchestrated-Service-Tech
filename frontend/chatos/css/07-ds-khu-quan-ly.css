@@ -429,11 +429,8 @@ body:has(.app-side) {
   font-size: 11.5px;
   font-weight: 500;
 }
-.app-side .app-list {
-  display: none;
-}
-/* màn vừa: ứng dụng chưa phát hành chỉ còn ô biểu tượng, rê chuột vào hiện tên */
-@media (min-width: 641px) and (max-width: 1099px) {
+/* màn vừa và điện thoại: ứng dụng chưa phát hành chỉ còn ô biểu tượng, rê chuột vào hiện tên */
+@media (max-width: 1099px) {
   .app-tile:not(.is-current) {
     padding: 5px;
   }
@@ -442,13 +439,43 @@ body:has(.app-side) {
   }
 }
 @media (max-width: 640px) {
-  .khu-nav .app-list {
-    display: none;
-  }
-  .app-side .app-list {
-    display: grid;
+  .khu-nav {
     gap: 8px;
-    margin: 16px 12px;
+  }
+  /* chừa chỗ cho bốn ô ứng dụng cạnh tên */
+  .header-title {
+    gap: 8px;
+  }
+  .header-title strong {
+    font-size: 15px;
+  }
+  .site-header .header-logo {
+    width: 34px;
+    height: 32px;
+  }
+  .app-list {
+    gap: 4px;
+  }
+  .app-tile,
+  .app-tile:not(.is-current) {
+    padding: 2px;
+    border-radius: 9px;
+  }
+  .app-tile .app-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .app-badge {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+  }
+  .app-icon {
+    width: 19px;
+    height: 19px;
   }
 }
 [data-app='chatos'] {

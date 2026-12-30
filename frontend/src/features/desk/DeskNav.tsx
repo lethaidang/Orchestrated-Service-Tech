@@ -21,7 +21,7 @@ const line = {
 
 /**
  * Cột dọc bên trái: tên ứng dụng ở đầu, Hộp thư, vạch ngăn, các khu còn lại; đáy là hàng biểu tượng.
- * Bốn ứng dụng nằm trên thanh đầu trang; điện thoại thì nằm trong cột này.
+ * Bốn ứng dụng nằm trên thanh đầu trang, không nằm trong cột này.
  * Bình thường thu gọn chỉ còn biểu tượng; đưa chuột vào thì mở ra đủ tên.
  * Điện thoại: cột ẩn, nút ☰ trên thanh đầu trang mở ra.
  */
@@ -147,7 +147,6 @@ export function DeskNav({
             </a>
             <ul className="side-list">{SECTIONS.slice(0, 1).map(sectionItem)}</ul>
             <ul className="side-list side-main">{SECTIONS.slice(1).map(sectionItem)}</ul>
-            {appList}
             <div className="side-tools">
               <a className="side-tool" href="/workspace" title="Cài đặt quán" aria-label="Cài đặt quán">
                 <LineIcon name="cai-dat" />
