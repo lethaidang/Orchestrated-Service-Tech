@@ -18,11 +18,11 @@
   --side-current: #e6eefb;
   --side-lift: 2px 0 6px rgba(16, 40, 104, 0.08), 18px 0 44px -8px rgba(16, 40, 104, 0.26);
   --side-backdrop: rgba(16, 40, 104, 0.28);
-  /* màu nhận diện từng ứng dụng, cố ý rực (chủ dự án chọn 30/12/2026) */
-  --app-chatos: #1f63ff;
-  --app-rotaos: #12a150;
-  --app-pennyos: #f59f00;
-  --app-pilotos: #f4433c;
+  /* bốn ứng dụng cùng tông lục bảo → xanh ngọc (chủ dự án chọn 30/12/2026) */
+  --app-chatos: #00805a;
+  --app-rotaos: #009473;
+  --app-pennyos: #00968a;
+  --app-pilotos: #007f8c;
 }
 
 /* ── Bộ màu quán: chủ quán chọn ở Cài đặt quán, gắn lên <html data-theme> ── */
@@ -369,7 +369,7 @@ body:has(.app-side) {
   height: 24px;
 }
 
-/* ── Bốn ứng dụng trên thanh đầu trang: ô màu rực riêng từng cái, biểu tượng trắng ── */
+/* ── Bốn ứng dụng trên thanh đầu trang: chỉ hiện logo, đưa chuột vào (hoặc phím Tab) thì tên trượt ra ── */
 .app-list {
   display: flex;
   gap: 8px;
@@ -378,64 +378,63 @@ body:has(.app-side) {
   list-style: none;
 }
 .app-tile {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 0fr;
   align-items: center;
-  gap: 10px;
-  padding: 5px 14px 5px 6px;
-  border: 1px solid color-mix(in srgb, var(--app) 32%, var(--nav-panel));
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--app) 10%, var(--nav-panel));
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 14px;
   color: var(--side-ink);
   text-decoration: none;
   white-space: nowrap;
 }
 .app-tile.is-current {
   border-color: var(--app);
-  background: var(--app);
-  color: var(--nav-panel);
+  background: var(--nav-panel);
 }
 .app-tile:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--app);
   outline-offset: 2px;
 }
 .app-badge {
   display: grid;
-  flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   background: var(--app);
 }
-.app-tile.is-current .app-badge {
-  background: var(--nav-panel);
-}
 .app-icon {
-  width: 25px;
-  height: 25px;
+  width: 28px;
+  height: 28px;
   background: var(--nav-panel);
   mask: var(--icon) center / contain no-repeat;
 }
-.app-tile.is-current .app-icon {
-  background: var(--app);
-}
 .app-name {
   display: grid;
-  font-size: 14.5px;
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.25;
 }
 .app-name small {
-  font-size: 11.5px;
-  font-weight: 500;
+  color: var(--app);
+  font-size: 12px;
+  font-weight: 600;
 }
-/* màn vừa và điện thoại: ứng dụng chưa phát hành chỉ còn ô biểu tượng, rê chuột vào hiện tên */
-@media (max-width: 1099px) {
-  .app-tile:not(.is-current) {
-    padding: 5px;
+@media (min-width: 641px) {
+  .app-tile:hover,
+  .app-tile:focus-visible {
+    grid-template-columns: auto 1fr;
+    border-color: color-mix(in srgb, var(--app) 40%, var(--nav-panel));
+    background: color-mix(in srgb, var(--app) 9%, var(--nav-panel));
   }
-  .app-tile:not(.is-current) .app-name {
-    display: none;
+  .app-tile:hover .app-name,
+  .app-tile:focus-visible .app-name {
+    padding: 0 12px 0 10px;
+    opacity: 1;
   }
 }
 @media (max-width: 640px) {
@@ -456,8 +455,7 @@ body:has(.app-side) {
   .app-list {
     gap: 4px;
   }
-  .app-tile,
-  .app-tile:not(.is-current) {
+  .app-tile {
     padding: 2px;
     border-radius: 9px;
   }
@@ -532,6 +530,17 @@ body:has(.app-side) {
   }
   .app-side:hover .side-tool:last-child {
     transition-delay: 0.06s, 0s;
+  }
+  .app-tile,
+  .app-name {
+    transition-duration: 0.32s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .app-tile {
+    transition-property: grid-template-columns, background-color, border-color;
+  }
+  .app-name {
+    transition-property: padding, opacity;
   }
   .side-backdrop {
     transition: opacity 0.24s ease;
