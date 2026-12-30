@@ -428,6 +428,10 @@ body:has(.app-side) {
     grid-template-columns: auto 1fr;
     border-color: color-mix(in srgb, var(--app) 40%, var(--nav-panel));
     background: color-mix(in srgb, var(--app) 9%, var(--nav-panel));
+    box-shadow: 0 6px 12px -6px color-mix(in srgb, var(--app) 45%, transparent);
+  }
+  .app-tile:hover .app-badge {
+    box-shadow: 0 4px 8px -2px color-mix(in srgb, var(--app) 55%, transparent);
   }
   .app-tile:hover .app-name,
   .app-tile:focus-visible .app-name {
@@ -523,13 +527,21 @@ body:has(.app-side) {
   .app-side:hover .side-tool:last-child {
     transition-delay: 0.06s, 0s;
   }
+  /* logo ứng dụng: mở từ từ, logo nổi nhẹ lên (chủ dự án thấy 0,32 giây quá nhanh) */
   .app-tile,
+  .app-badge,
   .app-name {
-    transition-duration: 0.32s;
-    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-duration: 0.8s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
   }
   .app-tile {
-    transition-property: grid-template-columns, background-color, border-color;
+    transition-property: grid-template-columns, background-color, border-color, box-shadow;
+  }
+  .app-badge {
+    transition-property: transform, box-shadow;
+  }
+  .app-tile:hover .app-badge {
+    transform: translateY(-1px) scale(1.04);
   }
   .app-name {
     transition-property: padding, opacity;
