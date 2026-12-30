@@ -56,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
   history.replaceState(null, '', '/'); // test mở trang khu (?khu=…) không lây sang test sau
@@ -341,6 +342,8 @@ it('tab Giao hàng luôn sửa được địa chỉ: chọn trước khi có đ
 });
 
 it('đặt bàn: bàn trống tự hiện theo ngày, giờ, số người; chọn bàn rồi giữ; phiếu hiện mã đặt bàn chép được', async () => {
+  // giữ đồng hồ ở 12 giờ trưa: quán đóng cửa 22:00, chạy test buổi tối thì hôm nay hết giờ đặt
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T12:00:00+07:00') });
   const tables = [
     { id: 't-s02', code: 'S02', area: 'Sân vườn', seats: 6 },
     { id: 't-p01', code: 'P01', area: 'Phòng riêng', seats: 10 },
