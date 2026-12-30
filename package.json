@@ -28,7 +28,7 @@
     "check:assets": "node scripts/check-static-assets.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.24.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.4",
     "@electric-sql/pglite-pgvector": "^0.2.0",
     "@fastify/cors": "^11.4.3",
