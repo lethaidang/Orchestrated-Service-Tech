@@ -30,6 +30,7 @@ import {
   readBookingChanges,
   readOrderChanges,
 } from './guest-changes.js';
+import { autoReply, isAutoMode, sendAutoBills } from './autopilot.js';
 import { extractFromChat, onlyAddress, COUNTRY_CODES, fold, expandShort, dietNotes } from '../ai/index.js';
 import {
   loadHistory,
@@ -464,6 +465,16 @@ export async function replyAsAi(
   // quy tắc chủ quán: thông tin khách chỉ được điền vào panel khi nhân viên bấm "Tích hợp" (POST /analyze)
   const property = await getProperty(propertyId);
   let context: any = null;
+  const isAuto = await isAutoMode(propertyId);
+  // Bill QR gửi sau câu trả lời, ngoài khoá hội thoại. Lỗi thì báo nhân viên, không làm mất câu trả lời đã gửi.
+  const withBills = async <T extends { aiReply: any }>(sent: T, resend?: string): Promise<T> => {
+    if (isAuto && sent.aiReply)
+      await sendAutoBills(propertyId, conv.id, resend).catch(async (error) => {
+        console.error('Auto bill failed', error);
+        await flagStaff(conv.id, 'AI chưa gửi được bill QR, nhân viên kiểm tra rồi gửi giúp khách.');
+      });
+    return sent;
+  };
   try {
     context = {
       property,
@@ -479,7 +490,9 @@ export async function replyAsAi(
       process.env.OPENAI_API_KEY ||
       geminiKey
     );
-    const result = await (hasProvider ? providerAgent : mockAgent)(text, context);
+    // Chế độ AI tự làm: khách chốt, đổi đơn, báo chuyển khoản thì máy làm luôn theo quy trình, không cần hỏi AI.
+    const auto = isAuto ? await autoReply(propertyId, conv.id, text, sourceMessageId || null) : null;
+    const result: any = auto ?? (await (hasProvider ? providerAgent : mockAgent)(text, context));
     const action = result.action || context.actionFromTools || { type: 'NONE' };
     const control = (
       await query<any>(
@@ -500,9 +513,11 @@ export async function replyAsAi(
     }
     let replyText = result.content; // AI tự hỏi thông tin còn thiếu theo lời dặn (chỉ khi khách đã quyết định đặt)
     if (!String(replyText || '').trim()) replyText = (await mockAgent(text, context)).content;
+    const isSystemText = Boolean(auto || context.fixedReply); // câu máy soạn theo đúng đơn đã ghi: không cần sửa lời AI
+    if (context.fixedReply) replyText = context.fixedReply;
     replyText = String(replyText).replace(/\*\*(.+?)\*\*/g, '$1'); // Zalo / Messenger không hiểu chữ đậm **…**
-    replyText = await fixStatusClaims(text, replyText, conv.id); // không để AI nói sai trạng thái đơn
-    if (!hasProvider && property?.id && usageKey) {
+    if (!isSystemText) replyText = await fixStatusClaims(text, replyText, conv.id); // không để AI nói sai trạng thái đơn
+    if ((!hasProvider || auto) && property?.id && usageKey) {
       const { recordAiUsage } = await import('../tenant/index.js');
       await recordAiUsage({
         propertyId: property.id,
@@ -513,9 +528,9 @@ export async function replyAsAi(
         metadata: { cost_basis: 'no_external_provider' },
       });
     }
-    replyText = fixUnverifiedClaims(fixMenuPrices(replyText, await getMenu(propertyId))); // không để AI nói sai giá món / tự khen món
+    if (!isSystemText) replyText = fixUnverifiedClaims(fixMenuPrices(replyText, await getMenu(propertyId))); // không để AI nói sai giá món / tự khen món
     // Last check before committing the outbound job; the worker checks mode again before provider send.
-    return await withConversationLock(conv.id, async () => {
+    const sent = await withConversationLock(conv.id, async () => {
       const latestControl = (
         await query<any>(
           `select c.mode,c.property_id,
@@ -544,9 +559,10 @@ export async function replyAsAi(
         undefined,
         action,
       );
-      await keepPromise(propertyId, conv.id, text, replyText);
+      if (!isSystemText) await keepPromise(propertyId, conv.id, text, replyText);
       return { aiReply: outbound, action };
     });
+    return await withBills(sent, auto?.resendBill);
   } catch (error: any) {
     console.error('Inbox AI reply failed', error);
     if (property?.id && usageKey) {
@@ -602,7 +618,7 @@ export async function replyAsAi(
       const fallback = (context && (await committedReply(context))) || (await mockAgent(text, fctx));
       const content =
         fallback.content || 'Dạ em xin lỗi, mình chờ em kiểm tra lại thông tin rồi em trả lời ngay ạ.';
-      return await withConversationLock(conv.id, async () => {
+      const sent = await withConversationLock(conv.id, async () => {
         const afterFallback = (
           await query<any>(
             `select c.mode,c.property_id,
@@ -633,6 +649,7 @@ export async function replyAsAi(
         );
         return { aiReply: outbound, action: fallback.action || { type: 'NONE' }, error: error.message };
       });
+      return await withBills(sent);
     } catch {
       return { aiReply: null, action: { type: 'NONE' }, error: error.message };
     }
@@ -645,6 +662,7 @@ export async function sendStaffAttachment(
   caption: string,
   onSent?: { orderId: string; status: 'qr_sent' },
   idempotencyKey?: string,
+  role: 'staff' | 'ai' = 'staff',
 ) {
   const type = media.mime.startsWith('image/') ? 'image' : media.mime.startsWith('audio/') ? 'audio' : 'file';
   const attachment = { type, url: media.url, name: media.name, mime: media.mime, size: media.size };
@@ -653,10 +671,10 @@ export async function sendStaffAttachment(
     let row = (
       await run<any>(
         `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,attachments,sender_name,outbound_idempotency_key)
-       values($1,'staff',$2,'out','queued',$3::jsonb,'Nhân viên',$4)
+       values($1,$5,$2,'out','queued',$3::jsonb,case when $5='staff' then 'Nhân viên' end,$4)
        on conflict (conversation_id,outbound_idempotency_key) where outbound_idempotency_key is not null do nothing
        returning id,conversation_id,role,content,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at`,
-        [conversation.id, caption, JSON.stringify([attachment]), key],
+        [conversation.id, caption, JSON.stringify([attachment]), key, role],
       )
     ).rows[0];
     const isNew = !!row;
@@ -1158,14 +1176,14 @@ export function findHomeAddress(history: any[]) {
 // Lưu ý món ăn khách nói (ít cay, không hành, dị ứng…) đi vào ghi chú ở tab Món (draftOrder), không vào thông tin khách.
 // Có khoá AI → AI đọc cả đoạn chat và điền mọi ô (giá trị được kiểm tra lại); ô AI bỏ trống (hoặc chưa có khoá AI) thì lấy theo quy tắc.
 const FACT_KEYS = ['full_name', 'phone', 'country', 'address'];
-async function chatFacts(conversationId: string, _propertyId?: string, reading?: AiReading) {
+export async function chatFacts(conversationId: string, _propertyId?: string, reading?: AiReading) {
   const history = await loadHistory(conversationId, null, 240);
   const base: any = extractFromChat(history, [], inferDates),
     rules: any = {};
   for (const k of ['full_name', 'phone', 'country']) if (base[k]) rules[k] = base[k];
   const address = findAddress(history) ?? findHomeAddress(history);
   if (address) rules.address = address; // địa chỉ khách đưa → ô Địa chỉ của khách (shipper nhân viên tự đặt tay)
-  const ai = hasModelKey() ? await modelFacts(history, conversationId, _propertyId, reading) : {};
+  const ai = canAskAi(reading) ? await modelFacts(history, conversationId, _propertyId, reading) : {};
   const facts: any = {};
   for (const k of FACT_KEYS) {
     const v = ai[k] ?? rules[k];
@@ -1176,7 +1194,10 @@ async function chatFacts(conversationId: string, _propertyId?: string, reading?:
 /** missed: có khoá AI mà AI không đọc được chat (hết lượt, quá tải) → panel báo nhân viên, vì quy tắc đọc không đủ ý. */
 export interface AiReading {
   missed: boolean;
+  /** Không hỏi AI, chỉ đọc theo quy tắc (AI đang hết lượt). */
+  rulesOnly?: boolean;
 }
+const canAskAi = (reading?: AiReading) => !reading?.rulesOnly && hasModelKey();
 export const hasModelKey = () =>
   !!(process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GCP_API_KEY);
 export const chatTranscript = (history: any[]) =>
@@ -1488,7 +1509,7 @@ export type DraftItem = OrderDraft['items'][number] & { note?: string };
 
 // "Tích hợp": món khách muốn đặt (kèm yêu cầu riêng từng món) + cách nhận món, giờ hẹn, ghi chú đơn → điền sẵn tab Món /
 // Giao hàng. Không tạo đơn, không đụng tiền ship. Chỉ đọc tin nhắn sau đơn gần nhất để món đã lên đơn không bị chọn lại.
-async function draftOrder(
+export async function draftOrder(
   conversationId: string,
   propertyId: string,
   reading: AiReading,
@@ -1519,10 +1540,10 @@ Chỉ trả JSON: {"items":[{"name":…,"qty":…,"note":…}],"fulfillment":…
     '\nTHỰC ĐƠN:\n' +
     menu.map((m: any) => '- ' + m.name).join('\n');
   const p =
-    hasModelKey() && menu.length
+    canAskAi(reading) && menu.length
       ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'cart_draft')
       : null;
-  if (hasModelKey() && menu.length && !p) reading.missed = true;
+  if (canAskAi(reading) && menu.length && !p) reading.missed = true;
   let cart: DraftItem[];
   let order: PanelOrderDraft;
   if (Array.isArray(p?.items)) {
@@ -1575,7 +1596,7 @@ const BOOKING_TALK =
   /\b(dat ban|giu ban|con ban|dat cho|giu cho|ban (?:cho )?\d+|book|booking|reserve|reservation|table)\b|\d+\s*(nguoi|ng|khach|people|pax|persons?)\b/;
 // "Tích hợp": khách muốn đặt bàn → điền sẵn ngày, giờ, số người, khu, ghi chú ở tab Đặt bàn (chưa giữ bàn).
 // Chỉ đọc tin nhắn sau lần đặt bàn gần nhất.
-async function draftBooking(
+export async function draftBooking(
   conversationId: string,
   propertyId: string,
   reading: AiReading,
@@ -1597,10 +1618,10 @@ Chỉ trả JSON: {"booking":{"date":…,"time":…,"people":…,"area":…,"not
 - area: khu khách muốn ngồi (trong nhà, ngoài trời, gần cửa sổ, phòng riêng, tầng 2…). Không nói thì null.
 - note: yêu cầu thêm khách nói: ghế em bé, sinh nhật, mang bánh kem, dị ứng, kiêng… viết ngắn, nhiều ý ngăn bằng " · ". Không ghi tên, số điện thoại, ngày giờ, số người, khu ngồi hay món đặt trước (đã có ô riêng). Không có thì null.
 Khách sửa lại thì lấy ý nói sau cùng. Quán đề nghị giờ, ngày khác mà khách đồng ý ("ok", "được") thì lấy theo đề nghị đó. Tuyệt đối không đoán.`;
-  const p = hasModelKey()
+  const p = canAskAi(reading)
     ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'booking_draft')
     : null;
-  if (hasModelKey() && !p) reading.missed = true;
+  if (canAskAi(reading) && !p) reading.missed = true;
   let out: PanelBookingDraft;
   if (p && typeof p === 'object' && 'booking' in p) {
     const b = p.booking;
@@ -1650,7 +1671,9 @@ export async function integrateConversation(
   const reading: AiReading = { missed: false };
   const { orderId, bookingId } = open;
   // Khách đã đồng ý chốt: tự làm như nhân viên bấm "✦ Tích hợp". Lên đơn / giữ bàn từ panel vẫn do nhân viên.
-  const agreed = guestAgreed(await loadHistory(conversationId));
+  // Chế độ AI tự làm: máy chủ đã xử lý ngay lúc khách nhắn (autopilot.ts), panel chỉ hiện lại.
+  const auto = await isAutoMode(propertyId);
+  const agreed = !auto && guestAgreed(await loadHistory(conversationId));
   const apply = open.apply === true || agreed;
   const [found, drafted, booking, orderPlan, bookingPlan] = await Promise.all([
     chatFacts(conversationId, propertyId, reading),
@@ -1675,6 +1698,7 @@ export async function integrateConversation(
     order: isOnlyBooking ? null : drafted.order,
     booking,
     agreed,
+    auto,
     contact_waiting: apply ? [] : contact,
     old_contact_orders: oldContactOrders,
     order_edit: orderEdit,

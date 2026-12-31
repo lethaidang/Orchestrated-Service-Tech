@@ -522,6 +522,13 @@ export async function locateAddress(text: string) {
   return null;
 }
 
+/** Báo phí ngay trong lúc khách đang chờ trả lời: bản đồ chậm hoặc lỗi thì thôi (null), không để khách đợi. */
+export function quoteSoon(address: string, ms = 8000) {
+  return Promise.race([
+    quoteAddress(address).catch(() => null),
+    new Promise<null>((resolve) => setTimeout(resolve, ms, null).unref()),
+  ]);
+}
 // AI: địa chỉ khách viết bằng chữ → địa điểm khớp nhất trên bản đồ → km + phí ship (null nếu không tìm được)
 export async function quoteAddress(text: string) {
   // chỉ nhận gợi ý có tên đường / tên địa điểm khớp chữ khách viết (vd. "02 Hải Triều" ≠ "2 Hàm Nghi"); không khớp → null, không đoán

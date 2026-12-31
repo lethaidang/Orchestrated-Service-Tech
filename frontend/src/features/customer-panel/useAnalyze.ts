@@ -53,6 +53,8 @@ interface RecordEdit<T> {
 interface AnalyzeResult {
   /** Khách vừa đồng ý chốt: máy chủ đã làm như nhân viên bấm nút, panel cũng điền theo khách. */
   agreed?: boolean;
+  /** Cài đặt quán giao hết cho AI: máy chủ tự lên đơn, gửi QR, giữ bàn khi khách chốt. */
+  auto?: boolean;
   order_edit?: (RecordEdit<Order> & { locate: string | null }) | null;
   booking_edit?: RecordEdit<Booking> | null;
   /** Khách đưa tên / SĐT / địa chỉ khác ô lễ tân đã gõ: chờ bấm nút mới đổi. */
@@ -352,7 +354,13 @@ export function useAnalyze(options: AnalyzeOptions) {
       const notes = warnings.filter(Boolean).join(' ');
       if (!isApplied && (waiting.length || notes))
         return notify(
-          [waiting.length && `Khách muốn đổi ${waiting.join('; ')}. Bấm “Tích hợp” để cập nhật.`, notes]
+          [
+            waiting.length &&
+              `Khách muốn đổi ${waiting.join('; ')}. ${
+                result.auto ? 'Nếu AI chưa tự đổi thì bấm' : 'Bấm'
+              } “Tích hợp” để cập nhật.`,
+            notes,
+          ]
             .filter(Boolean)
             .join(' '),
           true,
@@ -398,7 +406,9 @@ export function useAnalyze(options: AnalyzeOptions) {
         notify('Đã đọc lại đoạn chat: khách không đổi gì so với lần trước.');
       else if (!isAuto || filled.length > 1)
         notify(
-          `${isAuto ? 'AI tự điền' : 'Đã tích hợp'}: ${filled.join(', ')}. Kiểm tra lại rồi bấm lên đơn / giữ bàn.`,
+          `${isAuto ? 'AI tự điền' : 'Đã tích hợp'}: ${filled.join(', ')}. ${
+            result.auto ? 'Khách chốt thì AI tự lên đơn, giữ bàn.' : 'Kiểm tra lại rồi bấm lên đơn / giữ bàn.'
+          }`,
         );
     } catch (error) {
       if (isAuto) return; // lần khách nhắn sau sẽ đọc lại; nhân viên vẫn bấm nút được

@@ -474,6 +474,7 @@ export function orderPayload(o: any) {
     id: o.id,
     conversation_id: o.conversation_id,
     code: o.code,
+    source: o.source,
     fulfillment: o.fulfillment,
     status: o.status,
     items: o.items || [],
@@ -517,6 +518,16 @@ export async function qrSentFor(conversationId: string) {
       [conversationId],
     )
   ).rows[0];
+}
+/** Đơn AI vừa lên trong chat, chưa gửi bill QR. */
+export async function unbilledAiOrders(conversationId: string): Promise<string[]> {
+  const r = await query<any>(
+    `select id from svc_order.orders
+      where conversation_id=$1 and source='ai_chat' and payment_status='unpaid' and qr_sent_at is null
+        and status in ('confirmed','preparing') and created_at>now()-interval '1 hour' order by created_at`,
+    [conversationId],
+  );
+  return r.rows.map((row: any) => row.id);
 }
 /** Tin nhắn đã nằm trong đơn gần nhất: tin trước lúc lên đơn, và tin đã đọc để sửa đơn. */
 export async function lastOrderMark(conversationId: string): Promise<{ at: string | null; read_id: number }> {

@@ -729,6 +729,52 @@ it('bấm "✦ Tích hợp" lần 2: khách đổi chỗ nào giỏ đổi chỗ
   expect(await screen.findByText(/khách không đổi gì/, {}, { timeout: 3000 })).toBeTruthy();
 }, 15_000);
 
+it('đơn giao AI tự lên chưa có phí ship: panel tự tìm địa chỉ rồi gắn km, phí ship; đơn nhân viên lên thì không', async () => {
+  const order = {
+    ...paidOrder,
+    payment_status: 'unpaid',
+    address: '25 Lê Thánh Tôn, quận 1',
+    delivery_km: null,
+  };
+  server.handlers[`GET ${LAN}/fnb`] = () => ({ order: { ...order, source: 'ai_chat' }, booking: null });
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
+  server.handlers['POST /api/v1/inbox/maps/locate'] = () => ({
+    quote: { address: order.address, km: 2.5, minutes: 6, fee: 19000, to: { lat: 10.78, lon: 106.7 } },
+  });
+  server.handlers['PATCH /api/v1/inbox/orders/o1'] = ({ json }) => ({ ...order, source: 'ai_chat', ...json });
+  server.handlers['POST /api/v1/inbox/orders/o1/courier/quote'] = () => ({ live: false, quotes: [] });
+  await openLan();
+  expect(
+    await screen.findByText(/Đã tính phí ship đơn .*AI gửi bill QR/, {}, { timeout: 4000 }),
+  ).toBeTruthy();
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1').map((call) => call.json)).toEqual([
+    { delivery_km: 2.5, delivery_fee: 19000 },
+  ]);
+
+  cleanup();
+  server.handlers[`GET ${LAN}/fnb`] = () => ({ order: { ...order, source: 'staff' }, booking: null });
+  await openLan();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1')).toHaveLength(1);
+}, 12_000);
+
+it('quán giao hết cho AI: panel vẫn điền sẵn, báo AI tự lên đơn thay vì nhắc nhân viên bấm', async () => {
+  server.handlers[`POST ${LAN}/analyze`] = () => ({
+    auto: true,
+    cart: [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 2 }],
+  });
+  await openLan();
+  guestSays(71, 'cho 2 phở mang về');
+  expect(
+    await screen.findByText(
+      /2 phần món trong giỏ\. Khách chốt thì AI tự lên đơn, giữ bàn\./,
+      {},
+      { timeout: 6000 },
+    ),
+  ).toBeTruthy();
+  expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
+}, 12_000);
+
 it('khách chốt: AI tự tích hợp như bấm nút, đổi theo khách cả món lễ tân đã sửa, nhắc nhân viên lên đơn; không tự lên đơn', async () => {
   const pho = { menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 };
   const order = { fulfillment: 'takeaway', date: null, time: null, note: null };

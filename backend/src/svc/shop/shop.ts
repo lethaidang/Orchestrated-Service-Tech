@@ -71,6 +71,8 @@ export type ShopTheme = (typeof SHOP_THEMES)[number];
 
 // Luật riêng cho AI do chủ quán đặt. Thiếu trường nào thì dùng mặc định: AI làm đủ việc như trước.
 export interface AiRules {
+  /** true: nhân viên tự bấm "✦ Tích hợp". false: AI tự lên đơn, gửi bill QR, giữ bàn, đánh dấu đã thu khi khách báo chuyển khoản. */
+  manual_integrate: boolean;
   take_orders: boolean;
   book_tables: boolean;
   quote_delivery: boolean;
@@ -79,6 +81,7 @@ export interface AiRules {
   extra_rules: string;
 }
 export const DEFAULT_AI_RULES: AiRules = {
+  manual_integrate: true,
   take_orders: true,
   book_tables: true,
   quote_delivery: true,
@@ -93,9 +96,10 @@ const cleanText = (value: unknown, max: number) =>
     .slice(0, max);
 export function normalizeAiRules(raw: any): AiRules {
   const r = raw && typeof raw === 'object' ? raw : {};
-  const flag = (key: 'take_orders' | 'book_tables' | 'quote_delivery') =>
+  const flag = (key: 'manual_integrate' | 'take_orders' | 'book_tables' | 'quote_delivery') =>
     typeof r[key] === 'boolean' ? r[key] : DEFAULT_AI_RULES[key];
   return {
+    manual_integrate: flag('manual_integrate'),
     take_orders: flag('take_orders'),
     book_tables: flag('book_tables'),
     quote_delivery: flag('quote_delivery'),

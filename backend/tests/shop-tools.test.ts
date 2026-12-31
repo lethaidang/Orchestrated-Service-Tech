@@ -57,6 +57,7 @@ afterAll(async () => {
 describe('luật riêng cho AI', () => {
   it('mặc định AI làm đủ việc; giá trị lạ bị bỏ, chữ dài bị cắt', () => {
     expect(normalizeAiRules(null)).toEqual({
+      manual_integrate: true,
       take_orders: true,
       book_tables: true,
       quote_delivery: true,
@@ -76,6 +77,10 @@ describe('luật riêng cho AI', () => {
     const text = ownerRulesText(rules);
     expect(text).toContain('taking food orders');
     expect(text).toContain('never override: no discounts');
+    expect(text).not.toContain('AUTOMATIC MODE');
+    const auto = ownerRulesText(normalizeAiRules({ manual_integrate: false }));
+    expect(auto).toContain('AUTOMATIC MODE');
+    expect(auto).not.toContain('staff sends QR');
   });
   it('quản lý lưu luật và màu quán; nhân viên phục vụ thì không được', async () => {
     const saved = await call('quanly', 'PUT', '/api/v1/tenant/ai-rules', {

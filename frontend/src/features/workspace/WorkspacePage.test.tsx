@@ -74,6 +74,20 @@ afterEach(() => {
   expect(server.problems).toEqual([]);
 });
 
+it('công tắc "Nhân viên tự bấm Tích hợp": mặc định bật, tắt rồi lưu thì giao hết cho AI', async () => {
+  server.handlers['PUT /api/v1/tenant/ai-rules'] = ({ json }) => json;
+  const user = await openTab('Cửa hàng');
+  const manual = await screen.findByRole<HTMLInputElement>('checkbox', { name: /Nhân viên tự bấm/ });
+  expect(manual.checked).toBe(true);
+  await user.click(manual);
+  await user.click(screen.getByRole('button', { name: 'Lưu luật cho AI' }));
+  expect(await screen.findByText(/Đã lưu luật cho AI/)).toBeTruthy();
+  expect(server.sent('PUT', '/api/v1/tenant/ai-rules')[0]?.json).toMatchObject({
+    manual_integrate: false,
+    take_orders: true,
+  });
+});
+
 async function openTab(name: string) {
   const user = userEvent.setup();
   renderWithQuery(<WorkspacePage />);

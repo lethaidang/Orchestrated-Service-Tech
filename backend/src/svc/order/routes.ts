@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { staffOnly as staff, run } from '../../shared/http.js';
 import { createOrder, getOrder, listOrders, updateOrder } from './order.js';
 import { bookCourier, cancelCourier, quoteCourier, refreshCourier } from './courier.js';
-import { getConversationOf, sendOutbound } from '../inbox/index.js';
+import { getConversationOf, isAutoMode, sendAutoBills, sendOutbound } from '../inbox/index.js';
 import { callGuest } from '../ai/index.js';
 
 export const doneMessage = (o: { code: string; fulfillment: string; guest_name?: string }) =>
@@ -44,6 +44,9 @@ export async function registerOrderRoutes(app: FastifyInstance, property: any) {
           ? await conv(o.conversation_id)
           : null;
       if (c) await sendOutbound(c, doneMessage(o), 'staff', null);
+      // Đơn giao AI tự lên đang chờ phí ship: panel hoặc nhân viên vừa tìm ra địa chỉ thì gửi bill QR luôn.
+      if (before?.delivery_km == null && o.delivery_km != null && (await isAutoMode(property.id)))
+        await sendAutoBills(property.id, o.conversation_id);
       return o;
     });
   });

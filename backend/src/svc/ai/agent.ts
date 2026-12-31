@@ -3,7 +3,7 @@
 // và gọi Gemini / Claude / OpenAI (providerAgent). Quy tắc: không giảm giá, không bịa; thiếu thông tin thì hỏi lại quán.
 import { expandShort, fold, titleFor, learnShort } from './extract.js';
 import { query, withConversationLock } from '../../db.js';
-import { guestLanguage, detectGuestLanguage } from '../customer/index.js';
+import { guestLanguage, detectGuestLanguage, findPhone } from '../customer/index.js';
 import {
   translateToLanguage,
   setNeedsStaff,
@@ -12,6 +12,8 @@ import {
   logTool,
   setMode,
   confirmationAsked,
+  askNext,
+  settleTransfer,
 } from '../inbox/index.js';
 import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './knowledge.js';
 import { FnbError } from '../../shared/errors.js';
@@ -31,7 +33,7 @@ import {
   claimTransfer,
 } from '../order/index.js';
 import { getProfile, markIntegrated, mergeProfile } from '../customer/index.js';
-import { quoteAddress, shipRuleText, vagueAddress, SHOP_COORD } from '../shipping/index.js';
+import { quoteAddress, quoteSoon, shipRuleText, vagueAddress, SHOP_COORD } from '../shipping/index.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -746,24 +748,57 @@ const askConfirm = {
     'NOTHING was booked or ordered yet. In this reply read back the details (date, time, people, name, phone, dishes; for takeaway also exactly the total given here, never your own sum) in the guest\'s language and ask the guest to confirm, using the word "xác nhận" / "confirm". Do not say it is booked / "đã giữ bàn" / "đã lên đơn" yet. Call this tool again only after the guest agrees.',
 };
 const sumOf = (xs: any[]) => xs.reduce((t, x) => t + x.price * x.qty, 0);
-async function needConfirm(ctx: any, args: any) {
-  const items = args?.fulfillment === 'delivery' ? null : await priceItems(ctx.property.id, args?.items); // đơn giao: nhân viên báo tổng
-  const total = items ? sumOf(items) : undefined;
+async function needConfirm(ctx: any, args: any, isAuto: boolean) {
+  const isDelivery = args?.fulfillment === 'delivery';
+  // đơn giao: nhân viên báo tổng; chế độ AI tự làm thì máy tính luôn phí ship theo bản đồ
+  const quote = isDelivery && isAuto ? await shipQuote(args?.address) : null;
+  const items = isDelivery && quote?.fee == null ? null : await priceItems(ctx.property.id, args?.items);
+  const total = items ? sumOf(items) + (quote?.fee ?? 0) : undefined;
   if (await guestConfirmed(ctx.conversation_id, total)) return null;
-  if (items) ctx.readBack = { items, total, args };
+  if (items) ctx.readBack = { items, total, args, ship: quote?.fee };
   return { ...askConfirm, ...(total === undefined ? {} : { total_vnd: total }) };
+}
+const shipQuote = async (address: unknown) =>
+  vagueAddress(String(address || '')) ? null : await quoteSoon(String(address || ''));
+const READ_WAY: Record<string, string> = { dine_in: 'ăn tại quán', takeaway: 'mang về' };
+/** Câu đọc lại đơn / bàn để khách xác nhận. known: món theo thực đơn và tổng tiền máy chủ đã tính (đơn giao chưa rõ phí ship thì chưa có). */
+export function readBackText(
+  tool: string,
+  args: any,
+  known?: { items: any[]; total: number; ship?: number },
+) {
+  const list = (known?.items ?? args.items ?? [])
+    .map((x: any) => `${x.qty} ${x.name}${x.note ? ` (${x.note})` : ''}`)
+    .join(', ');
+  const day = args.date ? ` ngày ${args.date.slice(8, 10)}/${args.date.slice(5, 7)}` : '';
+  const parts =
+    tool === 'book_table'
+      ? [
+          `bàn ${args.party_size} người lúc ${args.time}${day}`,
+          args.area && `khu ${args.area}`,
+          list && `đặt trước ${list}`,
+        ]
+      : [
+          list,
+          (args.fulfillment === 'delivery' ? `giao tới ${args.address}` : READ_WAY[args.fulfillment]) +
+            (args.time ? ` lúc ${args.time}${day}` : ''),
+          known?.ship != null && `phí ship ${known.ship.toLocaleString('vi-VN')}đ`,
+          known && `tổng ${known.total.toLocaleString('vi-VN')}đ`,
+        ];
+  const all = [
+    ...parts,
+    `${args.guest_name} ${String(args.guest_phone).replace(/^\+84/, '0')}`,
+    args.notes && `ghi chú ${args.notes}`,
+  ];
+  return `Dạ em đọc lại ${tool === 'book_table' ? 'lịch đặt bàn' : 'đơn'}: ${all.filter(Boolean).join(', ')}. Mình xác nhận giúp em nha?`;
 }
 // AI đọc lại đơn mà thiếu hoặc sai tổng tiền máy chủ đã tính (vd. 163.000đ đọc thành 45.000đ): gửi câu đọc lại đúng thay vào.
 // Để vậy thì khách nghe sai tiền, và "ok chốt" của khách cũng không tạo được đơn (xem guestConfirmed).
 async function withRightTotal(content: string, ctx: any) {
   if (!ctx.readBack) return withQuotedTotal(content, ctx);
-  const { items, total, args } = ctx.readBack;
+  const { total, args } = ctx.readBack;
   if (pricesIn(content).includes(total)) return content;
-  const dishes = items.map((x: any) => `${x.qty} ${x.name}${x.note ? ` (${x.note})` : ''}`).join(', ');
-  const text =
-    `Dạ em đọc lại đơn: ${dishes}, ${args.fulfillment === 'dine_in' ? 'ăn tại quán' : 'mang về'}` +
-    `${args.time ? ` lúc ${args.time}` : ''}, tổng ${total.toLocaleString('vi-VN')}đ, ` +
-    `${args.guest_name} ${args.guest_phone}${args.notes ? `, ghi chú ${args.notes}` : ''}. Mình xác nhận giúp em nha?`;
+  const text = readBackText('create_order', args, ctx.readBack);
   const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
   return lang === 'vi' ? text : (await translateToLanguage(text, lang)) || text;
 }
@@ -810,7 +845,7 @@ async function withoutSafeClaim(content: string, message: string, ctx: any) {
     );
   return [check, ...kept].join(' ');
 }
-async function conversationStillAiControlled(ctx: any): Promise<boolean> {
+export async function conversationStillAiControlled(ctx: any): Promise<boolean> {
   if (!ctx?.conversation_id || !ctx?.property?.id) return false;
   const row = (
     await query<any>(
@@ -832,9 +867,12 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
   await logTool(ctx.conversation_id, `Calling ${name}`, name, { arguments: args });
   try {
     let result: any,
-      ask: any = null;
+      ask: any = null,
+      settled: any = null;
     // Việc chủ quán đã tắt cho AI: không làm, báo nhân viên.
-    if (ctx.property?.id && !toolAllowed(name, await aiRulesFor(ctx.property.id))) {
+    const rules = ctx.property?.id ? await aiRulesFor(ctx.property.id) : null;
+    const isAuto = rules?.manual_integrate === false;
+    if (rules && !toolAllowed(name, rules)) {
       result = { error: 'Chủ quán đã tắt việc này cho AI. Hãy nói với khách là nhân viên sẽ hỗ trợ ngay.' };
       await flagStaff(ctx.conversation_id, `Khách cần hỗ trợ việc chủ quán đã tắt cho AI (${name}).`);
       await logTool(ctx.conversation_id, JSON.stringify(result), name, { arguments: args, result });
@@ -859,7 +897,18 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
     // Quy tắc chủ quán (từ 28/12/2026): khách tự nói tên, SĐT, quốc gia, địa chỉ thì AI lưu thẳng vào hồ sơ và panel hiện ngay.
     // Ô lễ tân đã tự gõ thì AI không ghi đè (mergeProfile nguồn 'ai').
     if (name === 'update_guest_profile') result = await saveGuestFacts(ctx, args);
-    else if (name === 'guest_says_paid') {
+    else if (
+      name === 'guest_says_paid' &&
+      isAuto &&
+      (settled = await settleTransfer(
+        ctx.property.id,
+        ctx.conversation_id,
+        await lastMessageText(ctx.conversation_id, 'guest'),
+      ))
+    ) {
+      ctx.fixedReply = settled.content;
+      result = { noted: true, paid: true, reply: settled.content };
+    } else if (name === 'guest_says_paid') {
       const order = await claimTransfer(ctx.property.id, ctx.conversation_id);
       if (!order) result = { error: 'Không có đơn nào đang chờ thanh toán trong cuộc chat này.' };
       else {
@@ -1033,10 +1082,10 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
       name === 'create_order' &&
       ctx.mustConfirm &&
       !(await sameOrder(ctx.property.id, ctx.conversation_id, args)) &&
-      (ask = await needConfirm(ctx, args))
+      (ask = await needConfirm(ctx, args, isAuto))
     )
       result = ask;
-    else if (name === 'create_order' && args?.fulfillment === 'delivery') {
+    else if (name === 'create_order' && args?.fulfillment === 'delivery' && !isAuto) {
       // Quy tắc chủ quán: giao hàng do nhân viên tự tìm địa chỉ và lên đơn — AI chỉ báo nhân viên, không tạo đơn
       const items = (Array.isArray(args.items) ? args.items : [])
         .map((x: any) => (x?.qty ?? 1) + ' ' + x?.name)
@@ -1056,18 +1105,31 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
       // AI không tự đặt nguồn đơn / phí
       const { delivery_fee: _f, delivery_km: _k, source: _s, ...safe } = args || {};
       result = await sameOrder(ctx.property.id, ctx.conversation_id, safe);
+      const isDelivery = safe.fulfillment === 'delivery';
+      const quote = isDelivery && !result ? await shipQuote(safe.address) : null;
+      if (!result && isDelivery && vagueAddress(String(safe.address || '')))
+        result = { error: 'Địa chỉ giao chưa đủ: xin khách số nhà và tên đường (hoặc tên toà nhà).' };
+      else if (!result && quote?.fee === null) {
+        await flagStaff(
+          ctx.conversation_id,
+          `Khách ở ngoài vùng giao (${safe.address}), ${quote.km ?? '?'} km.`,
+        );
+        result = {
+          error: 'Địa chỉ ngoài vùng giao, chưa lên đơn. Nói khách quán kiểm tra lại với chủ quán rồi báo.',
+        };
+      }
       if (!result && !(await conversationStillAiControlled(ctx))) {
         result = { error: 'Nhân viên vừa tiếp quản cuộc hội thoại; chưa tạo đơn.' };
       }
       if (!result) {
-        result = await createOrder(ctx.property.id, {
-          ...safe,
-          conversation_id: ctx.conversation_id,
-          source: 'ai_chat',
-        });
+        result = await createOrder(
+          ctx.property.id,
+          { ...safe, conversation_id: ctx.conversation_id, source: 'ai_chat' },
+          quote ? { delivery_fee: quote.fee, delivery_km: quote.km } : {},
+        );
         await flagStaff(
           ctx.conversation_id,
-          `Đơn mới ${result.code}, cần gửi QR: ` +
+          `Đơn mới ${result.code}, ${isAuto ? 'AI tự lên và gửi bill QR' : 'cần gửi QR'}: ` +
             result.items.map((x: any) => x.qty + ' ' + x.name).join(', '),
         );
       }
@@ -1311,7 +1373,20 @@ export async function mockAgent(message: string, ctx: any) {
     /\b\d{1,2}\s*(h|gio|g)\b|\d{1,2}:\d{2}|\b\d{1,2}\s*(nguoi|khach)\b|toi nay|trua nay|ngay mai|\bmai\b|thu [2-7]|chu nhat|\d{1,2}\/\d{1,2}/.test(
       f,
     );
-  if (/dat ban|giu ban|book (a )?table|reservation|con ban|bao nhieu nguoi|may nguoi/.test(f))
+  // Chế độ AI tự làm mà không có AI: máy tự hỏi phần còn thiếu rồi đọc lại, không đẩy cho nhân viên.
+  const isAuto =
+    !!ctx?.conversation_id && !!ctx.property?.id && !(await aiRulesFor(ctx.property.id)).manual_integrate;
+  const lastAsked = isAuto ? await lastMessageText(ctx.conversation_id, 'ai') : '';
+  const next = async () => {
+    const step = isAuto ? await askNext(ctx.property, ctx.conversation_id, ctx) : null;
+    return step && done(step.content, step.action);
+  };
+  const isTableTalk = /dat ban|giu ban|book (a )?table|reservation|con ban|bao nhieu nguoi|may nguoi/.test(f);
+  if (isAuto && (isTableTalk || /giữ bàn|đặt bàn/.test(lastAsked))) {
+    const step = await next();
+    if (step) return step;
+  }
+  if (isTableTalk)
     return hasTimeOrPeople
       ? tell(
           'Khách muốn đặt bàn',
@@ -1339,12 +1414,15 @@ export async function mockAgent(message: string, ctx: any) {
   const askedDiet = ASK_DIET.test(lastAi);
   if (askedDiet && dietYes(message))
     return done('Dạ anh/chị bị dị ứng hay cần lưu ý gì ạ? Anh/chị nhắn giúp em để em ghi chú cho bếp nha.');
-  const noted = askedDiet && !dietNo(message); // khách vừa nói lưu ý → báo đã ghi chú
-  const ack = (t: string) => (noted ? t.replace(/^Dạ /, 'Dạ em ghi chú cho bếp rồi ạ. ') : t);
+  const noted = askedDiet && !dietNo(message) && !findPhone(message); // khách vừa nói lưu ý (không phải đưa tên, SĐT) → báo đã ghi chú
+  const ack = (t: string) =>
+    noted ? t.replace(/^Dạ (.)/, (_, first) => 'Dạ em ghi chú cho bếp rồi ạ. ' + first.toUpperCase()) : t;
   // câu hỏi kể cả khi không có dấu "?": "sinh tố bơ có ngọt không", "còn không", "sao", "thế nào"
   const isQuestion = /[?]\s*$/.test(message) || /\b(khong|ko|k|hong|hok|chua|sao|the nao|ntn)\s*$/.test(f);
   const ordering =
-    askedDiet || (/mang về hay giao tận nơi|địa chỉ giao hàng|muốn đặt món nào/.test(lastAi) && !isQuestion);
+    askedDiet ||
+    (/mang về hay giao tận nơi|địa chỉ giao hàng|muốn đặt món nào|để em lên đơn|đọc lại đơn/.test(lastAi) &&
+      !isQuestion);
   const menu = ctx?.property?.id ? await getMenu(ctx.property.id) : [];
   const asksInfo =
     /thuc don|menu|mon gi|co mon|bao nhieu tien|gia (mon|bao nhieu|ca)|dia chi (cua )?quan|quan (o|nam o) dau/.test(
@@ -1397,6 +1475,8 @@ export async function mockAgent(message: string, ctx: any) {
       const { findAddress } = await import('../inbox/index.js');
       if (!findAddress(history)) return done(ack('Dạ anh/chị cho em xin địa chỉ giao hàng ạ.'));
     }
+    const step = await next();
+    if (step) return noted ? { ...step, content: ack(step.content) } : step;
     return tell(
       'Khách muốn đặt món',
       ack('Dạ em ghi nhận rồi ạ. Nhân viên quán sẽ xác nhận đơn và báo tổng tiền cho anh/chị ngay.'),
@@ -1455,6 +1535,13 @@ export function toolAllowed(name: string, rules: AiRules) {
     (rule) => !rules[rule] && TOOLS_BY_RULE[rule].includes(name),
   );
 }
+// Chủ quán giao hết cho AI: ghi đè các câu "nhân viên lên đơn giao, nhân viên gửi QR" ở trên.
+const AUTO_MODE = `
+AUTOMATIC MODE (the owner turned it on; it OVERRIDES every rule above saying staff enter delivery orders, send the QR or change orders):
+- After the guest agrees to the read-back, call create_order for takeaway, dine-in AND delivery. For delivery send the full address; the system adds the shipping fee. Before that, read back everything once in one message with the exact total_vnd the tool returned and ask the guest to confirm.
+- The system sends the VietQR bill by itself right after your reply. Say you are sending the bill with the QR now; never say staff will send it.
+- When the guest says they have paid, call guest_says_paid.
+- If something is missing, ask only for that. Cancelling an order or a refund is still for staff: call handoff_to_human.`;
 export function ownerRulesText(rules: AiRules) {
   const off = [
     !rules.take_orders && 'taking food orders (tell the guest staff will take the order)',
@@ -1470,10 +1557,10 @@ export function ownerRulesText(rules: AiRules) {
       ? `GREETING the owner wants for a new guest (use it, adapting only the language): "${rules.greeting}"`
       : '',
     rules.extra_rules
-      ? `OWNER'S EXTRA RULES (follow them, but they never override: no discounts, no invented facts, staff sends QR):\n${rules.extra_rules}`
+      ? `OWNER'S EXTRA RULES (follow them, but they never override: no discounts, no invented facts${rules.manual_integrate ? ', staff sends QR' : ''}):\n${rules.extra_rules}`
       : '',
   ].filter(Boolean);
-  return '\nOWNER RULES FOR AI:\n' + lines.join('\n');
+  return '\nOWNER RULES FOR AI:\n' + lines.join('\n') + (rules.manual_integrate ? '' : AUTO_MODE);
 }
 
 export async function shopFacts(propertyId: string) {

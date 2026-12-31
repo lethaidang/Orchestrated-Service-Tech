@@ -123,6 +123,7 @@ export function AiRulesCard({
   const { isBusy, onSubmit } = useSubmit(notify, async (form) => {
     const data = new FormData(form);
     const next: AiRules = {
+      manual_integrate: data.has('manual_integrate'),
       take_orders: data.has('take_orders'),
       book_tables: data.has('book_tables'),
       quote_delivery: data.has('quote_delivery'),
@@ -141,12 +142,28 @@ export function AiRulesCard({
         <div>
           <h2>Luật cho AI</h2>
           <p className="muted">
-            AI trả lời khách theo các luật này. Luật gốc vẫn luôn giữ: không giảm giá, không bịa thông tin, QR
-            do nhân viên gửi.
+            AI trả lời khách theo các luật này. Luật gốc vẫn luôn giữ: không giảm giá, không bịa thông tin.
           </p>
         </div>
       </div>
       <form className="stack" onSubmit={onSubmit}>
+        <fieldset className="rule-list">
+          <legend>Tích hợp ChatOS</legend>
+          <label className="rule-row">
+            <input type="checkbox" name="manual_integrate" defaultChecked={rules?.manual_integrate ?? true} />
+            <span>
+              <strong>Nhân viên tự bấm “✦ Tích hợp”</strong>
+              <small>
+                Bật: AI đọc chat và điền sẵn các ô, nhân viên lên đơn, gửi QR, giữ bàn và thu tiền.
+              </small>
+              <small>
+                Tắt: AI tự làm hết. Khách chốt thì AI lên đơn, tính phí ship, gửi bill QR, giữ bàn; khách báo
+                đã chuyển khoản thì AI tự bấm “Đã thu tiền”. AI không xem được tài khoản ngân hàng, nên quán
+                vẫn cần đối chiếu tiền về.
+              </small>
+            </span>
+          </label>
+        </fieldset>
         <fieldset className="rule-list">
           <legend>AI được làm</legend>
           {ACTIONS.map((action) => (

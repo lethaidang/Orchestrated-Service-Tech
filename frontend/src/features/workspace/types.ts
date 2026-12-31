@@ -67,6 +67,8 @@ export interface Shipper {
 }
 
 export interface AiRules {
+  /** Bật: nhân viên tự bấm "✦ Tích hợp". Tắt: AI tự lên đơn, gửi bill QR, giữ bàn, đánh dấu đã thu tiền. */
+  manual_integrate: boolean;
   take_orders: boolean;
   book_tables: boolean;
   quote_delivery: boolean;

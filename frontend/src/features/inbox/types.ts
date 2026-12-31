@@ -109,6 +109,8 @@ export interface Order {
   wanted_at: string | null;
   paid_at: string | null;
   /** Khách nhắn "đã chuyển khoản" (AI ghi lại); quán chưa xác nhận đã nhận tiền. */
+  /** 'ai_chat': AI tự lên trong chat. */
+  source?: string | null;
   transfer_claimed_at?: string | null;
   /** Ghi chú chung của đơn: dị ứng, muỗng đũa, dặn shipper… */
   notes?: string | null;

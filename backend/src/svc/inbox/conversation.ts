@@ -125,12 +125,17 @@ export async function conversationsByIds(ids: string[]) {
   return m;
 }
 // Tin nhân viên hiện ngay trong khung chat web (không qua kênh ngoài), vd. thẻ QR thanh toán
-export async function postStaffMessage(c: any, text: string, attachments: any[]) {
+export async function postStaffMessage(
+  c: any,
+  text: string,
+  attachments: any[],
+  role: 'staff' | 'ai' = 'staff',
+) {
   return withConversationLock(c.id, async () => {
     const message = (
       await query<any>(
-        `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,attachments,sender_name) values($1,'staff',$2,'out','sent',$3::jsonb,'Nhân viên') returning id,conversation_id,role,content,direction,delivery_status,attachments,sender_name,created_at`,
-        [c.id, text, JSON.stringify(attachments)],
+        `insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status,attachments,sender_name) values($1,$4,$2,'out','sent',$3::jsonb,case when $4='staff' then 'Nhân viên' end) returning id,conversation_id,role,content,direction,delivery_status,attachments,sender_name,created_at`,
+        [c.id, text, JSON.stringify(attachments), role],
       )
     ).rows[0];
     await query(

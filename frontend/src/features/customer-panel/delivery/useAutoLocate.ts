@@ -26,6 +26,7 @@ interface AutoLocateOptions extends PanelDraftState {
  * ở tab Giao hàng thì gắn luôn vị trí đó. Không khớp thì để trống ở tab Giao hàng để nhân viên sửa.
  * Chưa lên đơn mà khách muốn giao tận nơi: tìm sẵn vị trí để tab Giao hàng có km, phí ship; chưa gắn vào đơn nào.
  * Lên món không dính tới địa chỉ.
+ * Đơn giao AI tự lên mà máy chủ không hỏi được bản đồ: trình duyệt tìm giúp, có phí ship thì máy chủ tự gửi bill QR.
  */
 export function useAutoLocate({ address, order, setOrder, draft, updateDraft, notify }: AutoLocateOptions) {
   const text = address.trim();
@@ -90,6 +91,31 @@ export function useAutoLocate({ address, order, setOrder, draft, updateDraft, no
       );
     }
   });
+
+  const unpriced =
+    order?.source === 'ai_chat' &&
+    order.fulfillment === 'delivery' &&
+    order.payment_status === 'unpaid' &&
+    isOrderOpen(order.status) &&
+    order.delivery_km == null
+      ? order
+      : null;
+  const priceShip = useEffectEvent(async () => {
+    if (!unpriced?.address) return;
+    const quote = await locateAddress(unpriced.address).catch(() => null);
+    if (quote?.fee == null)
+      return notify(`Chưa tính được phí ship đơn ${unpriced.code}: chọn địa chỉ ở tab Giao hàng.`, true);
+    try {
+      setOrder(await patchOrder(unpriced.id, { delivery_km: quote.km, delivery_fee: quote.fee }));
+      notify(`Đã tính phí ship đơn ${unpriced.code}: ${formatMoney(quote.fee)}. AI gửi bill QR cho khách.`);
+    } catch (error) {
+      notify(`Chưa lưu được phí ship đơn ${unpriced.code}: ${errorMessage(error)}`, true);
+    }
+  });
+  const unpricedId = unpriced?.id;
+  useEffect(() => {
+    if (unpricedId) void priceShip();
+  }, [unpricedId]);
 
   const waitingId = waiting?.id ?? (isDrafting ? 'draft' : '');
   useEffect(() => {
