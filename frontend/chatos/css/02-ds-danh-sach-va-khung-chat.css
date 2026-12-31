@@ -1166,7 +1166,8 @@
   background: #fff;
 }
 /* tin chỉ có ảnh: nguyên ảnh bo góc như Messenger, không nền, không viền; giờ và dấu ✓ nằm dưới ảnh */
-.co-msg.image-only {
+.co-msg.image-only,
+.co .co-msg.image-only.failed {
   padding: 0;
   border: 0;
   background: none;
@@ -1181,6 +1182,9 @@
 .co-msg.image-only .co-att-img img {
   border: 0;
   border-radius: 18px;
+}
+.co-msg.image-only:not(.guest) .co-att-img img {
+  margin-left: auto;
 }
 .co-msg.image-only .co-meta {
   padding-right: 8px;
