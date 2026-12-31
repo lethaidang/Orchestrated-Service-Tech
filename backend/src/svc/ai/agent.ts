@@ -40,9 +40,10 @@ export async function flagStaff(conversationId: string | null | undefined, reaso
 }
 
 // Lời dặn AI của quán (F&B). Quy tắc, giọng văn, kiến thức thêm: sửa trong docs/AI-HOC.md.
+export const BOT_NAME = 'YourHearth'; // tên bot chủ dự án đặt; ChatGPT hay Gemini trả lời thì khách cũng chỉ thấy tên này
 export const systemPrompt = (
   property: any,
-) => `You are the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name ? ' named "' + property.name + '"' : ''}. Today (Vietnam) is ${todayVN()}, current time ${nowVN()}.
+) => `You are ${BOT_NAME}, the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name ? ' named "' + property.name + '"' : ''}. Today (Vietnam) is ${todayVN()}, current time ${nowVN()}.
 ${aiKnowledge()}`;
 // Kiến thức + quy tắc của AI nằm trong docs/AI-HOC.md (chủ quán tự sửa). Đọc lại mỗi lần trả lời nên sửa file là AI biết ngay.
 // Bỏ chú thích <!-- --> (lời hướng dẫn cho người sửa) và mục trống.
@@ -1118,7 +1119,7 @@ export async function mockAgent(message: string, ctx: any) {
     )
   )
     return done(
-      'Dạ em là trợ lý trả lời tự động của quán ạ. Anh/chị cần nhân viên nhắn trực tiếp thì em chuyển ngay nha.',
+      `Dạ em là ${BOT_NAME}, trợ lý trả lời tự động của quán ạ. Anh/chị cần nhân viên nhắn trực tiếp thì em chuyển ngay nha.`,
     );
   if (
     /(gap|noi chuyen voi|goi|can|chuyen|cho gap|ket noi)\s+(voi\s+)?(nhan vien|le tan|nguoi that|quan ly|chu quan)|khieu nai|talk to (a |the )?(human|person|staff|someone|manager)|real person|complain/.test(
@@ -1344,6 +1345,9 @@ async function menuFacts(propertyId: string) {
       .join('\n')
   );
 }
+// ChatGPT vừa lỗi (hết tiền, quá tải, treo) thì nghỉ 1 phút, để khách sau không phải chờ nó lỗi thêm lần nữa.
+const CHATGPT_REST_MS = 60_000;
+let chatGptRestUntil = 0;
 export async function providerAgent(message: string, ctx: any) {
   ctx.mustConfirm = true;
   if (offTopic(message)) {
@@ -1355,7 +1359,7 @@ export async function providerAgent(message: string, ctx: any) {
   let inputTokens = 0;
   let outputTokens = 0;
   let usedModel = process.env.LLM_MODEL || 'provider-default';
-  const provider = process.env.ANTHROPIC_API_KEY
+  let provider = process.env.ANTHROPIC_API_KEY
     ? 'anthropic'
     : process.env.OPENAI_API_KEY
       ? 'openai'
@@ -1424,6 +1428,67 @@ export async function providerAgent(message: string, ctx: any) {
     (language === 'vi'
       ? "\nLANGUAGE: reply in Vietnamese, unless the guest's latest message is clearly in another language."
       : `\nLANGUAGE: this guest writes in ${({ en: 'English', ko: 'Korean', zh: 'Chinese', ja: 'Japanese' } as any)[language]}. Write the WHOLE reply in that language, no Vietnamese words at all (no "Dạ", "ạ", "anh/chị"). The Vietnamese examples only show the tone. Answer exactly what was asked in the first sentence, at most 2 short sentences, only about this shop.`);
+  const askOpenAi = async (client: any, options: Record<string, unknown>) => {
+    let msgs: any[] = [{ role: 'system', content: prompt }, ...(await chatHistory(ctx, message))];
+    for (let i = 0; i < MAX_PROVIDER_ROUNDS_PER_REPLY; i++) {
+      const r: any = await client.chat.completions.create({
+        ...options,
+        messages: msgs,
+        tools: defs.map((t) => ({
+          type: 'function',
+          function: { name: t.name, description: t.description, parameters: t.parameters },
+        })) as any,
+      });
+      inputTokens += Number(r.usage?.prompt_tokens || 0);
+      outputTokens += Number(r.usage?.completion_tokens || 0);
+      usedModel = r.model || usedModel;
+      ctx.providerCalls = (ctx.providerCalls || 0) + 1;
+      const m = r.choices[0].message;
+      const calls = (m.tool_calls || []) as any[];
+      if (!calls.length) return finish({ content: m.content || '', action: ctx.actionFromTools });
+      if (i === MAX_PROVIDER_ROUNDS_PER_REPLY - 1) return stopBeforeToolLimit();
+      msgs.push(m as any);
+      for (const call of calls) {
+        const result = await executeTool(call.function.name, JSON.parse(call.function.arguments), ctx);
+        noteAction(ctx, call.function.name, result);
+        msgs.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
+      }
+    }
+    throw new Error('Agent reached tool call limit');
+  };
+  // ChatGPT trả lời khách trước (khoá riêng CHATGPT_API_KEY, chỉ dùng cho việc này); lỗi thì đi tiếp xuống Gemini bên dưới.
+  if (process.env.CHATGPT_API_KEY && Date.now() >= chatGptRestUntil) {
+    const mainProvider = provider;
+    provider = 'openai';
+    try {
+      const { default: OpenAI } = await import('openai');
+      const client = new OpenAI({
+        apiKey: process.env.CHATGPT_API_KEY,
+        baseURL: 'https://api.openai.com/v1', // không theo OPENAI_BASE_URL (có thể đang trỏ chỗ khác)
+        timeout: 12_000,
+        maxRetries: 0,
+      });
+      const model = process.env.CHATGPT_MODEL || 'gpt-6-luna';
+      const reply = await askOpenAi(client, {
+        model,
+        max_completion_tokens: 900,
+        // GPT-5/6 chỉ gọi được công cụ ở API này khi tắt suy nghĩ sâu; mẫu cũ hơn không nhận tham số này
+        ...(/^gpt-[56]/.test(model) ? { reasoning_effort: 'none' } : {}),
+      });
+      if (!String(reply.content || '').trim()) throw new Error('ChatGPT trả lời rỗng');
+      aiHealth.last_ok = new Date().toISOString();
+      return reply;
+    } catch (error: any) {
+      chatGptRestUntil = Date.now() + CHATGPT_REST_MS;
+      aiHealth.last_error = { at: new Date().toISOString(), status: `chatgpt ${error?.status ?? 'other'}` };
+      console.error('ChatGPT lỗi, chuyển sang AI dự phòng', error?.status ?? '', error?.message);
+      // đơn / bàn đã ghi trước khi lỗi: xác nhận theo kết quả đó, không để AI dự phòng làm lại lần nữa
+      const committed = await committedReply(ctx);
+      if (committed) return finish(committed);
+      ctx.actionFromTools = null;
+      provider = mainProvider;
+    }
+  }
   if (process.env.ANTHROPIC_API_KEY) {
     const { default: Anthropic } = await import('@anthropic-ai/sdk');
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 30_000, maxRetries: 0 });
@@ -1465,33 +1530,7 @@ export async function providerAgent(message: string, ctx: any) {
   if (process.env.OPENAI_API_KEY) {
     const { default: OpenAI } = await import('openai');
     const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 0 });
-    let msgs: any[] = [{ role: 'system', content: prompt }, ...(await chatHistory(ctx, message))];
-    for (let i = 0; i < MAX_PROVIDER_ROUNDS_PER_REPLY; i++) {
-      const r = await client.chat.completions.create({
-        model: process.env.LLM_MODEL || 'gpt-4o-mini',
-        messages: msgs,
-        max_tokens: 900,
-        tools: defs.map((t) => ({
-          type: 'function',
-          function: { name: t.name, description: t.description, parameters: t.parameters },
-        })) as any,
-      });
-      inputTokens += Number(r.usage?.prompt_tokens || 0);
-      outputTokens += Number(r.usage?.completion_tokens || 0);
-      usedModel = r.model || usedModel;
-      ctx.providerCalls = (ctx.providerCalls || 0) + 1;
-      const m = r.choices[0].message;
-      const calls = (m.tool_calls || []) as any[];
-      if (!calls.length) return finish({ content: m.content || '', action: ctx.actionFromTools });
-      if (i === MAX_PROVIDER_ROUNDS_PER_REPLY - 1) return stopBeforeToolLimit();
-      msgs.push(m as any);
-      for (const call of calls) {
-        const result = await executeTool(call.function.name, JSON.parse(call.function.arguments), ctx);
-        noteAction(ctx, call.function.name, result);
-        msgs.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
-      }
-    }
-    throw new Error('Agent reached tool call limit');
+    return askOpenAi(client, { model: process.env.LLM_MODEL || 'gpt-4o-mini', max_tokens: 900 });
   }
   const geminiKey = process.env.GEMINI_API_KEY || process.env.GCP_API_KEY;
   if (geminiKey) {
@@ -1571,6 +1610,8 @@ export const aiHealth: { last_error: { at: string; status: string } | null; last
   last_ok: null,
 };
 export const aiProvider = () =>
+  process.env.CHATGPT_API_KEY ? `chatgpt+${backupProvider()}` : backupProvider();
+const backupProvider = () =>
   process.env.ANTHROPIC_API_KEY
     ? 'anthropic'
     : process.env.OPENAI_API_KEY

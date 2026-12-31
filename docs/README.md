@@ -1630,7 +1630,9 @@ GitHub Actions (`.github/workflows/ci-cd.yml`) chạy typecheck, Vitest, fronten
 | `ALLOWED_ORIGIN` | Origin frontend được phép; nhiều origin cách nhau bằng dấu phẩy. Production phải khai báo rõ. |
 | `CHANNEL_CREDENTIALS_ENCRYPTION_KEY` | Khóa 32-byte Base64/hex dùng mã hóa token Meta/Zalo. Bắt buộc trước khi lưu credential thật. |
 | `RENDER_WORKER_DEPLOY_HOOK_URL` | GitHub Actions secret để deploy worker sau CI. |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Dùng AI khác Gemini. |
+| `CHATGPT_API_KEY` | ChatGPT trả lời khách, Gemini tự thay khi ChatGPT lỗi. Dịch tin, nghe thoại, Tích hợp vẫn dùng Gemini. |
+| `CHATGPT_MODEL` | Mẫu ChatGPT, để trống = `gpt-6-luna`. |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Dùng AI khác thay hẳn Gemini cho mọi việc. |
 
 Không đưa mật khẩu hay khoá nào lên GitHub hoặc gửi qua chat.
 

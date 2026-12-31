@@ -40,6 +40,10 @@ services:
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
+      - key: CHATGPT_API_KEY # ChatGPT trả lời khách; lỗi thì Gemini thay. Việc khác (dịch, nghe thoại, Tích hợp) vẫn dùng Gemini
+        sync: false
+      - key: CHATGPT_MODEL # để trống = gpt-6-luna
+        sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_BASE_URL
@@ -102,6 +106,10 @@ services:
       - key: GCP_API_KEY
         sync: false
       - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CHATGPT_API_KEY # ChatGPT trả lời khách; lỗi thì Gemini thay. Việc khác (dịch, nghe thoại, Tích hợp) vẫn dùng Gemini
+        sync: false
+      - key: CHATGPT_MODEL # để trống = gpt-6-luna
         sync: false
       - key: OPENAI_API_KEY
         sync: false

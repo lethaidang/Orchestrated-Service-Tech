@@ -463,7 +463,12 @@ export async function replyAsAi(
       messageId: sourceMessageId || null,
     };
     const geminiKey = process.env.GEMINI_API_KEY || process.env.GCP_API_KEY;
-    const hasProvider = !!(process.env.ANTHROPIC_API_KEY || process.env.OPENAI_API_KEY || geminiKey);
+    const hasProvider = !!(
+      process.env.CHATGPT_API_KEY ||
+      process.env.ANTHROPIC_API_KEY ||
+      process.env.OPENAI_API_KEY ||
+      geminiKey
+    );
     const result = await (hasProvider ? providerAgent : mockAgent)(text, context);
     const action = result.action || context.actionFromTools || { type: 'NONE' };
     const control = (

@@ -1,0 +1,82 @@
+// YourHearth: ChatGPT trả lời khách trước, lỗi thì Gemini thay; khách chỉ thấy một tên.
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { closeDb, initDb, query } from '../src/db.js';
+import { aiHealth, aiProvider, providerAgent } from '../src/svc/ai/agent.js';
+
+const KEYS = ['CHATGPT_API_KEY', 'CHATGPT_MODEL', 'GEMINI_API_KEY', 'GCP_API_KEY', 'OPENAI_API_KEY'];
+KEYS.push('ANTHROPIC_API_KEY', 'LLM_MODEL');
+const before = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
+let now = Date.now();
+let property: any;
+let asked: { host: string; body: any }[] = [];
+let chatGpt: (body: any) => Response;
+
+const say = (content: string | null, tool_calls?: any[]) =>
+  Response.json({ model: 'gpt-6-luna', choices: [{ message: { role: 'assistant', content, tool_calls } }] });
+
+beforeAll(async () => {
+  await initDb({ memory: true });
+  property = (await query<any>('select * from svc_shop.properties limit 1')).rows[0];
+});
+beforeEach(() => {
+  now += 3_600_000; // mỗi test cách nhau 1 giờ: hết thời gian ChatGPT nghỉ sau lỗi của test trước
+  vi.useFakeTimers({ toFake: ['Date'], now });
+  for (const key of KEYS) delete process.env[key];
+  process.env.CHATGPT_API_KEY = 'chatgpt-test';
+  process.env.GEMINI_API_KEY = 'gemini-test';
+  asked = [];
+  vi.stubGlobal('fetch', async (input: any, init: any) => {
+    const url = new URL(String(input?.url ?? input));
+    const body = JSON.parse(init.body);
+    asked.push({ host: url.host, body });
+    if (url.host === 'api.openai.com') return chatGpt(body);
+    return Response.json({ candidates: [{ content: { parts: [{ text: 'Gemini trả lời' }] } }] });
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+afterAll(async () => {
+  for (const key of KEYS)
+    if (before[key] === undefined) delete process.env[key];
+    else process.env[key] = before[key];
+  await closeDb();
+});
+
+const hosts = () => asked.map((call) => call.host);
+const GEMINI = 'generativelanguage.googleapis.com';
+
+it('có cả hai khoá: ChatGPT trả lời, dùng chung tên và lời dặn; không gọi Gemini', async () => {
+  chatGpt = () => say('ChatGPT trả lời');
+  expect((await providerAgent('quán có phở không', { property })).content).toBe('ChatGPT trả lời');
+  expect(hosts()).toEqual(['api.openai.com']);
+  expect(asked[0]!.body).toMatchObject({ model: 'gpt-6-luna', reasoning_effort: 'none' });
+  expect(asked[0]!.body.messages[0].content).toContain('You are YourHearth');
+  expect(aiProvider()).toBe('chatgpt+gemini');
+});
+
+it('ChatGPT hết tiền: Gemini trả lời ngay, khách sau không phải chờ ChatGPT lỗi lại', async () => {
+  chatGpt = () => Response.json({ error: { message: 'insufficient_quota' } }, { status: 429 });
+  expect((await providerAgent('quán có phở không', { property })).content).toBe('Gemini trả lời');
+  expect((await providerAgent('quán có bún không', { property })).content).toBe('Gemini trả lời');
+  expect(hosts()).toEqual(['api.openai.com', GEMINI, GEMINI]);
+  expect(asked[1]!.body.systemInstruction.parts[0].text).toContain('You are YourHearth');
+  expect(aiHealth.last_error?.status).toBe('chatgpt 429');
+});
+
+it('ChatGPT đã giữ bàn / lên đơn rồi mới lỗi: không để Gemini làm lại lần nữa', async () => {
+  chatGpt = () => Response.json({ error: { message: 'down' } }, { status: 500 });
+  const ctx = { property, committedAction: { type: 'ORDER', data: { code: 'A1' } } };
+  const reply = await providerAgent('ok chốt đơn phở nha', ctx);
+  expect(reply.content).toContain('đã ghi nhận đơn');
+  expect(hosts()).toEqual(['api.openai.com']);
+});
+
+it('mẫu fine-tune cũ không nhận reasoning_effort', async () => {
+  process.env.CHATGPT_MODEL = 'ft:gpt-4.1-mini:quan::abc';
+  chatGpt = () => say('ok');
+  await providerAgent('quán có phở không', { property });
+  expect(asked[0]!.body.model).toBe('ft:gpt-4.1-mini:quan::abc');
+  expect(asked[0]!.body).not.toHaveProperty('reasoning_effort');
+});

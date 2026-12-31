@@ -244,7 +244,10 @@ export async function reserveAiOperationQuota(
     const limit = Number(row.limits?.monthly_ai_replies ?? 0);
     if (limit >= 0 && used >= limit) return false;
 
-    const configuredProvider = String(dimensions.provider || aiProviderConfigured());
+    const configuredProvider = String(
+      dimensions.provider ||
+        (operation === 'reply' && process.env.CHATGPT_API_KEY ? 'openai' : aiProviderConfigured()),
+    );
     const hasExternalProvider = configuredProvider !== 'none' && configuredProvider !== 'mock';
     const requestedRounds = Math.floor(Number(dimensions.providerRounds) || 1);
     const providerRounds = !hasExternalProvider
