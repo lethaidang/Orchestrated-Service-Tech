@@ -973,6 +973,15 @@
   font-weight: 600;
   text-decoration: underline;
 }
+/* lý do gửi lỗi: xuống dòng riêng dưới nút Thử lại */
+.co-meta:has(.co-fail-reason) {
+  flex-wrap: wrap;
+}
+.co-fail-reason {
+  flex-basis: 100%;
+  color: #a3302a;
+  text-align: right;
+}
 /* ⋯ của từng tin: nằm cạnh bong bóng, hiện khi rê chuột */
 .co-msg:has(.co-msg-menu[open]) {
   z-index: 5;

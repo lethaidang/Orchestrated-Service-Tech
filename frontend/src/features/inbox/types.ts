@@ -56,6 +56,8 @@ export interface Message {
   edited_at?: string | null;
   recalled_at?: string | null;
   delivery_status: 'sent' | 'read' | 'queued' | 'sending' | 'failed' | 'unknown' | 'draft' | null;
+  /** Lý do kênh từ chối tin (delivery_status = failed). */
+  error?: string | null;
   attachments: Attachment[] | null;
   transcript?: string | null;
   translation_vi?: string | null;

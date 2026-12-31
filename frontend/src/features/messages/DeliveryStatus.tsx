@@ -1,22 +1,15 @@
-import { api } from '../../shared/api/client';
+import { useState } from 'react';
+import { api, createIdempotencyKey } from '../../shared/api/client';
 import { errorMessage } from '../../shared/lib/errors';
+import { sendAttachment } from '../composer/useAttachments';
 import { useInbox } from '../inbox/InboxContext';
 import { messagePath } from '../inbox/queries';
 import type { Message } from '../inbox/types';
 
 export function DeliveryStatus({ message, conversationId }: { message: Message; conversationId: string }) {
-  const { sendText } = useInbox();
   switch (message.delivery_status) {
     case 'failed':
-      return (
-        <button
-          type="button"
-          className="co-retry"
-          onClick={() => sendText(conversationId, message.content ?? '')}
-        >
-          Gửi lỗi · Thử lại
-        </button>
-      );
+      return <FailedActions message={message} conversationId={conversationId} />;
     case 'queued':
     case 'sending':
       return <span>↗ Đang gửi</span>;
@@ -25,6 +18,58 @@ export function DeliveryStatus({ message, conversationId }: { message: Message; 
     default:
       return <span className="co-ticks">{message.delivery_status === 'read' ? '✓✓' : '✓'}</span>;
   }
+}
+
+/** Lỗi hay gặp của kênh, nói lại cho nhân viên biết phải làm gì. Lỗi lạ thì giữ nguyên văn. */
+const FAIL_REASONS: [RegExp, string][] = [
+  [/outside (of )?(the )?allowed window|24.?hour/i, 'Quá 24 giờ từ tin cuối của khách, kênh không cho gửi.'],
+  [/access token is not configured/i, 'Kênh này chưa kết nối. Vào Cài đặt quán để kết nối.'],
+  [/access token|session has expired/i, 'Kết nối kênh đã hết hạn. Vào Cài đặt quán để kết nối lại.'],
+  [/file attachments are unsupported/i, 'Zalo chỉ nhận ảnh, không nhận tệp này.'],
+  [/PUBLIC_BASE_URL/, 'Máy chủ chưa cài địa chỉ web nên chưa gửi được ảnh, tệp.'],
+];
+const failReason = (error: string) => FAIL_REASONS.find(([pattern]) => pattern.test(error))?.[1] ?? error;
+
+function FailedActions({ message, conversationId }: { message: Message; conversationId: string }) {
+  const { data, status, sendText } = useInbox();
+  const [isRetrying, setIsRetrying] = useState(false);
+  const file = message.attachments?.[0];
+
+  const retryFile = async (url: string) => {
+    setIsRetrying(true);
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('tệp không còn trên máy chủ, hãy chọn lại tệp');
+      const params: Record<string, string> = { filename: file?.name || 'attachment' };
+      if (message.content) params.caption = message.content;
+      const sent = await sendAttachment(
+        conversationId,
+        await response.blob(),
+        params,
+        createIdempotencyKey(),
+      );
+      data.upsertMessage({ ...sent, conversation_id: conversationId });
+      data.noteStaffReply(conversationId);
+    } catch (error) {
+      status.show(`Gửi lại tệp không thành công: ${errorMessage(error)}`);
+    } finally {
+      setIsRetrying(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="co-retry"
+        disabled={isRetrying}
+        onClick={() => (file?.url ? retryFile(file.url) : sendText(conversationId, message.content ?? ''))}
+      >
+        {isRetrying ? 'Đang gửi lại…' : 'Gửi lỗi · Thử lại'}
+      </button>
+      {message.error && <span className="co-fail-reason">{failReason(message.error)}</span>}
+    </>
+  );
 }
 
 const CONFIRM_SENT =

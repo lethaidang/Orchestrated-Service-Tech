@@ -444,6 +444,38 @@ it('sự kiện "đã gửi" tới trước phản hồi của lệnh gửi: tin
   expect(screen.getByText('✓')).toBeTruthy();
 });
 
+it('ảnh gửi lỗi: hiện lý do, bấm "Thử lại" thì gửi lại đúng ảnh kèm lời nhắn', async () => {
+  const photo = {
+    id: 3,
+    conversation_id: 'lan',
+    role: 'staff',
+    content: 'Menu hôm nay',
+    created_at: '2026-12-25T09:02:00Z',
+    attachments: [{ type: 'image', url: '/media/anh.png', name: 'anh.png', mime: 'image/png' }],
+  };
+  const user = await openLan();
+  events.push('message.created', {
+    ...photo,
+    delivery_status: 'failed',
+    error: '(#10) This message is sent outside of allowed window.',
+  });
+  expect(await screen.findByText(/Quá 24 giờ/)).toBeTruthy();
+  const fakeFetch = fetch;
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+    input === '/media/anh.png'
+      ? Promise.resolve(new Response('anh', { headers: { 'content-type': 'image/png' } }))
+      : fakeFetch(input, init),
+  );
+  server.handlers[`POST ${LAN}/attachments`] = ({ headers }) => {
+    expect(headers.get('content-type')).toBe('image/png');
+    return { ...photo, id: 4, delivery_status: 'sent' };
+  };
+  await user.click(screen.getByRole('button', { name: 'Gửi lỗi · Thử lại' }));
+  await screen.findByText('✓');
+  expect(server.sent('POST', `${LAN}/attachments`)).toHaveLength(1);
+  expect(server.sent('POST', `${LAN}/messages`)).toHaveLength(0);
+});
+
 it('hết phiên giữa chừng thì quay về màn đăng nhập', async () => {
   const user = await openLan();
   server.handlers[`POST ${LAN}/messages`] = () => failure(401, 'Unauthorized');
