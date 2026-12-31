@@ -8,7 +8,7 @@ Toàn bộ tài liệu của dự án nằm trong file này. File còn lại tro
 | [Phần 2: Kỹ thuật](#phần-2-kỹ-thuật) | Kiến trúc service, database, API, vận hành SaaS, đưa lên mạng, màu / theme, AI đã học gì |
 | [Phần 3: Kế hoạch, nhật ký, báo cáo](#phần-3-kế-hoạch-nhật-ký-báo-cáo) | Việc cần làm, kế hoạch, nhật ký thay đổi, các báo cáo theo ngày |
 
-**App Dify "ChatOS AI Assistant"** nằm ở [`docs/dify/`](dify/): `app.yaml` là luồng và lời dặn, `tri-thuc.md` là kho tri thức, `tep/` và `ky-nang/` là tệp và kỹ năng của Agent (bản `.zip` để nhập lại vào Dify chủ dự án giữ trên máy). Web **không** gọi Dify khi trả lời khách: cách trả lời của app này đã nằm trong [AI-HOC.md](AI-HOC.md) (mục "Quy tắc thêm của chủ quán") và chạy bằng bot của ChatOS, vì bot này lên đơn, giữ bàn, tính phí ship thật được. Sửa cách trả lời khách trên web thì sửa AI-HOC.md.
+**App Dify "ChatOS AI Assistant"** nằm ở [`docs/dify/`](dify/): `app.yaml` là luồng và lời dặn, `tri-thuc.md` và `tri-thuc-fnb.md` là kho tri thức (`tri-thuc-fnb.md` cũng nằm trong lời dặn của Agent), `tep/` và `ky-nang/` là tệp và kỹ năng của Agent (bản `.zip` để nhập lại vào Dify chủ dự án giữ trên máy). Web **không** gọi Dify khi trả lời khách: cách trả lời của app này đã nằm trong [AI-HOC.md](AI-HOC.md) (mục "Quy tắc thêm của chủ quán") và chạy bằng bot của ChatOS, vì bot này lên đơn, giữ bàn, tính phí ship thật được. Sửa cách trả lời khách trên web thì sửa AI-HOC.md.
 
 API dạng OpenAPI 3.1 cho Swagger / Postman: [backend/openapi.yaml](../backend/openapi.yaml). Theme của công cụ lập trình (Orca): `tools/orca-theme/`.
 
