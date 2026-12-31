@@ -138,6 +138,16 @@ export function genderSaid(texts: string[]): 'anh' | 'chị' | null {
   }
   return null;
 }
+// Khách lớn tuổi tự xưng: "cô muốn mua cháo", "bác đặt bàn", "cho chú 2 phở" → cô / chú / bác. Đọc chữ CÓ DẤU, vì "co" không dấu là "có".
+export function elderTitle(texts: string[]): string | null {
+  const re =
+    /(?:^|[.!?,;\n]\s*|(?:cho|lấy|giao|ship)\s+)(cô|chú|bác)\s+(?:muốn|cần|hỏi|đặt|lấy|gọi|mua|ăn|uống|tới|ghé|xin|\d)/iu;
+  for (const t of [...texts].reverse()) {
+    const m = re.exec(t.normalize('NFC'));
+    if (m) return m[1]!.toLowerCase();
+  }
+  return null;
+}
 // Xưng hô theo tên khách (ý chủ quán): tên rõ nam → anh, rõ nữ → chị, tên dùng cho cả hai → "anh/chị <tên>". Khách tự xưng thì theo khách.
 async function addressHint(ctx: any, guestTexts: string[]) {
   if (!ctx?.conversation_id) return '';
@@ -148,6 +158,9 @@ async function addressHint(ctx: any, guestTexts: string[]) {
   const typed = [...guestTexts].reverse().map(nameNextToPhone).find(Boolean);
   let name = String(row.full_name || typed || row.guest_display_name || '').trim();
   if (/^(khách|guest|user)/i.test(name)) name = '';
+  const elder = elderTitle(guestTexts);
+  if (elder)
+    return `\n(Ghi chú cho AI, khách không thấy: khách lớn tuổi, tự xưng là "${elder}" → gọi khách là "${elder}"${name ? ' ' + name.split(/\s+/).at(-1) : ''}, xưng "con", không dùng "anh/chị", "mình")`;
   const self = genderSaid(guestTexts) || selfTitle(guestTexts); // khách tự nói giới tính / tự xưng → theo khách, hơn cả tên
   if (!name && !self) return '';
   if (self)
@@ -1150,7 +1163,11 @@ export async function mockAgent(message: string, ctx: any) {
     return { content: await declineFor(lang, ctx, message), action: { type: 'NONE' }, handled: true };
   const tell = async (reason: string, reply: string) => {
     await flagStaff(ctx?.conversation_id, reason + ': ' + message.slice(0, 120));
-    return done(reply);
+    const said = await done(reply);
+    // AI dịch cũng đang bận: khách nước ngoài nhận câu tiếng Anh, không nhận câu tiếng Việt
+    if (lang !== 'vi' && said.content === reply)
+      said.content = "Thanks for your message! I'm checking with our staff and we'll reply to you shortly.";
+    return said;
   };
   // chào / cảm ơn / xác nhận ngắn: đáp lại tự nhiên, không đọc thực đơn
   if (

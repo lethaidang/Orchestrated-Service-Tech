@@ -114,5 +114,9 @@ describe('khách tự giới thiệu "chị tên …" / "anh tên …"', () => {
     expect(selfTitle(['chị tên Thảo 0977111222, tối nay 7h đặt bàn 2 người'])).toBe('chị');
     expect(selfTitle(['anh tên Hùng 0903123456'])).toBe('anh');
     expect(selfTitle(['quán tên gì vậy'])).toBeNull();
+    const { elderTitle } = await import('../src/svc/ai/agent.js');
+    expect(elderTitle(['cô muốn mua cháo cho người bệnh, quán có không con'])).toBe('cô');
+    expect(elderTitle(['cho bác 2 phở nha'])).toBe('bác');
+    expect(elderTitle(['có đặt bàn được không', 'cô ơi cho em hỏi', 'co lay 2 pho'])).toBeNull();
   });
 });
