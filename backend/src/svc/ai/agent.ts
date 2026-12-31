@@ -16,7 +16,7 @@ import {
 import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './knowledge.js';
 import { FnbError } from '../../shared/errors.js';
 import { fixNewYear } from '../../shared/security.js';
-import { askDify, difyCanAnswer, difyReady, difyRest } from './dify.js';
+import { askDify, difyCanAnswer, difyReady, difyRest, errorReason } from './dify.js';
 import { MAX_PROVIDER_ROUNDS_PER_REPLY } from '../../shared/ai-limits.js';
 import { recordAiUsage } from '../tenant/index.js';
 import { priceItems, getMenu, getShop, normalizeAiRules, type AiRules } from '../shop/index.js';
@@ -1606,14 +1606,15 @@ export async function providerAgent(message: string, ctx: any) {
       } catch (error: any) {
         difyRest();
         provider = mainProvider;
-        aiHealth.last_error = {
+        aiHealth.dify_error = aiHealth.last_error = {
           at: new Date().toISOString(),
-          status: ['dify', error?.status ?? 'other', error?.code].filter(Boolean).join(' '),
+          status: ['dify', error?.status ?? 'other', errorReason(error)].filter(Boolean).join(' '),
         };
         console.error(
           'Dify lỗi, chuyển sang bot của web',
           error?.status ?? '',
-          error?.code ?? error?.message,
+          error?.code ?? '',
+          error?.message,
         );
       }
     }
@@ -1645,7 +1646,7 @@ export async function providerAgent(message: string, ctx: any) {
       aiHealth.last_error = {
         at: new Date().toISOString(),
         // kèm lý do: 429 có thể là hết tiền (insufficient_quota) hoặc nhắn quá dày (rate_limit_exceeded)
-        status: ['chatgpt', error?.status ?? 'other', error?.code].filter(Boolean).join(' '),
+        status: ['chatgpt', error?.status ?? 'other', errorReason(error)].filter(Boolean).join(' '),
       };
       console.error('ChatGPT lỗi, chuyển sang AI dự phòng', error?.status ?? '', error?.message);
       // đơn / bàn đã ghi trước khi lỗi: xác nhận theo kết quả đó, không để AI dự phòng làm lại lần nữa
@@ -1771,8 +1772,11 @@ export async function providerAgent(message: string, ctx: any) {
 // Gemini quá tải (503 "high demand") / hết lượt tạm thời (429) → chờ 1,5 giây hỏi lại, rồi hỏi mẫu dự phòng, sau cùng mới dùng câu soạn sẵn
 // (câu soạn sẵn không hiểu ngữ cảnh: khách vừa gửi tên + SĐT đặt bàn lại bị hỏi "muốn đặt món nào").
 // Tình trạng AI cho /version (không chứa khoá): có khoá không, lần lỗi gần nhất (mã lỗi), lần trả lời được gần nhất
-export const aiHealth: { last_error: { at: string; status: string } | null; last_ok: string | null } = {
+// dify_error ghi riêng: Dify lỗi rồi ChatGPT lỗi tiếp thì last_error chỉ còn lỗi của ChatGPT.
+type AiError = { at: string; status: string } | null;
+export const aiHealth: { last_error: AiError; dify_error: AiError; last_ok: string | null } = {
   last_error: null,
+  dify_error: null,
   last_ok: null,
 };
 export const aiProvider = () =>

@@ -11,6 +11,7 @@ let now = Date.now();
 let property: any;
 let asked: { host: string; body: any }[] = [];
 let dify: () => Response;
+let chatgpt: () => Response;
 
 beforeAll(async () => {
   await initDb({ memory: true });
@@ -25,14 +26,16 @@ beforeEach(() => {
   process.env.CHATGPT_API_KEY = 'chatgpt-test';
   asked = [];
   dify = () => Response.json({ answer: 'Dify trả lời', metadata: { usage: { prompt_tokens: 9 } } });
+  chatgpt = () =>
+    Response.json({
+      model: 'gpt-6-luna',
+      choices: [{ message: { role: 'assistant', content: 'Bot web trả lời' } }],
+    });
   vi.stubGlobal('fetch', async (input: any, init: any) => {
     const url = new URL(String(input?.url ?? input));
     asked.push({ host: url.host, body: JSON.parse(init.body) });
     if (url.host === 'api.dify.ai') return dify();
-    return Response.json({
-      model: 'gpt-6-luna',
-      choices: [{ message: { role: 'assistant', content: 'Bot web trả lời' } }],
-    });
+    return chatgpt();
   });
 });
 afterEach(() => {
@@ -64,6 +67,23 @@ it('Dify hết lượt: khách vẫn được trả lời ngay, khách sau khôn
   expect(await say('quán mở cửa tới mấy giờ')).toBe('Bot web trả lời');
   expect(hosts()).toEqual(['api.dify.ai', 'api.openai.com', 'api.openai.com']);
   expect(aiHealth.last_error?.status).toBe('dify 400 provider_quota_exceeded');
+});
+
+it('Dify lỗi rồi ChatGPT cũng lỗi: vẫn xem được Dify hỏng vì gì', async () => {
+  dify = () =>
+    Response.json(
+      { code: 'invalid_param', message: 'Run failed: Error code: 429 - rate_limit_exceeded' },
+      { status: 400 },
+    );
+  chatgpt = () =>
+    Response.json(
+      { error: { code: 'rate_limit_exceeded', message: 'Rate limit reached: requests per day (RPD)' } },
+      { status: 429 },
+    );
+  await say('quán có món gì ngon');
+  expect(hosts()).toEqual(['api.dify.ai', 'api.openai.com']);
+  expect(aiHealth.last_error?.status).toBe('chatgpt 429 rate_limit_exceeded RPD');
+  expect(aiHealth.dify_error?.status).toBe('dify 400 invalid_param rate_limit_exceeded');
 });
 
 it('quán khác trên ChatOS không dùng app Dify của quán này; chưa có khoá thì không gọi Dify', async () => {
