@@ -1,6 +1,7 @@
 // Order-service: đơn món (mang về / giao hàng / tại quán) và trạng thái thanh toán của đơn.
 // Sở hữu dữ liệu: svc_order.orders. Món và giá hỏi shop-service; tiền ship do code server đưa vào.
 import { query } from '../../db.js';
+import { ACTIVE_TRIP } from '../shipping/index.js';
 import { broadcast } from '../../shared/events.js';
 import { FnbError } from '../../shared/errors.js';
 import { makeCode, plain } from '../../shared/text.js';
@@ -259,6 +260,11 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
           .trim()
           .slice(0, 500) || null;
   const items = b.items !== undefined ? await priceItems(propertyId, b.items) : old.items;
+  let wanted: Date | null = null;
+  if (b.date && b.time) {
+    wanted = vnTime(b.date, b.time);
+    checkOpen(s, wanted, 'Giờ hẹn');
+  }
   const fulfillment = next.fulfillment || old.fulfillment;
   if (
     next.status === 'delivering' &&
@@ -301,7 +307,8 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
       `update svc_order.orders set status=coalesce($3,status),fulfillment=$4,address=case when $5::boolean then $6 else address end,
    shipper_name=case when $7::boolean then $8 else shipper_name end,shipper_phone=case when $9::boolean then $10 else shipper_phone end,
    notes=case when $11::boolean then $12 else notes end,items=$13::jsonb,subtotal=$14,delivery_fee=$15,total=$16,
-   delivery_km=case when $17::boolean then $18::numeric else delivery_km end,updated_at=now()
+   delivery_km=case when $17::boolean then $18::numeric else delivery_km end,wanted_at=coalesce($19,wanted_at),
+   chat_read_id=coalesce($20,chat_read_id),updated_at=now()
    where id=$1 and property_id=$2 returning *`,
       [
         id,
@@ -322,6 +329,8 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
         old.payment_status === 'paid' || isSameMoney ? Number(old.total) : subtotal + fee,
         b.delivery_km !== undefined || 'address' in next,
         km,
+        wanted?.toISOString() ?? null,
+        b.chat_read_id ?? null,
       ],
     )
   ).rows[0];
@@ -481,15 +490,30 @@ export async function qrSentFor(conversationId: string) {
     )
   ).rows[0];
 }
-export async function lastOrderAt(conversationId: string): Promise<string | null> {
-  return (
-    (
-      await query<any>(
-        "select max(created_at) t from svc_order.orders where conversation_id=$1 and status<>'cancelled'",
-        [conversationId],
-      )
-    ).rows[0]?.t ?? null
-  );
+/** Tin nhắn đã nằm trong đơn gần nhất: tin trước lúc lên đơn, và tin đã đọc để sửa đơn. */
+export async function lastOrderMark(conversationId: string): Promise<{ at: string | null; read_id: number }> {
+  const r = (
+    await query<any>(
+      "select max(created_at) t,max(chat_read_id) read_id from svc_order.orders where conversation_id=$1 and status<>'cancelled'",
+      [conversationId],
+    )
+  ).rows[0];
+  return { at: r?.t ?? null, read_id: Number(r?.read_id ?? 0) };
+}
+/**
+ * Đơn còn sửa được theo ý mới của khách. null: đã trả tiền, khách báo đã chuyển khoản (đổi tổng lúc này là lệch tiền),
+ * món đã xong / đang giao, hoặc đang có tài xế.
+ */
+export async function orderForEdit(propertyId: string, conversationId: string, id: string) {
+  const o = (
+    await query<any>(
+      `select * from svc_order.orders where id=$1 and property_id=$2 and conversation_id=$3
+        and status in ('confirmed','preparing') and payment_status<>'paid' and transfer_claimed_at is null`,
+      [id, propertyId, conversationId],
+    )
+  ).rows[0];
+  if (!o || (o.courier && ACTIVE_TRIP.includes(o.courier.status))) return null;
+  return { ...orderPayload(o), chat_read_id: Number(o.chat_read_id ?? 0) };
 }
 // Bản chạy thử: xoá đơn lên từ chat khi làm lại demo
 export async function deleteChatOrders(propertyId: string) {

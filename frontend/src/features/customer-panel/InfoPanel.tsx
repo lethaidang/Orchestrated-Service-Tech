@@ -57,6 +57,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
     order,
     booking,
     setOrder: records.setOrder,
+    setBooking: records.setBooking,
     draft,
     updateDraft,
     profile,

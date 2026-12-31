@@ -76,7 +76,7 @@ export async function recentGuestTexts(conversationId: string, limit = 8): Promi
 export async function transcript(conversationId: string, since?: Date | string | null) {
   return (
     await query<any>(
-      "select role,trim(concat_ws(' ',nullif(content,''),case when transcript like '%Không thể xác nhận đầy đủ lời chép%' then null else nullif(transcript,'') end)) as content,tool_name,tool_payload,created_at from svc_inbox.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and recalled_at is null and delivery_status is distinct from 'draft' and ($2::timestamptz is null or created_at>$2) order by created_at,id",
+      "select id,role,trim(concat_ws(' ',nullif(content,''),case when transcript like '%Không thể xác nhận đầy đủ lời chép%' then null else nullif(transcript,'') end)) as content,tool_name,tool_payload,created_at from svc_inbox.messages where conversation_id=$1 and role in ('guest','ai','staff','tool') and recalled_at is null and delivery_status is distinct from 'draft' and ($2::timestamptz is null or created_at>$2) order by created_at,id",
       [conversationId, since || null],
     )
   ).rows;

@@ -690,3 +690,104 @@ it('phím mũi tên chuyển hội thoại và giữ con trỏ ở danh sách', 
   await waitFor(() => expect(document.activeElement?.textContent).toContain('Anh Mai'));
   expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
 });
+
+it('bấm "✦ Tích hợp" lần 2: khách đổi chỗ nào giỏ đổi chỗ đó, chỗ lễ tân sửa vẫn giữ, báo rõ đã đổi gì', async () => {
+  const pho = { menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 };
+  const tra = { menu_item_id: 'tra', name: 'Trà đào', price: 45000, qty: 1 };
+  let said: object = {
+    cart: [pho, tra],
+    order: { fulfillment: 'takeaway', date: null, time: null, note: null },
+  };
+  server.handlers[`POST ${LAN}/analyze`] = () => said;
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  const integrate = () => user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  await integrate();
+  await screen.findByText(/2 phần món trong giỏ/);
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  await user.click(panel.getAllByRole('button', { name: /Thêm.*Phở/ })[0]); // lễ tân tăng phở lên 2
+
+  said = {
+    cart: [pho, { ...tra, qty: 3 }],
+    order: { fulfillment: 'dine_in', date: null, time: null, note: null },
+  };
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /Tích hợp: AI/ }).getAttribute('aria-busy')).toBe('false'),
+  );
+  await integrate();
+  expect(
+    await screen.findByText(/Khách đổi, đã cập nhật Trà đào 1 → 3 phần; ăn tại quán/, {}, { timeout: 3000 }),
+  ).toBeTruthy();
+  expect(panel.getByLabelText('Số phần Phở').textContent).toContain('2');
+  expect(panel.getByLabelText('Số phần Trà đào').textContent).toContain('3');
+  expect(panel.getByRole('button', { name: 'Ăn tại quán' }).getAttribute('aria-pressed')).toBe('true');
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /Tích hợp: AI/ }).getAttribute('aria-busy')).toBe('false'),
+  );
+  await integrate();
+  expect(await screen.findByText(/khách không đổi gì/, {}, { timeout: 3000 })).toBeTruthy();
+}, 15_000);
+
+it('đã tạo QR rồi khách đổi ý: tự chạy chỉ báo; bấm "✦ Tích hợp" thì sửa đơn, phí ship theo địa chỉ mới, nhắc gửi lại bill', async () => {
+  const sent = { ...deliveryOrder, payment_status: 'qr_sent', total: 80000 };
+  const edited = {
+    ...sent,
+    items: [
+      { name: 'Phở', qty: 1, price: 65000 },
+      { name: 'Trà đào', qty: 1, price: 45000 },
+    ],
+    subtotal: 110000,
+    total: 125000,
+  };
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`GET ${LAN}/fnb`] = () => ({ order: sent, booking: null });
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 80000 });
+  server.handlers[`POST ${LAN}/analyze`] = ({ json }) => {
+    const { apply } = json as { apply: boolean };
+    return {
+      cart: [],
+      order: null,
+      booking: null,
+      order_edit: {
+        code: 'DON-ABC',
+        changes: ['thêm 1 Trà đào'],
+        problems: [],
+        applied: apply,
+        record: apply ? edited : null,
+        locate: apply ? address : null,
+      },
+    };
+  };
+  server.handlers['POST /api/v1/inbox/maps/locate'] = () => ({
+    quote: { address, km: 2.8, minutes: 7, fee: 20000, to: { lat: 10.776, lon: 106.701 } },
+  });
+  server.handlers['PATCH /api/v1/inbox/orders/o1'] = ({ json }) => ({
+    ...edited,
+    ...(json as object),
+    total: 130000,
+  });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  guestSays(51, 'thêm 1 trà đào nha');
+  expect(
+    await screen.findByText(
+      /Khách muốn đổi đơn DON-ABC: thêm 1 Trà đào\. Bấm “Tích hợp”/,
+      {},
+      { timeout: 5000 },
+    ),
+  ).toBeTruthy();
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1')).toHaveLength(0);
+
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /Tích hợp: AI/ }).getAttribute('aria-busy')).toBe('false'),
+  );
+  await user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  expect(await screen.findByText(/thêm 1 Trà đào\. Bill đã đổi, bấm “Gửi lại cho khách”/)).toBeTruthy();
+  expect(server.sent('POST', `${LAN}/analyze`).at(-1)!.json).toMatchObject({ order_id: 'o1', apply: true });
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1').map((call) => call.json)).toEqual([
+    { delivery_km: 2.8, delivery_fee: 20000 },
+  ]);
+  expect((await panel.findByText('Tổng cộng')).parentElement?.textContent).toMatch(/130\.000/);
+}, 15_000);

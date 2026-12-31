@@ -53,9 +53,11 @@ export function useGuestProfile(conversationId: string | null, notify: Notify) {
     [change],
   );
 
+  /** Trả về hồ sơ đang hiện sau khi nhận phần AI vừa đọc. */
   const loadIntegrated = useCallback(
     async (force = true) => {
       applyRemote(await api<GuestProfile>(`${conversationPath(conversationId!)}/profile`), true, force);
+      return latest.current;
     },
     [conversationId, applyRemote],
   );

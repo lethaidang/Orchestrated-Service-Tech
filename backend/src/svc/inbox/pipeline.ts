@@ -18,9 +18,15 @@ import { broadcast } from '../../shared/events.js';
 import { fixNewYear } from '../../shared/security.js';
 import { enqueueJob, wakeWorker } from '../../shared/jobs.js';
 import { isWithinQuota, consumeAiQuota, reserveAiOperationQuota, recordAiUsage } from '../tenant/index.js';
-import { mergeProfile, ensureProfile, guestLanguage } from '../customer/index.js';
+import { mergeProfile, ensureProfile, getProfile, guestLanguage } from '../customer/index.js';
 import { refreshSummary } from './summary.js';
 import { transcribePending } from './transcribe.js';
+import {
+  applyBookingChanges,
+  applyOrderChanges,
+  readBookingChanges,
+  readOrderChanges,
+} from './guest-changes.js';
 import { extractFromChat, COUNTRY_CODES, fold, expandShort, dietNotes } from '../ai/index.js';
 import {
   loadHistory,
@@ -34,13 +40,13 @@ import { getMenu, getProperty } from '../shop/index.js';
 import {
   orderDraftFromText,
   qrSentFor,
-  lastOrderAt,
+  lastOrderMark,
   orderPayload,
   wantedFulfillment,
   FULFILLMENTS,
   type OrderDraft,
 } from '../order/index.js';
-import { latestBooking } from '../booking/index.js';
+import { lastBookingMark } from '../booking/index.js';
 import { findPhone } from '../customer/index.js';
 import { detectGuestLanguage } from '../customer/index.js';
 import type { ChannelAccount, ChannelAdapter, ChannelName, NormalizedInbound } from '../channel/index.js';
@@ -1154,12 +1160,12 @@ async function chatFacts(conversationId: string, _propertyId?: string, reading?:
   return facts;
 }
 /** missed: có khoá AI mà AI không đọc được chat (hết lượt, quá tải) → panel báo nhân viên, vì quy tắc đọc không đủ ý. */
-interface AiReading {
+export interface AiReading {
   missed: boolean;
 }
-const hasModelKey = () =>
+export const hasModelKey = () =>
   !!(process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GCP_API_KEY);
-const chatTranscript = (history: any[]) =>
+export const chatTranscript = (history: any[]) =>
   history
     .filter((t) => t.role !== 'tool')
     .slice(-40)
@@ -1176,7 +1182,7 @@ async function askModelJson(system: string, transcript: string): Promise<any | n
   }
   return null;
 }
-async function askMeteredModelJson(
+export async function askMeteredModelJson(
   system: string,
   transcript: string,
   conversationId: string,
@@ -1376,15 +1382,17 @@ export function keepSaid(note: unknown, guestText: string, max = 200): string | 
   return kept.length ? kept.join(' · ').slice(0, max) : null;
 }
 const SHOP_TZ = 'Asia/Ho_Chi_Minh';
-const vnToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }).format(now);
-const todayLine = () => {
+export const vnToday = (now = new Date()) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TZ }).format(now);
+export const todayLine = () => {
   const now = new Date();
   const weekday = now.toLocaleDateString('vi-VN', { timeZone: SHOP_TZ, weekday: 'long' });
   const tomorrow = vnToday(new Date(now.getTime() + 86_400_000));
   return `Hôm nay là ${weekday}, ${vnToday(now)}, ngày mai là ${tomorrow} (giờ Việt Nam).`;
 };
-const isClock = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const futureDay = (v: unknown): string | null => {
+export const isClock = (v: unknown): v is string =>
+  typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+export const futureDay = (v: unknown): string | null => {
   const day = fixNewYear(v);
   return typeof day === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(day) && day >= vnToday() ? day : null;
 };
@@ -1409,7 +1417,7 @@ export function clockFromText(text: string): string | null {
 
 // Không có AI: lưu ý "trà đào cam sả ít đá" gắn vào món Trà đào cam sả (ghi "ít đá"); lưu ý không nói món nào
 // (dị ứng đậu phộng…) thành ghi chú chung của đơn.
-function splitDietNotes(notes: string, cart: DraftItem[]) {
+export function splitDietNotes(notes: string, cart: DraftItem[]) {
   const items: Record<string, string> = {},
     rest: string[] = [];
   for (const clause of notes ? notes.split(' · ') : []) {
@@ -1432,11 +1440,11 @@ function splitDietNotes(notes: string, cart: DraftItem[]) {
   return { items, rest };
 }
 // Dặn thêm cho đơn (muỗng đũa, ống hút, gọi trước…) và yêu cầu khi đặt bàn (ghế em bé, sinh nhật…): lấy đúng vế câu khách nói.
-const ORDER_EXTRAS =
+export const ORDER_EXTRAS =
   /muong|dua\b|ong hut|khan giay|tuong ot|goi (?:em |minh |anh |chi |truoc)|bao ve|\btang \d/;
-const BOOKING_EXTRAS =
+export const BOOKING_EXTRAS =
   /ghe (?:em be|tre em|an dam)|sinh nhat|banh kem|ngoai troi|trong nha|phong rieng|phong lanh|may lanh|cua so|yen tinh|xe lan|ky niem/;
-function saidClauses(text: string, pattern: RegExp) {
+export function saidClauses(text: string, pattern: RegExp) {
   const out: string[] = [];
   for (const part of text.split(/[\n,;.!?]+/)) {
     const clause = part
@@ -1462,7 +1470,7 @@ export interface PanelBookingDraft {
   area: string | null;
   note: string | null;
 }
-type DraftItem = OrderDraft['items'][number] & { note?: string };
+export type DraftItem = OrderDraft['items'][number] & { note?: string };
 
 // "Tích hợp": món khách muốn đặt (kèm yêu cầu riêng từng món) + cách nhận món, giờ hẹn, ghi chú đơn → điền sẵn tab Món /
 // Giao hàng. Không tạo đơn, không đụng tiền ship. Chỉ đọc tin nhắn sau đơn gần nhất để món đã lên đơn không bị chọn lại.
@@ -1471,8 +1479,10 @@ async function draftOrder(
   propertyId: string,
   reading: AiReading,
 ): Promise<{ cart: DraftItem[]; order: PanelOrderDraft | null }> {
-  const last = await lastOrderAt(conversationId);
-  const history = (await loadHistory(conversationId, last)).filter((t) => t.role !== 'tool'),
+  const last = await lastOrderMark(conversationId);
+  const history = (await loadHistory(conversationId, last.at)).filter(
+      (t: any) => t.role !== 'tool' && Number(t.id) > last.read_id,
+    ),
     menu = await getMenu(propertyId);
   if (!history.some((t) => t.role === 'guest')) return { cart: [], order: null };
   const guest = history
@@ -1555,9 +1565,9 @@ async function draftBooking(
   propertyId: string,
   reading: AiReading,
 ): Promise<PanelBookingDraft | null> {
-  const last = await latestBooking(conversationId);
-  const history = (await loadHistory(conversationId, last?.created_at ?? null)).filter(
-    (t) => t.role !== 'tool',
+  const last = await lastBookingMark(conversationId);
+  const history = (await loadHistory(conversationId, last.at)).filter(
+    (t: any) => t.role !== 'tool' && Number(t.id) > last.read_id,
   );
   const guest = history
     .filter((t) => t.role === 'guest')
@@ -1613,16 +1623,28 @@ Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
 
 // "Tích hợp": đọc lại cả đoạn chat (kể cả lời đã chép từ tin nhắn thoại), điền panel (không ghi đè phần nhân viên đã gõ)
 // và làm mới tóm tắt. Thông tin khách → hồ sơ; món + ghi chú (lưu ý món, dị ứng) + cách nhận + giờ → tab Món; đặt bàn → tab Đặt bàn.
-export async function integrateConversation(conversationId: string, propertyId: string) {
+// open: đơn chưa trả tiền / bàn đang giữ mà panel đang mở. Khách đổi ý sau đó thì sửa vào chính đơn / bàn ấy;
+// apply = false (tự chạy khi khách nhắn): chỉ báo khách muốn đổi gì, nhân viên bấm nút mới sửa.
+export async function integrateConversation(
+  conversationId: string,
+  propertyId: string,
+  open: { orderId?: string | null; bookingId?: string | null; apply?: boolean } = {},
+) {
   await ensureProfile(conversationId, propertyId);
   await transcribePending(conversationId); // nghe tin nhắn thoại trước để AI điền được thông tin khách nói
   const reading: AiReading = { missed: false };
-  const [found, drafted, booking] = await Promise.all([
+  const { orderId, bookingId, apply = false } = open;
+  const [found, drafted, booking, orderPlan, bookingPlan] = await Promise.all([
     chatFacts(conversationId, propertyId, reading),
-    draftOrder(conversationId, propertyId, reading),
-    draftBooking(conversationId, propertyId, reading),
+    orderId ? { cart: [], order: null } : draftOrder(conversationId, propertyId, reading),
+    bookingId ? null : draftBooking(conversationId, propertyId, reading),
+    orderId ? readOrderChanges(conversationId, propertyId, orderId, !!bookingId, reading) : null,
+    bookingId ? readBookingChanges(conversationId, propertyId, bookingId, !!orderId, reading) : null,
   ]);
   if (Object.keys(found).length) await mergeProfile(conversationId, propertyId, found, 'ai');
+  const orderEdit =
+    orderPlan && (await applyOrderChanges(propertyId, orderPlan, await getProfile(conversationId), apply));
+  const bookingEdit = bookingPlan && (await applyBookingChanges(propertyId, bookingPlan, apply));
   // Khách chỉ đặt bàn, chưa gọi món: giờ và ghi chú của bàn không chép sang phần đơn.
   const isOnlyBooking = booking && !drafted.cart.length && drafted.order?.fulfillment === 'dine_in';
   return {
@@ -1630,6 +1652,8 @@ export async function integrateConversation(conversationId: string, propertyId: 
     cart: drafted.cart,
     order: isOnlyBooking ? null : drafted.order,
     booking,
+    order_edit: orderEdit,
+    booking_edit: bookingEdit,
     ai_missed: reading.missed,
   };
 }

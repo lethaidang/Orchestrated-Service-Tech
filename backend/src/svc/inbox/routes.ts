@@ -252,14 +252,19 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
       ])
     ).rows[0];
     if (!c) return reply.code(404).send({ error: 'Conversation not found' });
-    const { summary, cart, order, booking, ai_missed } = await integrateConversation(c.id, property.id);
+    const uuid = (v: unknown) => (typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
+    const { summary, ...filled } = await integrateConversation(c.id, property.id, {
+      orderId: uuid(req.body?.order_id),
+      bookingId: uuid(req.body?.booking_id),
+      apply: req.body?.apply === true,
+    });
     await markIntegrated(c.id, property.id);
     const profile = await getProfile(c.id);
     // ghi chú + dấu "đã tích hợp" lưu sau mergeProfile: báo cho các tab / máy khác đang mở cùng hội thoại
     if (profile) await broadcast('profile.updated', profilePayload(profile), property.id);
     // Tích hợp điền Thông tin khách, tóm tắt, giỏ món (kèm ghi chú món), cách nhận / giờ / ghi chú đơn và bản nháp đặt bàn;
-    // lên đơn, gửi QR, giữ bàn và giao hàng vẫn do nhân viên bấm.
-    return { summary, profile: profile ? profilePayload(profile) : null, cart, order, booking, ai_missed };
+    // lên đơn, gửi QR, giữ bàn và giao hàng vẫn do nhân viên bấm. Đơn chưa trả tiền / bàn đang giữ: nhân viên bấm nút thì sửa theo ý mới.
+    return { summary, profile: profile ? profilePayload(profile) : null, ...filled };
   });
   app.get('/api/v1/inbox/conversations/:id/summary', async (req: any, reply) => {
     if (!guard(req, reply)) return;

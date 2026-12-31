@@ -1,6 +1,7 @@
 // Cổng vào của inbox-service: service khác chỉ được import từ file này.
 export * from './conversation.js';
 export * from './demo.js';
+export * from './guest-changes.js';
 export * from './maintenance.js';
 export * from './media.js';
 export * from './message-actions.js';

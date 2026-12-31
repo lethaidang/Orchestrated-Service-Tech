@@ -1,0 +1,265 @@
+// Bấm "✦ Tích hợp" lần sau: khách đổi ý thì đơn chưa trả tiền / bàn đang giữ được sửa theo.
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { buildApp } from '../src/server.js';
+import { closeDb, initDb, query } from '../src/db.js';
+
+let app: FastifyInstance;
+let property: any;
+let menu: any[];
+const H = { 'x-staff-token': 'demo-staff' };
+const keys = ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GCP_API_KEY', 'OPENAI_BASE_URL'];
+let saved: (string | undefined)[] = [];
+beforeAll(async () => {
+  saved = keys.map((k) => process.env[k]);
+  keys.forEach((k) => delete process.env[k]);
+  await initDb({ memory: true });
+  property = (await query<any>("select * from svc_shop.properties where slug='hostia-demo-homestay'"))
+    .rows[0];
+  app = await buildApp({ initialize: false, property });
+  menu = (await call('GET', '/api/v1/inbox/menu')).json();
+});
+afterAll(async () => {
+  keys.forEach((k, i) => (saved[i] === undefined ? delete process.env[k] : (process.env[k] = saved[i])));
+  try {
+    await app?.close();
+  } finally {
+    await closeDb();
+  }
+});
+
+const call = (method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string, payload?: unknown) =>
+  app.inject({ method, url, headers: H, ...(payload !== undefined && { payload: payload as any }) });
+const vnDay = (plus: number) =>
+  new Date(Date.now() + 7 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
+const says = async (id: string, ...lines: string[]) => {
+  for (const text of lines)
+    await query("insert into svc_inbox.messages(conversation_id,role,content) values($1,'guest',$2)", [
+      id,
+      text,
+    ]);
+};
+async function chat(...lines: string[]) {
+  const id = (
+    await query<any>(
+      "insert into svc_inbox.conversations(property_id,channel,external_user_id) values($1,'web',$2) returning id",
+      [property.id, 'change-' + crypto.randomUUID()],
+    )
+  ).rows[0].id as string;
+  await says(id, ...lines);
+  return id;
+}
+const analyze = async (id: string, body: object) => {
+  const r = await call('POST', `/api/v1/inbox/conversations/${id}/analyze`, body);
+  expect(r.statusCode, r.body).toBe(200);
+  return r.json();
+};
+const item = (name: string, qty: number, note?: string) => ({
+  menu_item_id: menu.find((m) => m.name === name).id,
+  qty,
+  ...(note && { note }),
+});
+async function orderFor(id: string, items: object[], extra: object = {}) {
+  const r = await call('POST', `/api/v1/inbox/conversations/${id}/orders`, {
+    fulfillment: 'takeaway',
+    items,
+    guest_name: 'Lan',
+    guest_phone: '0912345678',
+    ...extra,
+  });
+  expect(r.statusCode, r.body).toBe(201);
+  return r.json();
+}
+const lines = (order: any) =>
+  order.items.map((x: any) => `${x.qty} ${x.name}${x.note ? ` (${x.note})` : ''}`);
+const orderNow = async (id: string) => (await call('GET', `/api/v1/inbox/conversations/${id}/fnb`)).json();
+
+/** AI giả: trả lời theo loại câu hỏi. */
+const withAi = async (answer: { order?: object; booking?: object }, run: () => Promise<void>) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: any, init: any) => {
+      const body = String(init?.body || '');
+      const json = body.includes('ĐƠN HIỆN TẠI')
+        ? answer.order
+        : body.includes('BÀN ĐANG GIỮ')
+          ? answer.booking
+          : {};
+      return Response.json({ choices: [{ message: { content: JSON.stringify(json ?? {}) } }] });
+    }),
+  );
+  process.env.OPENAI_API_KEY = 'test-key';
+  process.env.OPENAI_BASE_URL = 'http://ai.test/v1';
+  try {
+    await run();
+  } finally {
+    vi.unstubAllGlobals();
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.OPENAI_BASE_URL;
+  }
+};
+
+describe('đơn chưa trả tiền', () => {
+  it('không có AI: thêm / bớt / bỏ món vào đúng đơn đang có, tổng tính lại; bấm lại không cộng lần nữa', async () => {
+    const id = await chat('cho 1 phở bò tái mang về');
+    const o = await orderFor(id, [item('Phở bò tái', 1, 'không hành')]);
+    await says(id, 'thêm 1 trà đào cam sả nữa nha');
+    const waiting = await analyze(id, { order_id: o.id }); // tự chạy: chỉ báo
+    expect(waiting.order_edit).toMatchObject({ applied: false, changes: ['thêm 1 Trà đào cam sả'] });
+    expect(lines((await orderNow(id)).order)).toEqual(['1 Phở bò tái (không hành)']);
+
+    const done = await analyze(id, { order_id: o.id, apply: true });
+    expect(done.order_edit.applied).toBe(true);
+    expect(lines(done.order_edit.record)).toEqual(['1 Phở bò tái (không hành)', '1 Trà đào cam sả']);
+    expect(done.order_edit.record.total).toBe(65000 + 45000);
+    expect((await analyze(id, { order_id: o.id, apply: true })).order_edit).toBeNull();
+    expect((await orderNow(id)).order.total).toBe(110000);
+
+    await says(id, 'à cho 2 phở bò tái đi, bỏ trà đào');
+    expect(lines((await analyze(id, { order_id: o.id, apply: true })).order_edit.record)).toEqual([
+      '2 Phở bò tái (không hành)',
+    ]);
+  });
+
+  it('có AI: đổi món, cách nhận, giờ, dặn thêm; món AI trả sót mà khách không bỏ thì giữ', async () => {
+    const id = await chat('cho 1 phở bò tái, 1 bánh flan mang về');
+    const o = await orderFor(id, [item('Phở bò tái', 1), item('Bánh flan caramel', 1)], { notes: 'Gói kỹ' });
+    await says(
+      id,
+      'cho mình thêm 2 trà đào cam sả ít đá, giao tới 10 Nguyễn Huệ quận 1, tối mai 7h, xin muỗng đũa',
+    );
+    await withAi(
+      {
+        order: {
+          changed: true,
+          items: [
+            { name: 'Phở bò tái', qty: 1, note: null },
+            { name: 'Trà đào cam sả', qty: 2, note: 'ít đá' },
+          ],
+          fulfillment: 'delivery',
+          date: vnDay(1),
+          time: '19:00',
+          note: 'Xin muỗng đũa',
+          address: '10 Nguyễn Huệ quận 1',
+          cancel: false,
+        },
+      },
+      async () => {
+        const { order_edit: edit } = await analyze(id, { order_id: o.id, apply: true });
+        expect(lines(edit.record)).toEqual([
+          '1 Phở bò tái',
+          '2 Trà đào cam sả (ít đá)',
+          '1 Bánh flan caramel',
+        ]);
+        expect(edit.record).toMatchObject({ fulfillment: 'delivery', notes: 'Gói kỹ · Xin muỗng đũa' });
+        expect(new Date(edit.record.wanted_at).toISOString()).toBe(
+          new Date(`${vnDay(1)}T19:00:00+07:00`).toISOString(),
+        );
+        expect(edit.record.total).toBe(edit.record.subtotal + edit.record.delivery_fee);
+        expect(edit.locate).toMatch(/10 Nguyễn Huệ/); // panel tra bản đồ rồi sửa phí ship
+      },
+    );
+  });
+
+  it('khách chỉ cảm ơn: không đổi; khách muốn huỷ: chỉ báo, không tự huỷ; giờ ngoài giờ mở cửa: báo, không đổi', async () => {
+    const id = await chat('cho 1 phở bò tái mang về');
+    const o = await orderFor(id, [item('Phở bò tái', 1)]);
+    await says(id, 'cảm ơn quán nha');
+    await withAi({ order: { changed: false, items: [] } }, async () => {
+      expect((await analyze(id, { order_id: o.id, apply: true })).order_edit).toBeNull();
+    });
+    await says(id, 'thôi huỷ đơn giúp mình');
+    await withAi({ order: { changed: true, items: [], cancel: true } }, async () => {
+      const { order_edit: edit } = await analyze(id, { order_id: o.id, apply: true });
+      expect(edit).toMatchObject({ applied: false, changes: [] });
+      expect(edit.problems[0]).toMatch(/Huỷ đơn/);
+    });
+    await withAi({ order: { changed: true, items: [], time: '23:30', date: vnDay(1) } }, async () => {
+      const { order_edit: edit } = await analyze(id, { order_id: o.id, apply: true });
+      expect(edit.problems[0]).toMatch(/ngoài giờ mở cửa/);
+    });
+    expect((await orderNow(id)).order).toMatchObject({ status: 'confirmed', total: 65000, wanted_at: null });
+  });
+
+  it('đơn đã trả tiền hoặc khách báo đã chuyển khoản: không sửa', async () => {
+    const id = await chat('cho 1 phở bò tái mang về');
+    const o = await orderFor(id, [item('Phở bò tái', 1)]);
+    await query('update svc_order.orders set transfer_claimed_at=now() where id=$1', [o.id]);
+    await says(id, 'thêm 1 trà đào cam sả');
+    expect((await analyze(id, { order_id: o.id, apply: true })).order_edit).toBeNull();
+    expect((await orderNow(id)).order.total).toBe(65000);
+    // panel không gửi mã đơn đã khoá: món gọi thêm được đọc riêng để báo lễ tân lên đơn mới
+    expect((await analyze(id, { apply: true })).cart).toMatchObject([{ name: 'Trà đào cam sả', qty: 1 }]);
+  });
+
+  it('không sửa được đơn của cuộc chat khác', async () => {
+    const mine = await chat('thêm 1 trà đào cam sả');
+    const other = await chat('cho 1 phở bò tái');
+    const o = await orderFor(other, [item('Phở bò tái', 1)]);
+    await says(mine, 'thêm 1 trà đào cam sả');
+    expect((await analyze(mine, { order_id: o.id, apply: true })).order_edit).toBeNull();
+  });
+});
+
+describe('bàn đang giữ', () => {
+  const book = async (id: string, people: number, time: string, day = 3) => {
+    const r = await call('POST', `/api/v1/inbox/conversations/${id}/bookings`, {
+      date: vnDay(day),
+      time,
+      party_size: people,
+      guest_name: 'Lan',
+      guest_phone: '0912345678',
+    });
+    expect(r.statusCode, r.body).toBe(201);
+    return r.json();
+  };
+
+  it('đổi giờ, thêm người: vẫn mã cũ, bàn đủ chỗ; tự chạy chỉ báo; bấm lại không đổi thêm', async () => {
+    const id = await chat('đặt bàn 2 người');
+    const b = await book(id, 2, '18:00');
+    await says(id, 'cho mình dời sang 7h tối nha, thêm 4 người nữa');
+    expect((await analyze(id, { booking_id: b.id })).booking_edit).toMatchObject({
+      applied: false,
+      changes: [expect.stringMatching(/19:00/), '2 → 6 người'],
+    });
+    const { booking_edit: edit } = await analyze(id, { booking_id: b.id, apply: true });
+    expect(edit.record).toMatchObject({ code: b.code, party_size: 6, status: 'booked' });
+    expect(new Date(edit.record.booked_at).toISOString()).toBe(
+      new Date(`${vnDay(3)}T19:00:00+07:00`).toISOString(),
+    );
+    const seats = await query<any>(
+      'select t.seats from svc_booking.table_bookings b join svc_booking.dining_tables t on t.id=b.table_id where b.id=$1',
+      [b.id],
+    );
+    expect(seats.rows[0].seats).toBeGreaterThanOrEqual(6);
+    expect((await analyze(id, { booking_id: b.id, apply: true })).booking_edit).toBeNull();
+  });
+
+  it('hết bàn giờ khách muốn: giữ nguyên bàn cũ và báo; chỉ thêm yêu cầu thì không đổi bàn', async () => {
+    const id = await chat('đặt bàn 2 người');
+    const b = await book(id, 2, '11:00', 5);
+    await says(id, 'đổi sang 40 người nha');
+    await withAi({ booking: { people: 40 } }, async () => {
+      const { booking_edit: edit } = await analyze(id, { booking_id: b.id, apply: true });
+      expect(edit).toMatchObject({ applied: false, changes: [] });
+      expect(edit.problems[0]).toMatch(/hết bàn/);
+    });
+    await says(id, 'bàn có ghế em bé giúp mình');
+    await withAi({ booking: { note: 'Ghế em bé' } }, async () => {
+      const { booking_edit: edit } = await analyze(id, { booking_id: b.id, apply: true });
+      expect(edit.record).toMatchObject({ table_code: b.table_code, party_size: 2, notes: 'Ghế em bé' });
+    });
+  });
+});
+
+it('lên đơn lưu lại hồ sơ mà lễ tân không sửa: khách đổi SĐT, địa chỉ sau đó vẫn cập nhật; ô lễ tân tự gõ thì giữ', async () => {
+  const id = await chat('mình tên Lan 0912345678, giao tới 25 Lê Thánh Tôn, quận 1');
+  const { profile } = await analyze(id, {});
+  await call('PUT', `/api/v1/inbox/conversations/${id}/profile`, { ...profile, full_name: 'Nguyễn Lan' });
+  await says(id, 'à đổi số khác nha 0987654321', 'giao tới 10 Nguyễn Huệ, quận 1 nha');
+  expect((await analyze(id, { apply: true })).profile).toMatchObject({
+    full_name: 'Nguyễn Lan',
+    phone: '+84987654321',
+    address: '10 Nguyễn Huệ, quận 1',
+  });
+});

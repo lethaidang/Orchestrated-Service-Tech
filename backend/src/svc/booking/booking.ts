@@ -185,6 +185,103 @@ export async function updateBooking(propertyId: string, id: string, b: any) {
   return out;
 }
 
+/** Bàn còn giữ, sửa được theo ý mới của khách. */
+export async function bookingForEdit(propertyId: string, conversationId: string, id: string) {
+  const b = (
+    await query<any>(
+      `select b.*,t.code table_code from svc_booking.table_bookings b left join svc_booking.dining_tables t on t.id=b.table_id
+        where b.id=$1 and b.property_id=$2 and b.conversation_id=$3 and b.status='booked'`,
+      [id, propertyId, conversationId],
+    )
+  ).rows[0];
+  return b ? { ...bookingPayload(b), chat_read_id: Number(b.chat_read_id ?? 0) } : null;
+}
+/** Tin nhắn đã nằm trong lượt đặt bàn gần nhất. */
+export async function lastBookingMark(
+  conversationId: string,
+): Promise<{ at: string | null; read_id: number }> {
+  const r = (
+    await query<any>(
+      'select created_at t,chat_read_id read_id from svc_booking.table_bookings where conversation_id=$1 order by created_at desc limit 1',
+      [conversationId],
+    )
+  ).rows[0];
+  return { at: r?.t ?? null, read_id: Number(r?.read_id ?? 0) };
+}
+
+/** Đổi giờ, số người, khu của bàn đang giữ. Bàn cũ còn hợp thì giữ, không thì xếp bàn trống khác; hết bàn thì không đổi gì. */
+export async function changeBooking(
+  propertyId: string,
+  id: string,
+  b: {
+    date?: string;
+    time?: string;
+    party_size?: number;
+    area?: string;
+    notes?: string;
+    chat_read_id?: number;
+  },
+) {
+  const when = b.date && b.time ? vnTime(b.date, b.time) : null;
+  if (when) checkOpen(await getShop(propertyId), when, 'Giờ đặt bàn');
+  const area = b.area ? await shopArea(propertyId, b.area) : null;
+  if (b.area && !area) throw new FnbError(`Quán không có khu "${b.area}".`);
+  const row = await transaction(async (run) => {
+    const old = (
+      await run<any>(
+        "select * from svc_booking.table_bookings where id=$1 and property_id=$2 and status='booked' for update",
+        [id, propertyId],
+      )
+    ).rows[0];
+    if (!old) throw new FnbError('Bàn này không còn giữ nữa.', 409);
+    const people = b.party_size ?? old.party_size,
+      at = when ?? new Date(old.booked_at);
+    await run(
+      'select id from svc_booking.dining_tables where property_id=$1 and is_active and seats>=$2 order by seats,code for update',
+      [propertyId, people],
+    );
+    // chỉ thêm ghi chú: giữ nguyên bàn
+    const isMove = when || b.party_size !== undefined || area;
+    const table = isMove
+      ? (
+          await run<any>(
+            `select t.id,t.area from svc_booking.dining_tables t
+              where t.property_id=$1 and t.is_active and t.seats>=$2 and ($4::text is null or t.area=$4)
+                and not exists(
+                  select 1 from svc_booking.table_bookings o
+                   where o.table_id=t.id and o.id<>$5 and o.status in ('booked','seated')
+                     and tstzrange(o.booked_at,o.booked_at+make_interval(mins=>o.duration_minutes))
+                         && tstzrange($3::timestamptz,$3::timestamptz+make_interval(mins=>$6::int))
+                )
+              order by (t.id=$7::uuid) desc nulls last,(t.area=$8::text) desc nulls last,t.seats,t.code limit 1`,
+            [propertyId, people, at.toISOString(), area, id, old.duration_minutes, old.table_id, old.area],
+          )
+        ).rows[0]
+      : { id: old.table_id, area: old.area };
+    if (!table) throw new FnbError('Khung giờ này hết bàn phù hợp.', 409);
+    return (
+      await run<any>(
+        `update svc_booking.table_bookings set booked_at=$3,party_size=$4,table_id=$5,area=$6,notes=coalesce($7,notes),
+          chat_read_id=coalesce($8,chat_read_id) where id=$1 and property_id=$2
+         returning *,(select code from svc_booking.dining_tables where id=$5) table_code`,
+        [
+          id,
+          propertyId,
+          at.toISOString(),
+          people,
+          table.id,
+          table.area,
+          b.notes ?? null,
+          b.chat_read_id ?? null,
+        ],
+      )
+    ).rows[0];
+  });
+  const out = bookingPayload(row);
+  await broadcast('booking.updated', out, propertyId);
+  return out;
+}
+
 export async function latestBooking(conversationId: string) {
   const b = (
     await query<any>(

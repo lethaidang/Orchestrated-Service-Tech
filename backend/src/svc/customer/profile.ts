@@ -92,12 +92,15 @@ export async function mergeProfile(
     'adults',
   ])
     if (fields[k] && !(source === 'ai' && filled[k] === 'staff')) {
-      next[k] =
+      const value =
         k === 'phone'
           ? normalizePhone(String(fields[k]))
           : k === 'country'
             ? String(fields[k]).toUpperCase()
             : fields[k];
+      // Panel lưu cả hồ sơ mỗi lần: ô lễ tân không đổi thì vẫn là của AI, khách sửa lại sau đó AI còn cập nhật được.
+      if (source === 'staff' && filled[k] === 'ai' && String(old?.[k] ?? '').trim() === value) continue;
+      next[k] = value;
       filled[k] = source;
     }
   // Ghi chú & lưu ý: chỉ nhân viên ghi qua API; được phép xoá trống. AI không ghi (lưu ý món khách nói vào ghi chú tab Món)
