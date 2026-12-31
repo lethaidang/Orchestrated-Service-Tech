@@ -84,7 +84,7 @@ export function staffFlagFor(guest: string, reply: string): 'unknown' | 'care' |
   )
     return 'care';
   if (
-    /(hoi|kiem tra|xac nhan) lai (voi |thong tin |giup )*(quan|nhan vien|bep|chu quan|quan ly)|(hoi|kiem tra) (quan|bep|nhan vien) |check(ing)? (this |that |it )?with (the |our )?(shop|staff|kitchen|owner|team|restaurant)/.test(
+    /(hoi|kiem tra|xac nhan) lai (voi |thong tin |giup |bo phan )*(quan|nhan vien|bep|chu quan|quan ly|quay|pha che)|(hoi|kiem tra) (quan|bep|quay|nhan vien) |\bcheck(ing)? [^.!?]{0,40}\bwith (the |our )?(shop|staff|kitchen|owner|team|restaurant)/.test(
       r + ' ',
     )
   )

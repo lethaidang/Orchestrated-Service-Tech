@@ -110,3 +110,49 @@ it('những gì đã học khi dùng Gemini thì ChatGPT nhận y hệt: câu nh
     toGemini.tools[0].functionDeclarations.map((tool: any) => tool.name),
   );
 });
+
+it('AI đọc sai tổng tiền: khách nhận đúng tổng máy chủ tính, và "ok chốt" thì đơn được tạo thật', async () => {
+  const conversation = (
+    await query<any>(
+      "insert into svc_inbox.conversations(property_id,channel,external_user_id,mode) values($1,'web','sai-tong','ai') returning id",
+      [property.id],
+    )
+  ).rows[0].id;
+  const write = (role: string, content: string) =>
+    query(
+      "insert into svc_inbox.messages(conversation_id,role,content,direction,delivery_status) values($1,$2,$3,$4,'sent')",
+      [conversation, role, content, role === 'guest' ? 'in' : 'out'],
+    );
+  const order = {
+    fulfillment: 'takeaway',
+    items: [
+      { name: 'Cơm gà xối mỡ', qty: 2 },
+      { name: 'Trà đào cam sả', qty: 1, note: 'ít ngọt' },
+    ],
+    guest_name: 'Trang',
+    guest_phone: '0901234567',
+  };
+  const call = {
+    id: 'c1',
+    type: 'function',
+    function: { name: 'create_order', arguments: JSON.stringify(order) },
+  };
+  const orders = async () =>
+    (await query<any>('select total from svc_order.orders where conversation_id=$1', [conversation])).rows;
+  const wrong = 'Dạ em đọc lại đơn: 2 cơm gà, 1 trà đào (tổng 45.000đ). Chị xác nhận nhé?';
+  chatGpt = (body) => (body.messages.at(-1).role === 'tool' ? say(wrong) : say(null, [call]));
+
+  await write('guest', '0901234567, không dị ứng gì');
+  const ctx = () => ({ property, conversation_id: conversation });
+  const first = await providerAgent('0901234567, không dị ứng gì', ctx());
+  expect(first.content).toContain('2 Cơm gà xối mỡ, 1 Trà đào cam sả (ít ngọt), mang về, tổng 163.000đ');
+  expect(first.content).not.toContain('45.000đ');
+  expect(await orders()).toHaveLength(0);
+
+  await write('ai', first.content);
+  await write('guest', 'ok chốt nha');
+  chatGpt = (body) => (body.messages.at(-1).role === 'tool' ? say('Dạ em lên đơn rồi ạ') : say(null, [call]));
+  const second = await providerAgent('ok chốt nha', ctx());
+  expect(second.content).toBe('Dạ em lên đơn rồi ạ');
+  expect(await orders()).toHaveLength(1);
+});

@@ -659,16 +659,14 @@ export function guestSaysYes(text: string) {
     ) || /네|예|좋아요|확인|好的|好|是的|对|可以|確認|はい|お願いします/.test(text)
   );
 }
+const pricesIn = (text: string) =>
+  (text.match(/\d{1,3}(?:[.,]\d{3})+/g) || []).map((x) => Number(x.replace(/\D/g, '')));
 async function guestConfirmed(conversationId: string, total?: number) {
   const guest = await lastMessageText(conversationId, 'guest');
   if (!guestSaysYes(guest)) return false; // khách chỉ gửi thêm tên / SĐT / đổi ý → chưa phải đồng ý, đọc lại và hỏi xác nhận lần nữa
   const said = await lastMessageText(conversationId, 'ai');
-  const prices =
-    total === undefined
-      ? []
-      : (said.match(/\d{1,3}(?:[.,]\d{3})+/g) || []).map((x: string) => Number(x.replace(/\D/g, '')));
   // đơn mang về: khách phải nghe đúng tổng tiền trước khi đồng ý (đọc lại thiếu tổng → đọc lại lần nữa kèm tổng)
-  if (total !== undefined && !prices.includes(total)) return false;
+  if (total !== undefined && !pricesIn(said).includes(total)) return false;
   if (/xác nhận|confirm|確認|确认|확인/i.test(said)) return true;
   return confirmationAsked(conversationId);
 }
@@ -679,11 +677,25 @@ const askConfirm = {
 };
 const sumOf = (xs: any[]) => xs.reduce((t, x) => t + x.price * x.qty, 0);
 async function needConfirm(ctx: any, args: any) {
-  const total =
-    args?.fulfillment === 'delivery' ? undefined : sumOf(await priceItems(ctx.property.id, args?.items)); // đơn giao: nhân viên báo tổng
-  return (await guestConfirmed(ctx.conversation_id, total))
-    ? null
-    : { ...askConfirm, ...(total === undefined ? {} : { total_vnd: total }) };
+  const items = args?.fulfillment === 'delivery' ? null : await priceItems(ctx.property.id, args?.items); // đơn giao: nhân viên báo tổng
+  const total = items ? sumOf(items) : undefined;
+  if (await guestConfirmed(ctx.conversation_id, total)) return null;
+  if (items) ctx.readBack = { items, total, args };
+  return { ...askConfirm, ...(total === undefined ? {} : { total_vnd: total }) };
+}
+// AI đọc lại đơn mà thiếu hoặc sai tổng tiền máy chủ đã tính (vd. 163.000đ đọc thành 45.000đ): gửi câu đọc lại đúng thay vào.
+// Để vậy thì khách nghe sai tiền, và "ok chốt" của khách cũng không tạo được đơn (xem guestConfirmed).
+async function withRightTotal(content: string, ctx: any) {
+  if (!ctx.readBack) return content;
+  const { items, total, args } = ctx.readBack;
+  if (pricesIn(content).includes(total)) return content;
+  const dishes = items.map((x: any) => `${x.qty} ${x.name}${x.note ? ` (${x.note})` : ''}`).join(', ');
+  const text =
+    `Dạ em đọc lại đơn: ${dishes}, ${args.fulfillment === 'dine_in' ? 'ăn tại quán' : 'mang về'}` +
+    `${args.time ? ` lúc ${args.time}` : ''}, tổng ${total.toLocaleString('vi-VN')}đ, ` +
+    `${args.guest_name} ${args.guest_phone}${args.notes ? `, ghi chú ${args.notes}` : ''}. Mình xác nhận giúp em nha?`;
+  const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
+  return lang === 'vi' ? text : (await translateToLanguage(text, lang)) || text;
 }
 async function conversationStillAiControlled(ctx: any): Promise<boolean> {
   if (!ctx?.conversation_id || !ctx?.property?.id) return false;
@@ -1366,7 +1378,8 @@ export async function providerAgent(message: string, ctx: any) {
     : process.env.OPENAI_API_KEY
       ? 'openai'
       : 'gemini';
-  const finish = async (result: any) => {
+  const finish = async (reply: any) => {
+    const result = { ...reply, content: await withRightTotal(reply.content, ctx) };
     if (ctx.property?.id && ctx.usageKey) {
       await recordAiUsage({
         propertyId: ctx.property.id,
@@ -1675,6 +1688,9 @@ function actionFor(name: string, result: any) {
 // Đơn / bàn đã ghi thật vào DB thì giữ lại, kể cả khi công cụ sau (vd. get_menu) đổi actionFromTools.
 function noteAction(ctx: any, name: string, result: any) {
   ctx.actionFromTools = actionFor(name, result);
+  // đơn đã tạo, báo lỗi, hoặc đã chuyển nhân viên: không còn chờ khách xác nhận
+  if ((name === 'create_order' && !result?.need_confirmation) || result?.mode === 'human')
+    ctx.readBack = null;
   if (['ORDER', 'BOOKING'].includes(ctx.actionFromTools.type)) ctx.committedAction = ctx.actionFromTools;
 }
 // AI lỗi SAU khi đã tạo đơn / giữ bàn: không chạy câu soạn sẵn (có thể tạo lại hoặc nói sai), mà trả câu

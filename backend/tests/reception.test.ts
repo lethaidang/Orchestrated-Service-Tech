@@ -103,6 +103,12 @@ describe('AI dự phòng (không có khoá AI) cho quán F&B', () => {
     expect(staffFlagFor('Is there parking?', 'Let me check with the shop and get back to you soon!')).toBe(
       'unknown',
     );
+    expect(staffFlagFor('trà đào có đường ko', 'Dạ độ đường thì em hỏi lại quầy rồi báo mình nha')).toBe(
+      'unknown',
+    );
+    expect(
+      staffFlagFor('any veggie dishes?', "I'll check the vegetarian options with the kitchen for you."),
+    ).toBe('unknown');
     expect(staffFlagFor('Mình dị ứng đậu phộng', 'Dạ vâng ạ')).toBe('care');
     expect(staffFlagFor('Đồ ăn hôm qua nguội ngắt, tệ quá', 'Dạ em xin lỗi ạ')).toBe('care');
     expect(staffFlagFor('Cho anh gặp quản lý', 'Dạ em nhờ nhân viên liên hệ anh ngay ạ')).toBe('care');
