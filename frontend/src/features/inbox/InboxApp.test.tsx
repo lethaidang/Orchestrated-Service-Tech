@@ -476,6 +476,23 @@ it('ảnh gửi lỗi: hiện lý do, bấm "Thử lại" thì gửi lại đún
   expect(server.sent('POST', `${LAN}/messages`)).toHaveLength(0);
 });
 
+it('tin chỉ có ảnh thì không bọc bong bóng; ảnh kèm chữ thì vẫn có', async () => {
+  await openLan();
+  const photo = {
+    conversation_id: 'lan',
+    role: 'staff',
+    created_at: '2026-12-25T09:02:00Z',
+    delivery_status: 'sent',
+    attachments: [{ type: 'image', url: '/media/anh.png', name: 'anh.png', mime: 'image/png' }],
+  };
+  events.push('message.created', { ...photo, id: 5, content: '' });
+  events.push('message.created', { ...photo, id: 6, content: 'Menu hôm nay' });
+  await screen.findByText('Menu hôm nay');
+  const [alone, withText] = screen.getAllByAltText('anh.png').map((image) => image.closest('.co-msg')!);
+  expect(alone!.classList.contains('image-only')).toBe(true);
+  expect(withText!.classList.contains('image-only')).toBe(false);
+});
+
 it('hết phiên giữa chừng thì quay về màn đăng nhập', async () => {
   const user = await openLan();
   server.handlers[`POST ${LAN}/messages`] = () => failure(401, 'Unauthorized');

@@ -56,35 +56,38 @@ export async function enqueueJob(data: {
       data.maxAttempts || 8,
     ],
   );
+  wakeWorker();
   return result.rows[0]?.id ?? null;
 }
 
-// Chuông báo có tin chờ gửi: làn gửi tin cùng tiến trình làm ngay, không đợi tới lượt hỏi database kế tiếp.
-let outboundPending = false;
-let ringOutbound: (() => void) | null = null;
-export function wakeOutbound() {
-  outboundPending = true;
-  ringOutbound?.();
+// Chuông báo có việc mới: các làn cùng tiến trình làm ngay, không đợi tới lượt hỏi database kế tiếp.
+let workVersion = 0;
+const sleepers = new Set<() => void>();
+export const workSignal = () => workVersion;
+export function wakeWorker() {
+  workVersion += 1;
+  for (const wake of sleepers) wake();
 }
-export async function waitForOutbound(maxMs: number) {
-  if (!outboundPending)
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, maxMs);
-      ringOutbound = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-    });
-  ringOutbound = null;
-  outboundPending = false;
+/** seen: workSignal() lấy TRƯỚC khi hỏi database, để không bỏ lỡ việc tới đúng lúc đang hỏi. */
+export async function waitForWork(seen: number, maxMs: number) {
+  if (workVersion !== seen) return;
+  await new Promise<void>((resolve) => {
+    const wake = () => {
+      clearTimeout(timer);
+      sleepers.delete(wake);
+      resolve();
+    };
+    const timer = setTimeout(wake, maxMs);
+    sleepers.add(wake);
+  });
 }
 
-/** onlyType: chỉ nhận một loại việc (làn gửi tin riêng), để việc AI chạy lâu không chặn tin đang chờ gửi. */
+/** only / except: mỗi làn chỉ nhận loại việc của mình, để việc chạy lâu (AI, dịch) không chặn việc khác. */
 export async function claimJobs(
   workerId: string,
   limit = 5,
   leaseMs = 60_000,
-  onlyType: string | null = null,
+  { only, except }: { only?: string[]; except?: string[] } = {},
 ): Promise<Job[]> {
   const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
   return transaction(async (run) => {
@@ -128,7 +131,8 @@ export async function claimJobs(
          select j.id from svc_platform.jobs j
           where ((j.status='queued' and j.run_at<=now() and j.attempts<j.max_attempts)
              or (j.status='processing' and j.locked_until<now() and j.attempts<j.max_attempts))
-            and ($4::text is null or j.job_type=$4)
+            and ($4::text[] is null or j.job_type=any($4))
+            and ($5::text[] is null or j.job_type<>all($5))
             and (j.job_type not in ('channel.accept-inbound','inbox.process-inbound','inbox.deliver-outbound') or not exists (
               select 1 from svc_platform.jobs earlier
                -- job đã dead (hết lượt thử) không chặn nữa: nếu không, một tin lỗi khoá cả cuộc chat mãi mãi
@@ -150,7 +154,7 @@ export async function claimJobs(
               locked_by=$2,locked_until=now()+($3::text||' milliseconds')::interval
          from picked where j.id=picked.id
        returning j.id,j.queue,j.job_type,j.payload,j.attempts,j.max_attempts,j.organization_id`,
-      [safeLimit, workerId, leaseMs, onlyType],
+      [safeLimit, workerId, leaseMs, only ?? null, except ?? null],
     );
     return rows.rows as Job[];
   });

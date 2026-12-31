@@ -1165,6 +1165,30 @@
   border-radius: 10px;
   background: #fff;
 }
+/* tin chỉ có ảnh: nguyên ảnh bo góc như Messenger, không nền, không viền; giờ và dấu ✓ nằm dưới ảnh */
+.co-msg.image-only {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.co-msg.image-only .co-who {
+  display: none;
+}
+.co-msg.image-only .co-att-img {
+  margin-top: 0;
+}
+.co-msg.image-only .co-att-img img {
+  border: 0;
+  border-radius: 18px;
+}
+.co-msg.image-only .co-meta {
+  padding-right: 8px;
+}
+.co-msg.image-only:not(.failed) .co-meta,
+.co-msg.image-only:not(.failed) .co-ticks {
+  color: var(--co-sub);
+}
 .co-att-cap {
   margin-top: 4px;
   font-size: 12px;

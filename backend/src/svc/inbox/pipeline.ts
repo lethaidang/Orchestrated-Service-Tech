@@ -15,7 +15,7 @@ import { MetaAdapter } from '../channel/index.js';
 import { ZaloAdapter } from '../channel/index.js';
 import { WebAdapter, activeAccount } from '../channel/index.js';
 import { broadcast } from '../../shared/events.js';
-import { enqueueJob, wakeOutbound } from '../../shared/jobs.js';
+import { enqueueJob, wakeWorker } from '../../shared/jobs.js';
 import { isWithinQuota, consumeAiQuota, reserveAiOperationQuota, recordAiUsage } from '../tenant/index.js';
 import { mergeProfile, ensureProfile, guestLanguage } from '../customer/index.js';
 import { refreshSummary } from './summary.js';
@@ -690,7 +690,7 @@ export async function sendStaffAttachment(
       : null;
     return { row, updated, isNew, actionUpdated: false };
   });
-  wakeOutbound();
+  wakeWorker();
   if (saved.isNew) {
     await broadcast('message.created', saved.row, conversation.property_id);
     if (saved.updated) await broadcast('conversation.updated', saved.updated, conversation.property_id);
@@ -846,7 +846,7 @@ export async function sendOutbound(
       : null;
     return { row, updated, isNew, actionUpdated };
   });
-  wakeOutbound();
+  wakeWorker();
   if (saved.isNew) {
     await broadcast('message.created', saved.row, conversation.property_id);
     if (saved.updated) await broadcast('conversation.updated', saved.updated, conversation.property_id);

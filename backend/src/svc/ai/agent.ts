@@ -1329,15 +1329,17 @@ SHOP FACTS (verified — use exactly these, never invent any other address, hour
   );
 }
 // Thực đơn kèm mô tả đúng từng chữ, luôn có trong lời dặn: AI không phải đoán thành phần (trước đây hay tự thêm "sữa đặc", "đậu phộng").
+const MENU_HEADING = '\nMENU (exact;';
 async function menuFacts(propertyId: string) {
   const menu = await getMenu(propertyId).catch(() => []);
   if (!menu.length) return '';
   return (
-    '\nMENU (exact; a dish\'s ingredients are ONLY the words after ":" — nothing else is known; "(no description)" means its ingredients are unknown):\n' +
+    MENU_HEADING +
+    ' a dish\'s ingredients are ONLY the words after ":" — nothing else is known; "(no description)" means its ingredients are unknown):\n' +
     menu
       .map(
         (m: any) =>
-          `- ${m.name} — ${Number(m.price).toLocaleString('vi-VN')}đ: ${String(m.description || '').trim() || '(no description)'}`,
+          `- [${m.category}] ${m.name} — ${Number(m.price).toLocaleString('vi-VN')}đ: ${String(m.description || '').trim() || '(no description)'}`,
       )
       .join('\n')
   );
@@ -1376,7 +1378,12 @@ export async function providerAgent(message: string, ctx: any) {
     return result;
   };
   const rules = await aiRulesFor(ctx.property.id);
-  const allowedTools = toolDefs.filter((t) => toolAllowed(t.name, rules));
+  const facts = await shopFacts(ctx.property.id);
+  // Thực đơn đã có sẵn trong lời dặn: bỏ get_menu để AI không tốn thêm một lượt hỏi (chậm gấp đôi) mà chẳng biết thêm gì.
+  const hasMenu = facts.includes(MENU_HEADING);
+  const allowedTools = toolDefs.filter(
+    (t) => toolAllowed(t.name, rules) && !(hasMenu && t.name === 'get_menu'),
+  );
   const defs = allowedTools.map(({ name, description, input_schema }) => ({
     name,
     description,
@@ -1406,7 +1413,7 @@ export async function providerAgent(message: string, ctx: any) {
   const language = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
   const prompt =
     systemPrompt(ctx.property) +
-    (await shopFacts(ctx.property.id)) +
+    facts +
     ownerRulesText(rules) +
     `\nPreserve all property rules and use only verified facts.` +
     (kb.length
@@ -1593,7 +1600,13 @@ export async function geminiGenerate(
     if (model === slowModel) continue; // mẫu vừa quá giờ chờ: không chờ lại lần nữa
     if (ms) await wait(ms);
     try {
-      return await client.models.generateContent({ ...req, model });
+      // mẫu chính thường trả lời trong 1–4 giây: treo quá 12 giây thì hỏi mẫu dự phòng, không để khách chờ 30 giây
+      const timeout = model === main ? 12_000 : 30_000;
+      return await client.models.generateContent({
+        ...req,
+        model,
+        config: { ...req.config, httpOptions: { timeout } },
+      });
     } catch (e) {
       last = e;
       // quá giờ chờ, hoặc mẫu không còn (404: Google ngừng mẫu) → bỏ mẫu này, hỏi thẳng mẫu dự phòng

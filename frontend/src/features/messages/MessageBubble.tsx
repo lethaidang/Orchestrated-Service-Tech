@@ -2,7 +2,7 @@ import { formatClockTime, initialsOf } from '../../shared/lib/format';
 import { GuestAvatar } from '../conversations/GuestAvatar';
 import type { Conversation, Message } from '../inbox/types';
 import { DeliveryStatus } from './DeliveryStatus';
-import { MessageAttachments } from './MessageAttachments';
+import { isImageOnly, MessageAttachments } from './MessageAttachments';
 import { MessageMenu } from './MessageMenu';
 import { ReactionPicker, ReactionPills } from './Reactions';
 
@@ -27,6 +27,7 @@ export function MessageBubble({ message, conversation, showTools }: MessageBubbl
     isRecalled && 'recalled',
     hasReaction && 'reacted',
     showTools && 'tools',
+    !isRecalled && isImageOnly(message) && 'image-only',
   ]
     .filter(Boolean)
     .join(' ');

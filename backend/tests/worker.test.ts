@@ -1,18 +1,23 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { closeDb, initDb, query } from '../src/db.js';
 import {
   claimJobs,
   claimOutbox,
   completeJob,
+  enqueueJob,
+  getJobHandler,
   markOutboxPublished,
   retryOutbox,
   renewJobLease,
   renewOutboxLease,
-  waitForOutbound,
-  wakeOutbound,
+  registerJobHandler,
+  waitForWork,
+  wakeWorker,
+  workSignal,
   workerId,
 } from '../src/shared/jobs.js';
+import { workerLoop } from '../src/worker.js';
 import { dispatchDomainEvent, domainEvents } from '../src/shared/domain-events.js';
 
 beforeAll(async () => {
@@ -234,7 +239,7 @@ describe('durable outbox delivery', () => {
       ).rows[0].id;
     const ai = await add('inbox.process-inbound');
     const ids = async (type: string | null) =>
-      (await claimJobs('lane-test', 25, 60_000, type)).map((job) => job.id);
+      (await claimJobs('lane-test', 25, 60_000, type ? { only: [type] } : {})).map((job) => job.id);
     expect(await ids(null)).toContain(ai); // AI đang soạn trong cuộc chat này
     const first = await add('inbox.deliver-outbound');
     const second = await add('inbox.deliver-outbound');
@@ -245,12 +250,50 @@ describe('durable outbox delivery', () => {
     expect(await ids(null)).not.toContain(laterAi);
   });
 
-  it('có tin mới thì làn gửi tin thức dậy ngay, kể cả khi chuông reo trước lúc chờ', async () => {
+  it('có việc mới thì thức dậy ngay, kể cả khi việc tới đúng lúc đang hỏi database', async () => {
     const startedAt = Date.now();
-    wakeOutbound();
-    await waitForOutbound(5000);
-    setTimeout(wakeOutbound, 20);
-    await waitForOutbound(5000);
+    const seen = workSignal();
+    wakeWorker();
+    await waitForWork(seen, 5000);
+    setTimeout(wakeWorker, 20);
+    await waitForWork(workSignal(), 5000);
     expect(Date.now() - startedAt).toBeLessThan(1000);
+  });
+
+  it('AI trả lời nhiều khách song song, dịch tin không chen ngang; cùng một khách thì lần lượt', async () => {
+    await query("update svc_platform.jobs set status='succeeded' where status in ('queued','processing')");
+    const running = new Set<string>();
+    const log: string[] = [];
+    const release: Record<string, () => void> = {};
+    const handle = async (job: any) => {
+      const name = String(job.payload.name);
+      log.push(name);
+      running.add(name);
+      await new Promise<void>((resolve) => (release[name] = resolve));
+      running.delete(name);
+    };
+    const original = ['inbox.process-inbound', 'inbox.translate-message'].map(
+      (type) => [type, getJobHandler(type)!] as const,
+    );
+    for (const [type] of original) registerJobHandler(type, handle);
+    const add = (type: string, name: string, conversationId: string) =>
+      enqueueJob({ type, payload: { name, conversationId }, idempotencyKey: `parallel:${randomUUID()}` });
+    let stop = false;
+    const loop = workerLoop(() => stop);
+    try {
+      await add('inbox.translate-message', 'dịch', 'a');
+      await add('inbox.process-inbound', 'khách A 1', 'a');
+      await add('inbox.process-inbound', 'khách A 2', 'a');
+      await add('inbox.process-inbound', 'khách B', 'b');
+      await vi.waitFor(() => expect([...running].sort()).toEqual(['dịch', 'khách A 1', 'khách B']), 5000);
+      expect(log).not.toContain('khách A 2');
+      release['khách A 1']!();
+      await vi.waitFor(() => expect(running.has('khách A 2')).toBe(true), 5000);
+    } finally {
+      stop = true;
+      for (const resolve of Object.values(release)) resolve();
+      await loop;
+      for (const [type, handler] of original) registerJobHandler(type, handler);
+    }
   });
 });

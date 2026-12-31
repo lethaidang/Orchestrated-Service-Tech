@@ -15,7 +15,9 @@ import {
   registerJobHandler,
   getJobHandler,
   enqueueJob,
-  waitForOutbound,
+  waitForWork,
+  wakeWorker,
+  workSignal,
   type Job,
 } from './shared/jobs.js';
 import { dispatchDomainEvent, onDomainEvent } from './shared/domain-events.js';
@@ -306,38 +308,68 @@ export async function drainQueue(maxRounds = 50) {
 
 // Vòng lặp xử lý việc chờ. Chạy trong worker riêng (npm run worker) hoặc chung trong web (server.ts, gói Render Free).
 // Lỗi một vòng (vd. mất kết nối DB) thì đợi rồi chạy tiếp, không làm dừng hẳn việc gửi tin.
-// Hai làn song song: làn chung (AI, dịch, tin đến) và làn chỉ gửi tin đi, để tin gửi không phải chờ AI soạn xong.
+// Mỗi loại việc một làn chạy song song: nhận tin, AI trả lời, gửi tin, và việc nền (dịch, dọn dẹp).
+// Khách này không phải chờ AI soạn xong cho khách khác; thứ tự trong cùng cuộc chat do claimJobs giữ.
+const ACCEPT = ['channel.accept-inbound'];
+const REPLY = ['inbox.process-inbound'];
+const DELIVER = ['inbox.deliver-outbound'];
+const AI_PARALLEL = 3; // số khách AI trả lời cùng lúc; giữ nhỏ vì pool database chỉ có 5 kết nối
+
 export async function workerLoop(shouldStop = () => stopping) {
-  await Promise.all([mainLoop(shouldStop), outboundLoop(shouldStop)]);
+  const claim = (filter: Parameters<typeof claimJobs>[3]) => async () => {
+    const jobs = await claimJobs(id, 1, 60_000, filter);
+    return jobs.length ? { done: processJobs(jobs) } : null;
+  };
+  await Promise.all([
+    lane('nhận tin', shouldStop, claim({ only: ACCEPT })),
+    lane('chuyển tin', shouldStop, async () => {
+      return (await dispatchOutbox()) ? { done: Promise.resolve() } : null;
+    }),
+    lane('AI trả lời', shouldStop, claim({ only: REPLY }), AI_PARALLEL),
+    lane('gửi tin', shouldStop, claim({ only: DELIVER })),
+    lane('việc nền', shouldStop, async () => {
+      await scheduleDaily();
+      return claim({ except: [...ACCEPT, ...REPLY, ...DELIVER] })();
+    }),
+  ]);
 }
 
-async function outboundLoop(shouldStop: () => boolean) {
+/** next(): nhận một việc và trả về lúc nó xong (done), hoặc null khi hết việc. */
+async function lane(
+  name: string,
+  shouldStop: () => boolean,
+  next: () => Promise<{ done: Promise<unknown> } | null>,
+  parallel = 1,
+) {
+  const running = new Set<Promise<void>>();
   while (!shouldStop()) {
     try {
-      const sent = await runWithTenantContext({ source: 'system' }, async () =>
-        processJobs(await claimJobs(id, 1, 60_000, 'inbox.deliver-outbound')),
-      );
-      if (!sent) await waitForOutbound(1200);
+      if (running.size >= parallel) {
+        await Promise.race(running);
+        continue;
+      }
+      const seen = workSignal();
+      const work = await runWithTenantContext({ source: 'system' }, next);
+      if (!work) {
+        await waitForWork(seen, 1200);
+        continue;
+      }
+      const task: Promise<void> = work.done
+        .then(
+          () => {},
+          (error) => console.error(`[worker:${id}] làn ${name}: việc lỗi`, error),
+        )
+        .finally(() => {
+          running.delete(task);
+          wakeWorker(); // việc này xong có thể mở đường cho việc sau (vd. tin kế tiếp của cùng khách)
+        });
+      running.add(task);
     } catch (error) {
-      console.error(`[worker:${id}] làn gửi tin lỗi, thử lại sau 5 giây`, error);
+      console.error(`[worker:${id}] làn ${name} lỗi, thử lại sau 5 giây`, error);
       await new Promise((resolve) => setTimeout(resolve, 5000));
     }
   }
-}
-
-async function mainLoop(shouldStop: () => boolean) {
-  while (!shouldStop()) {
-    try {
-      await runWithTenantContext({ source: 'system' }, () => scheduleDaily());
-      const [jobCount, outboxCount] = await runWithTenantContext({ source: 'system' }, () =>
-        Promise.all([runJobs(), dispatchOutbox()]),
-      );
-      if (!jobCount && !outboxCount) await new Promise((resolve) => setTimeout(resolve, 1200));
-    } catch (error) {
-      console.error(`[worker:${id}] vòng xử lý lỗi, thử lại sau 5 giây`, error);
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-    }
-  }
+  await Promise.all(running);
 }
 
 async function main() {
