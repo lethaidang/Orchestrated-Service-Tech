@@ -53,7 +53,7 @@ export const errorReason = (error: any) =>
     ...new Set([
       error?.code,
       ...(String(error?.message || '').match(
-        /rate_limit_exceeded|insufficient_quota|invalid_api_key|model_not_found|unsupported_\w+|quota|credits?|not published|\b[RT]P[MD]\b/gi,
+        /rate_limit_exceeded|insufficient_quota|invalid_api_key|model_not_found|unsupported_\w+|quota|credits?|not published|high demand|overloaded|\b[RT]P[MD]\b/gi,
       ) || []),
     ]),
   ]

@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { closeDb, initDb, query } from '../src/db.js';
 import { aiHealth, aiProvider, providerAgent } from '../src/svc/ai/agent.js';
-import { difyCanAnswer } from '../src/svc/ai/dify.js';
+import { difyCanAnswer, errorReason } from '../src/svc/ai/dify.js';
 
 const KEYS = ['DIFY_API_KEY', 'CHATGPT_API_KEY', 'GEMINI_API_KEY', 'GCP_API_KEY', 'OPENAI_API_KEY'];
 KEYS.push('ANTHROPIC_API_KEY');
@@ -84,6 +84,8 @@ it('Dify lỗi rồi ChatGPT cũng lỗi: vẫn xem được Dify hỏng vì gì
   expect(hosts()).toEqual(['api.dify.ai', 'api.openai.com']);
   expect(aiHealth.last_error?.status).toBe('chatgpt 429 rate_limit_exceeded RPD');
   expect(aiHealth.dify_error?.status).toBe('dify 400 invalid_param rate_limit_exceeded');
+  const busy = '[gemini] This model is currently experiencing high demand. Please try again later.';
+  expect(errorReason({ code: 'invalid_param', message: busy })).toBe('invalid_param high demand');
 });
 
 it('quán khác trên ChatOS không dùng app Dify của quán này; chưa có khoá thì không gọi Dify', async () => {
