@@ -57,12 +57,13 @@ it('có cả hai khoá: ChatGPT trả lời, dùng chung tên và lời dặn; k
 });
 
 it('ChatGPT hết tiền: Gemini trả lời ngay, khách sau không phải chờ ChatGPT lỗi lại', async () => {
-  chatGpt = () => Response.json({ error: { message: 'insufficient_quota' } }, { status: 429 });
+  chatGpt = () =>
+    Response.json({ error: { message: 'insufficient_quota', code: 'insufficient_quota' } }, { status: 429 });
   expect((await providerAgent('quán có phở không', { property })).content).toBe('Gemini trả lời');
   expect((await providerAgent('quán có bún không', { property })).content).toBe('Gemini trả lời');
   expect(hosts()).toEqual(['api.openai.com', GEMINI, GEMINI]);
   expect(asked[1]!.body.systemInstruction.parts[0].text).toContain('You are YourHearth');
-  expect(aiHealth.last_error?.status).toBe('chatgpt 429');
+  expect(aiHealth.last_error?.status).toBe('chatgpt 429 insufficient_quota');
 });
 
 it('ChatGPT đã giữ bàn / lên đơn rồi mới lỗi: không để Gemini làm lại lần nữa', async () => {

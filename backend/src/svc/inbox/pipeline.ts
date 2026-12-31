@@ -15,6 +15,7 @@ import { MetaAdapter } from '../channel/index.js';
 import { ZaloAdapter } from '../channel/index.js';
 import { WebAdapter, activeAccount } from '../channel/index.js';
 import { broadcast } from '../../shared/events.js';
+import { fixNewYear } from '../../shared/security.js';
 import { enqueueJob, wakeWorker } from '../../shared/jobs.js';
 import { isWithinQuota, consumeAiQuota, reserveAiOperationQuota, recordAiUsage } from '../tenant/index.js';
 import { mergeProfile, ensureProfile, guestLanguage } from '../customer/index.js';
@@ -1379,11 +1380,14 @@ const vnToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZon
 const todayLine = () => {
   const now = new Date();
   const weekday = now.toLocaleDateString('vi-VN', { timeZone: SHOP_TZ, weekday: 'long' });
-  return `Hôm nay là ${weekday}, ${vnToday(now)} (giờ Việt Nam).`;
+  const tomorrow = vnToday(new Date(now.getTime() + 86_400_000));
+  return `Hôm nay là ${weekday}, ${vnToday(now)}, ngày mai là ${tomorrow} (giờ Việt Nam).`;
 };
 const isClock = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const isFutureDay = (v: unknown): v is string =>
-  typeof v === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(v) && v >= vnToday();
+const futureDay = (v: unknown): string | null => {
+  const day = fixNewYear(v);
+  return typeof day === 'string' && /^20\d{2}-\d{2}-\d{2}$/.test(day) && day >= vnToday() ? day : null;
+};
 // Giờ khách nói ("7h tối", "19h30", "18:30", "lúc 12 giờ trưa") → "HH:MM"; không rõ → null.
 export function clockFromText(text: string): string | null {
   let found: string | null = null;
@@ -1505,7 +1509,7 @@ THỰC ĐƠN:
       fulfillment: (FULFILLMENTS as readonly string[]).includes(p.fulfillment)
         ? p.fulfillment
         : wantedFulfillment(guest),
-      date: isFutureDay(p.date) ? p.date : null,
+      date: futureDay(p.date),
       time: isClock(p.time) ? p.time : null,
       note: keepSaid(p.note, guest),
     };
@@ -1573,7 +1577,7 @@ Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
     if (!b || typeof b !== 'object') return null;
     const people = Number(b.people);
     out = {
-      date: isFutureDay(b.date) ? b.date : null,
+      date: futureDay(b.date),
       time: isClock(b.time) ? b.time : null,
       people: Number.isInteger(people) && people >= 1 && people <= 50 ? people : null,
       area: keepSaid(b.area, guest, 60),
@@ -1585,7 +1589,7 @@ Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
     const people = Number((f.match(/(?:ban\s*|di\s*)?(\d{1,2})\s*(?:nguoi|ng|khach|people|pax)\b/) || [])[1]);
     const day = inferDates(guest)?.check_in;
     out = {
-      date: isFutureDay(day) ? day : null,
+      date: futureDay(day),
       time: clockFromText(
         guest
           .split(/\n|[.!?]\s/)

@@ -6,6 +6,7 @@ import {
   assertSafeExternalUrl,
   fetchSafeExternalRedirect,
   fetchSafeExternalUrl,
+  fixNewYear,
   isIsoDate,
   rateLimiter,
   safeEqual,
@@ -25,6 +26,21 @@ afterAll(async () => {
 });
 
 describe('bảo mật: đầu vào và token', () => {
+  it('cuối năm: AI ghi "tối mai" nhầm năm cũ thì hiểu là năm sau, ngày đã qua thật thì giữ nguyên', () => {
+    const at = Date.parse('2026-12-31T16:00:00+07:00');
+    expect(fixNewYear('2026-01-01', at)).toBe('2027-01-01');
+    expect(fixNewYear('2026-02-10', at)).toBe('2027-02-10');
+    for (const same of [
+      '2027-01-01',
+      '2026-12-31',
+      '2026-12-30',
+      '2026-06-01',
+      '2026-02-31',
+      'mai',
+      undefined,
+    ])
+      expect(fixNewYear(same, at), String(same)).toBe(same);
+  });
   it('Postgres từ xa luôn xác minh TLS; hỗ trợ CA riêng của Supabase', () => {
     const old = {
       file: process.env.DATABASE_SSL_CA_FILE,

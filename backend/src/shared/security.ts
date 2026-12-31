@@ -53,6 +53,15 @@ export function isIsoDate(value: unknown): value is string {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
 }
 
+// Cuối năm khách nói "tối mai", AI hay ghi nhầm năm cũ (31/12/2026 mà "mai" thành 2026-01-01) nên bị báo ngày đã qua.
+// Ngày đã qua mà cộng một năm thì rơi vào 60 ngày tới → hiểu là năm sau. Trường hợp khác giữ nguyên.
+export function fixNewYear(value: unknown, now = Date.now()): unknown {
+  if (!isIsoDate(value)) return value;
+  const next = `${Number(value.slice(0, 4)) + 1}${value.slice(4)}`;
+  const days = (day: string) => (Date.parse(`${day}T23:59:59+07:00`) - now) / 86_400_000;
+  return days(value) < 0 && isIsoDate(next) && days(next) >= 0 && days(next) <= 60 ? next : value;
+}
+
 const ipv4Reserved = [
   ['0.0.0.0', 8],
   ['10.0.0.0', 8],

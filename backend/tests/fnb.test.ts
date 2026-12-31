@@ -291,6 +291,17 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     const x: any = await executeTool('book_table', bk, ctx),
       y: any = await executeTool('book_table', bk, ctx);
     expect(y.code).toBe(x.code);
+    // đã giữ bàn rồi xin đổi giờ: không giữ thêm bàn thứ hai, báo nhân viên đổi
+    const changed: any = await executeTool('book_table', { ...bk, time: '13:00' }, ctx);
+    expect(changed.error).toContain(x.code);
+    expect(((await executeTool('check_tables', { ...bk, time: '13:00' }, ctx)) as any).notice).toContain(
+      x.code,
+    );
+    const kept = await query<any>(
+      "select count(*)::int n from svc_booking.table_bookings where conversation_id=$1 and status='booked'",
+      [ctx.conversation_id],
+    );
+    expect(kept.rows[0].n).toBe(1);
   });
   it('không cho AI tạo đơn hoặc giữ bàn sau khi nhân viên tiếp quản hội thoại', async () => {
     const { executeTool } = await import('../src/svc/ai/agent.js');

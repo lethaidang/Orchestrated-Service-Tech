@@ -15,6 +15,7 @@ import {
 } from '../inbox/index.js';
 import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './knowledge.js';
 import { FnbError } from '../../shared/errors.js';
+import { fixNewYear } from '../../shared/security.js';
 import { MAX_PROVIDER_ROUNDS_PER_REPLY } from '../../shared/ai-limits.js';
 import { recordAiUsage } from '../tenant/index.js';
 import { priceItems, getMenu, getShop, normalizeAiRules, type AiRules } from '../shop/index.js';
@@ -43,7 +44,7 @@ export async function flagStaff(conversationId: string | null | undefined, reaso
 export const BOT_NAME = 'YourHearth'; // tên bot chủ dự án đặt; ChatGPT hay Gemini trả lời thì khách cũng chỉ thấy tên này
 export const systemPrompt = (
   property: any,
-) => `You are ${BOT_NAME}, the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name ? ' named "' + property.name + '"' : ''}. Today (Vietnam) is ${todayVN()}, current time ${nowVN()}.
+) => `You are ${BOT_NAME}, the online ordering & table-booking assistant of a restaurant/café (F&B)${property?.name ? ' named "' + property.name + '"' : ''}. Today (Vietnam) is ${todayVN()}, tomorrow is ${todayVN(1)}, current time ${nowVN()}.
 ${aiKnowledge()}`;
 // Kiến thức + quy tắc của AI nằm trong docs/AI-HOC.md (chủ quán tự sửa). Đọc lại mỗi lần trả lời nên sửa file là AI biết ngay.
 // Bỏ chú thích <!-- --> (lời hướng dẫn cho người sửa) và mục trống.
@@ -64,7 +65,10 @@ export function aiSection(heading: string) {
     .find((s) => s.startsWith(heading));
   return m ? m.slice(heading.length).trim() : '';
 }
-const todayVN = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+const todayVN = (plusDays = 0) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+    new Date(Date.now() + plusDays * 86_400_000),
+  );
 const nowVN = () =>
   new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -654,6 +658,19 @@ async function sameBooking(conversationId: string, args: any) {
   const r = await bookingAt(conversationId, at);
   return r ? { ...r, already_created: true, notice: 'Bàn này đã được giữ trước đó, không giữ lại.' } : null;
 }
+// Khách đã giữ bàn trong ngày đó mà xin giờ khác / số người khác: là ĐỔI bàn, nhân viên làm. AI giữ thêm thì thành hai bàn.
+async function bookedThatDay(conversationId: string | undefined, date: unknown) {
+  if (!conversationId) return null;
+  const dayOf = (at: string) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(at));
+  return (
+    (await bookingsForConversation(conversationId)).find(
+      (b: any) => b.status === 'booked' && dayOf(b.booked_at) === date,
+    ) ?? null
+  );
+}
+const changeNotice = (code: string) =>
+  `The guest ALREADY holds table booking ${code} on this day. A different time / party size is a CHANGE that only staff can make: do not book again and do not ask the guest to confirm. Call handoff_to_human, then tell the guest the request is noted and staff will confirm it shortly. Never say it has been changed.`;
 // Giữ bàn / lên đơn chỉ khi khách đã xác nhận: lượt trước AI phải đọc lại và hỏi "xác nhận" (hoặc đã được nhắc hỏi rồi).
 // total: tổng tiền đúng của đơn — AI đọc sai tổng thì phải đọc lại cho khách.
 // Tin khách có phải lời đồng ý không ("ok chốt", "đúng rồi", "xác nhận", "yes", "네", "好的"…). "tên Khánh", "0905…", "đổi giờ" → không.
@@ -728,6 +745,7 @@ async function conversationStillAiControlled(ctx: any): Promise<boolean> {
 }
 
 async function executeToolUnlocked(name: string, args: any, ctx: any) {
+  if (args?.date) args = { ...args, date: fixNewYear(args.date) };
   await logTool(ctx.conversation_id, `Calling ${name}`, name, { arguments: args });
   try {
     let result: any,
@@ -809,7 +827,7 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
         error: `Số điện thoại "${args.guest_phone}" chưa đúng (số Việt Nam có 10 chữ số, bắt đầu bằng 0, hoặc +84). Chưa giữ bàn / lên đơn: xin khách gửi lại số điện thoại, không đọc lại số sai.`,
       };
     else if (name === 'get_menu') result = await getMenu(ctx.property.id);
-    else if (name === 'check_tables')
+    else if (name === 'check_tables') {
       result = await checkTables(
         ctx.property.id,
         args.date,
@@ -817,11 +835,20 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
         Number(args.party_size),
         args.area || undefined,
       );
-    else if (name === 'book_table') {
+      const held = await bookedThatDay(ctx.conversation_id, args.date);
+      if (held) result = { ...result, notice: changeNotice(held.code) };
+    } else if (name === 'book_table') {
       const { items, ...booking } = args || {},
         dishes = Array.isArray(items) && items.length ? await priceItems(ctx.property.id, items) : []; // món sai tên → báo lỗi trước khi giữ bàn
       const old = await sameBooking(ctx.conversation_id, booking);
-      if (!old && ctx.mustConfirm && !(await guestConfirmed(ctx.conversation_id))) {
+      const held = old ? null : await bookedThatDay(ctx.conversation_id, booking.date);
+      if (held) {
+        await flagStaff(
+          ctx.conversation_id,
+          `Khách muốn đổi bàn ${held.code} sang ${booking.time} ngày ${booking.date}, ${booking.party_size} người.`,
+        );
+        result = { error: changeNotice(held.code) };
+      } else if (!old && ctx.mustConfirm && !(await guestConfirmed(ctx.conversation_id))) {
         const free = await checkTables(
           ctx.property.id,
           booking.date,
@@ -1512,7 +1539,11 @@ export async function providerAgent(message: string, ctx: any) {
       return reply;
     } catch (error: any) {
       chatGptRestUntil = Date.now() + CHATGPT_REST_MS;
-      aiHealth.last_error = { at: new Date().toISOString(), status: `chatgpt ${error?.status ?? 'other'}` };
+      aiHealth.last_error = {
+        at: new Date().toISOString(),
+        // kèm lý do: 429 có thể là hết tiền (insufficient_quota) hoặc nhắn quá dày (rate_limit_exceeded)
+        status: ['chatgpt', error?.status ?? 'other', error?.code].filter(Boolean).join(' '),
+      };
       console.error('ChatGPT lỗi, chuyển sang AI dự phòng', error?.status ?? '', error?.message);
       // đơn / bàn đã ghi trước khi lỗi: xác nhận theo kết quả đó, không để AI dự phòng làm lại lần nữa
       const committed = await committedReply(ctx);

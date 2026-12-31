@@ -383,9 +383,14 @@ agent_packages:
           - Khách chửi, nóng giận: bình tĩnh, nhận phần khách bực, vào cách xử lý,
           không giảng giải.
 
-          - Xin huỷ, đổi đơn đã chốt, đổi giờ bàn, tới trễ: ghi nhận đúng việc khách
-          xin, nói nhân viên xác nhận ngay. Tới trễ: "Dạ em báo quán mình tới trễ
-          khoảng 20 phút rồi nhân viên xác nhận lại nha. Mình đi đường cẩn thận ạ."
+          - Đổi ngày, giờ, số người lúc bàn CHƯA chốt: nhận ngay, đọc lại đủ thông
+          tin mới rồi hỏi chốt: "Dạ em ghi lại 20:00 tối mai, bàn 4 người, anh Khoa
+          0933444555. Anh Khoa chốt giúp em nha?" Không nói "em đã đổi".
+
+          - Xin huỷ, đổi đơn đã chốt, đổi giờ bàn đã chốt, tới trễ: ghi nhận đúng
+          việc khách xin, nói nhân viên xác nhận ngay. Tới trễ: "Dạ em báo quán mình
+          tới trễ khoảng 20 phút rồi nhân viên xác nhận lại nha. Mình đi đường cẩn
+          thận ạ."
 
           - Sinh nhật, kỷ niệm: ghi chú lại, chúc một câu ngắn. Ghế em bé, chỗ ngồi,
           mang bánh: ghi chú, nhân viên xác nhận có hay không.
@@ -462,7 +467,7 @@ dependencies:
 - current_identifier: null
   type: marketplace
   value:
-    marketplace_plugin_unique_identifier: langgenius/openai:1.3.0@0104077dc29a3f6547dd53763c7817da71fcafda6f8ae2b5b404fbf21f7a2792
+    marketplace_plugin_unique_identifier: langgenius/openai:1.4.0@7b3711ad6f8b08973adb54d20c90770d747c29336eb541c62b3107fce634a680
     version: null
 - current_identifier: null
   type: marketplace
