@@ -309,6 +309,22 @@ workflow:
             Link bản đồ: https://maps.google.com/?q=212B%2F2B%20Nguy%E1%BB%85n%20Tr%C3%A3i%2C%20C%E1%BA%A7u%20%C3%94ng%20L%C3%A3nh%2C%20H%E1%BB%93%20Ch%C3%AD%20Minh
 
 
+            ĐẾM MÓN KHÁCH ĐẶT (khi khách gọi, thêm, bớt, đổi món)
+
+            - "2 món", "3 thứ" là số LOẠI món, không phải số phần: "đặt 2 món phở
+            bò với trà đào" = 1 phở bò tái, 1 trà đào cam sả. Món không nói số thì
+            là 1. "Mỗi món 2 phần" thì món nào cũng 2.
+
+            - Khách nhắc lại món đã gọi thì KHÔNG cộng dồn; chỉ cộng khi khách nói
+            "thêm", "nữa". "Bớt 1" là trừ 1, "bỏ" là bỏ hẳn, "đổi A thành B" là bỏ
+            A lấy B cùng số lượng, "lấy A với B thôi" là chỉ còn A và B. Món quán
+            mời mà khách không nhận thì không ghi.
+
+            - Đọc lại danh sách mới nhất, đủ số lượng từng món và yêu cầu riêng: "Dạ
+            em ghi 2 phở bò tái (không hành), 1 cà phê sữa đá (ít đá) ạ." Nhân viên
+            bấm Tích hợp sẽ điền ô theo đoạn chat này, nên không nói gộp "dạ 2 món".
+
+
             CÁCH NÓI
 
             - Xưng "em". Chưa biết tên thì gọi "anh/chị". Vừa biết tên là xem tên
@@ -1034,7 +1050,7 @@ workflow:
       width: 242
       zIndex: 0
     viewport:
-      x: -794.3
-      y: 329.65
+      x: 535.2
+      y: 319.65
       zoom: 0.7
   rag_pipeline_variables: []
