@@ -51,6 +51,8 @@ interface RecordEdit<T> {
   record: T | null;
 }
 interface AnalyzeResult {
+  /** Khách vừa đồng ý chốt: máy chủ đã làm như nhân viên bấm nút, panel cũng điền theo khách. */
+  agreed?: boolean;
   order_edit?: (RecordEdit<Order> & { locate: string | null }) | null;
   booking_edit?: RecordEdit<Booking> | null;
   /** Khách đưa tên / SĐT / địa chỉ khác ô lễ tân đã gõ: chờ bấm nút mới đổi. */
@@ -135,6 +137,7 @@ function saveFill(conversationId: string, changes: Partial<AiFill>) {
 
 /**
  * Tự chạy khi khách nhắn xong hoặc mở chat có tin mới; nút "✦ Tích hợp" để đọc lại ngay.
+ * Khách đồng ý chốt thì lần tự chạy đó làm như bấm nút (đổi cả ô lễ tân đã gõ, sửa đơn chưa trả tiền / bàn đang giữ).
  * AI đọc đoạn chat (kể cả tin nhắn thoại đã chép lời) rồi điền đúng chỗ: thông tin khách,
  * giỏ món kèm ghi chú từng món, cách nhận / giờ / ghi chú đơn, và bản nháp đặt bàn.
  * Không tự lên đơn, giữ bàn hay gửi gì cho khách. Bấm lại sau khi khách đổi ý: chỗ khách đổi thì đổi theo, chỗ khác giữ
@@ -196,8 +199,9 @@ export function useAnalyze(options: AnalyzeOptions) {
           apply: !isAuto, // tự chạy chỉ báo khách muốn đổi gì; sửa đơn / bàn là khi nhân viên bấm nút
         },
       });
+      const isApplied = !isAuto || result.agreed === true;
       const profileBefore = profile.values;
-      const profileNow = await profile.loadIntegrated(!isAuto); // tự chạy: không đổi ô nhân viên đang gõ
+      const profileNow = await profile.loadIntegrated(isApplied); // chưa chốt mà tự chạy: không đổi ô nhân viên đang gõ
       const { order, booking, draft } = live.current;
       const ai = readFill(conversationId!);
       const orderId = order?.id ?? '';
@@ -230,7 +234,7 @@ export function useAnalyze(options: AnalyzeOptions) {
       // Lần trước AI đã đọc cho chính đơn này chưa. Bấm nút khi giỏ trống: coi như đọc lần đầu, điền lại từ đầu.
       const readCart = isSameOrder && (isAuto || draft.cart.length) ? ai.cart : [];
       // Lễ tân đã tự chọn món trước khi AI đọc: tự chạy thì không chen vào.
-      const isStaffCart = isAuto && draft.cart.length > 0 && !readCart.length;
+      const isStaffCart = !isApplied && draft.cart.length > 0 && !readCart.length;
       // Tự chạy mà AI vẫn đọc ra như lần trước: thôi, để không điền lại phần nhân viên vừa xoá.
       const isNews = (next: unknown, before: unknown, isSameRecord: boolean) =>
         !isAuto || !isSameRecord || !same(next, before);
@@ -241,7 +245,7 @@ export function useAnalyze(options: AnalyzeOptions) {
         isNews(cart, ai.cart, isSameOrder)
       ) {
         if (order) setOrder(null);
-        const merged = mergeCart(readCart, draft.cart, cart, !isAuto);
+        const merged = mergeCart(readCart, draft.cart, cart, isApplied);
         fill.cart = merged.before;
         fill.orderId = orderId;
         changes.cart = merged.value;
@@ -273,7 +277,7 @@ export function useAnalyze(options: AnalyzeOptions) {
           allergy: clauses.filter((clause) => CANNOT_EAT.test(clause)).join(', '),
         };
         if (isNews(next, ai.order, isSameOrder)) {
-          const merged = mergeOptions(readOptions, options, next, !isAuto, !result.ai_missed);
+          const merged = mergeOptions(readOptions, options, next, isApplied, !result.ai_missed);
           fill.order = merged.before;
           fill.orderId = orderId;
           changes.orderOptions = merged.value;
@@ -297,7 +301,7 @@ export function useAnalyze(options: AnalyzeOptions) {
           note: asked.note ?? '',
         };
         if (isNews(next, ai.booking, isSameBooking)) {
-          const merged = mergeBooking(readBooking, current, next, !isAuto);
+          const merged = mergeBooking(readBooking, current, next, isApplied);
           fill.booking = merged.before;
           fill.bookingId = bookingId;
           changes.booking = merged.value;
@@ -346,13 +350,33 @@ export function useAnalyze(options: AnalyzeOptions) {
         warnings.push(...edit.problems);
       }
       const notes = warnings.filter(Boolean).join(' ');
-      if (isAuto && (waiting.length || notes))
+      if (!isApplied && (waiting.length || notes))
         return notify(
           [waiting.length && `Khách muốn đổi ${waiting.join('; ')}. Bấm “Tích hợp” để cập nhật.`, notes]
             .filter(Boolean)
             .join(' '),
           true,
         );
+      if (isAuto && isApplied) {
+        // Khách chốt: báo việc AI vừa tự làm và bước tiếp theo của nhân viên.
+        const done = [...changed, ...(filled.length > 1 ? filled.slice(1) : [])];
+        const nextSteps = [
+          canDraftOrder && (changes.cart ?? draft.cart).length > 0 && 'lên đơn',
+          asked && !booking && 'giữ bàn',
+        ].filter(Boolean);
+        if (!done.length && !nextSteps.length && !notes) return;
+        return notify(
+          [
+            `Khách đã chốt, AI tự tích hợp${done.length ? `: ${done.join('; ')}` : ''}.`,
+            nextSteps.length && `Kiểm tra lại rồi bấm ${nextSteps.join(', ')}.`,
+            notes,
+            result.ai_missed && 'AI đang bận nên chỉ đọc được phần dễ, kiểm tra lại từng ô.',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          Boolean(notes) || result.ai_missed,
+        );
+      }
       if (changed.length)
         return notify(
           `Đã cập nhật theo khách: ${changed.join('; ')}. ${notes}${

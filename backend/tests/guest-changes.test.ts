@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server.js';
 import { closeDb, initDb, query } from '../src/db.js';
+import { guestAgreed } from '../src/svc/inbox/guest-changes.js';
 
 let app: FastifyInstance;
 let property: any;
@@ -303,6 +304,18 @@ describe('tên, SĐT, địa chỉ: đúng ô, và đổi theo khách khi bấm 
     [['dia chi 12 ly tu trong q1, ten Duc, sdt 0912 000 111'], 'Duc', '+84912000111', '12 ly tu trong q1'],
     [['giao tới 12 Võ Văn Ngân, Thủ Đức, 0912 000 111'], null, '+84912000111', '12 Võ Văn Ngân, Thủ Đức'],
     [['giao tới 25 Lê Lợi quận 1 0987 654 321 tên Lan'], 'Lan', '+84987654321', '25 Lê Lợi quận 1'],
+    [
+      [
+        'ship 3 bún bò huế, 1 ko giò heo, tới hẻm 72 phan đình phùng phú nhuận',
+        'Q:Dạ mình cho em xin tên và số điện thoại ạ',
+        'ngọc anh 0909123123',
+        'nhầm số, 0909123456',
+      ],
+      'Ngọc Anh',
+      '+84909123456',
+      'hẻm 72 phan đình phùng phú nhuận',
+    ],
+    [['đổi địa chỉ giao tới 10 nguyễn huệ q1 nha công ty mình'], null, null, '10 nguyễn huệ q1'],
     [['Dạ 0912345678', 'cho 0909111222 2 phở bò tái'], null, '+84909111222', null],
     [['tên quán là gì vậy', 'cho 1 phở bò tái giao tận nơi'], null, null, null],
   ])('%j', async (said, full_name, phone, address) => {
@@ -370,5 +383,78 @@ describe('tên, SĐT, địa chỉ: đúng ô, và đổi theo khách khi bấm 
     expect((await analyze(id, { apply: true })).profile.address).toBe(
       '25 Lê Thánh Tôn, Phường Sài Gòn, Hồ Chí Minh',
     );
+  });
+});
+
+describe('khách đồng ý chốt thì AI tự tích hợp', () => {
+  const ASK =
+    'Q:Dạ em đọc lại đơn: 2 phở bò tái, mang về, tổng 130.000đ, Lan 0912345678. Mình xác nhận giúp em nha?';
+  const agreed = (said: string[]) =>
+    guestAgreed(
+      said.map((x) => ({ role: x.startsWith('Q:') ? 'ai' : 'guest', content: x.replace(/^Q:/, '') })),
+    );
+  it.each([
+    [[ASK, 'ok chốt nha']],
+    [[ASK, 'dạ đúng rồi em']],
+    [[ASK, 'uh']],
+    [['Q:Dạ em ghi 3 bún bò Huế, chị Ngọc Anh. Em lên đơn nha?', 'okii']],
+    [[ASK, 'yes please']],
+    [[ASK, 'đúng rồi, thêm 1 trà đào nữa nha']],
+    [[ASK, 'không cần gì thêm đâu, chốt nha']],
+    [[ASK, 'chốt 2 phở thôi nha']],
+    [[ASK, 'ok chốt', 'Q:Dạ em cảm ơn chị ạ', 'cảm ơn em']],
+    [['Q:Dạ em ghi 1 cơm gà giao 25 Lê Lợi. Chị Lan chốt giúp em nha?', 'oke em']],
+    [['Q:Dạ 19:00 hết bàn, em giữ bàn 19:30 cho mình được không ạ?', 'ok em']],
+    [['cho 2 phở mang về, Lan 0912345678, chốt luôn nha']],
+  ])('đã chốt: %j', (said) => expect(agreed(said)).toBe(true));
+  it.each([
+    [[ASK]],
+    [[ASK, 'chưa, để mình hỏi bạn đã']],
+    [[ASK, 'để hỏi bạn đã, có gì nhắn lại']],
+    [[ASK, 'de minh coi lai da']],
+    [[ASK, 'ok mà ship bao lâu vậy']],
+    [[ASK, 'đổi thành 3 phở nha']],
+    [[ASK, 'chốt đơn được chưa?']],
+    [[ASK, 'ok', 'Q:Dạ em lên đơn rồi ạ', 'quán mở tới mấy giờ vậy em']],
+    [['Q:Dạ mình cho em xin họ tên và số điện thoại ạ', 'dạ Lan 0912345678']],
+    [['Q:Dạ cho em xin họ tên và số điện thoại để lên đơn nha', 'ok Lan 0912345678']],
+    [['Q:Dạ mình muốn đặt bàn mấy người ạ', 'ok 4 người']],
+    [['giữ bàn cho mình 4 người tối nay nha']],
+    [['Q:Dạ em đã lên đơn cho mình rồi ạ', 'ok em']],
+    [['Q:Dạ nhân viên sẽ xác nhận đơn giao ngay ạ', 'ok em']],
+  ])('chưa chốt: %j', (said) => expect(agreed(said)).toBe(false));
+
+  it('tự chạy: chưa chốt chỉ báo; khách ok thì sửa đơn chưa trả tiền và ô lễ tân đã gõ, không tự tạo đơn', async () => {
+    const id = await chat('cho 1 phở bò tái mang về, mình tên Lan 0912345678');
+    await call('PUT', `/api/v1/inbox/conversations/${id}/profile`, { full_name: 'Nguyễn Lan' });
+    const o = await orderFor(id, [item('Phở bò tái', 1)], { guest_name: 'Nguyễn Lan' });
+    await says(id, 'thêm 1 trà đào cam sả, đổi người nhận là Minh nha');
+    const waiting = await analyze(id, { order_id: o.id });
+    expect(waiting).toMatchObject({ agreed: false, order_edit: { applied: false } });
+    expect(waiting.profile.full_name).toBe('Nguyễn Lan');
+
+    await query("insert into svc_inbox.messages(conversation_id,role,content) values($1,'ai',$2)", [
+      id,
+      'Dạ em đọc lại: 1 phở bò tái, 1 trà đào cam sả, mang về, người nhận Minh. Mình xác nhận giúp em nha?',
+    ]);
+    await says(id, 'ok chốt em');
+    const done = await analyze(id, { order_id: o.id });
+    expect(done).toMatchObject({ agreed: true, contact_waiting: [], order_edit: { applied: true } });
+    expect(done.profile.full_name).toBe('Minh');
+    const now = (await orderNow(id)).order;
+    expect(lines(now)).toEqual(['1 Phở bò tái', '1 Trà đào cam sả']);
+    expect(now.guest_name).toBe('Minh');
+
+    const fresh = await chat(ASK.slice(2), 'cho 2 phở bò tái mang về, chốt nha');
+    expect(await analyze(fresh, {})).toMatchObject({ agreed: true, cart: [{ qty: 2 }] });
+    expect((await orderNow(fresh)).order).toBeNull();
+  });
+
+  it('chat dài hơn 60 tin: món gọi từ đầu vẫn được đọc', async () => {
+    const id = await chat(
+      'cho 2 phở bò tái mang về nha',
+      ...Array.from({ length: 70 }, (_, i) => `tin số ${i} hihi`),
+    );
+    expect((await analyze(id, {})).cart).toMatchObject([{ name: 'Phở bò tái', qty: 2 }]);
   });
 });

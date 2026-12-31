@@ -25,6 +25,7 @@ import {
   applyBookingChanges,
   applyOrderChanges,
   followGuestContact,
+  guestAgreed,
   syncContact,
   readBookingChanges,
   readOrderChanges,
@@ -1087,8 +1088,13 @@ export function findAddress(history: any[]) {
       .map((s) => (/(?<![\p{L}])(?:giao|ship|deliver|nhận hàng)/iu.test(s) ? s : s.replace(HOME_CLAUSE, ' ')))
       .join('');
     let m = text.match(
-      /(?:địa chỉ(?: (?:nhận|giao)(?: hàng)?)?|dia chi|giao (?:tới|đến|toi|den|về|ve|qua|giúp|giup)(?: (?:em|anh|chị|mình))?(?: (?:tới|đến|về))?|ship (?:tới|đến|về|qua|toi|den|ve|to)|(?:giao|ship)(?=\s+\d+\S*\s[^\n]*(?:quận|phường|đường|hẻm|(?<!\p{L})[qp]\.?\s?\d))|deliver(?:ed|y)? to|send (?:it )?to|(?:my )?address(?: is)?)\s*(?:là|la|ở|o|tại|tai)?\s*[:：-]?\s*(.{6,160})/iu,
+      /(?:địa chỉ(?: (?:nhận|giao)(?: hàng)?)?|dia chi|giao (?:tới|đến|toi|den|về|ve|qua|giúp|giup)(?: (?:em|anh|chị|mình))?(?: (?:tới|đến|về))?|ship (?:tới|đến|về|qua|toi|den|ve|to)|(?:giao|ship)(?=\s+\d+\S*\s(?!(?:phở|bún|cơm|mì|bánh|gỏi|trà|cà phê|sinh tố|khoai|món|tô|ly|phần|suất|dĩa|cái)(?!\p{L}))[^\n]*(?:quận|phường|đường|hẻm|(?<!\p{L})[qp]\.?\s?\d))|deliver(?:ed|y)? to|send (?:it )?to|(?:my )?address(?: is)?)\s*(?:là|la|ở|o|tại|tai)?\s*[:：-]?\s*(.{6,160})/iu,
     );
+    // "ship 3 bún bò, 1 không hành, tới hẻm 72 Phan Đình Phùng": địa chỉ nằm sau chữ "tới"
+    if (!m)
+      m = text.match(
+        /(?<!\p{L})(?:tới|đến)\s+((?:(?:số|hẻm|ngõ|kiệt|chung cư|toà|tòa)\s[^\n]*\d|\d+\S*\s+\p{L}[^\n]*(?:quận|phường|đường|(?<!\p{L})[qp]\.?\s?\d))[^\n]*)/iu,
+      );
     // "mình ở chung cư X, 23 Nguyễn Hữu Thọ, Q7" — chỉ nhận khi có số nhà + tên đường
     if (!m) {
       const o = text.match(/(?<![\p{L}])(?:ở|tại)\s+(.{6,160})/iu);
@@ -1104,6 +1110,7 @@ export function findAddress(history: any[]) {
     if (m) {
       const a = m[1]
         .split(/\n|\.\s/)[0]
+        .replace(/(?<=[à-ỹ].*)\s+(?:nha|nhé)\s.*$/iu, '') // "10 Nguyễn Huệ q1 nha công ty mình"
         // bỏ phần giờ hẹn / dặn thêm phía sau: "…, quận 1 lúc 7h tối nhé, nhớ cho muỗng đũa"
         .replace(/\s+(?:lúc|luc|vào lúc|vào|vao|khoảng|khoang|tầm|tam|trước|truoc)\s+\d.*$/iu, '')
         .replace(
@@ -1152,7 +1159,7 @@ export function findHomeAddress(history: any[]) {
 // Có khoá AI → AI đọc cả đoạn chat và điền mọi ô (giá trị được kiểm tra lại); ô AI bỏ trống (hoặc chưa có khoá AI) thì lấy theo quy tắc.
 const FACT_KEYS = ['full_name', 'phone', 'country', 'address'];
 async function chatFacts(conversationId: string, _propertyId?: string, reading?: AiReading) {
-  const history = await loadHistory(conversationId);
+  const history = await loadHistory(conversationId, null, 240);
   const base: any = extractFromChat(history, [], inferDates),
     rules: any = {};
   for (const k of ['full_name', 'phone', 'country']) if (base[k]) rules[k] = base[k];
@@ -1175,7 +1182,7 @@ export const hasModelKey = () =>
 export const chatTranscript = (history: any[]) =>
   history
     .filter((t) => t.role !== 'tool')
-    .slice(-40)
+    .slice(-120) // chat dài: món khách gọi từ đầu vẫn phải đọc tới
     .map((t) => `${t.role === 'guest' ? 'Khách' : 'Quán'}: ${String(t.content).slice(0, 500)}`)
     .join('\n');
 // Hỏi AI (OpenAI-compatible hoặc Gemini), nhận về JSON. Lỗi / không có khoá → null.
@@ -1487,7 +1494,7 @@ async function draftOrder(
   reading: AiReading,
 ): Promise<{ cart: DraftItem[]; order: PanelOrderDraft | null }> {
   const last = await lastOrderMark(conversationId);
-  const history = (await loadHistory(conversationId, last.at)).filter(
+  const history = (await loadHistory(conversationId, last.at, 240)).filter(
       (t: any) => t.role !== 'tool' && Number(t.id) > last.read_id,
     ),
     menu = await getMenu(propertyId);
@@ -1504,7 +1511,8 @@ Chỉ trả JSON: {"items":[{"name":…,"qty":…,"note":…}],"fulfillment":…
 - items.note: yêu cầu riêng cho ĐÚNG món đó khách nói (ít đá, không đá, ít ngọt, nóng, size L, không hành, không cay, thêm trứng, nước để riêng…), viết ngắn; không có thì null.
 - fulfillment: "delivery" nếu khách muốn giao tận nơi / ship; "takeaway" nếu mang về / tự tới lấy; "dine_in" nếu ăn tại quán; chưa nói thì null.
 - date (YYYY-MM-DD) và time (HH:MM, 24 giờ): giờ khách hẹn lấy món / giao món ("7h tối" = 19:00, "trưa mai 12h" = ngày mai 12:00). Khách nói "càng sớm càng tốt" hoặc không nói thì null. Chỉ có giờ mà không nói ngày thì date null. Ngày giờ khách hỏi bàn / đặt bàn KHÔNG phải giờ giao hay lấy món: đơn giao, mang về mà khách không hẹn giờ riêng thì date và time null.
-- note: ghi chú chung cho đơn khách nói: dị ứng, kiêng, xin / không lấy muỗng đũa, ống hút, tương ớt, gọi trước khi giao, gửi bảo vệ, tầng mấy… viết ngắn, nhiều ý ngăn bằng " · ". Không ghi tên, số điện thoại, địa chỉ, giờ hẹn hay yêu cầu riêng của món (đã có ô riêng). Không có thì null.
+- note: ghi chú chung cho đơn khách nói: dị ứng, kiêng, xin / không lấy muỗng đũa, ống hút, tương ớt, gọi trước khi giao, gửi bảo vệ, tầng mấy… viết ngắn, nhiều ý ngăn bằng " · ". Không ghi tên, số điện thoại, địa chỉ, giờ hẹn, số người, khu ngồi hay yêu cầu riêng của món (đã có ô riêng). Không có thì null.
+- Quán đề nghị hoặc đọc lại mà khách đồng ý ("ok", "được", "đúng rồi") thì tính là ý khách: lấy đúng món, số lượng, giờ, cách nhận trong lời quán đó.
 - Khách chỉ hỏi giá, hỏi món, hoặc đã bỏ món thì KHÔNG lấy món đó. Không có món nào thì "items":[]. Tuyệt đối không đoán.
 ` +
     aiSection('Đếm món khách đặt') +
@@ -1573,7 +1581,7 @@ async function draftBooking(
   reading: AiReading,
 ): Promise<PanelBookingDraft | null> {
   const last = await lastBookingMark(conversationId);
-  const history = (await loadHistory(conversationId, last.at)).filter(
+  const history = (await loadHistory(conversationId, last.at, 240)).filter(
     (t: any) => t.role !== 'tool' && Number(t.id) > last.read_id,
   );
   const guest = history
@@ -1587,8 +1595,8 @@ Chỉ trả JSON: {"booking":{"date":…,"time":…,"people":…,"area":…,"not
 - time (HH:MM, 24 giờ): "7h tối" = 19:00, "12h trưa" = 12:00. Không nói thì null.
 - people: số người khách nói ("bàn 4", "đi 6 người", "2 vợ chồng + 1 bé" = 3). Không nói thì null.
 - area: khu khách muốn ngồi (trong nhà, ngoài trời, gần cửa sổ, phòng riêng, tầng 2…). Không nói thì null.
-- note: yêu cầu thêm khách nói: ghế em bé, sinh nhật, mang bánh kem, dị ứng, kiêng… viết ngắn, nhiều ý ngăn bằng " · ". Không có thì null.
-Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
+- note: yêu cầu thêm khách nói: ghế em bé, sinh nhật, mang bánh kem, dị ứng, kiêng… viết ngắn, nhiều ý ngăn bằng " · ". Không ghi tên, số điện thoại, ngày giờ, số người, khu ngồi hay món đặt trước (đã có ô riêng). Không có thì null.
+Khách sửa lại thì lấy ý nói sau cùng. Quán đề nghị giờ, ngày khác mà khách đồng ý ("ok", "được") thì lấy theo đề nghị đó. Tuyệt đối không đoán.`;
   const p = hasModelKey()
     ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'booking_draft')
     : null;
@@ -1640,7 +1648,10 @@ export async function integrateConversation(
   await ensureProfile(conversationId, propertyId);
   await transcribePending(conversationId); // nghe tin nhắn thoại trước để AI điền được thông tin khách nói
   const reading: AiReading = { missed: false };
-  const { orderId, bookingId, apply = false } = open;
+  const { orderId, bookingId } = open;
+  // Khách đã đồng ý chốt: tự làm như nhân viên bấm "✦ Tích hợp". Lên đơn / giữ bàn từ panel vẫn do nhân viên.
+  const agreed = guestAgreed(await loadHistory(conversationId));
+  const apply = open.apply === true || agreed;
   const [found, drafted, booking, orderPlan, bookingPlan] = await Promise.all([
     chatFacts(conversationId, propertyId, reading),
     orderId ? { cart: [], order: null } : draftOrder(conversationId, propertyId, reading),
@@ -1663,6 +1674,7 @@ export async function integrateConversation(
     cart: drafted.cart,
     order: isOnlyBooking ? null : drafted.order,
     booking,
+    agreed,
     contact_waiting: apply ? [] : contact,
     old_contact_orders: oldContactOrders,
     order_edit: orderEdit,

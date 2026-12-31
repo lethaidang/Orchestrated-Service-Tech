@@ -4,7 +4,7 @@ import type { CartItem, OrderOptions } from './usePanelDraft';
 /*
  * "✦ Tích hợp" lần sau: so ba bản — AI đọc lần trước (before), trên panel bây giờ (mine), AI đọc lần này (next).
  * Khách không đổi thì giữ phần trên panel, kể cả chỗ lễ tân đã sửa. Khách đổi ô nào thì chỉ ô đó đổi theo.
- * Cả khách và lễ tân cùng đổi một ô: bấm nút (guestWins) thì số phần, cách nhận, giờ, số người theo khách;
+ * Cả khách và lễ tân cùng đổi một ô: bấm nút hoặc khách đã chốt (guestWins) thì số phần, cách nhận, giờ, số người theo khách;
  * tự chạy thì giữ của lễ tân. Chữ lễ tân tự gõ (ghi chú) không bao giờ mất, ý mới của khách được nối thêm.
  */
 interface Merged<T> {

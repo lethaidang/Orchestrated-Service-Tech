@@ -729,6 +729,31 @@ it('bấm "✦ Tích hợp" lần 2: khách đổi chỗ nào giỏ đổi chỗ
   expect(await screen.findByText(/khách không đổi gì/, {}, { timeout: 3000 })).toBeTruthy();
 }, 15_000);
 
+it('khách chốt: AI tự tích hợp như bấm nút, đổi theo khách cả món lễ tân đã sửa, nhắc nhân viên lên đơn; không tự lên đơn', async () => {
+  const pho = { menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 };
+  const order = { fulfillment: 'takeaway', date: null, time: null, note: null };
+  let said: object = { agreed: false, cart: [pho], order };
+  server.handlers[`POST ${LAN}/analyze`] = () => said;
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  guestSays(61, 'cho 1 phở mang về', Date.now() - 2000);
+  await user.click((await panel.findAllByRole('button', { name: /Thêm.*Phở/ }, { timeout: 6000 }))[0]); // lễ tân tăng lên 2
+
+  said = { agreed: true, cart: [{ ...pho, qty: 3 }], order };
+  guestSays(62, 'lấy 3 tô, ok chốt em');
+  expect(
+    await screen.findByText(
+      /Khách đã chốt, AI tự tích hợp: Phở 2 → 3 phần\. Kiểm tra lại rồi bấm lên đơn\./,
+      {},
+      { timeout: 6000 },
+    ),
+  ).toBeTruthy();
+  expect(panel.getByLabelText('Số phần Phở').textContent).toContain('3');
+  expect(server.sent('POST', `${LAN}/analyze`)[1]?.json).toMatchObject({ apply: false });
+  expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
+}, 20_000);
+
 it('đã tạo QR rồi khách đổi ý: tự chạy chỉ báo; bấm "✦ Tích hợp" thì sửa đơn, phí ship theo địa chỉ mới, nhắc gửi lại bill', async () => {
   const sent = { ...deliveryOrder, payment_status: 'qr_sent', total: 80000 };
   const edited = {

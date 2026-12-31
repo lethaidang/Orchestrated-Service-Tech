@@ -90,11 +90,15 @@ export async function answerOpenQuestion(propertyId: string, id: string, answer:
 }
 
 // ---------- Lịch sử chat cho AI ----------
-export async function loadHistory(id?: string | null, since?: Date | string | null): Promise<Turn[]> {
+export async function loadHistory(
+  id?: string | null,
+  since?: Date | string | null,
+  limit = 60,
+): Promise<Turn[]> {
   if (!id) return [];
   // tin nhắn thoại đã chép lời (transcript) được đọc như lời khách / lễ tân đã nhắn
   const rows = await transcript(id, since);
-  return rows.slice(-60).map((r: any) => ({
+  return rows.slice(-limit).map((r: any) => ({
     ...r,
     content: String(r.content || ''),
     tool_payload: typeof r.tool_payload === 'string' ? safeJson(r.tool_payload) : r.tool_payload,

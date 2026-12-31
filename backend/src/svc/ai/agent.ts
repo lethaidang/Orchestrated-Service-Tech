@@ -714,16 +714,17 @@ const changeNotice = (code: string) =>
 // total: tổng tiền đúng của đơn — AI đọc sai tổng thì phải đọc lại cho khách.
 // Tin khách có phải lời đồng ý không ("ok chốt", "đúng rồi", "xác nhận", "yes", "네", "好的"…). "tên Khánh", "0905…", "đổi giờ" → không.
 export function guestSaysYes(text: string) {
-  const t = expandShort(text);
+  // "để hỏi bạn đã": bỏ dấu thành "da", giống "dạ" → bỏ chữ "đã" trước
+  const t = expandShort(text.normalize('NFC').replace(/(?<!\p{L})đã(?!\p{L})/giu, ' '));
   if (
-    /\b(khong|thoi|huy|doi|chua|sai|nham|cancel|no|not|wait|khoan|de (em|minh|anh|chi) (xem|suy nghi))\b/.test(
+    /\b(khong|thoi|huy|doi|chua|sai|nham|cancel|no|not|wait|khoan|de ((em|minh|anh|chi|tui) )?(xem|coi|hoi|suy nghi|tinh)|(nhan|bao|goi) lai( sau)?|de sau|lat nua)\b/.test(
       t,
     ) &&
     !/\b(khong (sao|van de)|ok khong)\b/.test(t)
   )
     return false;
   return (
-    /\b(ok|chot|dung|xac nhan|dong y|duoc|u|uh|um|vang|da|yes|yep|yeah|confirm|confirmed|sure|chuan|len don|dat di|giu ban|lam di|correct|right|perfect|great|nhat tri)\b/.test(
+    /\b(ok(i+|e+|la|ay|ie)?|chot|dung|xac nhan|dong y|duoc|u|uh|um|vang|da|yes|yep|yeah|confirm|confirmed|sure|chuan|len don|dat di|giu ban|lam di|correct|right|perfect|great|nhat tri)\b/.test(
       t,
     ) || /네|예|좋아요|확인|好的|好|是的|对|可以|確認|はい|お願いします/.test(text)
   );

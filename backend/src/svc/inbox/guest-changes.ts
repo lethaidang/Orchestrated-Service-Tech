@@ -1,7 +1,15 @@
 // "✦ Tích hợp" khi khách đã có đơn chưa trả tiền / đã giữ bàn: đọc tin khách nhắn SAU đó, tìm chỗ khách muốn đổi
 // và (chỉ khi nhân viên bấm nút) sửa thẳng vào đơn / bàn. Không tự huỷ, không nhắn gì cho khách.
 import { FnbError } from '../../shared/errors.js';
-import { aiSection, dietNotes, expandShort, fold, inferDates, loadHistory } from '../ai/index.js';
+import {
+  aiSection,
+  dietNotes,
+  expandShort,
+  fold,
+  guestSaysYes,
+  inferDates,
+  loadHistory,
+} from '../ai/index.js';
 import { bookingForEdit, changeBooking, updateBookingContact } from '../booking/index.js';
 import { getProfile } from '../customer/index.js';
 import {
@@ -46,6 +54,53 @@ export interface OrderEdit extends RecordEdit<any> {
   locate: string | null;
 }
 
+/** Quán đọc lại / hỏi chốt: "Mình xác nhận giúp em nha?", "chị Trang chốt giúp em nha?", "em lên đơn nha". */
+const ASKS_TO_CLOSE =
+  /\b(xac nhan|chot|len don|dat don|giu ban|dat ban|confirm|place the order|book the table)\b|\b(dung (chua|khong)|vay dung)\b/;
+/** Quán đang hỏi thông tin ("đặt bàn mấy người ạ", "cho em xin tên để lên đơn"): khách đáp "ok" chưa phải là chốt. */
+const ASKS_INFO =
+  /\b(may (nguoi|gio|phan|ban)|xin (dia chi|ho ten|ten|so|them)|bao nhieu|khi nao|ngay nao|luc nao|mon (gi|nao))\b/;
+/** Nói trong lời quán là việc đã xong hoặc việc của nhân viên, không phải hỏi khách chốt. */
+const ALREADY_DONE =
+  /\b(da (giu ban|len don|dat ban|xac nhan|chot)|(nhan vien|quan|le tan|staff)( ben em)? se)\b/;
+const CLEAR_YES = /\b(chot|xac nhan|dong y|len don|dat don|dat luon|giu ban|confirm\w*)\b/;
+const THANKS = /^(da |vang |ok )*(cam on|thank\w*|tks|bye|tam biet)\b/;
+/**
+ * Khách vừa đồng ý chốt chưa: quán đọc lại / hỏi chốt rồi khách đáp "ok", "đúng rồi"; hoặc khách tự nói "chốt đơn".
+ * Chỉ xét lượt nhắn cuối của khách. Khách hỏi thêm, còn phân vân, mới gửi tên / SĐT thì chưa phải.
+ */
+export function guestAgreed(history: any[]) {
+  const turns = history.filter((t) => t.role !== 'tool' && String(t.content || '').trim());
+  let end = turns.length;
+  while (end && (turns[end - 1].role !== 'guest' || THANKS.test(expandShort(turns[end - 1].content)))) end--;
+  let start = end;
+  while (start && turns[start - 1].role === 'guest') start--;
+  if (start === end) return false;
+  const last = String(turns[end - 1].content);
+  // "không cần gì thêm, chốt nha", "vậy thôi chốt": chữ "không", "thôi" ở đây không phải từ chối
+  const said = expandShort(last)
+    .replace(/\b(khong|ko) (can |con |co |lay |them )*(gi|nua)( (them|nua|het|khac))*\b/g, ' ')
+    .replace(/\b(vay|the|nhieu do|bay nhieu|nhiu do) thoi\b/g, ' ')
+    .replace(/^(.*\bchot\b.*)\bthoi\b/, '$1'); // "chốt 2 phở thôi"
+  if (
+    /\?/.test(last) ||
+    /\b(khong|chua|bao nhieu|bao lau|may gio|the nao|o dau) *(a|em|shop|ban|vay|nhi)?$/.test(said)
+  )
+    return false;
+  if (!guestSaysYes(said)) return false;
+  // khách tự chốt, không cần quán hỏi trước ("giữ bàn cho mình 4 người" là mới đặt, chưa phải chốt)
+  if (/\bchot\b/.test(said)) return true;
+  const asked = turns
+    .slice(0, start)
+    .reverse()
+    .findIndex((t) => t.role === 'guest');
+  const shop = turns.slice(asked < 0 ? 0 : start - asked, start).map((t) => fold(t.content));
+  const isAsked = shop.some(
+    (text) => ASKS_TO_CLOSE.test(text) && !ALREADY_DONE.test(text) && !ASKS_INFO.test(text),
+  );
+  return isAsked && (CLEAR_YES.test(said) || said.split(/\s+/).length <= 8);
+}
+
 /** Tên, SĐT, địa chỉ khách nói lại SAU khi lễ tân tự gõ ô đó. */
 export async function followGuestContact(conversationId: string, found: Record<string, any>) {
   const profile = await getProfile(conversationId);
@@ -55,7 +110,9 @@ export async function followGuestContact(conversationId: string, found: Record<s
       current = String(profile?.[field] ?? '');
     if (!value || !current || profile.filled_by?.[field] !== 'staff' || value === current) continue;
     const mark = Number(profile.staff_read?.[field] ?? 0);
-    const said = guestText((await loadHistory(conversationId)).filter((t: any) => Number(t.id) > mark));
+    const said = guestText(
+      (await loadHistory(conversationId, null, 240)).filter((t: any) => Number(t.id) > mark),
+    );
     if (!said) continue;
     if (field === 'phone') {
       if (said.replace(/[^\d\n]/g, '').includes(String(value).replace(/\D/g, '').slice(-9)))
@@ -109,7 +166,7 @@ const guestText = (history: any[]) =>
     .join('\n');
 /** Tin sau mốc đã đọc. null: khách chưa nhắn gì thêm. */
 async function newMessages(conversationId: string, since: any, readId: number) {
-  const history = (await loadHistory(conversationId, since)).filter(
+  const history = (await loadHistory(conversationId, since, 240)).filter(
     (t: any) => t.role !== 'tool' && Number(t.id) > readId,
   );
   return history.some((t) => t.role === 'guest') ? history : null;
