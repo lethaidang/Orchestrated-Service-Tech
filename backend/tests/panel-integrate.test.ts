@@ -184,6 +184,71 @@ describe('Tích hợp điền tab Món, Giao hàng, Đặt bàn', () => {
     }
   });
 
+  // Google tính lượt miễn phí riêng cho từng mẫu: mẫu chính hết lượt thì mẫu dự phòng vẫn đọc được chat.
+  const withGemini = async (backup: (body: string) => Response, run: () => Promise<void>) => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: any, init: any) => {
+        const model = String(url).match(/models\/([^:]+)/)?.[1] ?? '';
+        asked.push(model);
+        return model === 'gemini-3.1-flash-lite'
+          ? backup(String(init?.body || ''))
+          : new Response('{}', { status: 429 });
+      }),
+    );
+    process.env.GEMINI_API_KEY = 'test-key';
+    try {
+      await run();
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.GEMINI_API_KEY;
+    }
+    return asked;
+  };
+  const geminiSays = (json: unknown) =>
+    Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(json) }] } }] });
+
+  it('Gemini chính hết lượt (429): mẫu dự phòng đọc chat, các ô vẫn được điền đủ', async () => {
+    const id = await chat(['đặt cho mình bàn ngoài trời tối mai 7 rưỡi, 5 người lớn 1 bé', 'mình tên Lan']);
+    const asked = await withGemini(
+      (body) =>
+        body.includes('MÓN KHÁCH MUỐN ĐẶT')
+          ? geminiSays({ items: [], fulfillment: 'dine_in', date: vnDay(1), time: '19:30', note: null })
+          : body.includes('khách không đặt bàn')
+            ? geminiSays({
+                booking: { date: vnDay(1), time: '19:30', people: 6, area: 'Ngoài trời', note: null },
+              })
+            : geminiSays({ full_name: 'Lan', phone: null, country: null, address: null }),
+      async () => {
+        const r = await analyze(id);
+        expect(r.profile.full_name).toBe('Lan');
+        expect(r.booking).toEqual({
+          date: vnDay(1),
+          time: '19:30',
+          people: 6,
+          area: 'Ngoài trời',
+          note: null,
+        });
+        expect(r.order).toBeNull(); // chỉ đặt bàn: không chép sang phần đơn
+        expect(r.ai_missed).toBe(false);
+      },
+    );
+    expect(asked).toContain('gemini-3.5-flash-lite');
+  });
+
+  it('cả hai mẫu đều hết lượt: điền theo quy tắc và báo cho nhân viên biết', async () => {
+    const id = await chat(LINES);
+    await withGemini(
+      () => new Response('{}', { status: 429 }),
+      async () => {
+        const r = await analyze(id);
+        expect(r.cart.length).toBeGreaterThan(0);
+        expect(r.ai_missed).toBe(true);
+      },
+    );
+  }, 20_000);
+
   it('nhân viên lên đơn kèm ghi chú món, giờ hẹn, ghi chú đơn; giữ bàn kèm ghi chú', async () => {
     const id = await chat(['cho 1 phở bò tái']);
     const menu = (await app.inject({ url: '/api/v1/inbox/menu', headers: H })).json();

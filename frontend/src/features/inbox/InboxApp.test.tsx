@@ -347,6 +347,17 @@ it('ghi chú nhanh: nước có mức ngọt, mức đá (mỗi nhóm chọn m�
   expect(panel.getByRole('button', { name: 'Rất ngọt' })).toBeTruthy(); // cả hai cùng hiện
 });
 
+it('AI bận lúc bấm "✦ Tích hợp": vẫn điền phần đọc được và báo nhân viên kiểm tra lại', async () => {
+  const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 2 }];
+  server.handlers[`POST ${LAN}/analyze`] = () => ({ cart, order: null, booking: null, ai_missed: true });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  expect(await screen.findByText(/AI đang bận nên chỉ điền được phần dễ đọc/)).toBeTruthy();
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  expect(await panel.findByLabelText('Ghi chú cho Phở')).toBeTruthy();
+});
+
 it('lên món giao tận nơi không cần địa chỉ: ghi chú món, dị ứng vào đơn; chưa thanh toán thì Giao hàng chờ', async () => {
   const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 }];
   server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;

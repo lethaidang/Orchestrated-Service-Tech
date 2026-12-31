@@ -43,6 +43,8 @@ interface AnalyzeResult {
   cart?: CartItem[];
   order?: AnalyzedOrder | null;
   booking?: AnalyzedBooking | null;
+  /** AI hết lượt hoặc quá tải: chỉ điền được phần dễ đọc. */
+  ai_missed?: boolean;
 }
 
 const WAY_LABEL: Record<Fulfillment, string> = {
@@ -217,7 +219,12 @@ export function useAnalyze(options: AnalyzeOptions) {
 
       saveFill(conversationId!, fill);
       if (Object.keys(changes).length) updateDraft(changes);
-      if (!isAuto || filled.length > 1)
+      if (!isAuto && result.ai_missed)
+        notify(
+          'AI đang bận nên chỉ điền được phần dễ đọc. Kiểm tra từng ô, hoặc bấm “Tích hợp” lại sau ít phút.',
+          true,
+        );
+      else if (!isAuto || filled.length > 1)
         notify(
           `${isAuto ? 'AI tự điền' : 'Đã tích hợp'}: ${filled.join(', ')}. Kiểm tra lại rồi bấm lên đơn / giữ bàn.`,
         );

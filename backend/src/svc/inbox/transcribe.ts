@@ -6,6 +6,7 @@ import { findMedia } from './media.js';
 import { fetchSafeExternalUrl } from '../../shared/security.js';
 import { reserveAiOperationQuota, recordAiUsage } from '../tenant/index.js';
 import { getMenu } from '../shop/index.js';
+import { geminiFetch } from '../ai/index.js';
 
 // Chép lời tin nhắn thoại (speech-to-text).
 // OPENAI_API_KEY → endpoint /audio/transcriptions kiểu OpenAI (OpenAI Whisper, hoặc FreeLLMAPI qua OPENAI_BASE_URL);
@@ -37,32 +38,26 @@ export async function transcribeAudio(
     const d: any = await r.json();
     return typeof d.text === 'string' ? d.text.trim() : null;
   }
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.GCP_API_KEY;
-  if (geminiKey) {
-    const model = process.env.TRANSCRIBE_MODEL || 'gemini-3.5-flash-lite';
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+  if (process.env.GEMINI_API_KEY || process.env.GCP_API_KEY) {
+    const r = await geminiFetch(
       {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
-        signal: AbortSignal.timeout(60_000),
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { inline_data: { mime_type: mime, data: data.toString('base64') } },
-                {
-                  text:
-                    'Chép lại nguyên văn lời nói trong đoạn âm thanh, giữ đúng ngôn ngữ người nói. Chỉ trả về lời nói; nếu không nghe được lời nào thì trả về chuỗi rỗng.' +
-                    (hint
-                      ? `\nĐây là tin nhắn khách gửi quán ăn / quán nước (gọi món, đặt bàn, giao hàng). Tên món của quán, nghe giống thì viết đúng như sau: ${hint}. Số điện thoại, giờ, số lượng viết bằng chữ số.`
-                      : ''),
-                },
-              ],
-            },
-          ],
-        }),
+        contents: [
+          {
+            parts: [
+              { inline_data: { mime_type: mime, data: data.toString('base64') } },
+              {
+                text:
+                  'Chép lại nguyên văn lời nói trong đoạn âm thanh, giữ đúng ngôn ngữ người nói. Chỉ trả về lời nói; nếu không nghe được lời nào thì trả về chuỗi rỗng.' +
+                  (hint
+                    ? `\nĐây là tin nhắn khách gửi quán ăn / quán nước (gọi món, đặt bàn, giao hàng). Tên món của quán, nghe giống thì viết đúng như sau: ${hint}. Số điện thoại, giờ, số lượng viết bằng chữ số.`
+                    : ''),
+              },
+            ],
+          },
+        ],
       },
+      60_000,
+      process.env.TRANSCRIBE_MODEL || 'gemini-3.5-flash-lite',
     );
     if (!r.ok) throw new Error(`Transcription provider HTTP ${r.status}`);
     const d: any = await r.json();

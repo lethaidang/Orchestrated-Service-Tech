@@ -29,7 +29,7 @@ import {
   latestOpenQuestion,
   learnOwnerAnswer,
 } from '../ai/index.js';
-import { inferDates, aiSection } from '../ai/index.js';
+import { inferDates, aiSection, geminiFetch } from '../ai/index.js';
 import { getMenu, getProperty } from '../shop/index.js';
 import {
   orderDraftFromText,
@@ -1138,20 +1138,24 @@ export function findHomeAddress(history: any[]) {
 // Lưu ý món ăn khách nói (ít cay, không hành, dị ứng…) đi vào ghi chú ở tab Món (draftOrder), không vào thông tin khách.
 // Có khoá AI → AI đọc cả đoạn chat và điền mọi ô (giá trị được kiểm tra lại); ô AI bỏ trống (hoặc chưa có khoá AI) thì lấy theo quy tắc.
 const FACT_KEYS = ['full_name', 'phone', 'country', 'address'];
-async function chatFacts(conversationId: string, _propertyId?: string) {
+async function chatFacts(conversationId: string, _propertyId?: string, reading?: AiReading) {
   const history = await loadHistory(conversationId);
   const base: any = extractFromChat(history, [], inferDates),
     rules: any = {};
   for (const k of ['full_name', 'phone', 'country']) if (base[k]) rules[k] = base[k];
   const address = findAddress(history) ?? findHomeAddress(history);
   if (address) rules.address = address; // địa chỉ khách đưa → ô Địa chỉ của khách (shipper nhân viên tự đặt tay)
-  const ai = hasModelKey() ? await modelFacts(history, conversationId, _propertyId) : {};
+  const ai = hasModelKey() ? await modelFacts(history, conversationId, _propertyId, reading) : {};
   const facts: any = {};
   for (const k of FACT_KEYS) {
     const v = ai[k] ?? rules[k];
     if (v) facts[k] = v;
   }
   return facts;
+}
+/** missed: có khoá AI mà AI không đọc được chat (hết lượt, quá tải) → panel báo nhân viên, vì quy tắc đọc không đủ ý. */
+interface AiReading {
+  missed: boolean;
 }
 const hasModelKey = () =>
   !!(process.env.OPENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GCP_API_KEY);
@@ -1167,6 +1171,7 @@ async function askModelJson(system: string, transcript: string): Promise<any | n
   for (let attempt = 0; attempt < 3; attempt++) {
     const p = await askModelJsonOnce(system, transcript);
     if (p !== 'busy') return p;
+    if (!process.env.OPENAI_API_KEY) return null; // Gemini: geminiFetch đã tự thử lại và hỏi mẫu dự phòng
     await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
   }
   return null;
@@ -1268,21 +1273,13 @@ async function askModelJsonOnce(system: string, transcript: string): Promise<any
       if (!r.ok) return null;
       text = ((await r.json()) as any).choices?.[0]?.message?.content || '{}';
     } else if (process.env.GEMINI_API_KEY || process.env.GCP_API_KEY) {
-      const r = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${process.env.LLM_MODEL || 'gemini-3.5-flash-lite'}:generateContent`,
+      const r = await geminiFetch(
         {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            'x-goog-api-key': String(process.env.GEMINI_API_KEY || process.env.GCP_API_KEY),
-          },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents: [{ role: 'user', parts: [{ text: transcript }] }],
-            generationConfig: { temperature: 0, responseMimeType: 'application/json' },
-          }),
-          signal: AbortSignal.timeout(15_000),
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: transcript }] }],
+          generationConfig: { temperature: 0, responseMimeType: 'application/json' },
         },
+        15_000,
       );
       if (busy(r)) return 'busy';
       if (!r.ok) return null;
@@ -1295,7 +1292,7 @@ async function askModelJsonOnce(system: string, transcript: string): Promise<any
     return null;
   }
 }
-async function modelFacts(history: any[], conversationId: string, propertyId?: string) {
+async function modelFacts(history: any[], conversationId: string, propertyId?: string, reading?: AiReading) {
   const system =
     `Bạn đọc toàn bộ đoạn chat giữa khách và quán ăn, lấy thông tin của KHÁCH. Chỉ trả JSON đúng 4 khoá: {"full_name":…,"phone":…,"country":…,"address":…}.
 - full_name: họ tên khách tự nói (vd. trả lời khi quán hỏi tên, hoặc "mình là Lan"). Bỏ xưng hô (anh, chị, em, Mr…). Không lấy tên quán, tên món, tên đường, tên nhân viên.
@@ -1310,7 +1307,10 @@ Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc khôn
   const p = propertyId
     ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'contact_facts')
     : null;
-  if (!p) return {};
+  if (!p) {
+    if (reading) reading.missed = true;
+    return {};
+  }
   // chống bịa: tên và SĐT AI trả về phải có thật trong tin nhắn của khách
   const guest = history
       .filter((t) => t.role === 'guest')
@@ -1468,6 +1468,7 @@ type DraftItem = OrderDraft['items'][number] & { note?: string };
 async function draftOrder(
   conversationId: string,
   propertyId: string,
+  reading: AiReading,
 ): Promise<{ cart: DraftItem[]; order: PanelOrderDraft | null }> {
   const last = await lastOrderAt(conversationId);
   const history = (await loadHistory(conversationId, last)).filter((t) => t.role !== 'tool'),
@@ -1485,7 +1486,7 @@ Chỉ trả JSON: {"items":[{"name":…,"qty":…,"note":…}],"fulfillment":…
 - items.note: yêu cầu riêng cho ĐÚNG món đó khách nói (ít đá, không đá, ít ngọt, nóng, size L, không hành, không cay, thêm trứng, nước để riêng…), viết ngắn; không có thì null.
 - fulfillment: "delivery" nếu khách muốn giao tận nơi / ship; "takeaway" nếu mang về / tự tới lấy; "dine_in" nếu ăn tại quán; chưa nói thì null.
 - date (YYYY-MM-DD) và time (HH:MM, 24 giờ): giờ khách hẹn lấy món / giao món ("7h tối" = 19:00, "trưa mai 12h" = ngày mai 12:00). Khách nói "càng sớm càng tốt" hoặc không nói thì null. Chỉ có giờ mà không nói ngày thì date null. Ngày giờ khách hỏi bàn / đặt bàn KHÔNG phải giờ giao hay lấy món: đơn giao, mang về mà khách không hẹn giờ riêng thì date và time null.
-- note: ghi chú chung cho đơn khách nói: dị ứng, kiêng, xin / không lấy muỗng đũa, ống hút, tương ớt, gọi trước khi giao, gửi bảo vệ, tầng mấy… viết ngắn, nhiều ý ngăn bằng " · ". Không có thì null.
+- note: ghi chú chung cho đơn khách nói: dị ứng, kiêng, xin / không lấy muỗng đũa, ống hút, tương ớt, gọi trước khi giao, gửi bảo vệ, tầng mấy… viết ngắn, nhiều ý ngăn bằng " · ". Không ghi tên, số điện thoại, địa chỉ, giờ hẹn hay yêu cầu riêng của món (đã có ô riêng). Không có thì null.
 - Khách chỉ hỏi giá, hỏi món, hoặc đã bỏ món thì KHÔNG lấy món đó. Không có món nào thì "items":[]. Tuyệt đối không đoán.
 THỰC ĐƠN:
 ` + menu.map((m: any) => '- ' + m.name).join('\n');
@@ -1493,6 +1494,7 @@ THỰC ĐƠN:
     hasModelKey() && menu.length
       ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'cart_draft')
       : null;
+  if (hasModelKey() && menu.length && !p) reading.missed = true;
   let cart: DraftItem[];
   let order: PanelOrderDraft;
   if (Array.isArray(p?.items)) {
@@ -1550,7 +1552,11 @@ const BOOKING_TALK =
   /\b(dat ban|giu ban|con ban|dat cho|giu cho|ban (?:cho )?\d+|book|booking|reserve|reservation|table)\b|\d+\s*(nguoi|ng|khach|people|pax|persons?)\b/;
 // "Tích hợp": khách muốn đặt bàn → điền sẵn ngày, giờ, số người, khu, ghi chú ở tab Đặt bàn (chưa giữ bàn).
 // Chỉ đọc tin nhắn sau lần đặt bàn gần nhất.
-async function draftBooking(conversationId: string, propertyId: string): Promise<PanelBookingDraft | null> {
+async function draftBooking(
+  conversationId: string,
+  propertyId: string,
+  reading: AiReading,
+): Promise<PanelBookingDraft | null> {
   const last = await latestBooking(conversationId);
   const history = (await loadHistory(conversationId, last?.created_at ?? null)).filter(
     (t) => t.role !== 'tool',
@@ -1571,6 +1577,7 @@ Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
   const p = hasModelKey()
     ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'booking_draft')
     : null;
+  if (hasModelKey() && !p) reading.missed = true;
   let out: PanelBookingDraft;
   if (p && typeof p === 'object' && 'booking' in p) {
     const b = p.booking;
@@ -1611,11 +1618,20 @@ Khách sửa lại thì lấy ý nói sau cùng. Tuyệt đối không đoán.`;
 export async function integrateConversation(conversationId: string, propertyId: string) {
   await ensureProfile(conversationId, propertyId);
   await transcribePending(conversationId); // nghe tin nhắn thoại trước để AI điền được thông tin khách nói
+  const reading: AiReading = { missed: false };
   const [found, drafted, booking] = await Promise.all([
-    chatFacts(conversationId, propertyId),
-    draftOrder(conversationId, propertyId),
-    draftBooking(conversationId, propertyId),
+    chatFacts(conversationId, propertyId, reading),
+    draftOrder(conversationId, propertyId, reading),
+    draftBooking(conversationId, propertyId, reading),
   ]);
   if (Object.keys(found).length) await mergeProfile(conversationId, propertyId, found, 'ai');
-  return { summary: await refreshSummary(conversationId), cart: drafted.cart, order: drafted.order, booking };
+  // Khách chỉ đặt bàn, chưa gọi món: giờ và ghi chú của bàn không chép sang phần đơn.
+  const isOnlyBooking = booking && !drafted.cart.length && drafted.order?.fulfillment === 'dine_in';
+  return {
+    summary: await refreshSummary(conversationId),
+    cart: drafted.cart,
+    order: isOnlyBooking ? null : drafted.order,
+    booking,
+    ai_missed: reading.missed,
+  };
 }

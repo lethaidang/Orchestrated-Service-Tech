@@ -1,6 +1,7 @@
 // Inbox-service: dịch tin của khách nước ngoài sang tiếng Việt, dịch câu trả lời sang ngôn ngữ của khách.
 import { query } from '../../db.js';
 import { broadcast } from '../../shared/events.js';
+import { geminiFetch } from '../ai/index.js';
 import { reserveAiOperationQuota, recordAiUsage } from '../tenant/index.js';
 
 export async function translateToLanguage(text: string, language: string): Promise<string | null> {
@@ -55,19 +56,10 @@ export async function translateToLanguage(text: string, language: string): Promi
     const d: any = await r.json();
     return d.choices?.[0]?.message?.content?.trim() || null;
   }
-  const geminiKey = process.env.GEMINI_API_KEY || process.env.GCP_API_KEY;
-  if (geminiKey) {
-    const r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${process.env.LLM_MODEL || 'gemini-3.5-flash-lite'}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
-        signal: AbortSignal.timeout(30_000),
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 900 },
-        }),
-      },
+  if (process.env.GEMINI_API_KEY || process.env.GCP_API_KEY) {
+    const r = await geminiFetch(
+      { contents: [{ parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 900 } },
+      30_000,
     );
     if (!r.ok) throw new Error('Translation provider failed');
     const d: any = await r.json();
