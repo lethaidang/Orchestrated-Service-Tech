@@ -1480,7 +1480,7 @@ Chỉ trả JSON: {"items":[{"name":…,"qty":…,"note":…}],"fulfillment":…
 - items.qty: số lượng sau cùng khách muốn (thêm, bớt, đổi đều tính theo ý cuối); khách gọi món mà không nói số thì là 1.
 - items.note: yêu cầu riêng cho ĐÚNG món đó khách nói (ít đá, không đá, ít ngọt, nóng, size L, không hành, không cay, thêm trứng, nước để riêng…), viết ngắn; không có thì null.
 - fulfillment: "delivery" nếu khách muốn giao tận nơi / ship; "takeaway" nếu mang về / tự tới lấy; "dine_in" nếu ăn tại quán; chưa nói thì null.
-- date (YYYY-MM-DD) và time (HH:MM, 24 giờ): giờ khách hẹn lấy món / giao món ("7h tối" = 19:00, "trưa mai 12h" = ngày mai 12:00). Khách nói "càng sớm càng tốt" hoặc không nói thì null. Chỉ có giờ mà không nói ngày thì date null.
+- date (YYYY-MM-DD) và time (HH:MM, 24 giờ): giờ khách hẹn lấy món / giao món ("7h tối" = 19:00, "trưa mai 12h" = ngày mai 12:00). Khách nói "càng sớm càng tốt" hoặc không nói thì null. Chỉ có giờ mà không nói ngày thì date null. Ngày giờ khách hỏi bàn / đặt bàn KHÔNG phải giờ giao hay lấy món: đơn giao, mang về mà khách không hẹn giờ riêng thì date và time null.
 - note: ghi chú chung cho đơn khách nói: dị ứng, kiêng, xin / không lấy muỗng đũa, ống hút, tương ớt, gọi trước khi giao, gửi bảo vệ, tầng mấy… viết ngắn, nhiều ý ngăn bằng " · ". Không có thì null.
 - Khách chỉ hỏi giá, hỏi món, hoặc đã bỏ món thì KHÔNG lấy món đó. Không có món nào thì "items":[]. Tuyệt đối không đoán.
 THỰC ĐƠN:
