@@ -209,6 +209,36 @@ describe('Tích hợp điền tab Món, Giao hàng, Đặt bàn', () => {
   const geminiSays = (json: unknown) =>
     Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(json) }] } }] });
 
+  it('AI được dặn cách đếm món; hết lượt thì "bún bò đừng cay" không thành tên khách', async () => {
+    const id = await chat(['đặt 2 món bún bò với sinh tố, giao giúp chị tới 45/2 Trần Hưng Đạo, quận 1']);
+    await query("insert into svc_inbox.messages(conversation_id,role,content) values($1,'ai',$2)", [
+      id,
+      'Dạ chị cho em xin họ tên và số điện thoại ạ.',
+    ]);
+    for (const text of ['Ngọc Mai 0908 111 222', 'bún bò đừng cay nha'])
+      await query("insert into svc_inbox.messages(conversation_id,role,content) values($1,'guest',$2)", [
+        id,
+        text,
+      ]);
+    let prompt = '';
+    await withGemini(
+      (body) => {
+        if (body.includes('MÓN KHÁCH MUỐN ĐẶT')) prompt = body;
+        return new Response('{}', { status: 400 });
+      },
+      async () => {
+        const r = await analyze(id);
+        expect(r.profile.full_name).toBe('Ngọc Mai');
+        expect(r.cart.map((x: any) => [x.name, x.qty])).toEqual([
+          ['Bún bò Huế', 1],
+          ['Sinh tố bơ', 1],
+        ]);
+        expect(r.order.fulfillment).toBe('delivery');
+      },
+    );
+    expect(prompt).toContain('là SỐ LOẠI món');
+  });
+
   it('Gemini chính hết lượt (429): mẫu dự phòng đọc chat, các ô vẫn được điền đủ', async () => {
     const id = await chat(['đặt cho mình bàn ngoài trời tối mai 7 rưỡi, 5 người lớn 1 bé', 'mình tên Lan']);
     const asked = await withGemini(

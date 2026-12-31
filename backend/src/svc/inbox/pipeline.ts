@@ -1432,7 +1432,8 @@ function splitDietNotes(notes: string, cart: DraftItem[]) {
   return { items, rest };
 }
 // Dặn thêm cho đơn (muỗng đũa, ống hút, gọi trước…) và yêu cầu khi đặt bàn (ghế em bé, sinh nhật…): lấy đúng vế câu khách nói.
-const ORDER_EXTRAS = /muong|dua\b|ong hut|khan giay|tuong ot|goi (?:em |minh |truoc)|bao ve|\btang \d/;
+const ORDER_EXTRAS =
+  /muong|dua\b|ong hut|khan giay|tuong ot|goi (?:em |minh |anh |chi |truoc)|bao ve|\btang \d/;
 const BOOKING_EXTRAS =
   /ghe (?:em be|tre em|an dam)|sinh nhat|banh kem|ngoai troi|trong nha|phong rieng|phong lanh|may lanh|cua so|yen tinh|xe lan|ky niem/;
 function saidClauses(text: string, pattern: RegExp) {
@@ -1488,8 +1489,10 @@ Chỉ trả JSON: {"items":[{"name":…,"qty":…,"note":…}],"fulfillment":…
 - date (YYYY-MM-DD) và time (HH:MM, 24 giờ): giờ khách hẹn lấy món / giao món ("7h tối" = 19:00, "trưa mai 12h" = ngày mai 12:00). Khách nói "càng sớm càng tốt" hoặc không nói thì null. Chỉ có giờ mà không nói ngày thì date null. Ngày giờ khách hỏi bàn / đặt bàn KHÔNG phải giờ giao hay lấy món: đơn giao, mang về mà khách không hẹn giờ riêng thì date và time null.
 - note: ghi chú chung cho đơn khách nói: dị ứng, kiêng, xin / không lấy muỗng đũa, ống hút, tương ớt, gọi trước khi giao, gửi bảo vệ, tầng mấy… viết ngắn, nhiều ý ngăn bằng " · ". Không ghi tên, số điện thoại, địa chỉ, giờ hẹn hay yêu cầu riêng của món (đã có ô riêng). Không có thì null.
 - Khách chỉ hỏi giá, hỏi món, hoặc đã bỏ món thì KHÔNG lấy món đó. Không có món nào thì "items":[]. Tuyệt đối không đoán.
-THỰC ĐƠN:
-` + menu.map((m: any) => '- ' + m.name).join('\n');
+` +
+    aiSection('Đếm món khách đặt') +
+    '\nTHỰC ĐƠN:\n' +
+    menu.map((m: any) => '- ' + m.name).join('\n');
   const p =
     hasModelKey() && menu.length
       ? await askMeteredModelJson(system, chatTranscript(history), conversationId, propertyId, 'cart_draft')
@@ -1516,17 +1519,12 @@ THỰC ĐƠN:
       note: keepSaid(p.note, guest),
     };
   } else {
-    // chưa có khoá AI / AI bận → theo quy tắc, bỏ câu chỉ hỏi giá hoặc hỏi món
+    // chưa có khoá AI / AI bận → theo quy tắc, bỏ câu hỏi không nói số lượng
     const said = history
-      .filter(
-        (t) =>
-          t.role === 'guest' &&
-          !/bao nhieu/.test(fold(t.content)) &&
-          !(/\?\s*$/.test(t.content) && !/\d/.test(t.content)),
-      )
+      .filter((t) => t.role === 'guest' && !(/\?\s*$/.test(t.content) && !/\d/.test(t.content)))
       .map((t) => t.content)
       .join('\n');
-    cart = orderDraftFromText(said, menu).items;
+    cart = orderDraftFromText(said, menu, expandShort).items;
     const notes = splitDietNotes(dietNotes(history), cart);
     cart = cart.map((item) =>
       notes.items[item.menu_item_id] ? { ...item, note: notes.items[item.menu_item_id] } : item,

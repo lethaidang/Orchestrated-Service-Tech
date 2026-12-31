@@ -1340,7 +1340,7 @@ export async function mockAgent(message: string, ctx: any) {
         priced.map((m: any) => `${m.name} ${Number(m.price).toLocaleString('vi-VN')}đ`).join(', ') +
         ' ạ. Anh/chị dùng mấy phần để em ghi nha.',
     );
-  const namesDish = !isQuestion && orderDraftFromText(message, menu).items.length > 0; // "cho mình 2 phở bò tái" (không phải câu hỏi)
+  const namesDish = !isQuestion && orderDraftFromText(message, menu, expandShort).items.length > 0; // "cho mình 2 phở bò tái" (không phải câu hỏi)
   if (
     ordering ||
     (!asksInfo &&
@@ -1352,7 +1352,7 @@ export async function mockAgent(message: string, ctx: any) {
       .filter((t) => t.role === 'guest')
       .map((t) => t.content)
       .join('\n');
-    const items = orderDraftFromText(guestText, menu).items;
+    const items = orderDraftFromText(guestText, menu, expandShort).items;
     const way = wantedFulfillment(guestText);
     if (!items.length)
       return done('Dạ anh/chị muốn đặt món nào ạ? Anh/chị nhắn tên món và số lượng giúp em nhé.');

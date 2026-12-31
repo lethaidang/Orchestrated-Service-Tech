@@ -486,6 +486,22 @@ describe('orderDraftFromText', () => {
       ['c', 1],
     ]);
   });
+  it.each([
+    ['cho mình đặt 2 món phở bò tái với trà đá nha', { b: 1, c: 1 }], // "2 món" là số loại, không phải 2 phần
+    ['cho 2 phở bò tái, 1 trà đá\nok 2 phở bò tái 1 trà đá', { b: 2, c: 1 }], // nhắc lại không cộng
+    ['cho 2 phở bò tái, 1 trà đá\nà thôi bỏ trà đá nha', { b: 2 }],
+    ['2 phở bò tái\nđổi phở bò tái thành trà đá', { c: 2 }],
+    ['1 phở bò tái\nthêm 1 phở bò tái nữa', { b: 2 }],
+    ['3 trà đá\nbớt 1 trà đá', { c: 2 }],
+    ['phở bò tái với trà đá, mỗi món 2 phần', { b: 2, c: 2 }],
+    ['1 phở bò, 1 phở bò tái, 1 trà đá\nlấy phở bò tái thôi', { b: 1 }],
+    ['phở bò tái có cay không quán', {}],
+    ['trà đá\n2 ly', { c: 2 }],
+    ['1 bánh mì', {}],
+  ])('đếm món: %s', (text, expected) => {
+    const items = orderDraftFromText(text, menu).items;
+    expect(Object.fromEntries(items.map((x) => [x.menu_item_id, x.qty]))).toEqual(expected);
+  });
   it('giỏ chỉ có món (không kèm hình thức nhận)', () => {
     expect(orderDraftFromText('1 phở bò giao tận nơi nhé', menu)).toEqual({
       items: [{ menu_item_id: 'a', name: 'Phở bò', price: 55000, qty: 1 }],

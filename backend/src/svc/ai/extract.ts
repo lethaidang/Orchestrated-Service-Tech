@@ -372,7 +372,7 @@ export function findCountry(text: string, alone = false) {
 // So khớp CÓ dấu, để không loại nhầm tên thật như "Phong", "Việt", "Tuấn Anh", "Nhật Minh".
 const w = (words: string) => new RegExp(`(?<![\\p{L}])(?:${words})(?![\\p{L}])`, 'iu');
 const NAME_STOP = w(
-  'người|khách|đang|muốn|cần|hỏi|đặt|phòng|giờ|ngày|đêm|ở|đi|từ|đến|homestay|cảm ơn|ok|oke|okay|vâng|được|không|có|gì|nào|mấy|bao|sao|đâu|thế|giá|thuê|xe|sân bay|chuyến|bay|booking|room|yes|no|thanks',
+  'người|khách|đang|muốn|cần|hỏi|đặt|phòng|giờ|ngày|đêm|ở|đi|từ|đến|homestay|cảm ơn|ok|oke|okay|vâng|được|không|có|gì|nào|mấy|bao|sao|đâu|thế|giá|thuê|xe|sân bay|chuyến|bay|booking|room|yes|no|thanks|đừng|cay|phở|bún|cơm|cà phê|sinh tố|gỏi|bánh|ship|mang về|bớt|món|gọi|ít|nhiều',
 );
 function cleanName(raw: string) {
   let s = raw

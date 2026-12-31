@@ -31,29 +31,132 @@ const QTY_WORDS: Record<string, number> = {
   muoi: 10,
 };
 export type OrderDraft = { items: { menu_item_id: string; name: string; price: number; qty: number }[] };
+const UNIT = 'phan|to|ly|coc|dia|suat|chai|lon|bat|hop|mieng|cai|tach';
+const NUMBER = new RegExp(`^(?:\\d{1,2}|${Object.keys(QTY_WORDS).join('|')})$`);
+const toQty = (word: string) => Math.min(99, QTY_WORDS[word] || Number(word));
+type Dish = { id: string; name: string; price: number };
+/** Các món khách nhắc trong một câu. "phở bò" → Phở bò tái khi trong thực đơn chỉ có một món khớp dài nhất. */
+function findDishes(words: string[], menu: Dish[]) {
+  const names = menu.map((dish) => ({
+    dish,
+    parts: plain(dish.name.replace(/\(.*?\)/g, ''))
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean),
+  }));
+  const found: { dish: Dish; start: number; end: number }[] = [];
+  for (let i = 0; i < words.length; i++) {
+    let best: { dish: Dish; length: number; isFull: boolean }[] = [];
+    for (const { dish, parts } of names)
+      for (let from = 0; from < parts.length; from++) {
+        let length = 0;
+        while (parts[from + length] && parts[from + length] === words[i + length]) length++;
+        // một chữ thì chỉ nhận chữ đầu tên món hoặc tên món một chữ, và không dính vào chữ lạ ("bánh mì" không phải Bánh flan)
+        const isAlone =
+          (!words[i + 1] || AFTER_DISH.test(words[i + 1]!)) &&
+          (!words[i - 1] || BEFORE_DISH.test(words[i - 1]!));
+        const isDish =
+          length >= 2 ||
+          (length === 1 && (parts.length === 1 || (from === 0 && isAlone) || words[i] === 'flan'));
+        if (!isDish) continue;
+        const hit = { dish, length, isFull: length === parts.length };
+        if (!best.length || length > best[0]!.length) best = [hit];
+        else if (length === best[0]!.length && !best.some((x) => x.dish.id === dish.id)) best.push(hit);
+      }
+    const full = best.filter((x) => x.isFull);
+    const pick = full.length === 1 ? full[0] : best.length === 1 ? best[0] : null; // nhiều món cùng khớp: không đoán
+    if (pick) found.push({ dish: pick.dish, start: i, end: i + pick.length });
+    if (best.length) i += best[0]!.length - 1;
+  }
+  return found;
+}
+const BEFORE_DISH = new RegExp(
+  `^(?:\\d+|${Object.keys(QTY_WORDS).join('|')}|${UNIT}|cho|lay|dat|goi|voi|va|them|huy|bot|doi|thanh|sang|mon|minh|em|anh|chi|la|order|and|one|two|beef)$`,
+);
+const AFTER_DISH =
+  /^(?:\d+|voi|va|nha|nhe|a|ah|giao|ship|mang|thoi|di|nua|cho|roi|cung|them|khong|it|nong|mot|hai|ba|moi|thanh|sang|and|please|correct)$/;
+/**
+ * Đọc món theo thứ tự khách nhắn (mỗi dòng một tin), không cần AI: gọi, thêm, bớt, bỏ, đổi, chốt lại.
+ * Nhắc lại món đã gọi thì thay số lượng, không cộng dồn. "2 món A với B" là mỗi món 1 phần.
+ * expand: giải viết tắt ("cf" → "ca phe") trước khi so tên món.
+ */
 export function orderDraftFromText(
   guestText: string,
-  menu: { id: string; name: string; price: number }[],
+  menu: Dish[],
+  expand: (text: string) => string = plain,
 ): OrderDraft {
-  let text = ' ' + plain(guestText) + ' ';
-  const items: OrderDraft['items'] = [];
-  for (const m of [...menu].sort((a, b) => b.name.length - a.name.length)) {
-    // tên dài trước: "phở bò tái" không bị "phở bò" nuốt
-    const name = plain(m.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const re = new RegExp(
-      `(?:^|[^a-z0-9])(?:(\\d{1,2}|${Object.keys(QTY_WORDS).join('|')})\\s+)?(?:(?:phan|to|ly|coc|dia|suat|chai|lon|bat|hop|mieng)\\s+)?${name}(?![a-z0-9])`,
-      'g',
-    );
-    let qty = 0;
-    for (const hit of text.matchAll(re)) {
-      const q = hit[1];
-      qty = q ? Number(q) || QTY_WORDS[q] || 1 : 1;
-    } // lần nhắc cuối là ý cuối của khách
-    if (!qty) continue;
-    text = text.replace(re, ' ');
-    items.push({ menu_item_id: m.id, name: m.name, price: Number(m.price), qty: Math.min(99, qty) });
+  const cart = new Map<string, { dish: Dish; qty: number }>();
+  let lastDish = '';
+  for (const line of guestText.split('\n')) {
+    // "bỏ" và "bò" giống nhau khi bỏ dấu: đổi "bỏ" thành "huy" trước
+    const text = expand(line.normalize('NFC').replace(/(?<!\p{L})bỏ(?!\p{L})/giu, 'huy'));
+    // tin chỉ có số ("2 tô", "1"): số lượng của món vừa nhắc
+    const alone = text.match(new RegExp(`^(\\w+)(?: (?:${UNIT}))?$`))?.[1];
+    if (alone && NUMBER.test(alone) && toQty(alone) && cart.has(lastDish)) {
+      cart.get(lastDish)!.qty = toQty(alone);
+      continue;
+    }
+    const each = text.match(/\bmoi (?:mon|thu|loai)\s+(?:(?:co|lay|cho|minh)\s+)*(\w+)/)?.[1];
+    const eachQty = each && NUMBER.test(each) ? toQty(each) : null;
+    const isFinalList = /\b(?:lay|chi|cho|chot)\b.*\bthoi\b\W*(?:(?:nha|nhe|a)\b\W*)?$/.test(text);
+    let isRestarted = false;
+    for (const clause of text.split(/[,.;!?]+|\bnhung\b/)) {
+      const words = clause.split(/[^a-z0-9]+/).filter(Boolean);
+      const dishes = findDishes(words, menu);
+      if (!dishes.length) continue;
+      const before = words.slice(0, dishes[0]!.start).join(' ');
+      const isQuestion =
+        /\b(?:bao nhieu|gia|how much)\b|\bco\b.*\bkhong\b|\bla gi\b/.test(clause) &&
+        !/\b(?:cho|lay|dat|goi|chot)\b/.test(before);
+      const isSwap = /\bdoi\b/.test(before);
+      const isRemoval =
+        new RegExp(
+          `\\b(?:huy|khong (?:lay|can|an|uong|dat)|khoi(?: lay)?)(?: (?:mon|may|het|\\d+|${UNIT}))*$`,
+        ).test(before) || /\b(?:huy|bo) (?:mon|\d+)?\s*$/.test(before + ' ');
+      const isLess = new RegExp(`\\bbot(?: (?:\\w+))?(?: (?:${UNIT}))?$`).test(before);
+      if (isFinalList && !isRemoval && !isLess && !isSwap && !isRestarted) {
+        cart.clear(); // "lấy … thôi": khách chốt lại danh sách
+        isRestarted = true;
+      }
+      let swappedQty: number | null = null;
+      dishes.forEach(({ dish, start, end }, index) => {
+        const previous = dishes[index - 1]?.end ?? 0;
+        let at = start - 1;
+        if (at >= previous && new RegExp(`^(?:${UNIT})$`).test(words[at]!)) at--;
+        let qty = at >= previous && NUMBER.test(words[at]!) ? toQty(words[at]!) : null;
+        // "phở bò 2 tô"
+        if (!qty && NUMBER.test(words[end] ?? '') && new RegExp(`^(?:${UNIT})$`).test(words[end + 1] ?? ''))
+          if (dishes[index + 1]?.start !== end + 2) qty = toQty(words[end]!);
+        const current = cart.get(dish.id);
+        const lead = words.slice(previous, start).join(' ');
+        if (isRemoval) return void cart.delete(dish.id);
+        if (isSwap && index === 0 && dishes.length > 1) {
+          swappedQty = current?.qty ?? qty;
+          return void cart.delete(dish.id);
+        }
+        if (isLess) {
+          if (current && current.qty > (qty ?? 1)) current.qty -= qty ?? 1;
+          else cart.delete(dish.id);
+          return;
+        }
+        if (isQuestion && !qty) return;
+        // "sinh tố hay trà đào nhỉ": khách còn phân vân, chưa gọi món nào
+        if (dishes.length > 1 && /\b(?:hay|hoac)\b/.test(clause)) return;
+        lastDish = dish.id;
+        const isMore = /\bthem\b/.test(lead) || words[end] === 'nua';
+        const wanted = qty ?? eachQty ?? swappedQty ?? (isMore ? 1 : (current?.qty ?? 1));
+        const next = isMore && current ? Math.min(99, current.qty + wanted) : wanted;
+        if (next > 0) cart.set(dish.id, { dish, qty: next });
+      });
+    }
   }
-  return { items };
+  return {
+    items: [...cart.values()].map(({ dish, qty }) => ({
+      menu_item_id: dish.id,
+      name: dish.name,
+      price: Number(dish.price),
+      qty,
+    })),
+  };
 }
 // Khách muốn nhận món thế nào (lấy lời nói sau cùng): giao tận nơi / mang về / ăn tại quán; chưa nói → null
 export function wantedFulfillment(guestText: string): (typeof FULFILLMENTS)[number] | null {
@@ -64,7 +167,12 @@ export function wantedFulfillment(guestText: string): (typeof FULFILLMENTS)[numb
       return i;
     };
   const ways: [(typeof FULFILLMENTS)[number], number][] = [
-    ['delivery', last(/giao (hang|tan noi|ve|den|toi|qua)|ship(per)?\b|tan noi|deliver/g)],
+    [
+      'delivery',
+      last(
+        /giao (?:(?:giup|cho) (?:minh|em|anh|chi|toi)? ?)?(hang|tan noi|ve|den|toi|qua)|ship(per)?\b|tan noi|deliver/g,
+      ),
+    ],
     ['takeaway', last(/mang ve|lay ve|tu (den|qua) lay|ghe lay|take ?away|pick ?up/g)],
     ['dine_in', last(/an (tai|o) quan|an tai cho|dine in/g)],
   ];
