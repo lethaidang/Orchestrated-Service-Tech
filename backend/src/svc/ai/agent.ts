@@ -16,6 +16,7 @@ import {
 import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './knowledge.js';
 import { FnbError } from '../../shared/errors.js';
 import { fixNewYear } from '../../shared/security.js';
+import { askDify, difyCanAnswer, difyReady, difyRest } from './dify.js';
 import { MAX_PROVIDER_ROUNDS_PER_REPLY } from '../../shared/ai-limits.js';
 import { recordAiUsage } from '../tenant/index.js';
 import { priceItems, getMenu, getShop, normalizeAiRules, type AiRules } from '../shop/index.js';
@@ -1588,6 +1589,35 @@ export async function providerAgent(message: string, ctx: any) {
     }
     throw new Error('Agent reached tool call limit');
   };
+  // Câu hỏi, tư vấn: app Dify trả lời; Dify lỗi / hết lượt thì đi tiếp xuống ChatGPT, Gemini như thường.
+  if (difyReady(ctx.property)) {
+    const turns = (await chatHistory(ctx, message)).slice(0, -1);
+    if (difyCanAnswer(message, turns)) {
+      const mainProvider = provider;
+      try {
+        const reply = await askDify(message, turns, ctx.conversation_id || 'web');
+        provider = 'dify';
+        usedModel = 'dify-chatos-ai-assistant';
+        inputTokens = reply.inputTokens;
+        outputTokens = reply.outputTokens;
+        ctx.providerCalls = 1;
+        aiHealth.last_ok = new Date().toISOString();
+        return await finish({ content: reply.content, action: { type: 'NONE' } });
+      } catch (error: any) {
+        difyRest();
+        provider = mainProvider;
+        aiHealth.last_error = {
+          at: new Date().toISOString(),
+          status: ['dify', error?.status ?? 'other', error?.code].filter(Boolean).join(' '),
+        };
+        console.error(
+          'Dify lỗi, chuyển sang bot của web',
+          error?.status ?? '',
+          error?.code ?? error?.message,
+        );
+      }
+    }
+  }
   // ChatGPT trả lời khách trước (khoá riêng CHATGPT_API_KEY, chỉ dùng cho việc này); lỗi thì đi tiếp xuống Gemini bên dưới.
   if (process.env.CHATGPT_API_KEY && Date.now() >= chatGptRestUntil) {
     const mainProvider = provider;
@@ -1746,7 +1776,8 @@ export const aiHealth: { last_error: { at: string; status: string } | null; last
   last_ok: null,
 };
 export const aiProvider = () =>
-  process.env.CHATGPT_API_KEY ? `chatgpt+${backupProvider()}` : backupProvider();
+  (process.env.DIFY_API_KEY ? 'dify+' : '') +
+  (process.env.CHATGPT_API_KEY ? `chatgpt+${backupProvider()}` : backupProvider());
 const backupProvider = () =>
   process.env.ANTHROPIC_API_KEY
     ? 'anthropic'

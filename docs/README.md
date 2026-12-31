@@ -1634,6 +1634,7 @@ GitHub Actions (`.github/workflows/ci-cd.yml`) chạy typecheck, Vitest, fronten
 | `RENDER_WORKER_DEPLOY_HOOK_URL` | GitHub Actions secret để deploy worker sau CI. |
 | `CHATGPT_API_KEY` | ChatGPT trả lời khách, Gemini tự thay khi ChatGPT lỗi. Dịch tin, nghe thoại, Tích hợp vẫn dùng Gemini. |
 | `CHATGPT_MODEL` | Mẫu ChatGPT, để trống = `gpt-6-luna`. |
+| `DIFY_API_KEY` | Khoá API của app Dify "ChatOS AI Assistant" (chạy bản đã Xuất bản). Có khoá thì Dify trả lời câu hỏi, tư vấn; đặt bàn, lên đơn, thanh toán vẫn do bot web. Dify lỗi thì ChatGPT / Gemini thay. |
 | `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Dùng AI khác thay hẳn Gemini cho mọi việc. |
 
 Không đưa mật khẩu hay khoá nào lên GitHub hoặc gửi qua chat.

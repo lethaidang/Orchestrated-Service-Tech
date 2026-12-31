@@ -816,18 +816,6 @@ workflow:
       targetHandle: target
       type: custom
       zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: llm
-        targetType: llm
-      id: 1798215409242-source-1798708643912-target
-      source: '1798215409242'
-      sourceHandle: source
-      target: '1798708643912'
-      targetHandle: target
-      type: custom
-      zIndex: 0
     nodes:
     - data:
         selected: false
@@ -1023,10 +1011,10 @@ workflow:
         - '1798210701092'
         - sys.query
         retrieval_mode: multiple
-        selected: true
+        selected: false
         title: Truy xuất tri thức
         type: knowledge-retrieval
-      height: 117
+      height: 79
       id: '1798213438074'
       position:
         x: 93.87864342893027
@@ -1034,7 +1022,7 @@ workflow:
       positionAbsolute:
         x: 93.87864342893027
         y: 192.93778882401688
-      selected: true
+      selected: false
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -1352,40 +1340,8 @@ workflow:
       type: custom-note
       width: 257
       zIndex: 0
-    - data:
-        context:
-          enabled: false
-          variable_selector: []
-        model:
-          completion_params:
-            temperature: 0.7
-          mode: chat
-          name: ''
-          provider: ''
-        prompt_template:
-        - role: system
-          text: ''
-        selected: false
-        title: LLM 3
-        type: llm
-        vision:
-          enabled: false
-      height: 51
-      id: '1798708643912'
-      position:
-        x: 624.568214766337
-        y: 489.47212281562605
-      positionAbsolute:
-        x: 624.568214766337
-        y: 489.47212281562605
-      selected: false
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-      zIndex: 0
     viewport:
-      x: 437.3963995823177
+      x: 187.8963995823177
       y: 73.58669705262048
       zoom: 0.6597539553864475
   rag_pipeline_variables: []
