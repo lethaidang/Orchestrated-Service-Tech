@@ -338,6 +338,34 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
   await broadcast('order.updated', out, propertyId);
   return out;
 }
+/**
+ * Tên, SĐT người nhận của đơn chưa trả tiền theo hồ sơ khách.
+ * Đơn đã trả tiền / khách báo đã chuyển khoản thì không sửa: trả về mã đơn để báo lễ tân.
+ */
+export async function updateOrderContact(
+  propertyId: string,
+  conversationId: string,
+  name: string,
+  phone: string,
+): Promise<string[]> {
+  const rows = (
+    await query<any>(
+      `update svc_order.orders set guest_name=$3,guest_phone=$4,updated_at=now()
+        where property_id=$1 and conversation_id=$2 and status not in ('completed','cancelled')
+          and payment_status<>'paid' and transfer_claimed_at is null
+          and (guest_name<>$3 or guest_phone<>$4) returning *`,
+      [propertyId, conversationId, name, phone],
+    )
+  ).rows;
+  for (const row of rows) await broadcast('order.updated', orderPayload(row), propertyId);
+  const kept = await query<any>(
+    `select code from svc_order.orders
+      where property_id=$1 and conversation_id=$2 and status not in ('completed','cancelled')
+        and (guest_name<>$3 or guest_phone<>$4) order by created_at`,
+    [propertyId, conversationId, name, phone],
+  );
+  return kept.rows.map((row: any) => row.code);
+}
 export async function markOrderPaid(propertyId: string, id: string) {
   const transitioned = (
     await query<any>(

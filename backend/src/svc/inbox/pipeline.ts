@@ -24,10 +24,12 @@ import { transcribePending } from './transcribe.js';
 import {
   applyBookingChanges,
   applyOrderChanges,
+  followGuestContact,
+  syncContact,
   readBookingChanges,
   readOrderChanges,
 } from './guest-changes.js';
-import { extractFromChat, COUNTRY_CODES, fold, expandShort, dietNotes } from '../ai/index.js';
+import { extractFromChat, onlyAddress, COUNTRY_CODES, fold, expandShort, dietNotes } from '../ai/index.js';
 import {
   loadHistory,
   ownerTopicOf,
@@ -47,7 +49,7 @@ import {
   type OrderDraft,
 } from '../order/index.js';
 import { lastBookingMark } from '../booking/index.js';
-import { findPhone } from '../customer/index.js';
+import { findPhone, PHONE_RUN } from '../customer/index.js';
 import { detectGuestLanguage } from '../customer/index.js';
 import type { ChannelAccount, ChannelAdapter, ChannelName, NormalizedInbound } from '../channel/index.js';
 
@@ -1071,7 +1073,9 @@ export function findAddress(history: any[]) {
     // quán vừa hỏi địa chỉ → câu trả lời trống không ("45 Lê Thánh Tôn, Q1") cũng là địa chỉ, nếu có số nhà + tên đường
     if (t.role === 'ai' || t.role === 'staff') {
       const c = String(t.content || '');
-      asked = /địa chỉ/iu.test(c) && !/địa chỉ (?:của )?quán/iu.test(c);
+      asked =
+        (/địa chỉ/iu.test(c) && !/địa chỉ (?:của )?quán/iu.test(c)) ||
+        /giao (?:tới |đến |về |ở )?(?:đâu|chỗ nào)/iu.test(c);
       continue;
     }
     if (t.role !== 'guest') continue;
@@ -1083,19 +1087,20 @@ export function findAddress(history: any[]) {
       .map((s) => (/(?<![\p{L}])(?:giao|ship|deliver|nhận hàng)/iu.test(s) ? s : s.replace(HOME_CLAUSE, ' ')))
       .join('');
     let m = text.match(
-      /(?:địa chỉ(?: (?:nhận|giao)(?: hàng)?)?|dia chi|giao (?:tới|đến|toi|den|về|ve|qua|giúp|giup)(?: (?:em|anh|chị|mình))?(?: (?:tới|đến|về))?|ship (?:tới|đến|về|qua|toi|den|ve|to)|deliver(?:ed|y)? to|send (?:it )?to|(?:my )?address(?: is)?)\s*(?:là|la|ở|o|tại|tai)?\s*[:：-]?\s*(.{6,160})/iu,
+      /(?:địa chỉ(?: (?:nhận|giao)(?: hàng)?)?|dia chi|giao (?:tới|đến|toi|den|về|ve|qua|giúp|giup)(?: (?:em|anh|chị|mình))?(?: (?:tới|đến|về))?|ship (?:tới|đến|về|qua|toi|den|ve|to)|(?:giao|ship)(?=\s+\d+\S*\s[^\n]*(?:quận|phường|đường|hẻm|(?<!\p{L})[qp]\.?\s?\d))|deliver(?:ed|y)? to|send (?:it )?to|(?:my )?address(?: is)?)\s*(?:là|la|ở|o|tại|tai)?\s*[:：-]?\s*(.{6,160})/iu,
     );
     // "mình ở chung cư X, 23 Nguyễn Hữu Thọ, Q7" — chỉ nhận khi có số nhà + tên đường
     if (!m) {
       const o = text.match(/(?<![\p{L}])(?:ở|tại)\s+(.{6,160})/iu);
       if (o && /(?<![\d.,])\d+[a-z]?(?:\/\d+)*\s+\p{Lu}/u.test(o[1].split(/\n|\.\s/)[0])) m = o;
     }
-    if (
-      !m &&
-      answer &&
-      /(?<![\d.,])\d+[a-z]?(?:\/\d+)*\s+\p{L}/u.test(text.replace(/\+?\d[\d\s().-]{7,}\d/g, ' '))
-    )
-      m = [text, text.slice(0, 160)] as any;
+    if (!m && answer) {
+      // khách trả lời nhiều dòng (tên, SĐT, địa chỉ): lấy dòng có số nhà + tên đường
+      const line = text
+        .split('\n')
+        .find((x) => /(?<![\d.,])\d+[a-z]?(?:\/\d+)*\s+\p{L}/u.test(x.replace(PHONE_RUN, ' ')));
+      if (line) m = [line, line.slice(0, 160)] as any;
+    }
     if (m) {
       const a = m[1]
         .split(/\n|\.\s/)[0]
@@ -1108,7 +1113,8 @@ export function findAddress(history: any[]) {
         .replace(/[.!?…]+\s*$/u, '')
         .replace(/(?:[\s,]+(?:nhé|nhe|nha|ạ|à|với|em|giúp (?:em|mình|anh|chị)))+\s*$/iu, '')
         .trim();
-      if (/\d|đường|phường|quận|hẻm|ngõ|kiệt|thôn|xã|huyện|tp\.?|thành phố/iu.test(a)) out = a;
+      if (/\d|đường|phường|quận|hẻm|ngõ|kiệt|thôn|xã|huyện|tp\.?|thành phố/iu.test(a) && onlyAddress(a))
+        out = onlyAddress(a);
     }
   }
   return out;
@@ -1134,7 +1140,8 @@ export function findHomeAddress(history: any[]) {
           .replace(/[.!?…]+\s*$/u, '')
           .replace(/(?:[\s,]+(?:nhé|nhe|nha|ạ|à))+\s*$/iu, '')
           .trim();
-        if (/\d|đường|phường|quận|hẻm|ngõ|kiệt|thôn|xã|huyện|tp\.?|thành phố/iu.test(a)) out = a;
+        if (/\d|đường|phường|quận|hẻm|ngõ|kiệt|thôn|xã|huyện|tp\.?|thành phố/iu.test(a) && onlyAddress(a))
+          out = onlyAddress(a);
       }
     }
   }
@@ -1343,7 +1350,7 @@ Khách sửa lại thì lấy thông tin nói sau cùng. Không có hoặc khôn
     if (typeof p.country === 'string' && COUNTRY_CODES.includes(p.country.toUpperCase()))
       out.country = p.country.toUpperCase();
     if (typeof p.address === 'string' && p.address.trim().length >= 6)
-      out.address = p.address.trim().slice(0, 300);
+      out.address = onlyAddress(p.address.trim()).slice(0, 300) || undefined;
     return out;
   } catch {
     return {};
@@ -1641,7 +1648,11 @@ export async function integrateConversation(
     orderId ? readOrderChanges(conversationId, propertyId, orderId, !!bookingId, reading) : null,
     bookingId ? readBookingChanges(conversationId, propertyId, bookingId, !!orderId, reading) : null,
   ]);
-  if (Object.keys(found).length) await mergeProfile(conversationId, propertyId, found, 'ai');
+  // Ô lễ tân đã gõ mà khách vừa đưa thông tin mới hơn: bấm nút thì đổi theo khách, tự chạy thì chỉ báo.
+  const contact = await followGuestContact(conversationId, found);
+  if (Object.keys(found).length)
+    await mergeProfile(conversationId, propertyId, found, 'ai', apply ? contact.map((x) => x.field) : []);
+  const oldContactOrders = apply ? await syncContact(conversationId, propertyId) : [];
   const orderEdit =
     orderPlan && (await applyOrderChanges(propertyId, orderPlan, await getProfile(conversationId), apply));
   const bookingEdit = bookingPlan && (await applyBookingChanges(propertyId, bookingPlan, apply));
@@ -1652,6 +1663,8 @@ export async function integrateConversation(
     cart: drafted.cart,
     order: isOnlyBooking ? null : drafted.order,
     booking,
+    contact_waiting: apply ? [] : contact,
+    old_contact_orders: oldContactOrders,
     order_edit: orderEdit,
     booking_edit: bookingEdit,
     ai_missed: reading.missed,

@@ -196,6 +196,23 @@ export async function bookingForEdit(propertyId: string, conversationId: string,
   ).rows[0];
   return b ? { ...bookingPayload(b), chat_read_id: Number(b.chat_read_id ?? 0) } : null;
 }
+/** Tên, SĐT của bàn đang giữ theo hồ sơ khách. */
+export async function updateBookingContact(
+  propertyId: string,
+  conversationId: string,
+  name: string,
+  phone: string,
+) {
+  const rows = (
+    await query<any>(
+      `update svc_booking.table_bookings b set guest_name=$3,guest_phone=$4
+        where property_id=$1 and conversation_id=$2 and status='booked' and (guest_name<>$3 or guest_phone<>$4)
+        returning *,(select code from svc_booking.dining_tables where id=b.table_id) table_code`,
+      [propertyId, conversationId, name, phone],
+    )
+  ).rows;
+  for (const row of rows) await broadcast('booking.updated', bookingPayload(row), propertyId);
+}
 /** Tin nhắn đã nằm trong lượt đặt bàn gần nhất. */
 export async function lastBookingMark(
   conversationId: string,

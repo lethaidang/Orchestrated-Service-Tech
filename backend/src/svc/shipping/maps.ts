@@ -503,8 +503,17 @@ export async function locateAddress(text: string) {
   };
   // bản đồ không biết tên phường / quận cũ → thử lại với phần trước dấu phẩy đầu ("25 Lê Thánh Tôn")
   const street = q.split(',')[0]!.trim();
+  // Nhiều tỉnh trùng tên đường ("10 Nguyễn Huệ, quận 1" ra Lao Bảo cách 400 km): chỉ nhận chỗ xa khi khách nói tên nơi đó.
+  const isNearOrSaid = (s: any) => {
+    const m = /^osm:(-?[\d.]+),(-?[\d.]+)$/.exec(s.place_id);
+    if (pinned || !m || crowKm({ lat: Number(m[1]), lon: Number(m[2]) }) <= SHIP_PRICE.maxKm) return true;
+    const parts = fold(s.secondary || '')
+      .split(',')
+      .map((x) => x.replace(/^\s*(?:tinh|thanh pho|tp)\s+/, '').trim());
+    return parts.some((x) => x.length > 3 && fold(q).includes(x) && !fold(s.main).includes(x));
+  };
   for (const t of street && street !== q ? [q, street] : [q]) {
-    const best = (await suggestPlaces(t)).find(fits);
+    const best = (await suggestPlaces(t)).find((s: any) => fits(s) && isNearOrSaid(s));
     // OpenStreetMap hay kèm tên cửa hàng / phường mới vào địa chỉ → giữ đúng chữ khách nói, vị trí lấy theo bản đồ.
     // Link / toạ độ đã ghim thì lấy tên trên bản đồ.
     const keepWords = !pinned && (best?.approx || String(best?.place_id).startsWith('osm:'));

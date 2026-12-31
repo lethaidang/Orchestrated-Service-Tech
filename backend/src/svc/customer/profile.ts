@@ -4,7 +4,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { query } from '../../db.js';
 import { removeStored, saveFile } from '../../shared/file-store.js';
 import { broadcast } from '../../shared/events.js';
-import { recentGuestTexts } from '../inbox/index.js';
+import { lastMessageId, recentGuestTexts } from '../inbox/index.js';
 
 export function normalizePhone(raw: string) {
   let d = raw.replace(/[^\d+]/g, '');
@@ -17,10 +17,29 @@ export function normalizePhone(raw: string) {
 }
 // Phone numbers only: skips dates such as 2026-12-20 / 20/12/2026 and plain counts; needs 9–13 digits
 // starting with +, 0 or 84 (Vietnamese and international formats).
+export const PHONE_RUN = /\+?\d[\d \t\u00a0().-]{7,}\d/g; // không nối qua dòng khác (dòng sau thường là số nhà)
+// "quận 1 0987 654 321", "0987654321 2 phở": bỏ con số đứng trước / sau, giữ đúng số Việt Nam.
+function vietnamPhone(raw: string) {
+  if (/^\+(?!84)/.test(raw)) return null; // số nước ngoài
+  const groups = raw.split(/[ \t\u00a0]+/);
+  for (let i = 0; i < groups.length; i++) {
+    if (!/^\(?(?:0|\+?84)/.test(groups[i]!)) continue;
+    let digits = '';
+    for (const group of groups.slice(i)) {
+      digits += group.replace(/\D/g, '');
+      const wanted = /^(?:02|84)/.test(digits) ? 11 : 10;
+      if (digits.length === wanted) return digits;
+      if (digits.length > wanted) break;
+    }
+  }
+  return null;
+}
 export function findPhone(text: string) {
-  for (const m of String(text || '').matchAll(/\+?\d[\d\s().-]{7,}\d/g)) {
+  for (const m of String(text || '').matchAll(PHONE_RUN)) {
     const raw = m[0].trim();
     if (/\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(raw)) continue;
+    const local = vietnamPhone(raw);
+    if (local) return normalizePhone(local);
     const digits = raw.replace(/\D/g, '');
     if (digits.length < 9 || digits.length > 13) continue;
     if (!(raw.startsWith('+') || digits.startsWith('0') || digits.startsWith('84'))) continue;
@@ -69,10 +88,13 @@ export async function mergeProfile(
   propertyId: string,
   fields: any,
   source: 'ai' | 'staff' = 'ai',
+  /** Ô lễ tân đã gõ mà khách vừa đưa thông tin mới hơn (chỉ khi nhân viên bấm "✦ Tích hợp"). */
+  overrides: string[] = [],
 ) {
   await ensureProfile(id, propertyId);
   const old = await getProfile(id);
   const next: any = {};
+  const typed: string[] = [];
   const filled = { ...(old?.filled_by || {}) };
   if (fields.adults !== undefined && fields.adults !== null && fields.adults !== '') {
     const a = Number(fields.adults);
@@ -91,7 +113,7 @@ export async function mergeProfile(
     'room_type_id',
     'adults',
   ])
-    if (fields[k] && !(source === 'ai' && filled[k] === 'staff')) {
+    if (fields[k] && !(source === 'ai' && filled[k] === 'staff' && !overrides.includes(k))) {
       const value =
         k === 'phone'
           ? normalizePhone(String(fields[k]))
@@ -100,6 +122,7 @@ export async function mergeProfile(
             : fields[k];
       // Panel lưu cả hồ sơ mỗi lần: ô lễ tân không đổi thì vẫn là của AI, khách sửa lại sau đó AI còn cập nhật được.
       if (source === 'staff' && filled[k] === 'ai' && String(old?.[k] ?? '').trim() === value) continue;
+      if (source === 'staff' && String(old?.[k] ?? '').trim() !== value) typed.push(k);
       next[k] = value;
       filled[k] = source;
     }
@@ -123,6 +146,13 @@ export async function mergeProfile(
       `update svc_customer.guest_profiles set ${k}=$1,filled_by=$2::jsonb,updated_at=now() where conversation_id=$3`,
       [next[k], JSON.stringify(filled), id],
     );
+  if (typed.length) {
+    const mark = await lastMessageId(id);
+    await query(
+      'update svc_customer.guest_profiles set staff_read=staff_read||$2::jsonb where conversation_id=$1',
+      [id, JSON.stringify(Object.fromEntries(typed.map((k) => [k, mark])))],
+    );
+  }
   const row = await getProfile(id);
   await broadcast('profile.updated', profilePayload(row), propertyId);
   return row;

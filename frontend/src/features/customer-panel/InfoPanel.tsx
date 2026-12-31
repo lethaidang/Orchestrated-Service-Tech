@@ -41,7 +41,7 @@ interface InfoPanelProps {
 export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onClose }: InfoPanelProps) {
   const conversationId = isSignedIn ? selectedId : null;
   const { composer, subscribe } = useInbox();
-  const [notice, notify] = usePanelNotice();
+  const { notice, notify, notifyAfter } = usePanelNotice();
   const [areRepliesOpen, setAreRepliesOpen] = useState(false);
   const profile = useGuestProfile(conversationId, notify);
   const { applyEvent, ...records } = useOrderAndBooking(conversationId);
@@ -71,7 +71,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
     setOrder: records.setOrder,
     draft,
     updateDraft,
-    notify,
+    notify: notifyAfter,
   });
   const form = useRef<HTMLFormElement>(null);
   const handle = useRef<HTMLButtonElement>(null);

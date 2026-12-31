@@ -2,7 +2,7 @@
 // họ tên, SĐT, quốc tịch, giấy tờ, ngày nhận/trả phòng, số người, loại phòng.
 // Câu trả lời ngắn được hiểu theo câu hỏi ngay trước nó (vd. hỏi họ tên → "Nguyễn Thị Lan").
 // Thông tin nói sau ghi đè thông tin nói trước (khách đổi ý / sửa lại).
-import { findPhone } from '../customer/index.js';
+import { findPhone, PHONE_RUN } from '../customer/index.js';
 
 export const fold = (s: any) =>
   String(s || '')
@@ -394,13 +394,65 @@ function cleanName(raw: string) {
 }
 function explicitName(text: string) {
   const m = text.match(
-    /(?:họ\s+(?:và\s+)?tên(?:\s+(?:mình|tôi|em|của mình|của tôi))?\s*(?:là|:)?|tên\s+(?:mình|tôi|em|anh|chị)\s+(?:là\s+)?|(?:mình|tôi|em|anh|chị)\s+tên\s+(?:là\s+)?|(?:mình|tôi|em)\s+là\s+|my name is|i['’]m(?!\s+(?:from|in|at|a|an|the|here|looking|interested|going|staying)\b)|this is)\s*([\p{L}][\p{L}\s.'-]{1,60})/iu,
+    /(?<!\p{L})(?:họ\s+(?:và\s+)?tên(?:\s+(?:mình|tôi|em|của mình|của tôi))?\s*(?:là|:)?|(?:tên\s+)?người\s+nhận(?:\s+hàng)?\s*(?:là|:|thành)?|(?:tên|ten)\s+(?:mình|tôi|em|anh|chị|minh|toi|chi)\s+(?:là\s+|la\s+)?|(?:tên|ten)\s*(?::|là\s|la\s|thành\s|thanh\s)|(?:tên|ten)\s+(?!(?:quán|quan|món|mon|đường|duong|gì|gi|nước|nuoc|của|cua|giúp|giup|lại|lai|khác|khac)(?!\p{L}))|(?:mình|tôi|em|anh|chị)\s+tên\s+(?:là\s+)?|(?:mình|tôi|em)\s+là\s+|my name is|i['’]m(?!\s+(?:from|in|at|a|an|the|here|looking|interested|going|staying)\b)|this is)\s*([\p{L}][\p{L}\s.'-]{1,60})/iu,
   );
   if (!m) return undefined;
   const cut = m[1].split(
-    /[,.!?\d]|\s(?:sđt|sdt|số|điện thoại|phone|và|nhé|nha|ạ|đến|người|ở|từ)(?![\p{L}])/iu,
+    /[,.!?\d\n]|\s(?:sđt|sdt|số|so|điện thoại|dt|đt|phone|và|nhé|nha|ạ|đến|người|ở|từ|giao|ship|địa chỉ|dia chi|mới đúng)(?![\p{L}])/iu,
   )[0];
   return cleanName(cut);
+}
+// Tên quận, phường trùng tên người ("Thủ Đức", "Thảo Điền"): không lấy làm tên khách.
+const PLACE =
+  /^(?:quan|q|phuong|p|duong|hem|tp|thanh pho|huyen|xa|chung cu|toa|lau|tang) |^(?:thu duc|thao dien|tan dinh|an phu|tan phu|phu my hung|bien hoa|binh thanh|phu nhuan|tan binh|go vap|binh tan|ben nghe|ben thanh|da kao|nha be|hoc mon|cu chi|can gio|binh chanh|ho chi minh|sai gon|ha noi|da nang|da lat|hai phong|nguyen cu trinh|cau ong lanh|co giang|cau kho|viet nam)$/;
+const NOT_NAME = /^(?:da|vang|so|day|nay|alo|zalo|nha|ne|hotline|call|giao|gap|phone|tel|sdt|dt|ok|lien he)$/;
+const CONTACT_LABEL =
+  /(?<!\p{L})(?:sđt|sdt|số điện thoại|so dien thoai|điện thoại|dien thoai|đt|dt|phone|zalo)(?!\p{L})\s*:?/giu;
+/** Bỏ đúng số điện thoại, giữ con số đứng cạnh ("quận 1 0987 654 321" còn "quận 1"). */
+const withoutPhone = (text: string, by: string) =>
+  text.replace(PHONE_RUN, (run) => {
+    const phone = findPhone(run);
+    if (!phone) return run;
+    const digits = phone.replace(/\D/g, '').slice(-9).split('').join('[ \\t().-]*');
+    return run.replace(new RegExp(`(?:\\+?84|0)?[ \\t().-]*${digits}`), by);
+  });
+const isPerson = (text: string) =>
+  !/\d/.test(text) &&
+  !PLACE.test(fold(text).trim()) &&
+  !fold(text)
+    .split(/\s+/)
+    .some((x) => NOT_NAME.test(x));
+const contactParts = (text: string) =>
+  text
+    .split(/[\n,;]|\s[-–]\s/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+/** "Tuấn 0987654321, giao tới …", "12 Lý Tự Trọng q1, hùng, 0933 444 555": chữ đi liền số điện thoại là tên. */
+function nameByPhone(text: string) {
+  const parts = contactParts(text);
+  const at = parts.findIndex((part) => findPhone(part));
+  if (at < 0) return undefined;
+  const rest = withoutPhone(parts[at]!, ' ').replace(CONTACT_LABEL, ' ').replace(/\s+/g, ' ').trim();
+  if (rest) {
+    const isWritten = rest.split(' ').length <= 5 && rest.split(' ').every((x) => /^\p{Lu}/u.test(x));
+    return isPerson(rest) && (isWritten || titleFor(rest)) ? cleanName(rest) : undefined;
+  }
+  const near = [parts[at - 1], parts[at + 1]].find((part) => part && isPerson(part) && titleFor(part));
+  return near && cleanName(near);
+}
+/** Ô địa chỉ chỉ giữ địa chỉ: bỏ số điện thoại, tên người nhận và lời nói thêm dính vào. */
+export function onlyAddress(raw: string) {
+  const name = nameByPhone(raw);
+  return withoutPhone(raw, ',')
+    .replace(/\s*(?:mới đúng|moi dung|chứ không phải.*|chu khong phai.*)\s*(?:nha|nhé|ạ)?\s*$/iu, '')
+    .replace(CONTACT_LABEL, ',')
+    .replace(/(?<!\p{L})(?:họ tên|tên|ten|người nhận|nguoi nhan)\s[^,;\n]*/giu, ',')
+    .split(/[,;]/)
+    .map((part) => part.trim())
+    .filter((part) => part && !(name && fold(part) === fold(name)))
+    .join(', ')
+    .replace(/^(?:là|la|ở|tới|:|-)\s+/iu, '')
+    .trim();
 }
 // khách tự gửi "Trần Văn Hùng 0903 456 789" (chưa ai hỏi): chỉ có tên viết hoa từng chữ + SĐT → phần chữ là họ tên
 function namePlusPhone(text: string) {
@@ -458,7 +510,9 @@ export function dietNotes(history: Turn[]) {
           found = true;
         }
       }
-      if (!found && asked) add('Lưu ý: ' + x);
+      // khách trả lời bằng tên, SĐT, địa chỉ: không phải lưu ý món
+      const isContact = findPhone(x) || /(?<!\p{L})(?:giao|ship|địa chỉ|tên)(?!\p{L})/iu.test(x);
+      if (!found && asked && !isContact) add('Lưu ý: ' + x);
     }
     asked = false;
   }
@@ -490,6 +544,7 @@ export function extractFromChat(
     // Họ tên: câu nói rõ ("tên mình là…") hoặc câu trả lời ngay sau khi được hỏi họ tên.
     const named =
       explicitName(text) ||
+      nameByPhone(text) ||
       (MARK.askName.test(lastAi) && !/[?]/.test(text)
         ? cleanName(
             text

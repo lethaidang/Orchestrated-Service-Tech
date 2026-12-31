@@ -2,12 +2,14 @@
 // và (chỉ khi nhân viên bấm nút) sửa thẳng vào đơn / bàn. Không tự huỷ, không nhắn gì cho khách.
 import { FnbError } from '../../shared/errors.js';
 import { aiSection, dietNotes, expandShort, fold, inferDates, loadHistory } from '../ai/index.js';
-import { bookingForEdit, changeBooking } from '../booking/index.js';
+import { bookingForEdit, changeBooking, updateBookingContact } from '../booking/index.js';
+import { getProfile } from '../customer/index.js';
 import {
   FULFILLMENTS,
   orderDraftFromText,
   orderForEdit,
   updateOrder,
+  updateOrderContact,
   wantedFulfillment,
 } from '../order/index.js';
 import { checkOpen, getMenu, getShop, vnTime } from '../shop/index.js';
@@ -42,6 +44,53 @@ export interface RecordEdit<T> {
 export interface OrderEdit extends RecordEdit<any> {
   /** Đơn giao cần tính lại km và phí ship theo địa chỉ này (panel tra bản đồ). */
   locate: string | null;
+}
+
+/** Tên, SĐT, địa chỉ khách nói lại SAU khi lễ tân tự gõ ô đó. */
+export async function followGuestContact(conversationId: string, found: Record<string, any>) {
+  const profile = await getProfile(conversationId);
+  const out: { field: 'full_name' | 'phone' | 'address'; value: string }[] = [];
+  for (const field of ['full_name', 'phone', 'address'] as const) {
+    const value = found[field],
+      current = String(profile?.[field] ?? '');
+    if (!value || !current || profile.filled_by?.[field] !== 'staff' || value === current) continue;
+    const mark = Number(profile.staff_read?.[field] ?? 0);
+    const said = guestText((await loadHistory(conversationId)).filter((t: any) => Number(t.id) > mark));
+    if (!said) continue;
+    if (field === 'phone') {
+      if (said.replace(/[^\d\n]/g, '').includes(String(value).replace(/\D/g, '').slice(-9)))
+        out.push({ field, value });
+      continue;
+    }
+    // phần mới so với ô đang có phải nằm trong tin mới; cùng số nhà + tên đường thì chỉ là nhắc lại địa chỉ cũ
+    const had = placeWords(current),
+      saidWords = placeWords(said);
+    const extra = placeWords(value).filter((x) => !had.includes(x));
+    const isFix = /\b(nham|lon|doi|sua|moi dung|khong phai|wrong|change)\b/.test(fold(said));
+    const isSamePlace =
+      field === 'address' && had.join(' ').includes(placeWords(value).slice(0, 3).join(' '));
+    if (extra.length && extra.every((x) => saidWords.includes(x)) && (isFix || !isSamePlace))
+      out.push({ field, value });
+  }
+  return out;
+}
+/** "đường Lê Lợi, Quận 1" và "le loi q1" ra cùng một dãy chữ. */
+const placeWords = (text: string) =>
+  fold(text)
+    .replace(/\bquan (\d)/g, 'q$1')
+    .replace(/\bphuong (\d)/g, 'p$1')
+    .split(/[^a-z0-9/]+/)
+    .filter((x) => x && !/^(duong|so|quan|phuong|tp|anh|chi)$/.test(x));
+
+/**
+ * Bấm nút: đơn chưa trả tiền và bàn đang giữ mang đúng tên, SĐT ở tab Khách (tài xế, lễ tân gọi đúng số mới).
+ * Trả về mã đơn đã trả tiền còn mang tên / SĐT cũ.
+ */
+export async function syncContact(conversationId: string, propertyId: string): Promise<string[]> {
+  const p = await getProfile(conversationId);
+  if (!p?.full_name || !p?.phone) return [];
+  await updateBookingContact(propertyId, conversationId, p.full_name, p.phone);
+  return updateOrderContact(propertyId, conversationId, p.full_name, p.phone);
 }
 
 const WAY: Record<string, string> = { delivery: 'giao tận nơi', takeaway: 'mang về', dine_in: 'ăn tại quán' };

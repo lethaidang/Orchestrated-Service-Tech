@@ -72,6 +72,12 @@ export async function recentGuestTexts(conversationId: string, limit = 8): Promi
     )
   ).rows.map((r: any) => String(r.content || ''));
 }
+export async function lastMessageId(conversationId: string): Promise<number> {
+  const r = await query<any>('select max(id) id from svc_inbox.messages where conversation_id=$1', [
+    conversationId,
+  ]);
+  return Number(r.rows[0]?.id ?? 0);
+}
 // Lịch sử chat (không tính tin đã thu hồi, tin nháp); since: chỉ lấy tin sau thời điểm này
 export async function transcript(conversationId: string, since?: Date | string | null) {
   return (

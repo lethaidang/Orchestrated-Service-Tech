@@ -53,6 +53,10 @@ interface RecordEdit<T> {
 interface AnalyzeResult {
   order_edit?: (RecordEdit<Order> & { locate: string | null }) | null;
   booking_edit?: RecordEdit<Booking> | null;
+  /** Khách đưa tên / SĐT / địa chỉ khác ô lễ tân đã gõ: chờ bấm nút mới đổi. */
+  contact_waiting?: { field: keyof ProfileValues; value: string }[];
+  /** Đơn đã trả tiền còn mang tên / SĐT cũ: máy không tự sửa, lễ tân xử lý. */
+  old_contact_orders?: string[];
   cart?: CartItem[];
   order?: AnalyzedOrder | null;
   booking?: AnalyzedBooking | null;
@@ -204,9 +208,13 @@ export function useAnalyze(options: AnalyzeOptions) {
       const changes: Partial<PanelDraft> = {};
       const filled = ['thông tin khách'];
       const changed: string[] = PROFILE_LABEL.filter(
-        ([field]) => profileBefore[field].trim() && profileBefore[field] !== profileNow[field],
+        // lần đầu điền thì gọi chung là "thông tin khách"; lần sau kể rõ ô nào vừa đổi, vừa thêm
+        ([field]) =>
+          (profile.isIntegrated || profileBefore[field].trim()) && profileBefore[field] !== profileNow[field],
       ).map(([field, label]) => `${label} ${profileNow[field]}`);
-      const warnings: string[] = [];
+      const warnings: string[] = (result.old_contact_orders ?? []).map(
+        (code) => `Đơn ${code} đã trả tiền nên vẫn ghi tên, SĐT cũ: báo người giao theo tab Khách.`,
+      );
       if (
         isOrderOpen(order?.status) &&
         !editing &&
@@ -325,7 +333,9 @@ export function useAnalyze(options: AnalyzeOptions) {
           warnings.push('Bill đã đổi, bấm “Gửi lại cho khách”.');
       }
       if (bookingEdit?.applied && bookingEdit.record) setBooking(bookingEdit.record);
-      const waiting: string[] = [];
+      const waiting = (result.contact_waiting ?? []).map(
+        ({ field, value }) => `${PROFILE_LABEL.find(([name]) => name === field)?.[1]} thành ${value}`,
+      );
       for (const [edit, what] of [
         [orderEdit, 'đơn'],
         [bookingEdit, 'bàn'],
@@ -345,7 +355,7 @@ export function useAnalyze(options: AnalyzeOptions) {
         );
       if (changed.length)
         return notify(
-          `Khách đổi, đã cập nhật ${changed.join('; ')}. ${notes}${
+          `Đã cập nhật theo khách: ${changed.join('; ')}. ${notes}${
             result.ai_missed ? ' AI đang bận nên chỉ đọc được phần dễ, kiểm tra lại từng ô.' : ''
           }`.trim(),
           Boolean(notes) || result.ai_missed,

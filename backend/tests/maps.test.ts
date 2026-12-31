@@ -666,6 +666,32 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     ).toBe(400);
   });
 
+  it('trùng tên đường ở tỉnh khác: "10 Nguyễn Huệ, quận 1" không ra Lao Bảo cách 400 km; khách nói rõ tỉnh thì mới nhận', async () => {
+    const place = (street: string, housenumber: string, city: string, lon: number, lat: number) => ({
+      properties: { countrycode: 'VN', street, housenumber, city },
+      geometry: { coordinates: [lon, lat] },
+    });
+    globalThis.fetch = vi.fn(async (url: any) => {
+      const u = String(url);
+      const ok = (j: any) => new Response(JSON.stringify(j), { status: 200 });
+      if (u.includes('photon.komoot.io'))
+        return ok({
+          features: [
+            place('Nguyễn Huệ', '10', 'Lao Bảo', 106.5988962, 16.6166344),
+            place('Nguyễn Huệ', '10', 'Thành phố Hồ Chí Minh', 106.7040457, 10.7737196),
+            place('Phan Đình Giót', '15', 'Lao Bảo', 106.5988962, 16.6166344),
+          ],
+        });
+      if (u.includes('router.project-osrm.org'))
+        return ok({ code: 'Ok', routes: [{ distance: 2500, duration: 400 }] });
+      return new Response('{}', { status: 404 });
+    }) as any;
+    const { locateAddress } = await import('../src/svc/shipping/maps.js');
+    expect(await locateAddress('10 Nguyễn Huệ, quận 1')).toMatchObject({ km: 2.5, fee: 19000 });
+    expect(await locateAddress('15 Phan Đình Giót, quận 1')).toBeNull();
+    expect(await locateAddress('15 Phan Đình Giót, Lao Bảo')).toMatchObject({ fee: null });
+  });
+
   it('panel tự tìm vị trí địa chỉ khách nói: chọn gợi ý khớp nhất, giữ số nhà; sai số nhà / sai đường / chỉ có quận → không chọn', async () => {
     const asked: string[] = [];
     globalThis.fetch = vi.fn(async (url: any) => {

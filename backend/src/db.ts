@@ -287,6 +287,7 @@ export function initDb(options: { memory?: boolean } = {}): Promise<void> {
         '0052_order_courier.sql',
         '0053_total_with_ship.sql',
         '0054_chat_read_mark.sql',
+        '0055_profile_staff_read.sql',
       ]) {
         const exists = await query('select 1 from public.hostia_migrations where name=$1', [name]);
         if (!exists.rows.length) {

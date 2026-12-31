@@ -716,7 +716,7 @@ it('bấm "✦ Tích hợp" lần 2: khách đổi chỗ nào giỏ đổi chỗ
   );
   await integrate();
   expect(
-    await screen.findByText(/Khách đổi, đã cập nhật Trà đào 1 → 3 phần; ăn tại quán/, {}, { timeout: 3000 }),
+    await screen.findByText(/Đã cập nhật theo khách: Trà đào 1 → 3 phần; ăn tại quán/, {}, { timeout: 3000 }),
   ).toBeTruthy();
   expect(panel.getByLabelText('Số phần Phở').textContent).toContain('2');
   expect(panel.getByLabelText('Số phần Trà đào').textContent).toContain('3');

@@ -263,3 +263,112 @@ it('lên đơn lưu lại hồ sơ mà lễ tân không sửa: khách đổi SĐ
     address: '10 Nguyễn Huệ, quận 1',
   });
 });
+
+describe('tên, SĐT, địa chỉ: đúng ô, và đổi theo khách khi bấm nút', () => {
+  // Không có AI (Gemini hết lượt): cách đọc theo quy tắc cũng phải vào đúng ô.
+  it.each([
+    [
+      ['Tuấn 0987654321, giao tới 25 Lê Thánh Tôn, quận 1'],
+      'Tuấn',
+      '+84987654321',
+      '25 Lê Thánh Tôn, quận 1',
+    ],
+    [
+      [
+        'Q:Dạ cho em xin họ tên, số điện thoại, địa chỉ ạ',
+        'Nguyễn Thị Mai\n0908111222\n45/2 Trần Hưng Đạo, quận 5',
+      ],
+      'Nguyễn Thị Mai',
+      '+84908111222',
+      '45/2 Trần Hưng Đạo, quận 5',
+    ],
+    [
+      ['Q:Dạ cho em xin họ tên, số điện thoại, địa chỉ ạ', '123 cách mạng tháng 8 q3 , hùng, 0933 444 555'],
+      'Hùng',
+      '+84933444555',
+      '123 cách mạng tháng 8 q3',
+    ],
+    [
+      ['giao tới 25 Lê Thánh Tôn, quận 1', 'à lộn địa chỉ, 10 Nguyễn Huệ quận 1 mới đúng'],
+      null,
+      null,
+      '10 Nguyễn Huệ quận 1',
+    ],
+    [
+      ['mình là Hoa, sđt 0901234567, giao 5 Hai Bà Trưng q1', 'đổi người nhận là anh Nam 0977888999 nha'],
+      'Nam',
+      '+84977888999',
+      '5 Hai Bà Trưng q1',
+    ],
+    [['dia chi 12 ly tu trong q1, ten Duc, sdt 0912 000 111'], 'Duc', '+84912000111', '12 ly tu trong q1'],
+    [['giao tới 12 Võ Văn Ngân, Thủ Đức, 0912 000 111'], null, '+84912000111', '12 Võ Văn Ngân, Thủ Đức'],
+    [['giao tới 25 Lê Lợi quận 1 0987 654 321 tên Lan'], 'Lan', '+84987654321', '25 Lê Lợi quận 1'],
+    [['Dạ 0912345678', 'cho 0909111222 2 phở bò tái'], null, '+84909111222', null],
+    [['tên quán là gì vậy', 'cho 1 phở bò tái giao tận nơi'], null, null, null],
+  ])('%j', async (said, full_name, phone, address) => {
+    const id = await chat();
+    for (const text of said as string[])
+      await query('insert into svc_inbox.messages(conversation_id,role,content) values($1,$2,$3)', [
+        id,
+        text.startsWith('Q:') ? 'ai' : 'guest',
+        text.replace(/^Q:/, ''),
+      ]);
+    expect((await analyze(id, {})).profile).toMatchObject({ full_name, phone, address });
+  });
+
+  it('lễ tân đã gõ tay, khách sửa lại sau đó: tự chạy chỉ báo, bấm nút thì đổi; đơn và bàn đang có mang số mới', async () => {
+    const id = await chat('mình tên Lan 0912345678');
+    const put = (body: object) => call('PUT', `/api/v1/inbox/conversations/${id}/profile`, body);
+    await put({ full_name: 'Nguyễn Lan', phone: '0911111111', address: '25 Lê Thánh Tôn, Bến Nghé, Quận 1' });
+    // tin cũ không đè chữ lễ tân
+    expect((await analyze(id, { apply: true })).profile).toMatchObject({
+      full_name: 'Nguyễn Lan',
+      phone: '+84911111111',
+    });
+    const o = await orderFor(id, [item('Phở bò tái', 1)], {
+      guest_name: 'Nguyễn Lan',
+      guest_phone: '+84911111111',
+    });
+
+    await says(id, 'à nhầm số, 0987654321 mới đúng', 'địa chỉ: 10 Nguyễn Huệ, quận 1 nha');
+    const auto = await analyze(id, { order_id: o.id });
+    expect(auto.contact_waiting).toEqual([
+      { field: 'phone', value: '+84987654321' },
+      { field: 'address', value: '10 Nguyễn Huệ, quận 1' },
+    ]);
+    expect(auto.profile.phone).toBe('+84911111111');
+    expect((await analyze(id, { order_id: o.id, apply: true })).profile).toMatchObject({
+      full_name: 'Nguyễn Lan',
+      phone: '+84987654321',
+      address: '10 Nguyễn Huệ, quận 1',
+    });
+    expect((await orderNow(id)).order).toMatchObject({
+      guest_name: 'Nguyễn Lan',
+      guest_phone: '+84987654321',
+    });
+
+    await says(id, 'đổi tên người nhận là Minh nha');
+    expect((await analyze(id, { order_id: o.id, apply: true })).profile.full_name).toBe('Minh');
+    // đơn đã trả tiền thì không sửa, chỉ báo lễ tân
+    await query("update svc_order.orders set payment_status='paid' where id=$1", [o.id]);
+    await says(id, 'đổi tên người nhận là Hùng nha');
+    const paid = await analyze(id, { apply: true });
+    expect(paid.profile.full_name).toBe('Hùng');
+    expect(paid.old_contact_orders).toEqual([o.code]);
+    expect((await orderNow(id)).order.guest_name).toBe('Minh');
+    // lễ tân gõ lại sau tin đó thì chữ lễ tân thắng
+    await put({ full_name: 'Trần Minh' });
+    expect((await analyze(id, { order_id: o.id, apply: true })).profile.full_name).toBe('Trần Minh');
+  });
+
+  it('khách chỉ nhắc lại địa chỉ cũ: giữ địa chỉ đầy đủ lễ tân đã chọn', async () => {
+    const id = await chat('mình tên Lan 0912345678');
+    await call('PUT', `/api/v1/inbox/conversations/${id}/profile`, {
+      address: '25 Lê Thánh Tôn, Phường Sài Gòn, Hồ Chí Minh',
+    });
+    await says(id, 'giao tới 25 Lê Thánh Tôn, quận 1 nha');
+    expect((await analyze(id, { apply: true })).profile.address).toBe(
+      '25 Lê Thánh Tôn, Phường Sài Gòn, Hồ Chí Minh',
+    );
+  });
+});
