@@ -49,6 +49,20 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     await expect(updateBooking(P, won.id, { status: 'booked' })).rejects.toMatchObject({ statusCode: 409 });
     await updateBooking(P, other.id, { status: 'cancelled' });
   });
+  it('khách hỏi "hết nhiêu" khi chưa đặt: máy chủ cộng tiền theo thực đơn, không để AI cộng nhẩm', async () => {
+    const { executeTool } = await import('../src/svc/ai/agent.js');
+    const items = [
+      { name: 'phở bò', qty: 1 },
+      { name: 'trà đào', qty: 2 },
+      { name: 'flan', qty: 1 },
+    ];
+    const r: any = await executeTool(
+      'price_items',
+      { items },
+      { property: { id: P }, conversation_id: conv },
+    );
+    expect(r.total_vnd).toBe(65000 + 2 * 45000 + 25000);
+  });
   it('khách nói "ngoài trời", quán đặt tên khu là "Sân vườn": vẫn tìm và giữ đúng bàn ngoài trời, không báo hết bàn oan', async () => {
     const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
       new Date(Date.now() + 6 * 86400000),

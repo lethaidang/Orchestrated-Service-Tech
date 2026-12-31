@@ -157,3 +157,57 @@ it('AI đọc sai tổng tiền: khách nhận đúng tổng máy chủ tính, v
   expect(second.content).toBe('Dạ em lên đơn rồi ạ');
   expect(await orders()).toHaveLength(1);
 });
+
+it('khách hỏi "hết nhiêu": AI nói sai tổng thì gửi đúng tổng máy chủ đã tính', async () => {
+  const conversation = (
+    await query<any>(
+      "insert into svc_inbox.conversations(property_id,channel,external_user_id,mode) values($1,'web','het-nhieu','ai') returning id",
+      [property.id],
+    )
+  ).rows[0].id;
+  const ask = async () =>
+    (
+      await providerAgent('2 phở 3 cà phê 1 flan hết nhiêu', {
+        property,
+        conversation_id: conversation,
+      })
+    ).content;
+  const items = [
+    { name: 'Phở bò tái', qty: 2 },
+    { name: 'Cà phê sữa đá', qty: 3 },
+    { name: 'Bánh flan caramel', qty: 1 },
+  ];
+  const call = {
+    id: 'c1',
+    type: 'function',
+    function: { name: 'price_items', arguments: JSON.stringify({ items }) },
+  };
+  let answer = 'Dạ tổng cộng 25.000đ ạ.';
+  chatGpt = (body) => (body.messages.at(-1).role === 'tool' ? say(answer) : say(null, [call]));
+  expect(await ask()).toBe(
+    'Dạ 2 Phở bò tái, 3 Cà phê sữa đá, 1 Bánh flan caramel tổng 260.000đ ạ. Mình lấy mang về hay giao tận nơi ạ?',
+  );
+  answer = 'Dạ của mình hết 260.000đ ạ.';
+  expect(await ask()).toBe(answer);
+});
+
+it('khách dị ứng: không để AI bảo món "không có sữa, yên tâm"; món có ghi rõ chất đó thì vẫn cảnh báo', async () => {
+  const reply = async (message: string, answer: string) => {
+    chatGpt = () => say(answer);
+    return (await providerAgent(message, { property })).content;
+  };
+  const unsafe = await reply(
+    'bé nhà chị dị ứng sữa, có món nào cho bé không',
+    'Dạ quán có phở bò tái 65.000đ ạ. Món này không có sữa nên chị yên tâm cho bé dùng nha.',
+  );
+  expect(unsafe).toContain('phở bò tái 65.000đ');
+  expect(unsafe).toContain('nhờ bếp kiểm tra');
+  expect(unsafe).not.toMatch(/yên tâm|không có sữa/);
+  for (const fine of [
+    'Dạ gỏi cuốn tôm thịt có tôm ạ, mình dị ứng tôm thì không nên dùng món này.',
+    'Dạ mô tả gỏi cuốn không ghi đậu phộng, để an toàn em hỏi lại bếp rồi báo mình nha.',
+  ])
+    expect(await reply('mình dị ứng tôm với đậu phộng', fine)).toBe(fine);
+  // không nói tới dị ứng thì giữ nguyên
+  expect(await reply('đơn mình ổn chưa', 'Dạ mình yên tâm nha.')).toBe('Dạ mình yên tâm nha.');
+});

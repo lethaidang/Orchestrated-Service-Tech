@@ -97,12 +97,20 @@ describe('không để AI nói sai giá món', () => {
     expect(fixMenuPrices('Dạ Trà đào 40k ạ, phở bò tái giá 60.000đ', menu)).toBe(
       'Dạ Trà đào 45k ạ, phở bò tái giá 65.000đ',
     );
+    // kê giá từng món liền nhau: món nào sai vẫn sửa món đó
+    expect(fixMenuPrices('Dạ phở bò tái 65.000đ, trà đào cam sả 40.000đ ạ', menu)).toBe(
+      'Dạ phở bò tái 65.000đ, trà đào cam sả 45.000đ ạ',
+    );
     expect(fixMenuPrices('Dạ gỏi cuốn tôm thịt 40.000 đ ạ', menu)).toBe('Dạ gỏi cuốn tôm thịt 45.000 đ ạ');
     for (const ok of [
       'Dạ 2 phở bò tái 130.000đ ạ',
       'Dạ 1 trà đào cam sả mang về, tổng tiền là 45.000đ ạ',
       'Dạ phở bò tái 65.000đ ạ',
       'The beef pho is 65,000 VND.',
+      // tổng nhiều món: không được đổi thành giá của món đứng cuối câu
+      'Dạ 2 phở bò tái, 1 trà đào cam sả tổng 175.000đ ạ',
+      'Dạ 1 trà đào cam sả với 1 phở bò tái là 110.000đ ạ',
+      'The total for 2 Phở bò tái and 1 Trà đào cam sả is 175.000 VND.',
     ])
       expect(fixMenuPrices(ok, menu)).toBe(ok);
   });

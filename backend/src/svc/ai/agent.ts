@@ -343,6 +343,13 @@ export function fixMenuPrices(reply: string, menu: { name: string; price: number
           );
         if (said === m.price || said === m.price * qty || fixes.some((f) => f.from === end + tail.index))
           continue;
+        // tổng của nhiều món ("2 phở, 1 bánh flan tổng 155.000đ", "2 phở and 1 flan is 155.000"): không phải giá món đứng cuối
+        const before = low
+          .slice(0, hit.index + 1)
+          .split(/[.!?;\n](?!\d)|\d{1,3}(?:[.,]\d{3})+|\d{1,4}k\b/)
+          .at(-1)!;
+        const listed = menu.some((x) => x !== m && keys(x).some((name) => before.includes(name)));
+        if (listed || /\b(tong|total|het|tat ca|cong lai|altogether)\b/.test(before + tail[0])) continue;
         if (qty > 1) continue; // không chắc đó là giá một phần hay cả phần → để nguyên
         const from = end + tail[0].length - tail[1]!.length;
         fixes.push({
@@ -520,6 +527,25 @@ export const toolDefs = [
     name: 'get_menu',
     description: 'Thực đơn hiện có của quán: danh mục, tên món, mô tả, giá (VND).',
     input_schema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'price_items',
+    description:
+      'Tính đúng tổng tiền các món theo thực đơn. Gọi mỗi khi khách hỏi giá từ 2 món hoặc 2 phần trở lên ("hết nhiêu", "tổng bao nhiêu", "how much for…"). Chỉ tính tiền, không lên đơn.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, qty: { type: 'integer' } },
+            required: ['name', 'qty'],
+          },
+        },
+      },
+      required: ['items'],
+    },
   },
   {
     name: 'check_tables',
@@ -716,7 +742,7 @@ async function needConfirm(ctx: any, args: any) {
 // AI đọc lại đơn mà thiếu hoặc sai tổng tiền máy chủ đã tính (vd. 163.000đ đọc thành 45.000đ): gửi câu đọc lại đúng thay vào.
 // Để vậy thì khách nghe sai tiền, và "ok chốt" của khách cũng không tạo được đơn (xem guestConfirmed).
 async function withRightTotal(content: string, ctx: any) {
-  if (!ctx.readBack) return content;
+  if (!ctx.readBack) return withQuotedTotal(content, ctx);
   const { items, total, args } = ctx.readBack;
   if (pricesIn(content).includes(total)) return content;
   const dishes = items.map((x: any) => `${x.qty} ${x.name}${x.note ? ` (${x.note})` : ''}`).join(', ');
@@ -726,6 +752,45 @@ async function withRightTotal(content: string, ctx: any) {
     `${args.guest_name} ${args.guest_phone}${args.notes ? `, ghi chú ${args.notes}` : ''}. Mình xác nhận giúp em nha?`;
   const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
   return lang === 'vi' ? text : (await translateToLanguage(text, lang)) || text;
+}
+// Khách hỏi "hết nhiêu": AI phải nói đúng tổng máy chủ vừa tính; nói số khác (260.000đ thành 25.000đ) thì gửi câu đúng thay vào.
+async function withQuotedTotal(content: string, ctx: any) {
+  const quotes: { items: any[]; total: number }[] = ctx.quotes || [];
+  const last = quotes[quotes.length - 1];
+  if (!last || quotes.some((q) => pricesIn(content).includes(q.total))) return content;
+  const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
+  const dishes = last.items.map((x: any) => `${x.qty} ${x.name}`).join(', ');
+  if (lang === 'en')
+    return `${dishes}: ${last.total.toLocaleString('en-US')} VND in total. Takeaway or delivery?`;
+  const text = `Dạ ${dishes} tổng ${last.total.toLocaleString('vi-VN')}đ ạ. Mình lấy mang về hay giao tận nơi ạ?`;
+  return lang === 'vi' ? text : (await translateToLanguage(text, lang)) || text;
+}
+// Khách dị ứng: AI không được bảo món "không có sữa", "yên tâm dùng" (thực đơn không ghi đủ thành phần).
+// Bỏ câu đó, nói nhờ bếp kiểm tra và báo nhân viên thật.
+const SAFE_CLAIM =
+  /\byen tam\b|\bkhong (?:co|chua|dung) (?:thanh phan )?(?:sua|tom|cua|muc|ca|hai san|dau phong|lac|trung|dau nanh|gluten|bot mi)\b|\b(?:is|are|it's|totally|completely|perfectly) safe\b|\b(?:does not|doesn't|do not|don't) contain\b|\b(?:peanut|dairy|nut|egg|gluten|shellfish)[- ]free\b/;
+async function withoutSafeClaim(content: string, message: string, ctx: any) {
+  if (!SAFE_CLAIM.test(fold(content))) return content;
+  const said = [
+    message,
+    ...(await chatHistory(ctx, message)).filter((m) => m.role === 'user').map((m) => m.content),
+  ];
+  if (!/di ung|allerg|intoleran/.test(fold(said.join(' ')))) return content;
+  const kept = content.split(/(?<=[.!?])\s+/).filter((line) => !SAFE_CLAIM.test(fold(line)));
+  const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
+  const vi = 'Dạ mình bị dị ứng nên để an toàn, em nhờ bếp kiểm tra kỹ thành phần rồi báo mình ngay nha.';
+  const check =
+    lang === 'vi'
+      ? vi
+      : lang === 'en'
+        ? "Because of the allergy, I'll ask the kitchen to check the ingredients and get back to you shortly."
+        : (await translateToLanguage(vi, lang)) || vi;
+  if (ctx.conversation_id)
+    await flagStaff(
+      ctx.conversation_id,
+      `Khách dị ứng, cần bếp kiểm tra thành phần: ${message.slice(0, 200)}`,
+    );
+  return [check, ...kept].join(' ');
 }
 async function conversationStillAiControlled(ctx: any): Promise<boolean> {
   if (!ctx?.conversation_id || !ctx?.property?.id) return false;
@@ -827,7 +892,12 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
         error: `Số điện thoại "${args.guest_phone}" chưa đúng (số Việt Nam có 10 chữ số, bắt đầu bằng 0, hoặc +84). Chưa giữ bàn / lên đơn: xin khách gửi lại số điện thoại, không đọc lại số sai.`,
       };
     else if (name === 'get_menu') result = await getMenu(ctx.property.id);
-    else if (name === 'check_tables') {
+    else if (name === 'price_items') {
+      const items = await priceItems(ctx.property.id, args?.items);
+      const total = sumOf(items);
+      (ctx.quotes ??= []).push({ items, total });
+      result = { items: items.map((x) => `${x.qty} ${x.name}`), total_vnd: total };
+    } else if (name === 'check_tables') {
       result = await checkTables(
         ctx.property.id,
         args.date,
@@ -1423,7 +1493,10 @@ export async function providerAgent(message: string, ctx: any) {
       ? 'openai'
       : 'gemini';
   const finish = async (reply: any) => {
-    const result = { ...reply, content: await withRightTotal(reply.content, ctx) };
+    const result = {
+      ...reply,
+      content: await withoutSafeClaim(await withRightTotal(reply.content, ctx), message, ctx),
+    };
     if (ctx.property?.id && ctx.usageKey) {
       await recordAiUsage({
         propertyId: ctx.property.id,
