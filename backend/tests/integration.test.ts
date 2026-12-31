@@ -170,6 +170,9 @@ describe('ChatOS guest profile and payments', () => {
     expect(selfTitle(['c lấy 2 phần phở nha'])).toBe('chị');
     expect(selfTitle(['ok chị chốt nha'])).toBe('chị');
     expect(selfTitle(['anh ơi cho em hỏi', 'a ơi'])).toBeNull(); // khách gọi AI là anh, không phải tự xưng
+    expect(selfTitle(['Trang đây, cho chị 2 cơm gà với 1 trà đào'])).toBe('chị');
+    expect(selfTitle(['cho anh 1 phở bò tái mang về'])).toBe('anh');
+    expect(selfTitle(['cho anh Tuấn 1 phở nha'])).toBeNull(); // đặt giúp người khác
     expect(selfTitle(['cho 1 cà phê sữa đá'])).toBeNull();
   });
   it('Gemini quá tải (503) → hỏi lại rồi hỏi mẫu dự phòng, không vội dùng câu soạn sẵn; lỗi khác thì thôi luôn', async () => {

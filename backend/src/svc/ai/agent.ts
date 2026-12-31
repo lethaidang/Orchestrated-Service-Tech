@@ -117,8 +117,10 @@ export function selfTitle(texts: string[]): 'anh' | 'chị' | null {
   const re = new RegExp(
     '(?:^|[.!?,;\\n]\\s*|\\b(?:thi|nhung|vay|roi|ok|oke|da)\\s+)(a|anh|c|chi|chij)\\s+(?:' + verb + ')\\b',
   );
+  // "cho chị 2 cơm gà", "lấy anh 1 phở": khách tự xưng ngay trước số lượng
+  const forMe = /\b(?:cho|lay|ban|ship|giao)\s+(a|anh|c|chi)\s+\d/;
   for (const t of [...texts].reverse()) {
-    const m = re.exec(fold(t));
+    const m = re.exec(fold(t)) || forMe.exec(fold(t));
     if (m) return m[1] === 'a' || m[1] === 'anh' ? 'anh' : 'chị';
   }
   return null;
