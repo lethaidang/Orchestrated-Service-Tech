@@ -15,6 +15,8 @@ import {
   registerJobHandler,
   getJobHandler,
   enqueueJob,
+  waitForOutbound,
+  type Job,
 } from './shared/jobs.js';
 import { dispatchDomainEvent, onDomainEvent } from './shared/domain-events.js';
 import { persistRealtimeEvent } from './shared/events.js';
@@ -256,7 +258,10 @@ async function dispatchOutbox() {
 async function runJobs() {
   // Match the small DB pool and 60-second lease: never pre-claim a batch that this process
   // then processes serially while later jobs' leases expire before their handlers start.
-  const jobs = await claimJobs(id, 1, 60_000);
+  return processJobs(await claimJobs(id, 1, 60_000));
+}
+
+async function processJobs(jobs: Job[]) {
   for (const job of jobs) {
     try {
       await withLeaseHeartbeat(
@@ -301,7 +306,26 @@ export async function drainQueue(maxRounds = 50) {
 
 // Vòng lặp xử lý việc chờ. Chạy trong worker riêng (npm run worker) hoặc chung trong web (server.ts, gói Render Free).
 // Lỗi một vòng (vd. mất kết nối DB) thì đợi rồi chạy tiếp, không làm dừng hẳn việc gửi tin.
+// Hai làn song song: làn chung (AI, dịch, tin đến) và làn chỉ gửi tin đi, để tin gửi không phải chờ AI soạn xong.
 export async function workerLoop(shouldStop = () => stopping) {
+  await Promise.all([mainLoop(shouldStop), outboundLoop(shouldStop)]);
+}
+
+async function outboundLoop(shouldStop: () => boolean) {
+  while (!shouldStop()) {
+    try {
+      const sent = await runWithTenantContext({ source: 'system' }, async () =>
+        processJobs(await claimJobs(id, 1, 60_000, 'inbox.deliver-outbound')),
+      );
+      if (!sent) await waitForOutbound(1200);
+    } catch (error) {
+      console.error(`[worker:${id}] làn gửi tin lỗi, thử lại sau 5 giây`, error);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    }
+  }
+}
+
+async function mainLoop(shouldStop: () => boolean) {
   while (!shouldStop()) {
     try {
       await runWithTenantContext({ source: 'system' }, () => scheduleDaily());

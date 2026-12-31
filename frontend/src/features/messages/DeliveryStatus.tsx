@@ -18,7 +18,6 @@ export function DeliveryStatus({ message, conversationId }: { message: Message; 
         </button>
       );
     case 'queued':
-      return <span>🕓 Đang chờ</span>;
     case 'sending':
       return <span>↗ Đang gửi</span>;
     case 'unknown':

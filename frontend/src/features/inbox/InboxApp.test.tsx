@@ -421,6 +421,29 @@ it('tự lưu thông tin khách một lần sau khi ngừng gõ', async () => {
   expect(server.sent('PUT', `${LAN}/profile`)[0].json).toMatchObject({ full_name: 'Lan', country: 'VN' });
 });
 
+it('sự kiện "đã gửi" tới trước phản hồi của lệnh gửi: tin không bị kéo lùi về "Đang gửi"', async () => {
+  const sent = {
+    id: 2,
+    conversation_id: 'lan',
+    role: 'staff',
+    content: 'Dạ còn ạ',
+    created_at: '2026-12-25T09:01:00Z',
+  };
+  const user = await openLan();
+  server.handlers[`POST ${LAN}/messages`] = async () => {
+    events.push('message.created', { ...sent, delivery_status: 'queued' });
+    await screen.findByText('↗ Đang gửi');
+    events.push('message.updated', { ...sent, delivery_status: 'sent' });
+    await screen.findByText('✓');
+    return { ...sent, delivery_status: 'queued' };
+  };
+  await user.type(screen.getByLabelText('Tin nhắn'), 'Dạ còn ạ{Enter}');
+  await screen.findByText('✓');
+  await new Promise((resolve) => setTimeout(resolve, 50)); // chờ phản hồi của lệnh gửi về
+  expect(screen.queryByText('↗ Đang gửi')).toBeNull();
+  expect(screen.getByText('✓')).toBeTruthy();
+});
+
 it('hết phiên giữa chừng thì quay về màn đăng nhập', async () => {
   const user = await openLan();
   server.handlers[`POST ${LAN}/messages`] = () => failure(401, 'Unauthorized');

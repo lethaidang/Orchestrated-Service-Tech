@@ -59,7 +59,33 @@ export async function enqueueJob(data: {
   return result.rows[0]?.id ?? null;
 }
 
-export async function claimJobs(workerId: string, limit = 5, leaseMs = 60_000): Promise<Job[]> {
+// Chuông báo có tin chờ gửi: làn gửi tin cùng tiến trình làm ngay, không đợi tới lượt hỏi database kế tiếp.
+let outboundPending = false;
+let ringOutbound: (() => void) | null = null;
+export function wakeOutbound() {
+  outboundPending = true;
+  ringOutbound?.();
+}
+export async function waitForOutbound(maxMs: number) {
+  if (!outboundPending)
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, maxMs);
+      ringOutbound = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
+  ringOutbound = null;
+  outboundPending = false;
+}
+
+/** onlyType: chỉ nhận một loại việc (làn gửi tin riêng), để việc AI chạy lâu không chặn tin đang chờ gửi. */
+export async function claimJobs(
+  workerId: string,
+  limit = 5,
+  leaseMs = 60_000,
+  onlyType: string | null = null,
+): Promise<Job[]> {
   const safeLimit = Math.max(1, Math.min(25, Math.floor(limit)));
   return transaction(async (run) => {
     // If the last outbound-delivery lease expires while the message is still queued/sending,
@@ -102,13 +128,17 @@ export async function claimJobs(workerId: string, limit = 5, leaseMs = 60_000): 
          select j.id from svc_platform.jobs j
           where ((j.status='queued' and j.run_at<=now() and j.attempts<j.max_attempts)
              or (j.status='processing' and j.locked_until<now() and j.attempts<j.max_attempts))
+            and ($4::text is null or j.job_type=$4)
             and (j.job_type not in ('channel.accept-inbound','inbox.process-inbound','inbox.deliver-outbound') or not exists (
               select 1 from svc_platform.jobs earlier
                -- job đã dead (hết lượt thử) không chặn nữa: nếu không, một tin lỗi khoá cả cuộc chat mãi mãi
                where earlier.id<j.id and earlier.status in ('queued','processing')
                  and (
-                   (j.job_type in ('inbox.process-inbound','inbox.deliver-outbound')
-                     and earlier.job_type in ('inbox.process-inbound','inbox.deliver-outbound')
+                   -- tin gửi đi chỉ chờ tin gửi đi trước nó, không chờ AI đang soạn trong cùng cuộc chat
+                   -- (nhân viên đã trả lời thì câu của AI tự huỷ ở bước gửi)
+                   (((j.job_type='inbox.process-inbound'
+                       and earlier.job_type in ('inbox.process-inbound','inbox.deliver-outbound'))
+                     or (j.job_type='inbox.deliver-outbound' and earlier.job_type='inbox.deliver-outbound'))
                      and earlier.payload->>'conversationId'=j.payload->>'conversationId')
                    or (j.job_type='channel.accept-inbound' and earlier.job_type='channel.accept-inbound'
                      and earlier.payload->>'conversationKey'=j.payload->>'conversationKey')
@@ -120,7 +150,7 @@ export async function claimJobs(workerId: string, limit = 5, leaseMs = 60_000): 
               locked_by=$2,locked_until=now()+($3::text||' milliseconds')::interval
          from picked where j.id=picked.id
        returning j.id,j.queue,j.job_type,j.payload,j.attempts,j.max_attempts,j.organization_id`,
-      [safeLimit, workerId, leaseMs],
+      [safeLimit, workerId, leaseMs, onlyType],
     );
     return rows.rows as Job[];
   });

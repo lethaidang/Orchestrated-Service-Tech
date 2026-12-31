@@ -1,5 +1,6 @@
 // Inbox-service: API hộp thư cho nhân viên: danh sách chat, tin nhắn, gửi tin / tệp, dịch, tóm tắt, mẫu trả lời nhanh,
 // chuyển AI ↔ nhân viên, ghim, xoá, sự kiện trực tiếp (/stream), giả lập khách (bản chạy thử).
+import { AsyncResource } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { isStaffRequest } from '../../shared/http.js';
 import { integrateConversation } from './pipeline.js';
@@ -555,6 +556,8 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
     let heartbeat: any;
     let poller: any;
     let polling = false;
+    let pollAgain = false;
+    let onPersisted: ((propertyId: string) => void) | undefined;
     const streamPropertyId =
       req.tenantContext?.propertyId || (req.tenantContext?.source === 'development' ? property.id : '');
     if (!streamPropertyId) {
@@ -577,6 +580,7 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
       if (heartbeat) clearInterval(heartbeat);
       if (poller) clearInterval(poller);
       inboxEvents.off('event', listener);
+      if (onPersisted) inboxEvents.off('persisted', onPersisted);
     };
     if (!once) {
       const lastHeader = Number(req.headers['last-event-id'] || 0);
@@ -591,8 +595,13 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
       // The client may disconnect while the initial cursor query is in flight.
       if (ended || raw.destroyed) return;
       const poll = async () => {
-        if (ended || polling) return;
+        if (ended) return;
+        if (polling) {
+          pollAgain = true; // có sự kiện mới trong lúc đang đọc: đọc thêm lượt nữa ngay sau đó
+          return;
+        }
         polling = true;
+        pollAgain = false;
         try {
           const batch = await query<any>(
             `select id,event_name,payload from svc_platform.realtime_events
@@ -612,12 +621,19 @@ export async function registerInboxRoutes(app: FastifyInstance, property: any) {
         } finally {
           polling = false;
         }
+        if (pollAgain) await poll();
       };
       await poll();
       if (ended || raw.destroyed) return;
       poller = setInterval(() => {
         void poll();
       }, 750);
+      // Sự kiện ghi từ chính tiến trình này: đọc ngay. Tiến trình khác ghi thì vẫn thấy ở lượt hỏi định kỳ.
+      // bind: đọc bằng quyền của người đang mở trang, không phải quyền của nơi vừa ghi sự kiện.
+      onPersisted = AsyncResource.bind((propertyId: string) => {
+        if (propertyId === streamPropertyId) void poll();
+      });
+      inboxEvents.on('persisted', onPersisted);
       heartbeat = setInterval(() => {
         if (!ended && !raw.destroyed) raw.write(': heartbeat\n\n');
       }, 25_000);

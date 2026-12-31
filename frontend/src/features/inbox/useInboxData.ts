@@ -13,10 +13,19 @@ import type { Conversation, Message, MessageRole } from './types';
 export type LastRoles = Readonly<Record<string, MessageRole | undefined>>;
 type SetLastRole = (conversationId: string, role: MessageRole) => void;
 
+const isInFlight = (message: Message) =>
+  message.delivery_status === 'queued' || message.delivery_status === 'sending';
+
+/** Phản hồi của lệnh gửi có thể về sau sự kiện "đã gửi": không để trạng thái cũ kéo tin lùi lại "Đang gửi". */
+const updateMessage = (item: Message, message: Message): Message =>
+  isInFlight(message) && item.delivery_status && !isInFlight(item)
+    ? { ...item, ...message, delivery_status: item.delivery_status }
+    : { ...item, ...message };
+
 /** Sự kiện trực tiếp có thể tới muộn, nên tin chưa có được chèn theo giờ gửi chứ không luôn đặt ở cuối. */
 function mergeMessage({ items, hasOlder }: MessageThread, message: Message) {
   if (items.some((item) => item.id === message.id))
-    return items.map((item) => (item.id === message.id ? { ...item, ...message } : item));
+    return items.map((item) => (item.id === message.id ? updateMessage(item, message) : item));
   const sentAt = Date.parse(message.created_at);
   const next = items.findIndex((item) => Date.parse(item.created_at) > sentAt);
   if (next < 0) return [...items, message];

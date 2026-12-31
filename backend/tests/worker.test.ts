@@ -9,6 +9,8 @@ import {
   retryOutbox,
   renewJobLease,
   renewOutboxLease,
+  waitForOutbound,
+  wakeOutbound,
   workerId,
 } from '../src/shared/jobs.js';
 import { dispatchDomainEvent, domainEvents } from '../src/shared/domain-events.js';
@@ -218,5 +220,37 @@ describe('durable outbox delivery', () => {
       [aggregate, `outbox-after-dead:${randomUUID()}`],
     );
     expect((await claimOutbox(workerId(), 50)).some((row) => row.id === next.rows[0].id)).toBe(true);
+  });
+
+  it('làn gửi tin: tin gửi đi không chờ AI đang soạn, nhưng vẫn giữ thứ tự với tin gửi trước', async () => {
+    const conv = randomUUID();
+    const add = async (type: string) =>
+      (
+        await query<any>(
+          `insert into svc_platform.jobs(queue,job_type,payload,idempotency_key)
+           values('default',$1,$2::jsonb,$3) returning id`,
+          [type, JSON.stringify({ conversationId: conv }), `lane:${randomUUID()}`],
+        )
+      ).rows[0].id;
+    const ai = await add('inbox.process-inbound');
+    const ids = async (type: string | null) =>
+      (await claimJobs('lane-test', 25, 60_000, type)).map((job) => job.id);
+    expect(await ids(null)).toContain(ai); // AI đang soạn trong cuộc chat này
+    const first = await add('inbox.deliver-outbound');
+    const second = await add('inbox.deliver-outbound');
+    const laterAi = await add('inbox.process-inbound');
+    expect(await ids('inbox.deliver-outbound')).toEqual([first]);
+    await completeJob(first, 'lane-test');
+    expect(await ids('inbox.deliver-outbound')).toEqual([second]);
+    expect(await ids(null)).not.toContain(laterAi);
+  });
+
+  it('có tin mới thì làn gửi tin thức dậy ngay, kể cả khi chuông reo trước lúc chờ', async () => {
+    const startedAt = Date.now();
+    wakeOutbound();
+    await waitForOutbound(5000);
+    setTimeout(wakeOutbound, 20);
+    await waitForOutbound(5000);
+    expect(Date.now() - startedAt).toBeLessThan(1000);
   });
 });

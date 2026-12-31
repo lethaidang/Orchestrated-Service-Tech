@@ -42,6 +42,7 @@ export async function persistRealtimeEvent(
       ],
     );
   });
+  inboxEvents.emit('persisted', propertyId); // trình duyệt đang mở đọc ngay, không đợi lượt hỏi kế tiếp
 }
 
 export function broadcast(name: InboxEventName, data: any, propertyId: string): Promise<void> {
