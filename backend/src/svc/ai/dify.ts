@@ -3,7 +3,7 @@
 import { expandShort, fold } from './extract.js';
 
 // App Dify viết riêng cho quán này (thực đơn, địa chỉ nằm trong lời dặn): quán khác trên ChatOS không dùng.
-const DIFY_SHOP = 'hostia-demo-homestay';
+export const DIFY_SHOP = 'hostia-demo-homestay';
 const TIMEOUT_MS = 15_000;
 const REST_MS = 5 * 60_000; // Dify lỗi (thường là hết lượt) → nghỉ 5 phút, khách sau khỏi chờ thử lại
 let restUntil = 0;

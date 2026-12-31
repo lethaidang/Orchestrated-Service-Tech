@@ -16,7 +16,8 @@ import {
 import { recordOpenQuestion, ownerTopicOf, ownerAnswer } from './knowledge.js';
 import { FnbError } from '../../shared/errors.js';
 import { fixNewYear } from '../../shared/security.js';
-import { askDify, difyCanAnswer, difyReady, difyRest, errorReason } from './dify.js';
+import { samplesFor } from './samples.js';
+import { askDify, DIFY_SHOP, difyCanAnswer, difyReady, difyRest, errorReason } from './dify.js';
 import { MAX_PROVIDER_ROUNDS_PER_REPLY } from '../../shared/ai-limits.js';
 import { recordAiUsage } from '../tenant/index.js';
 import { priceItems, getMenu, getShop, normalizeAiRules, type AiRules } from '../shop/index.js';
@@ -1163,6 +1164,7 @@ const OFF_TOPIC =
 const SHOP_WORDS =
   /\b(mon|thuc don|menu|bao nhieu tien|dat|(dat|giu|con) ban|giao|ship|quan|shop|an|uong|com|pho|bun|mi|ca phe|cafe|tra (sua|dao|da|chanh)|nuoc|sinh to|banh|don|order|dia chi|gio mo|mo cua|dong cua|thanh toan|chuyen khoan|food|drink|table|delivery|book|eat|price|pay|paid|bill|reserve|reservation|takeaway|restaurant|coffee|dish|meal|lunch|dinner|breakfast|open|close)\b/;
 export const offTopic = (text: string) => {
+  if (/tự tử|tự sát|tự hại|không muốn sống/iu.test(text)) return false; // để AI trả lời theo mục an toàn trong AI-HOC.md
   const f = expandShort(text);
   return OFF_TOPIC.test(f) && !SHOP_WORDS.test(f);
 };
@@ -1548,6 +1550,9 @@ export async function providerAgent(message: string, ctx: any) {
     )
   ).rows;
   const language = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
+  // Kho tri thức viết theo thực đơn của quán này (như app Dify), quán khác không dùng.
+  await loadLearned(ctx.property.id).catch(() => {}); // hiểu chữ viết tắt quán đã dạy trước khi chọn mục
+  const samples = ctx.property.slug === DIFY_SHOP ? samplesFor(message) : [];
   const prompt =
     systemPrompt(ctx.property) +
     facts +
@@ -1556,6 +1561,10 @@ export async function providerAgent(message: string, ctx: any) {
     (kb.length
       ? '\nAnswers the shop staff/owner gave to earlier guest questions — reuse these facts and the way staff replied, only when relevant; do not infer beyond them:\n' +
         kb.map((x: any) => x.content).join('\n')
+      : '') +
+    (samples.length
+      ? '\nF&B staff handbook, entries close to this message. Learn how to handle the situation and the tone; do not copy word by word. The rules, MENU, shop info, staff answers and tool results always win: use the tools to check tables, orders and fees, and call handoff_to_human whenever you say staff will check or contact the guest:\n' +
+        samples.map((sample) => '- ' + sample.text.replace(/\n+/g, ': ')).join('\n')
       : '') +
     // để cuối lời dặn: ví dụ tiếng Việt nhiều nên AI hay đáp tiếng Việt với khách nước ngoài
     (language === 'vi'

@@ -7,4 +7,6 @@ node_modules
 *.log
 docs
 !docs/AI-HOC.md
+!docs/dify/tri-thuc.md
+!docs/dify/tri-thuc-fnb.md
 backend/tests
