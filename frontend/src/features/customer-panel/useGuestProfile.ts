@@ -19,7 +19,7 @@ const isFocused = (field: TextField) => document.activeElement?.getAttribute('na
 
 /**
  * Thông tin khách. Tự lưu sau khi nhân viên ngừng gõ.
- * Quy tắc của quán: phần AI điền chỉ hiện sau khi nhân viên bấm "✦ Tích hợp".
+ * Quy tắc của quán: phần AI điền hiện sau khi AI đọc chat (tự chạy khi khách nhắn, hoặc nhân viên bấm "✦ Tích hợp").
  */
 export function useGuestProfile(conversationId: string | null, notify: Notify) {
   const [values, setValues] = useState(EMPTY_PROFILE);
@@ -53,9 +53,12 @@ export function useGuestProfile(conversationId: string | null, notify: Notify) {
     [change],
   );
 
-  const loadIntegrated = useCallback(async () => {
-    applyRemote(await api<GuestProfile>(`${conversationPath(conversationId!)}/profile`), true, true);
-  }, [conversationId, applyRemote]);
+  const loadIntegrated = useCallback(
+    async (force = true) => {
+      applyRemote(await api<GuestProfile>(`${conversationPath(conversationId!)}/profile`), true, force);
+    },
+    [conversationId, applyRemote],
+  );
 
   useEffect(() => {
     if (!conversationId) {

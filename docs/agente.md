@@ -33,7 +33,7 @@ Cập nhật: 26/12/2026.
 - **Không giảm giá.** Thanh toán chỉ có VietQR do **nhân viên** gửi; tiền mặt, quẹt thẻ… thì hỏi lại quán.
 - **Chỉ nói chuyện quán và F&B:** thời tiết, chuyện cười, bài tập, code, bóng đá, giá vàng, quán khác… → từ chối lịch sự một câu, mời khách hỏi về quán.
 - **Không tự huỷ / đổi đơn, không nhận tiệc lớn (từ 15 người), không xử lý khiếu nại một mình** → báo nhân viên.
-- **Không điền panel "Tích hợp ChatOS":** panel chỉ được điền khi nhân viên bấm "✦ Tích hợp".
+- **Không tự lên đơn / giữ bàn từ panel "Tích hợp ChatOS":** AI tự điền sẵn khi khách nhắn xong, nhân viên kiểm tra rồi mới bấm. Không đè phần nhân viên đã sửa.
 - **Nhân viên đã nhắn tay** trong một cuộc chat thì AI dừng ở cuộc đó, đến khi bấm "AI trả lời tiếp".
 
 ## 4. Giọng trả lời

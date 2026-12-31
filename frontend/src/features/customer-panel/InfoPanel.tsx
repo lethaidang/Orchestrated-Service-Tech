@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { useInbox } from '../inbox/InboxContext';
+import { messagesQuery } from '../inbox/queries';
 import type { InboxEvent } from '../inbox/types';
 import { GuestBar } from './GuestBar';
 import { PanelContext } from './PanelContext';
@@ -45,6 +47,11 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
   const { applyEvent, ...records } = useOrderAndBooking(conversationId);
   const { order, booking } = records;
   const { draft, updateDraft } = usePanelDraft(conversationId);
+  // Khung chat đã tải tin nhắn: chỉ đọc lại từ cache, không gọi thêm máy chủ.
+  const { data: lastGuestAt = null } = useQuery({
+    ...messagesQuery(conversationId ?? ''),
+    select: ({ items }) => items.findLast((item) => item.role === 'guest')?.created_at ?? null,
+  });
   const { isSpinning, analyze, showActivity } = useAnalyze({
     conversationId,
     order,
@@ -54,6 +61,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
     updateDraft,
     profile,
     notify,
+    lastGuestAt,
   });
   // Khách thanh toán đơn giao xong → địa chỉ khách tự chuyển sang tab Giao hàng
   useAutoLocate({
@@ -190,7 +198,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
         </div>
         <p className="co-info-note" hidden={conversationId !== null && profile.isIntegrated}>
           {conversationId
-            ? '✦ Bấm “Tích hợp” để AI đọc chat và điền thông tin khách.'
+            ? '✦ AI tự điền khi khách nhắn. Bấm “Tích hợp” để đọc lại ngay.'
             : 'Chọn một cuộc chat ở danh sách để bắt đầu.'}
         </p>
         <form ref={form} className="co-info-form" noValidate onSubmit={(event) => event.preventDefault()}>

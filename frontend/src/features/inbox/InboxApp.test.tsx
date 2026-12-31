@@ -174,6 +174,120 @@ it('"Tích hợp" điền ghi chú từng món, cách nhận, giờ, ghi chú đ
   expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
 });
 
+/** Khách nhắn thêm một tin lúc này (panel chỉ tự đọc tin trong 24 giờ). */
+const guestSays = (id: number, content: string, sentAt = Date.now()) =>
+  events.push('message.created', {
+    ...guestMessage,
+    id,
+    content,
+    created_at: new Date(sentAt).toISOString(),
+  });
+
+it('khách nhắn xong: AI tự điền thông tin, món, đặt bàn một lần, không cần bấm nút; không tự lên đơn', async () => {
+  const cart = [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 2 }];
+  server.handlers[`POST ${LAN}/analyze`] = () => ({
+    cart,
+    order: { fulfillment: 'delivery', date: null, time: null, note: null },
+    booking: { date: null, time: '19:00', people: 4, area: null, note: 'Ghế em bé' },
+  });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  const now = Date.now();
+  guestSays(11, 'cho 2 phở', now - 1000);
+  guestSays(12, 'giao tận nơi nha', now);
+  expect(await screen.findByText(/AI tự điền: .*2 phần món trong giỏ/, {}, { timeout: 5000 })).toBeTruthy();
+  expect(server.sent('POST', `${LAN}/analyze`)).toHaveLength(1); // hai tin liền nhau chỉ đọc một lần
+  expect(panel.getByLabelText<HTMLInputElement>('Họ và tên', { selector: 'input' }).value).toBe('Nguyễn Lan');
+  await user.click(panel.getByRole('tab', { name: 'Đặt bàn' }));
+  expect(panel.getByDisplayValue('Ghế em bé')).toBeTruthy();
+  expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(0);
+  expect(server.sent('POST', `${LAN}/bookings`)).toHaveLength(0);
+  expect(server.sent('POST', `${LAN}/messages`)).toHaveLength(0);
+}, 12_000);
+
+it('khách muốn giao tận nơi: Giao hàng tự có vị trí, km, phí ship trước khi lên đơn; thanh toán xong gắn đúng vị trí đó', async () => {
+  const mapAddress = '25 Lê Thánh Tôn, Phường Sài Gòn, Hồ Chí Minh'; // bản đồ ghi khác chữ khách nói
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`POST ${LAN}/analyze`] = () => ({
+    cart: [{ menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 }],
+    order: { fulfillment: 'delivery', date: null, time: null, note: null },
+  });
+  server.handlers['POST /api/v1/inbox/maps/locate'] = () => ({
+    quote: { address: mapAddress, km: 2.5, minutes: 6, fee: 19000, to: { lat: 10.78, lon: 106.7 } },
+  });
+  server.handlers['PATCH /api/v1/inbox/orders/o1'] = ({ json }) => ({ ...paidOrder, ...json });
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
+  server.handlers['POST /api/v1/inbox/orders/o1/courier/quote'] = () => ({ live: false, quotes: [] });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  guestSays(31, 'giao tận nơi nha');
+  await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
+  expect(await panel.findByText(/2,5 km, ~6 phút, phí ship 19\.000/, {}, { timeout: 7000 })).toBeTruthy();
+  expect(server.sent('PATCH', '/api/v1/inbox/orders/o1')).toHaveLength(0);
+
+  events.push('order.updated', paidOrder);
+  await waitFor(
+    () =>
+      expect(server.sent('PATCH', '/api/v1/inbox/orders/o1').map((call) => call.json)).toEqual([
+        { address: mapAddress, delivery_km: 2.5, delivery_fee: 19000 },
+      ]),
+    { timeout: 3000 },
+  );
+  expect(server.sent('POST', '/api/v1/inbox/maps/locate')).toHaveLength(1);
+}, 15_000);
+
+it('tự điền: nhân viên xoá món thì không điền lại; khách đặt lại y như đơn cũ thì vẫn điền', async () => {
+  const pho = { menu_item_id: 'pho', name: 'Phở', price: 65000, qty: 1 };
+  let order: object | null = null;
+  server.handlers['GET /api/v1/inbox/menu'] = () => [
+    { id: 'pho', name: 'Phở', category: 'Món nước', description: null, price: 65000 },
+  ];
+  server.handlers[`GET ${LAN}/fnb`] = () => ({ order, booking: null });
+  server.handlers[`POST ${LAN}/analyze`] = () => ({ cart: [pho], order: null, booking: null });
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  guestSays(41, 'cho 1 phở', Date.now() - 2000);
+  await user.click((await panel.findAllByRole('button', { name: /Bớt.*Phở/ }, { timeout: 6000 }))[0]);
+  expect(panel.queryAllByRole('button', { name: /Bớt.*Phở/ })).toHaveLength(0);
+  guestSays(42, 'ok em', Date.now() - 1000);
+  await waitFor(() => expect(server.sent('POST', `${LAN}/analyze`)).toHaveLength(2), { timeout: 6000 });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(panel.queryAllByRole('button', { name: /Bớt.*Phở/ })).toHaveLength(0);
+
+  order = { ...deliveryOrder, fulfillment: 'takeaway', status: 'completed', payment_status: 'paid' };
+  events.push('order.updated', order);
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  guestSays(43, 'cho 1 phở nữa như cũ');
+  expect(await panel.findAllByRole('button', { name: /Bớt.*Phở/ }, { timeout: 6000 })).toBeTruthy();
+}, 25_000);
+
+it('AI tự đọc không đè chữ nhân viên đang gõ; tin của quán và chat cũ thì không tự đọc', async () => {
+  server.handlers[`POST ${LAN}/analyze`] = () => ({ cart: [], order: null, booking: null });
+  server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json;
+  const user = await openLan(); // tin khách trong chat này đã quá 24 giờ
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  events.push('message.created', {
+    ...guestMessage,
+    id: 21,
+    role: 'ai',
+    content: 'Dạ quán còn bàn ạ',
+    created_at: new Date().toISOString(),
+  });
+  await screen.findAllByText('Dạ quán còn bàn ạ');
+  await new Promise((resolve) => setTimeout(resolve, 2800));
+  expect(server.sent('POST', `${LAN}/analyze`)).toHaveLength(0);
+
+  await user.click(panel.getByRole('tab', { name: 'Khách' }));
+  const name = panel.getByLabelText<HTMLInputElement>('Họ và tên', { selector: 'input' });
+  await user.type(name, 'Chị Lan Quận 1');
+  guestSays(22, 'ok em');
+  await waitFor(() => expect(server.sent('POST', `${LAN}/analyze`)).toHaveLength(1), { timeout: 5000 });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(name.value).toBe('Chị Lan Quận 1');
+}, 15_000);
+
 const address = '25 Lê Thánh Tôn, Bến Nghé, Quận 1';
 const profileWithAddress = {
   ...aiProfile,

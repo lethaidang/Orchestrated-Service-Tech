@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api, ApiError } from '../../shared/api/client';
 import { errorMessage } from '../../shared/lib/errors';
 import type { Notify } from '../../shared/ui/notice';
@@ -17,6 +17,10 @@ import {
 } from './usePanelDraft';
 
 const MIN_SPIN_MS = 900;
+/** Khách hay nhắn nhiều tin liền nhau: chờ ngừng nhắn rồi mới đọc, để đỡ tốn lượt AI. */
+const AUTO_WAIT_MS = 2500;
+/** Mở chat cũ hơn mức này thì không tự đọc; nhân viên vẫn bấm nút được. */
+const AUTO_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CANNOT_EAT = /dị ứng|di ung|không ăn|khong an|ko ăn|kiêng|kieng|ăn chay|an chay/i;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -54,22 +58,66 @@ interface AnalyzeOptions extends PanelDraftState {
   setOrder: (order: Order | null) => void;
   profile: GuestProfileState;
   notify: Notify;
+  /** Giờ tin mới nhất khách gửi trong chat đang mở. */
+  lastGuestAt: string | null;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Lần điền trước của AI cho từng khách, lưu trên máy cùng giỏ món: phần nhân viên chưa đụng tới thì lần sau AI được điền lại. */
+interface AiFill {
+  cart: CartItem[];
+  order: OrderOptions;
+  booking: BookingDraft;
+  /** Đơn, lượt đặt bàn lúc điền. Đã có đơn / bàn mới thì khách đặt lại y như cũ vẫn được điền. */
+  orderId: string;
+  bookingId: string;
+  /** Giờ tin khách cuối cùng đã tự đọc: mở lại chat không có tin mới thì không đọc lại. */
+  readAt: string;
+}
+const NO_FILL: AiFill = {
+  cart: [],
+  order: EMPTY_ORDER_OPTIONS,
+  booking: EMPTY_BOOKING,
+  orderId: '',
+  bookingId: '',
+  readAt: '',
+};
+const fillKey = (conversationId: string) => `chatos.ai.${conversationId}`;
+function readFill(conversationId: string): AiFill {
+  try {
+    return { ...NO_FILL, ...JSON.parse(localStorage.getItem(fillKey(conversationId)) || '{}') };
+  } catch {
+    return NO_FILL; // bộ nhớ trình duyệt bị chặn hoặc dữ liệu hỏng
+  }
+}
+function saveFill(conversationId: string, changes: Partial<AiFill>) {
+  try {
+    localStorage.setItem(
+      fillKey(conversationId),
+      JSON.stringify({ ...readFill(conversationId), ...changes }),
+    );
+  } catch {
+    /* bộ nhớ trình duyệt bị chặn: lần sau AI coi như chưa điền */
+  }
+}
+
 /**
- * Nút "✦ Tích hợp": AI đọc đoạn chat (kể cả tin nhắn thoại đã chép lời) rồi điền đúng chỗ: thông tin khách,
+ * Tự chạy khi khách nhắn xong hoặc mở chat có tin mới; nút "✦ Tích hợp" để đọc lại ngay.
+ * AI đọc đoạn chat (kể cả tin nhắn thoại đã chép lời) rồi điền đúng chỗ: thông tin khách,
  * giỏ món kèm ghi chú từng món, cách nhận / giờ / ghi chú đơn, và bản nháp đặt bàn.
  * Không tự lên đơn, giữ bàn hay gửi gì cho khách. Phần nhân viên đã sửa tay thì không ghi đè.
  */
 export function useAnalyze(options: AnalyzeOptions) {
-  const { conversationId, order, booking, setOrder, draft, updateDraft, profile, notify } = options;
+  const { conversationId, order, booking, setOrder, draft, updateDraft, profile, notify, lastGuestAt } =
+    options;
   const [isSpinning, setIsSpinning] = useState(false);
-  // Lần điền trước của AI: phần nhân viên chưa đụng tới thì lần sau AI được điền lại.
-  const aiCart = useRef('');
-  const aiOrder = useRef<OrderOptions>(EMPTY_ORDER_OPTIONS);
-  const aiBooking = useRef<BookingDraft>(EMPTY_BOOKING);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Trạng thái lúc AI trả lời xong, không phải lúc bắt đầu đọc: trong lúc chờ nhân viên có thể đã sửa hoặc đã lên đơn.
+  const live = useRef({ order, booking, draft });
+  useEffect(() => {
+    live.current = { order, booking, draft };
+  }, [order, booking, draft]);
 
   const spinWhile = async (task: () => Promise<void>) => {
     setIsSpinning(true);
@@ -78,14 +126,21 @@ export function useAnalyze(options: AnalyzeOptions) {
     setIsSpinning(false);
   };
 
-  const readChat = async () => {
-    notify('AI đang đọc đoạn chat và tích hợp thông tin…');
+  const readChat = async (isAuto: boolean) => {
+    if (!isAuto) notify('AI đang đọc đoạn chat và tích hợp thông tin…');
     try {
       await profile.flushPending(); // chữ nhân viên vừa gõ được lưu trước, AI không ghi đè
       const result = await api<AnalyzeResult>(`${conversationPath(conversationId!)}/analyze`, {
         method: 'POST',
       });
-      await profile.loadIntegrated();
+      await profile.loadIntegrated(!isAuto); // tự chạy: không đổi ô nhân viên đang gõ
+      const { order, booking, draft } = live.current;
+      const ai = readFill(conversationId!);
+      const orderId = order?.id ?? '';
+      const bookingId = booking?.id ?? '';
+      const isSameOrder = ai.orderId === orderId;
+      const isSameBooking = ai.bookingId === bookingId;
+      const fill: Partial<AiFill> = {};
       const changes: Partial<PanelDraft> = {};
       const filled = ['thông tin khách'];
       // Đơn cũ đã xong (khách quay lại đặt tiếp) không chặn: mở khung lên đơn mới với món AI chọn.
@@ -93,17 +148,21 @@ export function useAnalyze(options: AnalyzeOptions) {
 
       const cart = result.cart ?? [];
       // Chỉ điền khi giỏ trống hoặc vẫn y như AI chọn lần trước, để không đè món nhân viên đã chọn.
-      const isStaffCart = draft.cart.length > 0 && JSON.stringify(draft.cart) !== aiCart.current;
-      if (cart.length && canDraftOrder && !isStaffCart) {
+      const isStaffCart = draft.cart.length > 0 && !same(draft.cart, ai.cart);
+      // Tự chạy mà AI vẫn đọc ra như lần trước: thôi, để không điền lại phần nhân viên vừa xoá.
+      const isNews = (next: unknown, before: unknown, isSameRecord: boolean) =>
+        !isAuto || !isSameRecord || !same(next, before);
+      if (cart.length && canDraftOrder && !isStaffCart && isNews(cart, ai.cart, isSameOrder)) {
         if (order) setOrder(null);
-        aiCart.current = JSON.stringify(cart);
+        fill.cart = cart;
+        fill.orderId = orderId;
         changes.cart = cart;
         filled.push(`${cart.reduce((sum, item) => sum + item.qty, 0)} phần món trong giỏ`);
       }
 
       const wanted = result.order;
       const options = draft.orderOptions;
-      if (wanted && canDraftOrder && (same(options, EMPTY_ORDER_OPTIONS) || same(options, aiOrder.current))) {
+      if (wanted && canDraftOrder && (same(options, EMPTY_ORDER_OPTIONS) || same(options, ai.order))) {
         // Vế nói về dị ứng / món không ăn được → ô "Dị ứng / không ăn được", phần còn lại → ghi chú thêm.
         const clauses = (wanted.note ?? '')
           .split(/\s*·\s*/)
@@ -117,15 +176,18 @@ export function useAnalyze(options: AnalyzeOptions) {
           table: '',
           allergy: clauses.filter((clause) => CANNOT_EAT.test(clause)).join(', '),
         };
-        aiOrder.current = next;
-        changes.orderOptions = next;
-        if (wanted.fulfillment)
-          filled.push(WAY_LABEL[wanted.fulfillment] + (wanted.time ? ` lúc ${wanted.time}` : ''));
+        if (isNews(next, ai.order, isSameOrder)) {
+          fill.order = next;
+          fill.orderId = orderId;
+          changes.orderOptions = next;
+          if (wanted.fulfillment)
+            filled.push(WAY_LABEL[wanted.fulfillment] + (wanted.time ? ` lúc ${wanted.time}` : ''));
+        }
       }
 
       const asked = result.booking;
       const current = draft.booking;
-      if (asked && !booking && (same(current, EMPTY_BOOKING) || same(current, aiBooking.current))) {
+      if (asked && !booking && (same(current, EMPTY_BOOKING) || same(current, ai.booking))) {
         const next: BookingDraft = {
           ...EMPTY_BOOKING,
           date: asked.date ?? '',
@@ -134,25 +196,33 @@ export function useAnalyze(options: AnalyzeOptions) {
           area: asked.area ?? '',
           note: asked.note ?? '',
         };
-        aiBooking.current = next;
-        changes.booking = next;
-        filled.push(
-          [
-            'đặt bàn',
-            asked.people && `${asked.people} người`,
-            asked.time,
-            asked.date && formatDayMonth(asked.date),
-          ]
-            .filter(Boolean)
-            .join(' '),
-        );
-        // Khách chỉ đặt bàn: mở luôn tab Đặt bàn.
-        if (!changes.cart && !draft.cart.length) changes.tab = 'book';
+        if (isNews(next, ai.booking, isSameBooking)) {
+          fill.booking = next;
+          fill.bookingId = bookingId;
+          changes.booking = next;
+          filled.push(
+            [
+              'đặt bàn',
+              asked.people && `${asked.people} người`,
+              asked.time,
+              asked.date && formatDayMonth(asked.date),
+            ]
+              .filter(Boolean)
+              .join(' '),
+          );
+          // Khách chỉ đặt bàn: mở luôn tab Đặt bàn. Tự chạy thì không giật khỏi tab nhân viên đã chọn.
+          if (!changes.cart && !draft.cart.length && (!isAuto || !draft.tab)) changes.tab = 'book';
+        }
       }
 
+      saveFill(conversationId!, fill);
       if (Object.keys(changes).length) updateDraft(changes);
-      notify(`Đã tích hợp: ${filled.join(', ')}. Kiểm tra lại rồi bấm lên đơn / giữ bàn.`);
+      if (!isAuto || filled.length > 1)
+        notify(
+          `${isAuto ? 'AI tự điền' : 'Đã tích hợp'}: ${filled.join(', ')}. Kiểm tra lại rồi bấm lên đơn / giữ bàn.`,
+        );
     } catch (error) {
+      if (isAuto) return; // lần khách nhắn sau sẽ đọc lại; nhân viên vẫn bấm nút được
       const isUnavailable = error instanceof ApiError && error.status === 404;
       notify(
         isUnavailable
@@ -163,10 +233,31 @@ export function useAnalyze(options: AnalyzeOptions) {
     }
   };
 
+  const autoRead = useEffectEvent(() => {
+    if (isSpinning) return scheduleRead();
+    // Ghi mốc lúc đọc thật: sang chat khác trước khi kịp đọc thì mở lại vẫn đọc.
+    saveFill(conversationId!, { readAt: lastGuestAt ?? '' });
+    void spinWhile(() => readChat(true));
+  });
+  const scheduleRead = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => autoRead(), AUTO_WAIT_MS);
+  };
+  // Mở chat có tin mới chưa đọc, và mỗi khi khách nhắn thêm.
+  const onNewMessage = useEffectEvent((sentAt: string) => {
+    if (readFill(conversationId!).readAt === sentAt) return;
+    if (Date.now() - Date.parse(sentAt) > AUTO_MAX_AGE_MS) return;
+    scheduleRead();
+  });
+  useEffect(() => {
+    if (conversationId && lastGuestAt) onNewMessage(lastGuestAt);
+  }, [conversationId, lastGuestAt]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   return {
     isSpinning,
     analyze: () => {
-      if (conversationId && !isSpinning) void spinWhile(readChat);
+      if (conversationId && !isSpinning) void spinWhile(() => readChat(false));
     },
     /** AI vừa cập nhật tóm tắt ở máy chủ: quay nhẹ để báo. */
     showActivity: () => {

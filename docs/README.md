@@ -165,7 +165,7 @@ Rồi mở Pull Request để người phụ trách duyệt. **Không đưa code
 
 ### 5. Quy tắc của chủ quán cho AI và panel "Tích hợp ChatOS"
 
-- Panel chỉ được điền khi nhân viên bấm "✦ Tích hợp". Không bao giờ tự điền.
+- Panel tự điền (thông tin khách, giỏ món, cách nhận, vị trí giao kèm km và phí ship, bản nháp đặt bàn) khi khách nhắn xong trong chat đang mở; nút "✦ Tích hợp" để đọc lại ngay. Không đè phần nhân viên đã sửa, không tự lên đơn / giữ bàn. (Chủ dự án đổi ngày 31/12/2026.)
 - QR thanh toán chỉ gửi khi nhân viên tự bấm.
 - AI không giảm giá, không bịa thông tin. Thiếu dữ liệu thì nói sẽ kiểm tra lại với quán.
 - AI trả lời đúng câu khách hỏi trước. Chỉ hỏi tên / SĐT khi khách đã đặt.
@@ -1794,7 +1794,7 @@ Xưng **"em"**, gọi khách **"anh/chị"**, trả lời bằng **ngôn ngữ c
 | `book_table` | Giữ bàn trống nhỏ nhất đủ chỗ, chỉ sau khi khách xác nhận |
 | `quote_delivery` | Tính km từ quán (OpenStreetMap) và phí ship theo địa chỉ khách |
 | `create_order` | Lên đơn mang về, server tự tính giá. Đơn giao tận nơi thì chỉ báo nhân viên. Chỉ sau khi khách xác nhận |
-| `update_guest_profile` | Ghi lại tên, SĐT, quốc gia, địa chỉ khách nói. Panel chỉ điền khi nhân viên bấm ✦ Tích hợp |
+| `update_guest_profile` | Ghi lại tên, SĐT, quốc gia, địa chỉ khách nói. Panel hiện ngay |
 | `handoff_to_human` | Chuyển cho nhân viên, gắn cờ 🔔 "Cần nhân viên" |
 
 ---
