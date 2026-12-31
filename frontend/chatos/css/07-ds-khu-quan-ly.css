@@ -203,14 +203,10 @@ body:has(.app-side) {
 @media (min-width: 641px) {
   .app-side {
     --side-label: 0;
-    --side-tools-height: 97px;
-    --side-search: translate(0, 44px);
     width: var(--side-collapsed);
   }
   .app-side:has(:focus-visible) {
     --side-label: 1;
-    --side-tools-height: 53px;
-    --side-search: translate(44px, 0);
     width: var(--side-expanded);
     box-shadow: var(--side-lift);
   }
@@ -218,8 +214,6 @@ body:has(.app-side) {
 @media (min-width: 641px) and (hover: hover) {
   .app-side:hover {
     --side-label: 1;
-    --side-tools-height: 53px;
-    --side-search: translate(44px, 0);
     width: var(--side-expanded);
     box-shadow: var(--side-lift);
   }
@@ -316,43 +310,11 @@ body:has(.app-side) {
   outline-offset: 2px;
   border-radius: 6px;
 }
-/* đáy cột: hàng biểu tượng Cài đặt, Tìm */
-.side-tools {
-  position: relative;
-  flex: none;
-  box-sizing: border-box;
-  height: var(--side-tools-height, 53px);
-  margin: auto 12px 0;
+/* đáy cột: Cài đặt quán */
+.side-bottom {
+  margin-top: auto;
   padding-top: 12px;
-  border-top: 1px solid var(--side-line);
-}
-.side-tool {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--side-ink);
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-/* nút Tìm: nằm dưới bánh răng khi thu gọn, sang bên phải khi mở */
-.side-tool:last-child {
-  transform: var(--side-search, translate(44px, 0));
-}
-.side-tool:hover {
-  background: var(--side-hover);
-}
-.side-tool:active {
-  background: var(--side-current);
-}
-.side-tool:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
+  background: linear-gradient(var(--side-line), var(--side-line)) top / calc(100% - 24px) 1px no-repeat;
 }
 .side-backdrop {
   position: fixed;
@@ -501,9 +463,7 @@ body:has(.app-side) {
    Mở chờ 60ms để lướt chuột ngang qua không làm cột bật ra. */
 @media (prefers-reduced-motion: no-preference) {
   .app-side,
-  .side-label,
-  .side-tools,
-  .side-tool:last-child {
+  .side-label {
     transition-duration: 0.32s;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -513,19 +473,9 @@ body:has(.app-side) {
   .side-label {
     transition-property: opacity, transform;
   }
-  .side-tools {
-    transition-property: height;
-  }
-  .side-tool:last-child {
-    transition-property: transform, background-color;
-  }
   .app-side:hover,
-  .app-side:hover .side-label,
-  .app-side:hover .side-tools {
+  .app-side:hover .side-label {
     transition-delay: 0.06s;
-  }
-  .app-side:hover .side-tool:last-child {
-    transition-delay: 0.06s, 0s;
   }
   /* logo ứng dụng: mở từ từ, logo nổi nhẹ lên (chủ dự án thấy 0,32 giây quá nhanh) */
   .app-tile,

@@ -146,12 +146,6 @@ export function InboxApp({ isDev }: { isDev: boolean }) {
     goToSection('hop-thu');
     void selectConversation(conversationId);
   };
-  const openSearch = () => {
-    goToSection('hop-thu');
-    if (!isDesktop()) setIsChatOpen(false);
-    // Chờ hộp thư hiện ra rồi mới đặt con trỏ vào ô tìm được.
-    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.co-search input')?.focus());
-  };
   const showsDesk = isSignedIn && section !== 'hop-thu';
 
   const showsAssistant = selectedId === ASSISTANT_ID || !isSignedIn;
@@ -159,7 +153,7 @@ export function InboxApp({ isDev }: { isDev: boolean }) {
 
   return (
     <InboxContext value={context}>
-      {isSignedIn && <DeskNav section={section} onSelect={goToSection} onSearch={openSearch} />}
+      {isSignedIn && <DeskNav section={section} onSelect={goToSection} />}
       {showsDesk && (
         <div className="co co-desk">
           {section === 'don-hang' && <OrdersView onOpenChat={openChat} />}

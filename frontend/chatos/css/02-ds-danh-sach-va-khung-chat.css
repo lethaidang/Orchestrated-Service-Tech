@@ -75,7 +75,12 @@
 }
 .co-search:focus-within {
   border-color: var(--co-brand-2);
-  box-shadow: 0 0 0 3px var(--co-focus);
+}
+/* cả ô đã có viền sáng, ô chữ bên trong không vẽ thêm khung nữa */
+.co .co-search input:focus,
+.co .co-search input:focus-visible {
+  outline: 0;
+  box-shadow: none;
 }
 .co-search input {
   flex: 1;

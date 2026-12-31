@@ -20,7 +20,7 @@ const line = {
 } as const;
 
 /**
- * Cột dọc bên trái: tên ứng dụng ở đầu, Hộp thư, vạch ngăn, các khu còn lại; đáy là hàng biểu tượng.
+ * Cột dọc bên trái: tên ứng dụng ở đầu, Hộp thư, vạch ngăn, các khu còn lại; đáy là Cài đặt quán.
  * Bốn ứng dụng nằm trên thanh đầu trang, không nằm trong cột này.
  * Bình thường thu gọn chỉ còn biểu tượng; đưa chuột vào thì mở ra đủ tên.
  * Điện thoại: cột ẩn, nút ☰ trên thanh đầu trang mở ra.
@@ -28,11 +28,9 @@ const line = {
 export function DeskNav({
   section,
   onSelect,
-  onSearch,
 }: {
   section: DeskSection;
   onSelect: (next: DeskSection) => void;
-  onSearch: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const current = SECTIONS.find((item) => item.id === section)?.label ?? '';
@@ -147,25 +145,11 @@ export function DeskNav({
             </a>
             <ul className="side-list">{SECTIONS.slice(0, 1).map(sectionItem)}</ul>
             <ul className="side-list side-main">{SECTIONS.slice(1).map(sectionItem)}</ul>
-            <div className="side-tools">
-              <a className="side-tool" href="/workspace" title="Cài đặt quán" aria-label="Cài đặt quán">
+            <div className="side-bottom">
+              <a className="side-item" href="/workspace">
                 <LineIcon name="cai-dat" />
+                <span className="side-label">Cài đặt quán</span>
               </a>
-              <button
-                type="button"
-                className="side-tool"
-                title="Tìm cuộc trò chuyện"
-                aria-label="Tìm trong hộp thư"
-                onClick={() => {
-                  setIsOpen(false);
-                  onSearch();
-                }}
-              >
-                <svg className="side-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <circle {...line} cx="11" cy="11" r="7" />
-                  <path {...line} d="m20 20-4-4" />
-                </svg>
-              </button>
             </div>
           </nav>
           {isOpen && <div className="side-backdrop" onClick={() => setIsOpen(false)} />}
