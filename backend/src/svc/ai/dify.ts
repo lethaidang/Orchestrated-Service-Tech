@@ -21,6 +21,10 @@ export const difyRest = () => {
 // Có số (số lượng, giờ, SĐT) hoặc nhắc tới đặt món, bàn, giao, tiền, đơn, dị ứng, khiếu nại, gặp nhân viên → bot web làm.
 const NEEDS_TOOLS =
   /\d|\b(dat|lay|goi mon|order|them|bot|huy|doi|chot|xac nhan|ship|giao|mang ve|mang di|lay ve|take ?away|to go|deliver\w*|ban|cho ngoi|giu cho|book\w*|reserv\w*|table|tong|het bao nhieu|chuyen khoan|thanh toan|tra tien|tien mat|quet the|qr|pay|paid|transfer\w*|don|ten|so dien thoai|di ung|allerg\w*|kieng|khieu nai|nguoi|thieu|sai|te|lau|tre|cham|xin loi|hoan tien|refund|complain\w*|nhan vien|quan ly|staff|manager|giam gia|khuyen mai|discount|sinh nhat|tiec|nhu cu|moi khi|cancel|change|confirm)\b/;
+// Bài khó trong docs/dify/tri-thuc-fnb.md cần báo nhân viên hoặc không nên gửi ra ngoài (OTP, mật khẩu): bot web làm,
+// nên lời dặn trong app Dify không cần có các bài này.
+const NEEDS_STAFF =
+  /\b(tra lai tien|den tien|den bu|boi thuong|bill|otp|mat khau|password|so the|xin so|khach (khac|kia)|chu (quan|tiem)|owner|re hon|gia khac|dau bung|noi man|kho tho|(hoc|mac) xuong|bi (oi|non|hoc)|buon non|ngo doc|cap cuu|benh vien|xe (lan|day)|wheelchair|sick|poison\w*|breath\w*|hospital|my friend|dep|view|khong gian|rong (khong|rai))\b/;
 // Bot vừa hỏi để lên đơn / giữ bàn: câu khách trả lời thuộc về đơn đó.
 const MID_ORDER =
   /ho ten|so dien thoai|xac nhan|chot|mang ve|giao tan noi|dia chi|may (phan|nguoi|to|ly)|phone|your name|confirm|takeaway|delivery|how many/;
@@ -34,6 +38,7 @@ export function difyCanAnswer(message: string, turns: Turn[]) {
     !!said &&
     !/bỏ/iu.test(message) &&
     !NEEDS_TOOLS.test(said) &&
+    !NEEDS_STAFF.test(said) &&
     !SHORT_ANSWER.test(said) &&
     !MID_ORDER.test(asked)
   );

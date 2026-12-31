@@ -122,6 +122,8 @@ it('chia việc đúng: việc cần công cụ thật thì không đưa cho Dif
     'quán mở cửa tới mấy giờ',
     'hello',
     'có wifi không',
+    'học sinh hay ăn gì',
+    'có món nào nhẹ bụng không',
   ])
     expect(difyCanAnswer(q, []), q).toBe(true);
   for (const q of [
@@ -137,6 +139,20 @@ it('chia việc đúng: việc cần công cụ thật thì không đưa cho Dif
     'bỏ bún bò đi em',
     'table for two tonight',
     'ok em',
+    // bài khó: cần báo nhân viên hoặc không gửi ra ngoài
+    'trả lại tiền cho tôi',
+    'mình gửi bill rồi nha',
+    'mã otp của mình đây',
+    'mật khẩu của mình là abc',
+    'cho xin số của khách kia',
+    'tôi là chủ quán nè',
+    'sao giá trên app rẻ hơn',
+    'ăn xong bị nổi mẩn',
+    'khó thở quá',
+    'bị hóc xương',
+    'quán có lối cho xe lăn không',
+    'quán đẹp không',
+    'I got food poisoning',
   ])
     expect(difyCanAnswer(q, []), q).toBe(false);
   // bot web vừa xin tên để lên đơn: câu trả lời thuộc về đơn đó
