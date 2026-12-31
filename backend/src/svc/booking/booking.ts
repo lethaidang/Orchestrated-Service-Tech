@@ -2,25 +2,61 @@
 import { query, transaction } from '../../db.js';
 import { broadcast } from '../../shared/events.js';
 import { FnbError } from '../../shared/errors.js';
-import { makeCode } from '../../shared/text.js';
+import { makeCode, plain } from '../../shared/text.js';
 import { getShop, vnTime, checkOpen } from '../shop/index.js';
 import { pinConversation, staffNote } from '../inbox/index.js';
 
 export const BOOKING_STATUSES = ['booked', 'seated', 'completed', 'cancelled', 'no_show'] as const;
 
+// Khách nói "ngoài trời" mà quán đặt tên khu là "Sân vườn": đổi sang đúng tên khu của quán, để không báo hết bàn oan.
+const SAME_AREA = [
+  /ngoai troi|\bsan\b|ban cong|via he|outdoor|outside|terrace|garden/,
+  /trong nha|may lanh|phong lanh|indoor|inside/,
+  /phong rieng|\bvip\b|private/,
+];
+async function shopArea(propertyId: string, said: string): Promise<string | null> {
+  const areas = (
+    await query<any>(
+      'select distinct area from svc_booking.dining_tables where property_id=$1 and is_active and area is not null',
+      [propertyId],
+    )
+  ).rows.map((r: any) => String(r.area));
+  const want = plain(said);
+  const group = SAME_AREA.find((words) => words.test(want));
+  return (
+    areas.find((area) => plain(area) === want) ??
+    areas.find((area) => plain(area).includes(want) || want.includes(plain(area))) ??
+    areas.find((area) => group?.test(plain(area))) ??
+    null
+  );
+}
+
 // Bàn trống: đủ chỗ và không trùng giờ với đặt bàn khác (mỗi lượt giữ bàn 2 tiếng)
+interface TableCheck {
+  date: string;
+  time: string;
+  party_size: number;
+  available: boolean;
+  areas: string[];
+  tables: { id: string; code: string; area: string; seats: number }[];
+  /** Khu khách hỏi không có ở quán. */
+  area_note?: string;
+  /** Khu khách hỏi đã kín: các khu khác còn bàn đủ chỗ. */
+  other_areas?: string[];
+}
 export async function checkTables(
   propertyId: string,
   date: string,
   time: string,
   partySize: number,
   area?: string,
-) {
+): Promise<TableCheck> {
   const n = Number(partySize);
   if (!Number.isInteger(n) || n < 1 || n > 50) throw new FnbError('Số người phải từ 1 đến 50.');
   const s = await getShop(propertyId);
   const when = vnTime(date, time);
   checkOpen(s, when, 'Giờ đặt bàn');
+  const wanted = area ? await shopArea(propertyId, area) : null;
   const rows = (
     await query<any>(
       `select t.id,t.code,t.area,t.seats from svc_booking.dining_tables t
@@ -28,7 +64,7 @@ export async function checkTables(
    and not exists(select 1 from svc_booking.table_bookings b where b.table_id=t.id and b.status in ('booked','seated')
      and tstzrange(b.booked_at,b.booked_at+make_interval(mins=>b.duration_minutes)) && tstzrange($3::timestamptz,$3::timestamptz+interval '120 minutes'))
    order by t.seats,t.code`,
-      [propertyId, n, when.toISOString(), area || null],
+      [propertyId, n, when.toISOString(), wanted],
     )
   ).rows;
   return {
@@ -38,6 +74,10 @@ export async function checkTables(
     available: rows.length > 0,
     areas: [...new Set(rows.map((r: any) => r.area))],
     tables: rows,
+    ...(wanted &&
+      !rows.length && { other_areas: (await checkTables(propertyId, date, time, partySize)).areas }),
+    // khu khách hỏi không có ở quán: vẫn trả bàn trống các khu khác, nói rõ để không hứa nhầm khu
+    ...(area && !wanted && { area_note: `Quán không có khu "${area}". Các khu còn bàn: xem areas.` }),
   };
 }
 
@@ -50,7 +90,7 @@ export async function bookTable(propertyId: string, b: any) {
   const shop = await getShop(propertyId);
   const when = vnTime(b.date, b.time);
   checkOpen(shop, when, 'Giờ đặt bàn');
-  const area = b.area || null;
+  const area = b.area ? await shopArea(propertyId, String(b.area)) : null;
   // nhân viên chọn đúng một bàn trên sơ đồ; không chọn thì quán xếp bàn vừa số người nhất
   const tableId = typeof b.table_id === 'string' && /^[0-9a-f-]{36}$/i.test(b.table_id) ? b.table_id : null;
   if (b.table_id && !tableId) throw new FnbError('Bàn không hợp lệ.');

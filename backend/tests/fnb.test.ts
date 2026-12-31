@@ -49,6 +49,26 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     await expect(updateBooking(P, won.id, { status: 'booked' })).rejects.toMatchObject({ statusCode: 409 });
     await updateBooking(P, other.id, { status: 'cancelled' });
   });
+  it('khách nói "ngoài trời", quán đặt tên khu là "Sân vườn": vẫn tìm và giữ đúng bàn ngoài trời, không báo hết bàn oan', async () => {
+    const d = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(
+      new Date(Date.now() + 6 * 86400000),
+    );
+    for (const said of ['ngoài trời', 'ngoai troi', 'Sân vườn', 'outdoor'])
+      expect((await checkTables(P, d, '19:00', 6, said)).areas, said).toEqual(['Sân vườn']);
+    expect((await checkTables(P, d, '19:00', 2, 'trong nhà máy lạnh')).areas).toEqual(['Trong nhà']);
+    const guest = { guest_name: 'Lan', guest_phone: '0900000001', party_size: 6, date: d, time: '19:00' };
+    expect((await bookTable(P, { ...guest, area: 'ngoài trời' })).area).toBe('Sân vườn');
+    // ngoài trời đã kín: nói rõ khu nào còn, không mời khu không đủ chỗ
+    expect(await checkTables(P, d, '19:00', 6, 'ngoài trời')).toMatchObject({
+      available: false,
+      other_areas: ['Phòng riêng'],
+    });
+    // khu quán không có: vẫn cho biết còn bàn ở khu nào
+    expect(await checkTables(P, d, '19:00', 2, 'tầng thượng')).toMatchObject({
+      available: true,
+      area_note: expect.stringContaining('tầng thượng'),
+    });
+  });
   it('bộ trả lời dự phòng: hỏi về món ("sinh tố bơ có ngọt không") không bị hiểu là gọi món', async () => {
     const { mockAgent } = await import('../src/svc/ai/agent.js');
     for (const q of ['sinh tố bơ có ngọt không', 'phở bò có cay ko', 'cà phê sữa đá còn không'])
