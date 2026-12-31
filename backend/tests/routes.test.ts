@@ -474,6 +474,8 @@ describe('ChatOS inbox routes', () => {
           guest_name: 'Minh Anh',
           guest_phone: '0901234567',
           address: '142 Lê Lợi, Quận 1',
+          delivery_fee: 20000,
+          delivery_km: 2.8,
         },
       })
     ).json();
@@ -489,10 +491,11 @@ describe('ChatOS inbox routes', () => {
       customer: 'Nguyễn Minh Anh',
       fulfillment: 'delivery',
       subtotal: o.subtotal,
-      total: o.subtotal,
+      delivery_fee: 20000,
+      total: o.subtotal + 20000,
     });
-    expect(q.amount).toBe(o.subtotal); // QR chỉ thu tiền món, ship riêng
-    expect(JSON.stringify(q.checks)).not.toMatch(/ship|Giao tới/);
+    expect(q.amount).toBe(o.subtotal + 20000); // QR thu cả món và ship
+    expect(JSON.stringify(q.checks)).toMatch(/Phí ship: 20\.000 ₫ \(2,8 km\)/);
     expect(q.bill.address).toBeUndefined(); // bill QR không in địa chỉ
     expect(q.description).toBe('NGUYEN MINH ANH ' + o.code.replace(/-/g, ''));
     expect(q.ready).toBe(true);

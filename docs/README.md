@@ -792,7 +792,7 @@ Cột in đậm là bắt buộc (`not null`). Xoá một quán (`properties`) t
 | **fulfillment** | text | `takeaway`, `delivery`, `dine_in` |
 | **status** | text | `confirmed, preparing, ready, delivering, completed, cancelled` |
 | **items** | jsonb | `[{menu_item_id, name, price, qty, note}]`, chụp giá lúc đặt |
-| **subtotal**, **delivery_fee**, **total** | bigint | `total` = tiền món (ship tính riêng) |
+| **subtotal**, **delivery_fee**, **total** | bigint | `total` = tiền món + phí ship (đơn trước 01/01/2027 đã gửi QR: chỉ tiền món) |
 | delivery_km | numeric(6,2) | |
 | guest_name, guest_phone, address | text | |
 | wanted_at | timestamptz | Giờ khách hẹn |
@@ -2696,7 +2696,7 @@ Mỗi ngày một mục, ngày mới nhất ở trên. Ghi: đã làm gì, kết
 ##### ✦ Tích hợp chọn sẵn món vào giỏ
 - Theo chủ dự án (thay cho quy tắc "lên món làm tay"): bấm ✦ Tích hợp, AI đọc chat và điền giỏ ở tab Món. Không ghi đè món nhân viên đã chọn, không chọn lại món đã lên đơn. Lên đơn, gửi QR, địa chỉ giao và shipper vẫn do nhân viên làm.
 
-##### Bill QR chỉ tính tiền món, tiền ship riêng
+##### Bill QR chỉ tính tiền món, tiền ship riêng (đã đổi ngày 01/01/2027: tổng bill = tiền món + phí ship, `0053_total_with_ship.sql`)
 - Theo chủ dự án: QR và tổng thanh toán chỉ gồm tiền món, không địa chỉ, không phí ship. Tiền ship shipper thu riêng (đơn đã trả tiền món thì shipper chỉ thu ship).
 - Đơn đã thanh toán vẫn tìm / đổi được địa chỉ giao để đặt shipper. Bỏ hẳn nút "✓ Khách đã nhận món". Đơn cũ chưa gửi QR được tính lại (`0031_total_food_only.sql`).
 

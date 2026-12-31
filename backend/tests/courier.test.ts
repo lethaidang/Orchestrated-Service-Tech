@@ -94,7 +94,7 @@ describe('đặt tài xế: chế độ thử khi chưa có khoá Grab', () => {
       provider: 'demo',
       live: false,
       status: 'finding',
-      cod: 130000,
+      cod: 130000 + 31000, // thu hộ cả món và ship
       delivery_id: 'THU-' + o.code,
       note: 'Gọi trước khi tới',
     });
@@ -143,7 +143,11 @@ describe('đặt tài xế: chế độ thử khi chưa có khoá Grab', () => {
     });
     expect(r.statusCode, r.body).toBe(201);
     const o = r.json();
-    expect(o).toMatchObject({ fulfillment: 'delivery', address: null, total: o.subtotal });
+    expect(o).toMatchObject({ fulfillment: 'delivery', address: null, total: o.subtotal + 16000 });
+    // chưa có vị trí giao: bill nhắc phí ship chỉ là tạm tính
+    const bill = (await call('GET', `/api/v1/inbox/orders/${o.id}/qr`)).json();
+    expect(bill.ready).toBe(false);
+    expect(JSON.stringify(bill.checks)).toMatch(/tạm tính/);
     expect((await call('POST', `/api/v1/inbox/orders/${o.id}/courier/quote`, {})).json().error).toMatch(
       /đã có địa chỉ giao/,
     );
@@ -220,7 +224,7 @@ describe('đặt tài xế qua Grab (máy chủ Grab giả lập)', () => {
       expect(create.body).toMatchObject({
         merchantOrderID: o.code,
         serviceType: 'INSTANT',
-        cashOnDelivery: { amount: 130000 },
+        cashOnDelivery: { amount: 130000 + 31000 },
         destination: { address: { address: '25 Lê Thánh Tôn, Bến Nghé, Quận 1' } },
       });
 

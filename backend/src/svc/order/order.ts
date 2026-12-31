@@ -220,7 +220,7 @@ export async function createOrder(
         JSON.stringify(items),
         subtotal,
         fee,
-        subtotal,
+        subtotal + fee, // bill QR gồm cả phí ship
         String(b.guest_name).trim(),
         String(b.guest_phone).trim(),
         String(b.address || '').trim() || null,
@@ -266,11 +266,13 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
     !(next.shipper_name !== undefined ? next.shipper_name : old.shipper_name)
   )
     throw new FnbError('Chọn shipper trước khi chuyển sang "Đang giao".');
+  // Khách đã trả phí ship trong bill: đổi địa chỉ thì giữ số đã trả (panel báo phần lệch so với bản đồ).
+  const isShipPaid = old.payment_status === 'paid' && Number(old.total) > Number(old.subtotal);
   const subtotal = items.reduce((a: number, x: any) => a + Number(x.price) * Number(x.qty), 0),
     fee =
       fulfillment === 'delivery'
         ? Number(
-            b.delivery_fee !== undefined
+            b.delivery_fee !== undefined && !isShipPaid
               ? b.delivery_fee
               : old.fulfillment === 'delivery'
                 ? old.delivery_fee
@@ -286,7 +288,9 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
     )
   )
     throw new FnbError('Tiền ship phải từ 0 đến 1.000.000 ₫.');
-  // total = tiền món (bill QR); tiền ship trả riêng cho shipper nên đổi được cả khi đơn đã thanh toán
+  // total = tiền món + phí ship (bill QR). Đơn đã thanh toán giữ nguyên số khách đã trả; đơn cũ đã gửi QR chỉ có tiền món
+  // thì cũng giữ, tới khi món hoặc phí ship đổi.
+  const isSameMoney = subtotal === Number(old.subtotal) && fee === Number(old.delivery_fee);
   if (old.payment_status === 'paid' && subtotal !== Number(old.subtotal))
     throw new FnbError('Đơn đã thanh toán, không đổi được tổng tiền.', 409);
   // số km (chọn trên bản đồ); đổi địa chỉ mà không kèm km → xoá km cũ cho khỏi sai
@@ -315,7 +319,7 @@ export async function updateOrder(propertyId: string, id: string, b: any) {
         JSON.stringify(items),
         subtotal,
         fee,
-        old.payment_status === 'paid' ? Number(old.total) : subtotal,
+        old.payment_status === 'paid' || isSameMoney ? Number(old.total) : subtotal + fee,
         b.delivery_km !== undefined || 'address' in next,
         km,
       ],

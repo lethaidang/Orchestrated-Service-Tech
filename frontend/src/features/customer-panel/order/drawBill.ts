@@ -12,6 +12,8 @@ export interface BillData {
   bill: {
     customer: string | null;
     subtotal: number;
+    /** Phí ship thu chung trong bill; 0 là không có. */
+    delivery_fee?: number;
     items: { name: string; qty: number }[];
   };
 }
@@ -90,7 +92,7 @@ function drawLine(context: CanvasRenderingContext2D, line: TextLine) {
   }
 }
 
-/** Vẽ ảnh bill thanh toán: QR, tên khách, món, tổng tiền. Không in địa chỉ và phí ship. */
+/** Vẽ ảnh bill thanh toán: QR, tên khách, món, phí ship, tổng tiền. Không in địa chỉ. */
 export async function drawBill({ bill, amount, description, qr_data_url }: BillData): Promise<Blob> {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
@@ -134,6 +136,17 @@ export async function drawBill({ bill, amount, description, qr_data_url }: BillD
     size: 17.5,
     maxWidth: 620,
   });
+  if (bill.delivery_fee)
+    drawLine(context, {
+      parts: [
+        ['- Phí ship: ', false],
+        [money(bill.delivery_fee), true],
+      ],
+      x: TEXT_X,
+      y: 732,
+      size: 17.5,
+      maxWidth: 620,
+    });
 
   TOTAL_AREAS.forEach(cover);
   const centered = { x: TOTAL_CENTER_X, maxWidth: 430, isCentered: true };

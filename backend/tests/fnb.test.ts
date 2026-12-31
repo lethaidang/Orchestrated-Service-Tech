@@ -199,7 +199,7 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     expect(last.content).toContain('Khách huỷ đặt bàn — ' + b2.code); // direction 'in' → API khách không trả về
   });
 
-  it('đơn giao hàng: giá lấy từ thực đơn, bill chỉ tính tiền món (ship riêng), lên đơn chưa cần địa chỉ; shipper trước khi "đang giao"', async () => {
+  it('đơn giao hàng: giá lấy từ thực đơn, tổng bill = món + ship, lên đơn chưa cần địa chỉ; shipper trước khi "đang giao"', async () => {
     // địa chỉ giao gắn sau khi khách thanh toán (tab Giao hàng), lên món không cần
     expect(
       await createOrder(P, {
@@ -225,7 +225,7 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     });
     expect(o.subtotal).toBe(65000 * 2 + 35000);
     expect(o.delivery_fee).toBe(16000);
-    expect(o.total).toBe(o.subtotal);
+    expect(o.total).toBe(o.subtotal + 16000);
     await expect(updateOrder(P, o.id, { status: 'delivering' })).rejects.toThrow(/shipper/);
     const u = await updateOrder(P, o.id, {
       shipper_name: 'Tuấn',
@@ -235,14 +235,14 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     expect(u).toMatchObject({ status: 'delivering', shipper_name: 'Tuấn' });
     const fee = await updateOrder(P, o.id, { delivery_fee: 25000 });
     expect(fee.delivery_fee).toBe(25000);
-    expect(fee.total).toBe(o.subtotal);
+    expect(fee.total).toBe(o.subtotal + 25000);
     await expect(updateOrder(P, o.id, { delivery_fee: -1 })).rejects.toThrow(/Tiền ship/);
     expect((await markOrder(P, o.id, 'paid')).payment_status).toBe('paid');
-    // đã trả tiền món: vẫn đổi được địa chỉ / tiền ship, không đổi được món
+    // đã trả tiền: đổi được địa chỉ, giữ nguyên phí ship và tổng khách đã trả; không đổi được món
     expect(await updateOrder(P, o.id, { address: '9 Hàm Nghi', delivery_fee: 30000 })).toMatchObject({
       address: '9 Hàm Nghi',
-      delivery_fee: 30000,
-      total: o.subtotal,
+      delivery_fee: 25000,
+      total: o.subtotal + 25000,
     });
     await expect(updateOrder(P, o.id, { items: [{ name: 'Phở bò tái', qty: 1 }] })).rejects.toThrow(
       /đã thanh toán/,
@@ -250,6 +250,22 @@ describe('F&B: thực đơn, đặt bàn, đơn món, shipper', () => {
     const last = await latestForConversation(conv);
     expect(last.order?.code).toBe(o.code);
     expect(last.booking?.table_code).toBe('P01');
+  });
+
+  it('đơn cũ chỉ thu tiền món: đã gửi QR thì giữ số khách đã thấy; đã trả thì ship vẫn trả riêng', async () => {
+    const o = await createOrder(P, {
+      fulfillment: 'delivery',
+      guest_name: 'Cũ',
+      guest_phone: '0933',
+      items: [{ name: 'Phở bò tái', qty: 1 }],
+    });
+    await query("update svc_order.orders set total=subtotal,payment_status='qr_sent' where id=$1", [o.id]);
+    expect((await updateOrder(P, o.id, { status: 'preparing' })).total).toBe(65000);
+    await markOrder(P, o.id, 'paid');
+    expect(await updateOrder(P, o.id, { address: '9 Hàm Nghi', delivery_fee: 20000 })).toMatchObject({
+      delivery_fee: 20000,
+      total: 65000,
+    });
   });
 
   it('đổi sang mang về thì bỏ phí ship', async () => {

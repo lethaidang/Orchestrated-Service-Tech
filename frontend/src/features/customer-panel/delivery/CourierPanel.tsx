@@ -7,6 +7,7 @@ import type { CourierStatus, CourierTrip, Order } from '../../inbox/types';
 import { ActionButton } from '../ActionButton';
 import { usePanel } from '../PanelContext';
 import { courierApi, patchOrder, type CourierQuote } from '../order/orderApi';
+import { isShipInBill } from './deliveryAddress';
 
 const ACTIVE: CourierStatus[] = ['finding', 'assigned', 'picking_up', 'delivering'];
 const POLL_MS = 15_000;
@@ -133,7 +134,8 @@ function RideBooking({ order, lastTrip }: { order: Order; lastTrip: CourierTrip 
         <label className="co-ride-cod">
           <input type="checkbox" checked={cod} onChange={(event) => setCod(event.target.checked)} />
           <span>
-            Tài xế thu hộ tiền món <b>{formatMoney(order.subtotal)}</b>
+            Tài xế thu hộ {isShipInBill(order) ? 'cả món và ship' : 'tiền món'}{' '}
+            <b>{formatMoney(order.total)}</b>
           </span>
         </label>
       )}

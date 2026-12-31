@@ -56,7 +56,7 @@ export function ReportView() {
         <>
           <StatStrip
             items={[
-              { label: 'Đã thu', value: formatMoney(paid), tone: 'ok' },
+              { label: 'Đã thu', value: formatMoney(paid), note: 'gồm phí ship', tone: 'ok' },
               { label: 'Chưa thu', value: formatMoney(unpaid), tone: 'warn' },
               { label: 'Đơn hàng', value: formatNumber(valid.length), note: 'đơn', tone: 'brand' },
               {
@@ -96,7 +96,7 @@ export function ReportView() {
                       Số đơn
                     </th>
                     <th scope="col" className="num">
-                      Tiền món
+                      Tổng tiền
                     </th>
                   </tr>
                 </thead>

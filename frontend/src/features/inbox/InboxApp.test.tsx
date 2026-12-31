@@ -366,6 +366,7 @@ it('lên món giao tận nơi không cần địa chỉ: ghi chú món, dị ứ
     order: { fulfillment: 'delivery', date: null, time: null, note: 'Dị ứng đậu phộng · Cho muỗng đũa' },
   });
   server.handlers[`POST ${LAN}/orders`] = () => deliveryOrder;
+  server.handlers['POST /api/v1/inbox/maps/locate'] = () => ({ quote: null });
   server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json; // lên đơn lưu thông tin khách trước để in bill
   server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 65000 });
   const user = await openLan();
@@ -388,12 +389,53 @@ it('lên món giao tận nơi không cần địa chỉ: ghi chú món, dị ứ
     notes: 'Dị ứng / không ăn: Dị ứng đậu phộng · Cho muỗng đũa',
   });
   expect(sent.address).toBeUndefined();
+  expect(sent.delivery_fee).toBeUndefined(); // không có vị trí: máy chủ tạm tính phí ship, bill nhắc kiểm tra
 
   await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
   expect(await panel.findByText('Chờ khách thanh toán')).toBeTruthy();
   expect(panel.queryByRole('button', { name: /Sang tab Món/ })).toBeNull();
-  expect(server.sent('POST', '/api/v1/inbox/maps/locate')).toHaveLength(0);
+  expect(server.sent('POST', '/api/v1/inbox/maps/locate')).toHaveLength(1);
 });
+
+it('đơn giao: phí ship tính chung vào bill, món 60k + ship 20k = 80k ở giỏ, nút tạo QR, đơn và tab Giao hàng', async () => {
+  const cart = [{ menu_item_id: 'com', name: 'Cơm tấm', price: 60000, qty: 1 }];
+  const order = {
+    ...deliveryOrder,
+    items: [{ name: 'Cơm tấm', qty: 1, price: 60000 }],
+    subtotal: 60000,
+    delivery_fee: 20000,
+    delivery_km: 2.8,
+    total: 80000,
+  };
+  server.handlers[`GET ${LAN}/profile`] = () => profileWithAddress;
+  server.handlers[`POST ${LAN}/analyze`] = () => ({
+    cart,
+    order: { fulfillment: 'delivery', date: null, time: null, note: null },
+  });
+  server.handlers['POST /api/v1/inbox/maps/locate'] = () => ({
+    quote: { address, km: 2.8, minutes: 7, fee: 20000, to: { lat: 10.776, lon: 106.701 } },
+  });
+  server.handlers[`POST ${LAN}/orders`] = () => order;
+  server.handlers[`PUT ${LAN}/profile`] = ({ json }) => json;
+  server.handlers['GET /api/v1/inbox/orders/o1/qr'] = () => ({ qr_url: null, total: 80000 });
+  const user = await openLan();
+  const panel = within(screen.getByRole('complementary', { name: 'Tích hợp ChatOS' }));
+  await user.click(screen.getByRole('button', { name: /Tích hợp: AI/ }));
+  await screen.findByText(/1 phần món trong giỏ/);
+  await user.click(panel.getByRole('tab', { name: 'Món' }));
+  expect(await panel.findByText(/Phí ship, 2,8 km/, {}, { timeout: 3000 })).toBeTruthy();
+  await user.click(panel.getByRole('button', { name: /Tạo QR thanh toán · 80\.000/ }));
+  await waitFor(() => expect(server.sent('POST', `${LAN}/orders`)).toHaveLength(1));
+  expect(server.sent('POST', `${LAN}/orders`)[0].json).toMatchObject({
+    fulfillment: 'delivery',
+    delivery_fee: 20000,
+    delivery_km: 2.8,
+  });
+  expect((await panel.findByText('Tổng cộng')).parentElement?.textContent).toMatch(/80\.000/);
+  await user.click(panel.getByRole('tab', { name: 'Giao hàng' }));
+  expect((await panel.findByText('Tổng bill')).parentElement?.textContent).toMatch(/80\.000/);
+  expect(panel.queryByText('Khách trả tài xế')).toBeNull();
+}, 10_000);
 
 it('khách thanh toán xong: địa chỉ khách tự chuyển sang Giao hàng, chọn vị trí khớp nhất và gắn vào đơn', async () => {
   const paid = { ...deliveryOrder, payment_status: 'paid', paid_at: '2026-12-29T08:00:00Z' };

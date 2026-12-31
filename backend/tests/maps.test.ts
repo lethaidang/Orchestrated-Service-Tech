@@ -124,6 +124,14 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
     };
     const q = await executeTool('quote_delivery', { address: '25 Nguyễn Thị Minh Khai, Q1' }, ctx);
     expect(q).toMatchObject({ km: 3.2, delivery_fee: 22000 });
+    // khách đã gọi món: AI nhận luôn tổng gồm cả ship
+    expect(
+      await executeTool(
+        'quote_delivery',
+        { address: '25 Nguyễn Thị Minh Khai, Q1', items: [{ name: 'Phở bò tái', qty: 2 }] },
+        ctx,
+      ),
+    ).toMatchObject({ food_vnd: 130000, delivery_fee: 22000, total_with_ship_vnd: 152000 });
     const o = await executeTool(
       'create_order',
       {
@@ -638,7 +646,7 @@ describe('bản đồ giao hàng + tiền ship kiểu Grab', () => {
         },
       })
     ).json();
-    expect(o2).toMatchObject({ delivery_fee: 28000, delivery_km: 4.3, total: o2.subtotal });
+    expect(o2).toMatchObject({ delivery_fee: 28000, delivery_km: 4.3, total: o2.subtotal + 28000 });
     expect(
       (
         await app.inject({

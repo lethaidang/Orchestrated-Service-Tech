@@ -9,6 +9,7 @@ import { patchOrder } from '../order/orderApi';
 import { AddressPicker } from './AddressPicker';
 import { CourierPanel } from './CourierPanel';
 import { ShipperCard } from './ShipperCard';
+import { isShipInBill } from './deliveryAddress';
 import type { DeliveryQuote } from './mapApi';
 
 const SHOP_LOCATION = '10.7651858,106.6871501';
@@ -62,7 +63,7 @@ function DeliveryBoard({
       await patchOrder(order.id, {
         address: quote.address,
         delivery_km: quote.km,
-        ...(quote.fee != null && { delivery_fee: quote.fee }),
+        delivery_fee: quote.fee ?? 0, // ngoài vùng giao: không tự tính ship, bill sẽ nhắc hỏi chủ quán
       }),
     );
   };
@@ -113,7 +114,13 @@ function DeliveryBoard({
       {!tripStarted && (
         <AddressPicker
           currentAddress={deliveryAddress?.address || said}
-          successMessage={order ? 'Đã gắn địa chỉ giao vào đơn.' : 'Đã lưu địa chỉ khách.'}
+          successMessage={
+            !order
+              ? 'Đã lưu địa chỉ khách.'
+              : order.payment_status === 'qr_sent'
+                ? 'Đã gắn địa chỉ vào đơn. Tổng bill tính lại theo phí ship mới, xem ở tab Món rồi gửi lại cho khách.'
+                : 'Đã gắn địa chỉ giao vào đơn.'
+          }
           onPick={pickAddress}
         />
       )}
@@ -230,24 +237,35 @@ function Recipient({ order }: { order: Order }) {
   );
 }
 
-/** Tiền món trả quán (QR hoặc tài xế thu hộ), phí ship khách trả tài xế khi nhận hàng. */
+/** Tiền món và phí ship thu chung một bill (QR hoặc tài xế thu hộ). Đơn cũ: ship khách trả tài xế khi nhận hàng. */
 function Money({ order }: { order: Order }) {
   const isPaid = order.payment_status === 'paid';
   const cod = order.courier && order.courier.status !== 'cancelled' ? order.courier.cod : 0;
+  const isInBill = isShipInBill(order);
+  const status = (
+    <span className={`co-go-paid${isPaid ? ' ok' : ''}`}>
+      {isPaid ? 'Đã thu' : cod ? 'Tài xế thu hộ' : 'Chưa thu'}
+    </span>
+  );
   return (
     <div className="co-go-card">
       <div className="co-go-money">
         <span>Tiền món</span>
         <b>{formatMoney(order.subtotal)}</b>
-        <span className={`co-go-paid${isPaid ? ' ok' : ''}`}>
-          {isPaid ? 'Đã thu' : cod ? 'Tài xế thu hộ' : 'Chưa thu'}
-        </span>
+        {!isInBill && status}
       </div>
-      {order.address && order.delivery_fee != null && (
+      {(isInBill || order.address) && order.delivery_fee != null && (
         <div className="co-go-money">
           <span>Phí ship</span>
           <b>{formatMoney(order.delivery_fee)}</b>
-          <span className="co-go-paid">Khách trả tài xế</span>
+          {!isInBill && <span className="co-go-paid">Khách trả tài xế</span>}
+        </div>
+      )}
+      {isInBill && (
+        <div className="co-go-money">
+          <span>Tổng bill</span>
+          <b>{formatMoney(order.total)}</b>
+          {status}
         </div>
       )}
     </div>

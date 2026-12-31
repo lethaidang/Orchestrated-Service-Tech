@@ -50,7 +50,7 @@ async function tripRequest(propertyId: string, o: any, b: any): Promise<CourierR
       phone: o.guest_phone,
     },
     items: (o.items || []).map((x: any) => ({ name: String(x.name), qty: Number(x.qty) || 1 })),
-    cod: b?.cod ? Number(o.subtotal) : 0,
+    cod: b?.cod ? Number(o.total) : 0, // món + ship: quán trả cước cho tài xế
     note: String(b?.note ?? o.notes ?? '')
       .trim()
       .slice(0, 200),

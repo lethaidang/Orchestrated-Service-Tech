@@ -604,10 +604,21 @@ export const toolDefs = [
   {
     name: 'quote_delivery',
     description:
-      'Tính phí ship cho đơn giao tận nơi: đưa địa chỉ khách → quãng đường (km) từ quán + phí ship. Gọi khi khách hỏi phí ship; dùng đúng phí trả về.',
+      'Tính phí ship cho đơn giao tận nơi: đưa địa chỉ khách → quãng đường (km) từ quán + phí ship. Gọi khi khách hỏi phí ship; dùng đúng phí trả về. Khách đã gọi món thì gửi kèm items để có tổng cả món và ship.',
     input_schema: {
       type: 'object',
-      properties: { address: { type: 'string', description: 'Địa chỉ giao hàng khách đưa' } },
+      properties: {
+        address: { type: 'string', description: 'Địa chỉ giao hàng khách đưa' },
+        items: {
+          type: 'array',
+          description: 'Các món khách đang đặt (tên đúng thực đơn, số lượng)',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, qty: { type: 'integer', minimum: 1 } },
+            required: ['name', 'qty'],
+          },
+        },
+      },
       required: ['address'],
     },
   },
@@ -757,14 +768,18 @@ async function withRightTotal(content: string, ctx: any) {
 }
 // Khách hỏi "hết nhiêu": AI phải nói đúng tổng máy chủ vừa tính; nói số khác (260.000đ thành 25.000đ) thì gửi câu đúng thay vào.
 async function withQuotedTotal(content: string, ctx: any) {
-  const quotes: { items: any[]; total: number }[] = ctx.quotes || [];
+  const quotes: { items: any[]; total: number; ship?: number }[] = ctx.quotes || [];
   const last = quotes[quotes.length - 1];
   if (!last || quotes.some((q) => pricesIn(content).includes(q.total))) return content;
   const lang = ctx.conversation_id ? await guestLanguage(ctx.conversation_id) : 'vi';
   const dishes = last.items.map((x: any) => `${x.qty} ${x.name}`).join(', ');
+  if (lang === 'en' && last.ship)
+    return `${dishes} plus ${last.ship.toLocaleString('en-US')} VND delivery: ${last.total.toLocaleString('en-US')} VND in total.`;
   if (lang === 'en')
     return `${dishes}: ${last.total.toLocaleString('en-US')} VND in total. Takeaway or delivery?`;
-  const text = `Dạ ${dishes} tổng ${last.total.toLocaleString('vi-VN')}đ ạ. Mình lấy mang về hay giao tận nơi ạ?`;
+  const text = last.ship
+    ? `Dạ ${dishes}, phí ship ${last.ship.toLocaleString('vi-VN')}đ, tổng cộng ${last.total.toLocaleString('vi-VN')}đ ạ.`
+    : `Dạ ${dishes} tổng ${last.total.toLocaleString('vi-VN')}đ ạ. Mình lấy mang về hay giao tận nơi ạ?`;
   return lang === 'vi' ? text : (await translateToLanguage(text, lang)) || text;
 }
 // Khách dị ứng: AI không được bảo món "không có sữa", "yên tâm dùng" (thực đơn không ghi đủ thành phần).
@@ -1003,6 +1018,16 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
                 error:
                   'Không tính được phí ship tự động cho địa chỉ này — nói khách nhân viên sẽ báo phí ship.',
               };
+      // Phí ship tính chung vào bill: đưa luôn tổng cho AI đọc, không để AI tự cộng.
+      const items =
+        result.delivery_fee != null && args.items?.length
+          ? await priceItems(ctx.property.id, args.items).catch(() => null)
+          : null;
+      if (items) {
+        const total = sumOf(items) + result.delivery_fee;
+        (ctx.quotes ??= []).push({ items, total, ship: result.delivery_fee });
+        result = { ...result, food_vnd: sumOf(items), total_with_ship_vnd: total };
+      }
     } else if (
       name === 'create_order' &&
       ctx.mustConfirm &&
@@ -1024,7 +1049,7 @@ async function executeToolUnlocked(name: string, args: any, ctx: any) {
         created: false,
         staff_notified: true,
         notice:
-          'No order was created. Tell the guest briefly that staff will confirm the delivery order and the total shortly. Do not state a total or an order code.',
+          'No order was created. Tell the guest briefly that staff will confirm the delivery order and send the VietQR bill (dishes + shipping fee) shortly. Do not state an order code, and no total unless quote_delivery returned it.',
       };
     } else if (name === 'create_order') {
       // AI không tự đặt nguồn đơn / phí
@@ -1456,7 +1481,7 @@ export async function shopFacts(propertyId: string) {
   const s = { name: shop.name, address: shop.address, o: shop.open_time, c: shop.close_time };
   return (
     `
-SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; map link: https://maps.google.com/?q=${SHOP_COORD.lat},${SHOP_COORD.lon} (when the guest asks the way, give the address and this link; never describe routes or landmarks yourself); opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. DELIVERY orders are entered by staff: never state their total.` +
+SHOP FACTS (verified — use exactly these, never invent any other address, hours or fee): name "${s.name}"; address: ${s.address}; map link: https://maps.google.com/?q=${SHOP_COORD.lat},${SHOP_COORD.lon} (when the guest asks the way, give the address and this link; never describe routes or landmarks yourself); opening hours: ${s.o}–${s.c} every day; delivery fee (Vietnamese): ${shipRuleText()}. If the guest asks the shipping fee to an address, call quote_delivery and use exactly the returned delivery_fee; if it fails, say staff will confirm the shipping fee. The shipping fee is part of the bill: a delivery total = dishes + shipping, paid together by VietQR (never say the guest pays the shipper separately). State a delivery total only as the total_with_ship_vnd returned by quote_delivery (send items with it); without it, do not state a delivery total. DELIVERY orders are entered by staff.` +
     (await menuFacts(propertyId))
   );
 }

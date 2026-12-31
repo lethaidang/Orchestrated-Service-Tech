@@ -6,6 +6,7 @@ import type { Order } from '../../inbox/types';
 import { ActionButton } from '../ActionButton';
 import { deskLink, openDeskLink, toDayString } from '../../desk/sections';
 import { usePanel } from '../PanelContext';
+import { isShipInBill } from '../delivery/deliveryAddress';
 import { isPaidAndOpen } from '../statusChips';
 import { patchOrder } from './orderApi';
 import { PaymentStep } from './PaymentStep';
@@ -38,8 +39,7 @@ export function OrderProgress({ order }: { order: Order }) {
         <div>
           <strong>{FULFILLMENT_TITLE[order.fulfillment] ?? 'Đơn mang về'}</strong>
           <span>
-            {isPaidAndOpen(order) ? 'Đã thanh toán' : ORDER_STATUS[order.status]} ·{' '}
-            {formatMoney(order.subtotal)}
+            {isPaidAndOpen(order) ? 'Đã thanh toán' : ORDER_STATUS[order.status]} · {formatMoney(order.total)}
           </span>
         </div>
         <span className="co-book-table">{order.code}</span>
@@ -56,10 +56,21 @@ export function OrderProgress({ order }: { order: Order }) {
             </li>
           ))}
         </ul>
-        {/* Chỉ tiền món: phí ship khách trả riêng cho shipper, xem ở tab Giao hàng. */}
+        {isShipInBill(order) && (
+          <>
+            <div className="co-fnb-row">
+              <span>Tiền món</span>
+              <strong>{formatMoney(order.subtotal)}</strong>
+            </div>
+            <div className="co-fnb-row">
+              <span>Phí ship</span>
+              <strong>{formatMoney(order.delivery_fee)}</strong>
+            </div>
+          </>
+        )}
         <div className="co-fnb-row total">
-          <span>Tổng tiền món</span>
-          <strong>{formatMoney(order.subtotal)}</strong>
+          <span>{isShipInBill(order) ? 'Tổng cộng' : 'Tổng tiền món'}</span>
+          <strong>{formatMoney(order.total)}</strong>
         </div>
         {order.wanted_at && (
           <div className="co-fnb-row">

@@ -31,7 +31,8 @@ export async function orderQr(propertyId: string, id: string) {
   const customer = String(profile?.full_name || o.guest_name || '').trim();
   const items = (o.items || []) as any[],
     subtotal = Number(o.subtotal),
-    total = Number(o.total);
+    total = Number(o.total),
+    ship = total > subtotal ? Number(o.delivery_fee) : 0; // đơn cũ (trước 01/01/2027) chỉ thu tiền món
   const description = transferNote(customer, o.code);
   const qr = await vietQrDataUrl({
     bin: s.bank_bin,
@@ -55,10 +56,24 @@ export async function orderQr(propertyId: string, id: string) {
       text:
         `Tổng món: ${money(subtotal)}` + (sumItems === subtotal ? '' : ` (cộng lại được ${money(sumItems)})`),
     },
+    ...(ship
+      ? [
+          {
+            ok: o.delivery_km != null,
+            text:
+              o.delivery_km != null
+                ? `Phí ship: ${money(ship)} (${o.delivery_km.toLocaleString('vi-VN')} km)`
+                : `Phí ship ${money(ship)} là tạm tính. Chọn địa chỉ ở tab Giao hàng để tính đúng`,
+          },
+        ]
+      : o.fulfillment === 'delivery' && !o.delivery_fee
+        ? [{ ok: false, text: 'Bill chưa có phí ship: địa chỉ ngoài vùng giao, hỏi lại chủ quán' }]
+        : []),
     {
-      ok: subtotal === total,
+      ok: subtotal + ship === total,
       text:
-        `Tổng thanh toán: ${money(total)}` + (subtotal === total ? '' : ` (tiền món là ${money(subtotal)})`),
+        `Tổng thanh toán: ${money(total)}` +
+        (subtotal + ship === total ? '' : ` (món và ship cộng lại được ${money(subtotal + ship)})`),
     },
   ];
   return {
@@ -74,8 +89,9 @@ export async function orderQr(propertyId: string, id: string) {
       fulfillment: o.fulfillment,
       items: items.map((x) => ({ name: x.name, qty: Number(x.qty), price: Number(x.price) })),
       subtotal,
+      delivery_fee: ship,
       total,
-    }, // bill QR chỉ có tiền món: không in địa chỉ, không tính tiền ship
+    }, // bill QR gồm tiền món và phí ship; không in địa chỉ
     checks,
     ready: checks.every((c) => c.ok),
   };

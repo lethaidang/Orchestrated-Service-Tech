@@ -8,8 +8,14 @@ import { ActionButton } from '../ActionButton';
 import { usePanel } from '../PanelContext';
 import { addDays, shopDate } from '../booking/bookingTime';
 import { EMPTY_ORDER_OPTIONS, wayOf, type CartItem, type OrderOptions } from '../usePanelDraft';
+import { quoteFor } from '../delivery/deliveryAddress';
+import { locateAddress } from '../delivery/mapApi';
 import { cartTotals, menuQuery, setNote, type MenuItem } from './menu';
 
+const shopQuery = {
+  queryKey: ['shop'],
+  queryFn: () => api<{ delivery_fee?: number | string }>('/api/v1/inbox/shop'),
+};
 const MAX_QUANTITY = 99;
 const WAYS: { id: Fulfillment; icon: IconName; label: string }[] = [
   { id: 'takeaway', icon: 'dish', label: 'Mang về' },
@@ -66,9 +72,15 @@ function toggleCannotEat(text: string, chip: string) {
 export function CartSummary() {
   const { conversationId, draft, updateDraft, profile, setOrder } = usePanel();
   const { data: menu = [] } = useQuery(menuQuery);
+  const { data: shop } = useQuery(shopQuery);
   const { cart, orderOptions } = draft;
   const way = wayOf(draft);
   const { portions, subtotal } = cartTotals(cart);
+  // Phí ship cộng vào bill: theo vị trí địa chỉ khách; chưa có vị trí thì tạm tính theo phí mặc định của quán.
+  const address = profile.values.address.trim();
+  const quote = way === 'delivery' ? quoteFor(address, draft) : null;
+  const shipFee = way !== 'delivery' ? 0 : quote ? (quote.fee ?? 0) : Number(shop?.delivery_fee ?? 0);
+  const total = subtotal + shipFee;
   const today = shopDate(new Date());
   const tomorrow = addDays(today, 1);
   const setOptions = (changes: Partial<OrderOptions>) =>
@@ -86,6 +98,13 @@ export function CartSummary() {
   ].filter(Boolean);
 
   // Lên món không cần địa chỉ: khách thanh toán xong, panel mới chuyển địa chỉ sang tab Giao hàng.
+  // Đơn giao chỉ lấy km, phí ship của địa chỉ đó để cộng vào bill; bản đồ lỗi / không khớp thì bill ghi rõ là tạm tính.
+  const findQuote = async () => {
+    if (way !== 'delivery' || quote || !address || draft.located === address) return quote;
+    const found = await locateAddress(address).catch(() => null);
+    if (found) updateDraft({ located: address, delivery: found });
+    return found;
+  };
   const createOrder = async () => {
     if (!profile.values.full_name.trim() || !profile.values.phone.trim()) {
       updateDraft({ tab: 'guest' });
@@ -101,6 +120,7 @@ export function CartSummary() {
     ]
       .filter(Boolean)
       .join(' · ');
+    const place = await findQuote();
     const order = await api<Order>(`${conversationPath(conversationId)}/orders`, {
       method: 'POST',
       json: {
@@ -112,6 +132,7 @@ export function CartSummary() {
         })),
         ...(orderOptions.time && { date: orderOptions.date || today, time: orderOptions.time }),
         ...(notes && { notes }),
+        ...(place && { delivery_fee: place.fee ?? 0, delivery_km: place.km }),
         guest_name: profile.values.full_name,
         guest_phone: profile.values.phone,
       },
@@ -303,6 +324,32 @@ export function CartSummary() {
           <span>Tiền món, {portions} phần</span>
           <b>{formatMoney(subtotal)}</b>
         </div>
+        {way === 'delivery' && (
+          <>
+            <div>
+              <span>
+                Phí ship
+                {quote?.km != null && `, ${quote.km.toLocaleString('vi-VN')} km`}
+                {!quote && ' (tạm tính)'}
+              </span>
+              <b>{quote && quote.fee == null ? 'Chưa tính' : formatMoney(shipFee)}</b>
+            </div>
+            <div>
+              <span>Tổng cộng</span>
+              <b>{formatMoney(total)}</b>
+            </div>
+            {!quote && (
+              <p className="co-bill-missing">
+                {address
+                  ? 'Chưa có vị trí của địa chỉ khách. Chọn ở tab Giao hàng để tính đúng phí ship.'
+                  : 'Chưa có địa chỉ khách nên phí ship chỉ là tạm tính.'}
+              </p>
+            )}
+            {quote && quote.fee == null && (
+              <p className="co-bill-missing">Địa chỉ ngoài vùng giao: hỏi lại chủ quán về phí ship.</p>
+            )}
+          </>
+        )}
         {missing.length > 0 && <p className="co-bill-missing">Còn thiếu {missing.join(', ')} của khách.</p>}
         <ActionButton
           className="primary co-make"
@@ -310,7 +357,7 @@ export function CartSummary() {
           onAction={createOrder}
           successMessage="Đã tạo QR. Xem lại bill rồi bấm “Gửi khách”."
         >
-          Tạo QR thanh toán · {formatMoney(subtotal)}
+          Tạo QR thanh toán · {formatMoney(total)}
         </ActionButton>
       </section>
     </div>

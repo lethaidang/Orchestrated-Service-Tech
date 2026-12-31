@@ -20,8 +20,8 @@ interface Bill {
 function useBill(order: Order) {
   const { savedName } = usePanel().profile;
   return useQuery({
-    // Tên khách in trên bill, nên đổi tên thì vẽ lại.
-    queryKey: ['bill', order.id, order.total, savedName],
+    // Tên khách in trên bill, nên đổi tên thì vẽ lại; có km thì phí ship hết là tạm tính.
+    queryKey: ['bill', order.id, order.total, order.delivery_km, savedName],
     queryFn: async (): Promise<Bill> => {
       const data = await api<BillData>(`${orderPath(order.id)}/qr`);
       return { data, image: await drawBill(data) };
