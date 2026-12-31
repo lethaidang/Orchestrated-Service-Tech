@@ -80,3 +80,33 @@ it('mẫu fine-tune cũ không nhận reasoning_effort', async () => {
   expect(asked[0]!.body.model).toBe('ft:gpt-4.1-mini:quan::abc');
   expect(asked[0]!.body).not.toHaveProperty('reasoning_effort');
 });
+
+it('những gì đã học khi dùng Gemini thì ChatGPT nhận y hệt: câu nhân viên trả lời, chữ viết tắt, luật quán, thực đơn', async () => {
+  await query('insert into svc_ai.kb_chunks(property_id,source,content) values($1,$2,$3)', [
+    property.id,
+    'owner_answer:amen:chỗ đậu xe',
+    '[amen:chỗ đậu xe] có chỗ đậu xe không\nDạ quán có bãi xe miễn phí bên hông ạ',
+  ]);
+  await query('insert into svc_ai.ai_shorthand(property_id,term,meaning) values($1,$2,$3)', [
+    property.id,
+    'dxe',
+    'đậu xe',
+  ]);
+  chatGpt = () => say('ok');
+  await providerAgent('quán có chỗ dxe ko', { property });
+  delete process.env.CHATGPT_API_KEY;
+  await providerAgent('quán có chỗ dxe ko', { property });
+
+  expect(hosts()).toEqual(['api.openai.com', GEMINI]);
+  const [toChatGpt, toGemini] = asked.map((call) => call.body);
+  const learned = toChatGpt.messages[0].content;
+  expect(learned).toContain('bãi xe miễn phí bên hông');
+  expect(learned).toContain('Phở bò tái — 65.000đ');
+  expect(learned).toContain('OWNER RULES FOR AI');
+  expect(learned).toBe(toGemini.systemInstruction.parts[0].text);
+  expect(toChatGpt.messages.at(-1).content).toContain('dau xe'); // đã hiểu chữ viết tắt vừa học
+  expect(toChatGpt.messages.at(-1).content).toBe(toGemini.contents.at(-1).parts[0].text);
+  expect(toChatGpt.tools.map((tool: any) => tool.function.name)).toEqual(
+    toGemini.tools[0].functionDeclarations.map((tool: any) => tool.name),
+  );
+});
