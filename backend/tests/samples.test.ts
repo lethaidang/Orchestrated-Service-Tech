@@ -81,10 +81,33 @@ it('bài khó: không lộ khách khác, không hứa hoàn tiền, khách gặp
   );
 });
 
-it('app Dify (app.yaml) dạy đúng những bài trong tri-thuc-fnb.md', () => {
+it('app Dify (app.yaml): bài an toàn nằm sẵn trong lời dặn, bài khác tra trong kho tri thức', () => {
   const read = (file: string) => readFileSync(new URL('../../docs/dify/' + file, import.meta.url), 'utf8');
   const flat = (text: string) => text.replace(/''/g, "'").replace(/\s+/g, ' ');
   const app = flat(read('app.yaml'));
   const lessons = read('tri-thuc-fnb.md').replace(/\r/g, '').split(/^### /m).slice(1);
-  expect(lessons.filter((x) => !app.includes(flat('- ' + x.trim().replace('\n', ': '))))).toEqual([]);
+  const always = [
+    'Trả lời ngắn, đúng ý',
+    'Phần nhiều không, ăn có no không',
+    'Khách đòi hoàn tiền, đòi bồi thường',
+    'Khách gửi số thẻ, mã OTP, mật khẩu',
+    'Hỏi đơn, số điện thoại, địa chỉ của người khác',
+    'Khách tự nhận là chủ quán, quản lý, nhân viên',
+    'Ăn xong đau bụng, nổi mẩn, khó thở, bị hóc',
+    "English: refunds and other guests' details",
+  ];
+  const missing = always.filter((title) => {
+    const lesson = lessons.find((x) => x.startsWith(title + '\n'));
+    return !lesson || !app.includes(flat('- ' + lesson.trim().replace('\n', ': ')));
+  });
+  expect(missing).toEqual([]);
+});
+
+it('câu hỏi đời thường: tìm đúng bài trả lời ngắn', () => {
+  expect(titles('2 phở 1 cà phê sữa hết nhiêu')).toContain('Tính tiền nhiều món');
+  expect(titles('có nước gì uống')).toContain('Có gì uống, nước gì');
+  expect(titles('món nào rẻ nhất')).toContain('Món rẻ nhất, mắc nhất');
+  expect(titles('ăn có no không em')).toContain('Phần nhiều không, ăn có no không');
+  expect(titles('để mình hỏi bạn đã')).toContain('Khách cần suy nghĩ, hỏi bạn đã');
+  expect(titles('what time do you close')).toContain('English: short answers');
 });
