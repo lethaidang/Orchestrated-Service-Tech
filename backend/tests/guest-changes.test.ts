@@ -34,6 +34,9 @@ const call = (method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string, payload?: u
 const vnDay = (plus: number) =>
   new Date(Date.now() + 7 * 3600_000 + plus * 86400_000).toISOString().slice(0, 10);
 const says = async (id: string, ...lines: string[]) => {
+  // PGlite chỉ ghi giờ tới mili giây: chờ sang mốc mới để tin khách luôn nằm SAU đơn / bàn vừa tạo.
+  const now = Date.now();
+  while (Date.now() === now) await new Promise((done) => setTimeout(done, 1));
   for (const text of lines)
     await query("insert into svc_inbox.messages(conversation_id,role,content) values($1,'guest',$2)", [
       id,
