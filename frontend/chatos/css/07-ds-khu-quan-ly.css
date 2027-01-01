@@ -192,8 +192,14 @@ body:has(.app-side) {
   padding: 16px 0;
   overflow-y: auto;
   overflow-x: clip;
-  border-right: 1px solid var(--side-line);
-  background: var(--nav-panel);
+  background: var(--night); /* xanh than của logo (chủ dự án chọn 02/01/2027); bộ màu quán đổi được */
+  --side-ink: #e6ecf8;
+  --side-line: rgba(255, 255, 255, 0.16);
+  --side-hover: rgba(255, 255, 255, 0.08);
+  --side-current: rgba(255, 255, 255, 0.16);
+}
+.app-side :focus-visible {
+  outline-color: var(--nav-panel);
 }
 /* chữ chỉ mờ đi chứ không gỡ bỏ: biểu tượng đứng yên khi mở / thu, trình đọc màn hình vẫn đọc được tên */
 .side-label {
@@ -265,10 +271,10 @@ body:has(.app-side) {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
-/* khu đang mở: nền xanh nhạt, chữ và biểu tượng xanh đậm */
+/* khu đang mở: nền sáng hơn một nấc, chữ và biểu tượng trắng */
 .side-item[aria-current='page'] {
   background: var(--side-current);
-  color: var(--primary);
+  color: var(--nav-panel);
   font-weight: 700;
 }
 .side-item[aria-current='page']:hover {
