@@ -522,6 +522,23 @@ describe('ChatOS inbox routes', () => {
       'Dạ em gửi mình mã QR kèm bill ở bên dưới, mình xem rồi thanh toán giúp em ạ.',
     );
     expect(r.json().message.attachments[0]).toMatchObject({ type: 'image', mime: 'image/png' });
+    // bấm "Gửi lại cho khách" với đúng bill đó: khách nhận thêm một tin; bấm đúp thì vẫn chỉ một tin
+    const resend = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/v1/inbox/orders/${o.id}/send-bill`,
+        headers: { ...H, 'content-type': 'image/png' },
+        payload: png,
+      });
+    const again = (await resend()).json();
+    expect(again.message.id).not.toBe(r.json().message.id);
+    expect((await resend()).json().message.id).toBe(again.message.id); // tin trước còn trong hàng chờ
+    await drainQueue();
+    const sent = await query<any>(
+      `select delivery_status from svc_inbox.messages where conversation_id=$1 and outbound_idempotency_key like 'payment-bill:%'`,
+      [id],
+    );
+    expect(sent.rows.map((row) => row.delivery_status)).toEqual(['sent', 'sent']);
     expect(
       (
         await app.inject({

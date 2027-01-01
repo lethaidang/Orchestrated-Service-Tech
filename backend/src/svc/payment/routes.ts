@@ -64,16 +64,14 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
       const prior = (
         await query<any>(
           `select id,conversation_id,role,content,direction,external_message_id,delivery_status,error,attachments,sender_name,reply_to_message_id,created_at
-           from svc_inbox.messages where conversation_id=$1 and outbound_idempotency_key=$2 limit 1`,
+           from svc_inbox.messages where conversation_id=$1 and (outbound_idempotency_key=$2 or outbound_idempotency_key like $2 || ':%')
+           order by id desc limit 1`,
           [c.id, billKey],
         )
       ).rows[0];
-      if (prior)
-        return {
-          message: prior,
-          order: await getOrder(property.id, o.id),
-          delivery_pending: prior.delivery_status === 'queued' || prior.delivery_status === 'sending',
-        };
+      // Bill này còn đang gửi (bấm đúp): không gửi thêm. Đã gửi xong mà bấm "Gửi lại" thì gửi tin mới.
+      if (prior && ['queued', 'sending'].includes(prior.delivery_status))
+        return { message: prior, order: await getOrder(property.id, o.id), delivery_pending: true };
       const media = await storeMedia(
         property.id,
         c.id,
@@ -82,7 +80,13 @@ export async function registerPaymentRoutes(app: FastifyInstance, property: any)
         `bill-${o.code}.${mime === 'image/png' ? 'png' : 'jpg'}`,
       );
       const message = await withConversationLock(c.id, () =>
-        sendStaffAttachment(c, media, BILL_CAPTION, { orderId: o.id, status: 'qr_sent' }, billKey),
+        sendStaffAttachment(
+          c,
+          media,
+          BILL_CAPTION,
+          { orderId: o.id, status: 'qr_sent' },
+          prior ? `${billKey}:${prior.id}` : billKey,
+        ),
       );
       if (message.delivery_status === 'failed')
         throw new FnbError('Gửi bill cho khách không thành công: ' + (message.error || 'lỗi kênh'), 502);
