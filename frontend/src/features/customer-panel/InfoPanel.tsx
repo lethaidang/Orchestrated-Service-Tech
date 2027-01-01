@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
+import { Icon, type IconName } from '../../shared/ui/Icon';
 import { useInbox } from '../inbox/InboxContext';
 import { messagesQuery } from '../inbox/queries';
 import type { InboxEvent } from '../inbox/types';
@@ -21,11 +22,11 @@ import { useOrderAndBooking } from './useOrderAndBooking';
 import { usePanelDraft, type PanelTab } from './usePanelDraft';
 import { usePanelNotice } from './usePanelNotice';
 
-const TABS: { id: PanelTab; label: string }[] = [
-  { id: 'guest', label: 'Khách' },
-  { id: 'order', label: 'Món' },
-  { id: 'ship', label: 'Giao hàng' },
-  { id: 'book', label: 'Đặt bàn' },
+const TABS: { id: PanelTab; icon: IconName; label: string }[] = [
+  { id: 'guest', icon: 'user', label: 'Khách' },
+  { id: 'order', icon: 'dish', label: 'Món' },
+  { id: 'ship', icon: 'truck', label: 'Giao hàng' },
+  { id: 'book', icon: 'calendar', label: 'Đặt bàn' },
 ];
 
 interface InfoPanelProps {
@@ -173,7 +174,7 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
         )}
         <GuestBar conversationId={conversationId} values={profile.values} chip={chips.guest} />
         <div className="co-tabs" role="tablist" aria-label="Các phần của bảng Tích hợp">
-          {TABS.map(({ id, label }) => {
+          {TABS.map(({ id, icon, label }) => {
             const chip = chips[id];
             const dot = conversationId && chip.tone !== 'none' ? ` ${chip.tone}` : '';
             return (
@@ -187,6 +188,9 @@ export function InfoPanel({ conversationId: selectedId, isSignedIn, onOpen, onCl
                 title={conversationId ? `${label}: ${chip.text}` : label}
                 onClick={() => selectTab(id)}
               >
+                <span className="co-tab-icon">
+                  <Icon name={icon} />
+                </span>
                 <span className="co-tab-label">{label}</span>
                 <i className={`co-tab-dot${dot}`} />
               </button>

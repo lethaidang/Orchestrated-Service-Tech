@@ -5,20 +5,19 @@ description: Phong cách giao diện riêng của chủ dự án ChatOS / Your H
 
 # Phong cách riêng — giao diện ChatOS
 
-Chủ dự án chọn (27/12/2026): **giữ bố cục, không thiết kế lại từ đầu**.
-Chủ dự án chọn thêm (01/01/2027, theo ảnh mẫu phần mềm bán hàng): trang nhân viên nhìn **trưởng thành, cứng cáp, đơn giản như phần mềm kinh doanh**.
-Mục tiêu: nhìn như công cụ làm việc thật, không như mẫu web AI.
+Chủ dự án chọn (27/12/2026): **giữ bố cục + màu gốc, sửa chi tiết**. Không thiết kế lại từ đầu, không đổi bảng màu.
+Mục tiêu: nhìn như người tự code, có chất riêng của quán — không như mẫu web AI.
 
 ## 0. Không được đụng
 
 - **Trang đăng nhập** (`frontend/src/features/auth/*`, CSS `.co-login-*` trong 02 và 05): giữ nguyên cả code lẫn giao diện.
-- **Nút "✦ Tích hợp"**: giữ chữ, vị trí, cách hoạt động. Từ 02/01/2027 là nút xanh phẳng như nút chính (trước đó vàng cam), theo ảnh mẫu chủ dự án gửi.
-- Bố cục 3 cột, bốn tab Khách / Món / Giao hàng / Đặt bàn.
+- **Nút "✦ Tích hợp"**: giữ chữ, vị trí, cách hoạt động VÀ kiểu viên vàng cam chuyển màu như cũ. Đây là ngoại lệ có chủ đích; không thêm vệt sáng, nhấp nháy.
+- Bố cục 3 cột, các tab Khách / Món / Giao hàng / Đặt bàn, màu từng tab.
 
 ## 1. Màu — bảng gốc ở `frontend/chatos/css/01-ds-mau-va-khung.css`
 
-Xanh than `#102868` (thanh trên, khối đậm) · xanh bong bóng `#2454b4` (màu nhấn duy nhất: nút chính, tab đang mở, dòng đang chọn) ·
-đỏ `--co-alert` (số chưa đọc, cần nhân viên) · xanh lá (đã trả tiền, giao hàng) · nâu cam (đang làm, cảnh báo). Nền trắng và xám trung tính (`--co-canvas`, `--co-chat-bg`).
+Xanh than `#102868` (thanh trên, khối đậm) · xanh bong bóng `#2454b4` (nút chính) · vàng ngọn lửa `#ffd060` (số chưa đọc, nhấn) ·
+cam trái tim `#f8a828`/`#ff8a3d` (món) · xanh lá `#2f7d2a`/`#2f9e44` (giao hàng, trực tuyến). Nền trang xanh trời nhạt **phẳng** `#e6f0fb`.
 Dùng biến `--co-*`; trang khác chép đúng giá trị này.
 
 ## 2. Dấu vết AI — CẤM
@@ -33,15 +32,12 @@ Dùng biến `--co-*`; trang khác chép đúng giá trị này.
 
 ## 3. Chi tiết thủ công — NÊN (xem `frontend/chatos/css/06-ds-chi-tiet-dac-sac.css`)
 
-- Các cột sát nhau, tràn hết màn hình, ngăn bằng đường kẻ 1px; không thẻ nổi, không bóng đổ (trừ menu, hộp nổi).
-- Góc: thẻ 6px, nút / ô nhập / nhãn 4px; chỉ ảnh khách, số đếm, công tắc là tròn.
-- Khung tin nhắn nền xám phẳng, bong bóng khách trắng không viền; không hoạ tiết, không chấm ô ly.
-- Cuộc chat đang chọn: nền xanh nhạt + vạch xanh 3px bên trái. Nhãn trạng thái trong danh sách: đặc màu, chữ trắng.
-- Điểm nhận diện: cột trái xanh than `--night`, mục đang mở có vạch vàng ngọn lửa. Đây là chỗ nổi bật duy nhất, phần còn lại trắng xám.
-- Dòng chat 3 tầng: tên + giờ · câu cuối + số chưa đọc · hàng nhãn (kênh, đơn, bàn). Không tiêu đề to, không ô biểu tượng trang trí.
-- Tab panel phải: chữ xanh + gạch chân, không tô nền, không mỗi tab một màu.
+- Nền khung tin nhắn chấm nhỏ như giấy ô ly; nhãn ngày viền đứt như tem.
+- Cuộc chat đang chọn: vạch vàng→cam 4px bên trái, ảnh đại diện viền vàng mảnh.
+- Thẻ món: vạch vàng→cam hiện trên đầu khi rê / đã chọn.
+- Thanh cuộn mảnh màu xanh logo; bóng mềm, thấp (≤ 12px blur cho thẻ nhỏ).
 - Chuyển động chỉ đổi màu nền/viền ≤ 150ms, bọc trong `prefers-reduced-motion: no-preference`.
-- Chữ: Inter 14px, đậm nhất 600 (trang đăng nhập giữ Be Vietnam Pro); câu chữ giọng chủ quán, ngắn, cụ thể.
+- Chữ: Be Vietnam Pro; câu chữ giọng chủ quán, ngắn, cụ thể.
 
 ## 4. Kiểm tra trước khi đưa lên
 

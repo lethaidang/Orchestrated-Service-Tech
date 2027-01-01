@@ -50,6 +50,7 @@ export function MenuView() {
   return (
     <section className="desk" aria-labelledby="desk-title">
       <DeskHead
+        icon="thuc-don"
         title="Thực đơn"
         count={soldOut}
         countLabel="Món đang tạm hết"

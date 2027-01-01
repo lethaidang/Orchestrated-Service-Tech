@@ -16,7 +16,10 @@ export function AssistantRow({ isSelected, onSelect }: { isSelected: boolean; on
           <RowOpenButton isSelected={isSelected} describedBy="co-row-assistant">
             Trợ lý AI
           </RowOpenButton>
-          <PinMark />
+          <ChannelTag channel="web" />
+          <span className="co-time" aria-hidden="true">
+            📌
+          </span>
         </div>
         <div className="co-line" id="co-row-assistant">
           <span className="co-preview">Thực đơn, đặt món, đặt bàn và giao hàng</span>
@@ -67,14 +70,18 @@ export function ConversationRow(props: ConversationRowProps) {
     >
       <RowAvatar seed={conversation.id} isSelected={isSelected}>
         <GuestPicture conversation={conversation} />
-        <ChannelBadge channel={conversation.channel} />
       </RowAvatar>
       <div className="co-body">
         <div className="co-line">
           <RowOpenButton isSelected={isSelected} describedBy={summaryId}>
             {displayName(conversation)}
           </RowOpenButton>
-          {conversation.is_pinned && <PinMark />}
+          <ChannelTag channel={conversation.channel} />
+          {conversation.is_pinned && (
+            <span className="co-pin" role="img" title="Đã ghim lên đầu" aria-label="Đã ghim lên đầu">
+              📌
+            </span>
+          )}
           <span className="co-time">{formatListTime(conversation.last_message_at)}</span>
           <ActionMenu trigger="⋯" label="Thao tác với đoạn chat" title="Thao tác">
             <div className="co-menu" role="menu">
@@ -93,6 +100,7 @@ export function ConversationRow(props: ConversationRowProps) {
             {lastRole === 'staff' && <span className="co-prefix">Bạn: </span>}
             {conversation.preview}
           </span>
+          <StatusTags conversation={conversation} />
           {unread > 0 && (
             <span className="co-pill">
               {unread}
@@ -100,33 +108,8 @@ export function ConversationRow(props: ConversationRowProps) {
             </span>
           )}
         </div>
-        <div className="co-tags">
-          <ChannelTag channel={conversation.channel} />
-          <StatusTags conversation={conversation} />
-        </div>
       </div>
     </li>
-  );
-}
-
-function PinMark() {
-  return (
-    <span className="co-pin" role="img" title="Đã ghim lên đầu" aria-label="Đã ghim lên đầu">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M9 3h6l-1 7 4 4H6l4-4-1-7zM12 14v7" />
-      </svg>
-    </span>
-  );
-}
-
-/** Ký hiệu kênh ở góc ảnh khách; tên kênh đã đọc ở nhãn bên cạnh. */
-function ChannelBadge({ channel }: { channel: ChannelName }) {
-  return (
-    CHANNELS[channel] && (
-      <span className={`co-badge ${channel}`} aria-hidden="true">
-        {CHANNELS[channel].short}
-      </span>
-    )
   );
 }
 
@@ -154,7 +137,14 @@ function StatusTags({ conversation }: { conversation: Conversation }) {
 }
 
 function ChannelTag({ channel }: { channel: ChannelName }) {
-  return CHANNELS[channel] && <span className="co-bk co-ch">{CHANNELS[channel].label}</span>;
+  return (
+    CHANNELS[channel] && (
+      <span className={`co-ch ${channel}`}>
+        <i className={`co-dot ${channel}`} />
+        {CHANNELS[channel].label}
+      </span>
+    )
+  );
 }
 
 interface RowAvatarProps {

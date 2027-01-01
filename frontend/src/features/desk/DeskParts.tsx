@@ -5,14 +5,16 @@ import { initialsOf } from '../../shared/lib/format';
 import { LineIcon } from './deskIcons';
 import { shiftDay, toDayString, type DeskSection } from './sections';
 
-/** Đầu khu: tên khu, số đếm, một dòng mô tả. */
+/** Đầu khu cùng kiểu với "Hộp thư": ô biểu tượng xanh, tên khu, số đếm vàng, một dòng mô tả. */
 export function DeskHead({
+  icon,
   title,
   count,
   countLabel,
   sub,
   children,
 }: {
+  icon: DeskSection;
   title: string;
   count?: number;
   countLabel?: string;
@@ -22,6 +24,9 @@ export function DeskHead({
   return (
     <header className="desk-head">
       <div className="desk-title">
+        <span className="desk-mark">
+          <LineIcon name={icon} className="desk-mark-icon" />
+        </span>
         <div>
           <h1 id="desk-title">
             {title}

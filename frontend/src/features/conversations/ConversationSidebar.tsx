@@ -37,30 +37,46 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
   return (
     <aside className="co-side" aria-label="Hộp thư" inert={!isSignedIn}>
       <div className="co-top">
-        <h2 className="co-sr">Hộp thư</h2>
-        <div className="co-find">
-          <label className="co-search">
-            <svg
-              viewBox="0 0 24 24"
-              width="17"
-              height="17"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              aria-hidden="true"
+        <SidebarTitle />
+        <label className="co-search">
+          <svg
+            viewBox="0 0 24 24"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m20 20-4.2-4.2" />
+          </svg>
+          <input
+            type="search"
+            placeholder="Tìm cuộc trò chuyện…"
+            aria-label="Tìm cuộc trò chuyện"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+        <div ref={chipRow} className="co-chips" role="toolbar" aria-label="Lọc hội thoại">
+          {FILTERS.map(({ value, label, isChannel }) => (
+            <button
+              key={value}
+              type="button"
+              className="co-chip"
+              aria-pressed={value === filter}
+              onClick={() => setFilter(value)}
             >
-              <circle cx="11" cy="11" r="6.5" />
-              <path d="m20 20-4.2-4.2" />
-            </svg>
-            <input
-              type="search"
-              placeholder="Tìm cuộc trò chuyện…"
-              aria-label="Tìm cuộc trò chuyện"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </label>
+              {isChannel && <i className={`co-dot ${value}`} />}
+              {label}
+              {value === 'staff' && waitingCount > 0 && <b className="co-chip-count">{waitingCount}</b>}
+            </button>
+          ))}
+        </div>
+        <div className="co-boxhead">
+          <SyncNote isLive={isLive} />
           <ActionMenu className="co-boxmenu" trigger="⋯" label="Tuỳ chọn hộp thư" title="Tuỳ chọn">
             <div className="co-menu" role="menu">
               <button type="button" onClick={props.onShowQuestions}>
@@ -81,21 +97,6 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
             </div>
           </ActionMenu>
         </div>
-        <div ref={chipRow} className="co-chips" role="toolbar" aria-label="Lọc hội thoại">
-          {FILTERS.map(({ value, label, isChannel }) => (
-            <button
-              key={value}
-              type="button"
-              className="co-chip"
-              aria-pressed={value === filter}
-              onClick={() => setFilter(value)}
-            >
-              {isChannel && <i className={`co-dot ${value}`} />}
-              {label}
-              {value === 'staff' && waitingCount > 0 && <b className="co-chip-count">{waitingCount}</b>}
-            </button>
-          ))}
-        </div>
       </div>
       <ConversationList
         filter={filter}
@@ -105,9 +106,36 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
         lastRoles={lastRoles}
         onDropConversation={props.onDropConversation}
       />
-      <SyncNote isLive={isLive} />
       <AccountFooter isSignedIn={isSignedIn} isLive={isLive} />
     </aside>
+  );
+}
+
+function SidebarTitle() {
+  const { data: conversations = [] } = useQuery(conversationsQuery);
+  const unread = conversations.reduce((sum, row) => sum + (Number(row.unread_count) || 0), 0);
+  return (
+    <div className="co-title">
+      <span className="co-mark" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-4 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
+          <path d="M8.5 9h7M8.5 12h4" />
+        </svg>
+      </span>
+      <h2>Hộp thư</h2>
+      <span className="co-total" aria-label="Tin chưa đọc" hidden={unread === 0}>
+        {unread}
+      </span>
+    </div>
   );
 }
 

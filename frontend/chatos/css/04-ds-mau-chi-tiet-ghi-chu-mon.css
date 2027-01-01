@@ -4,6 +4,7 @@
 /* =================================================================
    Chi tiết "trời xanh – lá xanh": ánh sáng, mây, chiều sâu — để giao diện không bị đơn điệu
    ================================================================= */
+.co-mark,
 .co-me {
   background: var(--co-brand);
   box-shadow: none;
@@ -29,10 +30,12 @@
 .co .co-btn.primary:hover:not(:disabled) {
   background: var(--co-brand-hover);
 }
-/* số tin chưa đọc: đỏ, dễ thấy; ký hiệu kênh trên ảnh khách: xanh */
-.co-pill {
-  background: var(--co-alert);
-  color: var(--co-surface);
+/* vàng của logo (ngọn lửa, chữ Hearth): số tin chưa đọc, chat đang chọn */
+.co-total,
+.co-pill,
+.co-badge {
+  background: #fcd860;
+  color: #0c306c;
 }
 
 /* Nút gọi AI trả lời tiếp (đầu khung chat, chỉ hiện khi AI đang tạm dừng vì nhân viên can thiệp) */
@@ -45,7 +48,7 @@
   color: #3d1d00;
   font: inherit;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
 }

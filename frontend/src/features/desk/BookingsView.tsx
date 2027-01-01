@@ -68,6 +68,7 @@ export function BookingsView({ onOpenChat }: { onOpenChat: (conversationId: stri
   return (
     <section className="desk" aria-labelledby="desk-title">
       <DeskHead
+        icon="dat-ban"
         title="Đặt bàn"
         count={active.length}
         countLabel="Lượt giữ bàn"
