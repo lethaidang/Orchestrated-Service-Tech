@@ -4,7 +4,6 @@
 /* =================================================================
    Chi tiết "trời xanh – lá xanh": ánh sáng, mây, chiều sâu — để giao diện không bị đơn điệu
    ================================================================= */
-.co-mark,
 .co-me {
   background: var(--co-brand);
   box-shadow: none;
@@ -31,7 +30,6 @@
   background: var(--co-brand-hover);
 }
 /* số tin chưa đọc: đỏ, dễ thấy; ký hiệu kênh trên ảnh khách: xanh */
-.co-total,
 .co-pill {
   background: var(--co-alert);
   color: var(--co-surface);
@@ -47,7 +45,7 @@
   color: #3d1d00;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
 }

@@ -15,6 +15,12 @@
     radial-gradient(46rem 34rem at 96% 94%, rgba(49, 135, 117, 0.2), transparent 65%),
     linear-gradient(135deg, #07162d 0%, #0c2850 54%, #102f4d 100%);
   isolation: isolate;
+  font:
+    15px/1.45 'Be Vietnam Pro',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   animation: co-login-fade-in 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
 .co-login-wrap::before,

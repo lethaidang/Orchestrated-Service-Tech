@@ -11,7 +11,7 @@
   background: none;
   color: var(--co-brand);
   font-size: inherit;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -31,7 +31,7 @@
   background: var(--co-surface);
   color: var(--co-ink);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -58,7 +58,7 @@
   background: var(--co-surface);
   color: var(--co-sub);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .co .co-nchip:hover:not(.on) {
   border-color: var(--co-brand);
@@ -86,7 +86,7 @@
   background: transparent;
   color: var(--co-brand);
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 .co .co-qty button:hover:not(:disabled) {
@@ -128,7 +128,7 @@
   background: transparent;
   color: var(--co-sub);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 .co-way-btn .co-icon {
@@ -143,7 +143,7 @@
   border-color: var(--co-line);
   background: var(--co-surface);
   color: var(--co-night);
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 1px 3px var(--co-shadow-raise);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -291,7 +291,7 @@
   background: var(--co-surface);
   color: var(--co-brand);
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 .co .co-mon-add:hover {
@@ -329,7 +329,7 @@
   border-radius: 4px;
   background: var(--co-flame);
   color: var(--co-night);
-  font-weight: 800;
+  font-weight: 600;
 }
 /* món đã chọn: ghi chú từng món, dị ứng, cách nhận, tạo QR */
 .co-bill {
@@ -375,7 +375,7 @@
   min-width: 0;
   color: var(--co-ink);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .co-bill-price {
@@ -405,7 +405,7 @@
 .co-bill-label {
   color: var(--co-ink);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 /* ghi chú cả đơn ngay dưới các món: dị ứng / không ăn được (chữ cam để bếp không bỏ sót), dặn thêm */
 .co-bill-notes {
@@ -452,7 +452,7 @@
   margin: 0;
   color: var(--co-warn-text);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .co-bill-total .co-btn.co-make {
   min-height: 44px;
@@ -629,7 +629,7 @@
   background: var(--co-danger-bg);
   color: var(--co-danger);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .co-tbl-map {
   display: grid;
@@ -647,7 +647,7 @@
   background: var(--co-surface);
   color: var(--co-ok-text);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   text-align: left;
 }
 .co-tbl-auto small {
@@ -666,7 +666,7 @@
 .co-tbl-area-name {
   color: var(--co-sub);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .co-tbl-tiles {
   display: grid;
@@ -711,7 +711,7 @@
   background: var(--co-ok-bg);
   color: var(--co-ok-text);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .co-tbl-guest.missing {
   background: var(--co-warn-bg);
@@ -760,7 +760,7 @@
   background: var(--co-flame);
   color: var(--co-night);
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .co-ticket-head small {
   color: var(--co-night-sub);
@@ -776,7 +776,7 @@
   min-width: 0;
   color: var(--co-flame);
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -834,7 +834,7 @@
   align-items: center;
   gap: 7px;
   color: var(--co-sub);
-  font-weight: 600;
+  font-weight: 500;
 }
 .co-ticket-row .co-icon {
   width: 15px;
@@ -920,7 +920,7 @@
 .co-go-stop-text b em {
   color: var(--co-warn-text);
   font-style: normal;
-  font-weight: 600;
+  font-weight: 500;
 }
 .co-go-stop-text span {
   color: var(--co-sub);
@@ -951,7 +951,7 @@
 }
 .co-go-line-value {
   color: var(--co-ink);
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .co-go-line-value em {
@@ -977,7 +977,7 @@
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .co-go-paid.ok {
   background: var(--co-ok-bg);
@@ -991,7 +991,7 @@
   background: var(--co-leaf-bg);
   color: var(--co-leaf);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.5;
 }
 /* đặt tài xế */
@@ -1017,7 +1017,7 @@
   padding: 2px 8px;
   border-radius: 4px;
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
 }
 .co-ride-badge.live {
   background: var(--co-leaf-bg);
@@ -1118,7 +1118,7 @@
   background: var(--co-ok-bg);
   color: var(--co-ok-text);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .co .co-btn.co-ride-go {
   width: 100%;
@@ -1152,7 +1152,7 @@
 .co-ride-steps li.done {
   border-top-color: var(--co-leaf);
   color: var(--co-leaf);
-  font-weight: 700;
+  font-weight: 600;
 }
 .co-ride-driver {
   display: flex;
@@ -1172,7 +1172,7 @@
   background: var(--co-leaf);
   color: var(--co-surface);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 600;
 }
 .co-ride-driver-text {
   display: grid;
@@ -1212,7 +1212,7 @@
 .co-ride-meta dd {
   margin: 0;
   color: var(--co-ink);
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }

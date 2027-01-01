@@ -38,7 +38,6 @@ export function ReportView() {
   return (
     <section className="desk" aria-labelledby="desk-title">
       <DeskHead
-        icon="bao-cao"
         title="Báo cáo trong ngày"
         sub="Tính từ đơn và lượt giữ bàn thật của quán, không có số ước đoán."
       >

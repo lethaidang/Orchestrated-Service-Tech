@@ -91,7 +91,6 @@ export function OrdersView({ onOpenChat }: { onOpenChat: (conversationId: string
   return (
     <section className="desk" aria-labelledby="desk-title">
       <DeskHead
-        icon="don-hang"
         title="Đơn hàng"
         count={list.filter(isOpen).length}
         countLabel="Đơn đang xử lý"

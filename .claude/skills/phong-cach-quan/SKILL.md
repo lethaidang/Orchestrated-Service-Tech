@@ -12,7 +12,7 @@ Mục tiêu: nhìn như công cụ làm việc thật, không như mẫu web AI.
 ## 0. Không được đụng
 
 - **Trang đăng nhập** (`frontend/src/features/auth/*`, CSS `.co-login-*` trong 02 và 05): giữ nguyên cả code lẫn giao diện.
-- **Nút "✦ Tích hợp"**: giữ chữ, vị trí, cách hoạt động VÀ kiểu viên vàng cam chuyển màu như cũ. Đây là ngoại lệ có chủ đích; không thêm vệt sáng, nhấp nháy.
+- **Nút "✦ Tích hợp"**: giữ chữ, vị trí, cách hoạt động. Từ 02/01/2027 là nút xanh phẳng như nút chính (trước đó vàng cam), theo ảnh mẫu chủ dự án gửi.
 - Bố cục 3 cột, bốn tab Khách / Món / Giao hàng / Đặt bàn.
 
 ## 1. Màu — bảng gốc ở `frontend/chatos/css/01-ds-mau-va-khung.css`
@@ -37,9 +37,11 @@ Dùng biến `--co-*`; trang khác chép đúng giá trị này.
 - Góc: thẻ 6px, nút / ô nhập / nhãn 4px; chỉ ảnh khách, số đếm, công tắc là tròn.
 - Khung tin nhắn nền xám phẳng, bong bóng khách trắng không viền; không hoạ tiết, không chấm ô ly.
 - Cuộc chat đang chọn: nền xanh nhạt + vạch xanh 3px bên trái. Nhãn trạng thái trong danh sách: đặc màu, chữ trắng.
+- Điểm nhận diện: cột trái xanh than `--night`, mục đang mở có vạch vàng ngọn lửa. Đây là chỗ nổi bật duy nhất, phần còn lại trắng xám.
+- Dòng chat 3 tầng: tên + giờ · câu cuối + số chưa đọc · hàng nhãn (kênh, đơn, bàn). Không tiêu đề to, không ô biểu tượng trang trí.
 - Tab panel phải: chữ xanh + gạch chân, không tô nền, không mỗi tab một màu.
 - Chuyển động chỉ đổi màu nền/viền ≤ 150ms, bọc trong `prefers-reduced-motion: no-preference`.
-- Chữ: Be Vietnam Pro; câu chữ giọng chủ quán, ngắn, cụ thể.
+- Chữ: Inter 14px, đậm nhất 600 (trang đăng nhập giữ Be Vietnam Pro); câu chữ giọng chủ quán, ngắn, cụ thể.
 
 ## 4. Kiểm tra trước khi đưa lên
 
