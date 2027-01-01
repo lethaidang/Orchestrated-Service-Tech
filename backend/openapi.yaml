@@ -257,6 +257,38 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /api/v1/chat/attachment:
+    post:
+      tags: [Widget khách]
+      operationId: sendGuestAttachment
+      summary: Khách gửi một ảnh hoặc một tin thoại (tối đa 10 MB)
+      description: >-
+        Tin thoại được chép lời rồi AI trả lời; ảnh thì báo nhân viên xem.
+        Giới hạn 20 tệp/phút mỗi khách và 60 tệp/phút mỗi IP.
+      security: [{ widgetKey: [] }]
+      parameters:
+        - { name: external_user_id, in: query, required: true, schema: { type: string } }
+        - {
+            name: external_message_id,
+            in: query,
+            required: true,
+            description: Chống gửi trùng,
+            schema: { type: string },
+          }
+        - { name: filename, in: query, schema: { type: string, maxLength: 250 } }
+      requestBody:
+        required: true
+        content:
+          image/*: { schema: { type: string, format: binary } }
+          audio/*: { schema: { type: string, format: binary } }
+      responses:
+        '200': { description: Đã nhận; nội dung trả về giống POST /api/v1/chat/message }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { description: Tệp nặng hơn 10 MB }
+        '415': { description: Không phải ảnh hoặc tin thoại }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /api/v1/chat/messages:
     get:
       tags: [Widget khách]

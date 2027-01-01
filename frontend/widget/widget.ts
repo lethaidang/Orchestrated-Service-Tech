@@ -1,5 +1,8 @@
 // Khung chat cho KHÁCH đặt trên web quán. Build: npm run build:widget → frontend/public/widget.js.
 // Gắn vào trang: <script src="/widget.js" data-key="…"></script>. Chữ của khách hiển thị bằng textContent.
+import { recordVoice, type VoiceSession } from '../src/features/composer/recordVoice';
+import { formatDuration } from '../src/shared/lib/format';
+
 const script = document.currentScript as HTMLScriptElement | null;
 const key = script?.dataset.key || '';
 // Gắn trên website khác: gọi API và tải ảnh từ máy chủ ChatOS (nơi lấy widget.js), không phải từ website đó.
@@ -76,12 +79,31 @@ button:hover:not(:disabled){background:var(--primary-hover)}button:disabled{opac
 .scroll .msg:not(.user)::before{content:"";position:absolute;left:-36px;bottom:0;width:28px;height:28px;border-radius:50%;background:#fff url(/brand/chatos-icon.png) center/cover;box-shadow:0 1px 3px #0f2a3026}
 .scroll .msg:not(.user):has(+ .msg:not(.user))::before{visibility:hidden}
 .scroll .msg:not(.reacted):has(+ .msg:not(.user)):not(.user),.scroll .msg.user:not(.reacted):has(+ .msg.user){margin-bottom:3px}
-.scroll .msg.user{background:var(--primary);color:#fff}.user .muted{color:#dbe6fb}.user .attachment-link{color:#fff;text-decoration:underline}`;
-shadow.innerHTML = `<style>${colors}</style>${inline ? '' : `<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline ? 'inline open' : ''}${fill ? ' fill' : ''}"><header class="head"><span class="hav" aria-hidden="true"><i class="dot"></i></span><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline ? '' : `<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><form class="foot"><input placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button></form></section>`;
+.scroll .msg.user{background:var(--primary);color:#fff}.user .muted{color:#dbe6fb}.user .attachment-link{color:#fff;text-decoration:underline}
+/* gửi ảnh, tin thoại: ảnh hiện nguyên, không có nền bong bóng bao quanh */
+.scroll .msg.pic{padding:0;background:none;box-shadow:none}.msg.pic .attachment{width:auto;max-height:320px;margin:0;border-radius:16px}.msg.sending{opacity:.6}
+.foot[hidden],.tray[hidden]{display:none}.foot .ic{flex:none;display:grid;place-items:center;width:42px;height:42px;padding:0;border:1px solid var(--border);background:var(--surface);color:var(--muted)}
+.foot .ic:hover:not(:disabled){border-color:var(--primary-2);background:var(--tint);color:var(--primary)}.ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tray{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 2px;border-top:1px solid var(--border);background:var(--surface)}.tray+.foot,.tray+.foot+.foot{border-top:0}.tray[hidden]+.foot,.tray[hidden]+.foot+.foot{border-top:1px solid var(--border)}
+.tray span{position:relative;flex:none}.tray img{display:block;width:64px;height:64px;border:1px solid var(--border);border-radius:10px;object-fit:cover}
+.tray button{position:absolute;top:3px;right:3px;width:24px;height:24px;padding:0;border-radius:50%;background:var(--night);font-size:12px;line-height:1}
+.rec{align-items:center}.rec .ic{border-color:var(--danger-bg);background:var(--danger-bg);color:var(--danger)}.rec time{flex:none;min-width:36px;font-variant-numeric:tabular-nums;font-weight:600}
+.rec .level{flex:1;min-width:0;height:10px;border:1px solid var(--border);border-radius:99px;background:var(--background);overflow:hidden}.rec .level i{display:block;width:0;height:100%;background:var(--primary-2)}`;
+// Nét vẽ cùng bộ với frontend/src/shared/ui/Icon.tsx
+const icon = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+const ICON_IMAGE = icon(
+  'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM3.5 17.5l4.8-4.8a1.5 1.5 0 0 1 2.1 0l6.8 6.8M14.5 16.5l1.8-1.8a1.5 1.5 0 0 1 2.1 0l2.4 2.4M15.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+);
+const ICON_MIC = icon(
+  'M12 3a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6',
+);
+const ICON_TRASH = icon('M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 11v5M13.7 11v5');
+const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif';
+shadow.innerHTML = `<style>${colors}</style>${inline ? '' : `<button class="launcher" aria-label="Mở chat">✉</button>`}<section class="panel ${inline ? 'inline open' : ''}${fill ? ' fill' : ''}"><header class="head"><span class="hav" aria-hidden="true"><i class="dot"></i></span><div>ChatOS Bistro · Đặt món & đặt bàn<small>Thường trả lời ngay</small></div>${inline ? '' : `<button type="button" class="close" aria-label="Đóng chat">✕</button>`}</header><div class="scroll" aria-live="polite"></div><div class="tray" aria-label="Ảnh sẽ gửi" hidden></div><form class="foot"><button type="button" class="ic pick" title="Gửi ảnh" aria-label="Gửi ảnh">${ICON_IMAGE}</button><button type="button" class="ic mic" title="Ghi âm tin nhắn thoại" aria-label="Ghi âm tin nhắn thoại">${ICON_MIC}</button><input class="text" placeholder="Nhắn tin…" aria-label="Tin nhắn"><button>Gửi</button><input class="files" type="file" multiple hidden accept="${IMAGE_TYPES}"></form><div class="foot rec" role="group" aria-label="Đang ghi âm" hidden><button type="button" class="ic cancel" title="Huỷ ghi âm (Esc)" aria-label="Huỷ ghi âm">${ICON_TRASH}</button><time>0:00</time><div class="level" aria-hidden="true"><i></i></div><button type="button" class="done" aria-label="Gửi tin nhắn thoại">Gửi</button></div></section>`;
 const q = (s: string) => shadow.querySelector(s)! as HTMLElement;
 const panel = q('.panel'),
   scroll = q('.scroll'),
-  input = q('.foot input') as HTMLInputElement;
+  input = q('.foot .text') as HTMLInputElement;
 const conversationStorageKey = `hostia_conversation:${key}`;
 const externalStorageKey = `hostia_external:${key}`;
 const pendingStorageKey = `hostia_pending:${key}`;
@@ -119,18 +141,6 @@ function el(tag: string, cls: string, text = '') {
   return n;
 }
 // Tiến trình đặt phòng: 1 Chọn phòng · 2 Giữ phòng · 3 Đặt cọc · 4 Xác nhận
-// Nút đang gọi API: khoá lại + đổi chữ để khách không bấm đúp
-async function busy<T>(b: HTMLButtonElement, label: string, fn: () => Promise<T>) {
-  const old = b.textContent;
-  b.disabled = true;
-  b.textContent = label;
-  try {
-    return await fn();
-  } finally {
-    b.disabled = false;
-    b.textContent = old;
-  }
-}
 function renderAttachment(parent: HTMLElement, a: any) {
   if (a?.type === 'payment' || a?.action === 'DISPLAY_PAYMENT') {
     const card = el('article', 'payment');
@@ -197,7 +207,12 @@ function fillMessage(box: HTMLElement, message: any) {
     return;
   }
   richText(box, String(message.content || ''));
-  for (const a of message.attachments || []) renderAttachment(box, a);
+  const files = message.attachments || [];
+  for (const a of files) renderAttachment(box, a);
+  box.classList.toggle(
+    'pic',
+    !message.content && files.length > 0 && files.every((a: any) => a.type === 'image'),
+  );
   if (message.edited_at) box.append(el('div', 'muted', 'Đã chỉnh sửa'));
   addReactions(box, message);
 }
@@ -263,10 +278,16 @@ async function react(box: HTMLElement, m: any, emoji: string | null) {
     /* lỗi mạng: giữ nguyên, khách bấm lại được */
   }
 }
+// Lúc chèn tin, ảnh chưa tải nên chưa có chiều cao: tải xong thì cuộn lại xuống tin mới nhất.
+function followImages(box: HTMLElement) {
+  for (const img of box.querySelectorAll('img'))
+    img.addEventListener('load', () => (scroll.scrollTop = scroll.scrollHeight));
+}
 function addStoredMessage(message: any) {
   const box = el('div', 'msg ' + (message.role === 'guest' ? 'user' : ''));
   fillMessage(box, message);
   shown.set(Number(message.id), box);
+  followImages(box);
   scroll.append(box);
   scroll.scrollTop = scroll.scrollHeight;
 }
@@ -352,10 +373,11 @@ apiCall('/widget/config')
   })
   .catch(() => {});
 async function apiCall(path: string, body?: any, timeoutMs?: number) {
+  const isFile = body instanceof Blob;
   const r = await fetch(api + path, {
     method: body ? 'POST' : 'GET',
-    headers: { 'content-type': 'application/json', 'X-HostIA-Key': key },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: { 'content-type': isFile ? body.type : 'application/json', 'X-HostIA-Key': key },
+    body: isFile ? body : body ? JSON.stringify(body) : undefined,
     signal:
       timeoutMs && typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
   });
@@ -405,10 +427,10 @@ function rememberPending(item: PendingWidgetMessage) {
 function forgetPending(id: string) {
   writePending(readPending().filter((x) => x.id !== id));
 }
-function queueSend(message: string, externalMessageId: string, mine?: HTMLElement) {
+function queueSend(message: string, externalMessageId: string, mine?: HTMLElement, file?: OutgoingFile) {
   sendQueue = sendQueue.then(
-    () => sendOne(message, externalMessageId, mine),
-    () => sendOne(message, externalMessageId, mine),
+    () => sendOne(message, externalMessageId, mine, file),
+    () => sendOne(message, externalMessageId, mine, file),
   );
 }
 async function restore() {
@@ -441,19 +463,25 @@ if (inline) greet();
 else {
   q('.launcher').addEventListener('click', () => {
     panel.classList.toggle('open');
+    voice?.cancel();
     if (panel.classList.contains('open')) {
       greet();
       input.focus();
     }
   });
-  q('.close').addEventListener('click', () => panel.classList.remove('open'));
+  q('.close').addEventListener('click', () => {
+    panel.classList.remove('open');
+    voice?.cancel(); // đóng khung chat thì tắt micro
+  });
 }
-async function sendOne(message: string, externalMessageId: string, mine?: HTMLElement) {
+async function sendOne(message: string, externalMessageId: string, mine?: HTMLElement, file?: OutgoingFile) {
   const typing = el('div', 'msg typing');
   typing.setAttribute('aria-label', 'Nhân viên đang trả lời');
   typing.append(el('i', ''), el('i', ''), el('i', ''));
-  scroll.append(typing);
+  // AI không xem được ảnh (nhân viên trả lời), nên gửi ảnh thì không hiện "đang trả lời"
+  if (file?.type !== 'image') scroll.append(typing);
   scroll.scrollTop = scroll.scrollHeight;
+  mine?.classList.toggle('sending', !!file);
   try {
     const payload = {
       property_id: '',
@@ -465,7 +493,17 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
     let out: any;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        out = await apiCall('/chat/message', payload);
+        out = file
+          ? await apiCall(
+              '/chat/attachment?' +
+                new URLSearchParams({
+                  external_user_id: getExternal(),
+                  external_message_id: externalMessageId,
+                  filename: file.name,
+                }),
+              file.blob,
+            )
+          : await apiCall('/chat/message', payload);
         break;
       } catch (error: any) {
         const retryable = !error?.status || [500, 502, 503, 504].includes(Number(error.status));
@@ -473,6 +511,7 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
         await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
       }
     }
+    if (!conversation) historyLoaded = true; // cuộc chat vừa tạo: tải lịch sử sẽ vẽ trùng tin đang gửi dở
     conversation = out.conversation_id;
     save();
     forgetPending(externalMessageId);
@@ -480,7 +519,9 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
     if (mine && own?.id) {
       shown.set(Number(own.id), mine);
       fillMessage(mine, { ...own, role: 'guest' });
+      followImages(mine);
     }
+    if (file) URL.revokeObjectURL(file.url);
     typing.remove();
     /* mốc lastMessageId chỉ do poll dời, để không nhảy qua tin nhân viên gửi sát lúc AI trả lời */ /* Poll có thể đã hiện câu trả lời trong lúc request chưa xong, nên chỉ thêm nếu chưa có trong map. */ const reply =
       out.ai_reply || (out.message?.role === 'ai' ? out.message : null);
@@ -500,9 +541,9 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
     }
   } catch (e: any) {
     typing.remove();
-    const terminalClientError = [400, 401, 403, 404, 413, 422].includes(Number(e?.status));
+    const terminalClientError = [400, 401, 403, 404, 413, 415, 422].includes(Number(e?.status));
     if (terminalClientError) forgetPending(externalMessageId);
-    add(e.message || 'Không gửi được tin nhắn.');
+    add((e.status && e.message) || 'Không gửi được tin nhắn.'); // không có mã lỗi = mất mạng, lời báo của trình duyệt là tiếng Anh
     if (mine && !terminalClientError) {
       const retry = el('button', 'retry', 'Gửi lại');
       (retry as HTMLButtonElement).type = 'button';
@@ -510,32 +551,147 @@ async function sendOne(message: string, externalMessageId: string, mine?: HTMLEl
         'click',
         () => {
           retry.remove();
-          rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
-          queueSend(message, externalMessageId, mine);
+          if (!file) rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
+          queueSend(message, externalMessageId, mine, file);
         },
         { once: true },
       );
       mine.append(retry);
     }
+  } finally {
+    mine?.classList.remove('sending');
   }
 }
-function send(message: string) {
-  if (!message) return;
+const newMessageId = () =>
+  typeof crypto?.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `widget-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+function addMine(message: string) {
   quick?.remove();
   quick = null;
   const mine = add(message, 'user');
   const typing = scroll.querySelector('.typing');
   if (typing) scroll.append(typing);
-  const externalMessageId =
-    typeof crypto?.randomUUID === 'function'
-      ? crypto.randomUUID()
-      : `widget-${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+  return mine;
+}
+function send(message: string) {
+  if (!message) return;
+  const mine = addMine(message);
+  const externalMessageId = newMessageId();
   rememberPending({ id: externalMessageId, message, createdAt: Date.now() });
   queueSend(message, externalMessageId, mine);
 }
+// Ảnh và tin thoại: hiện ngay bản trên máy khách, gửi xong thì thay bằng bản quán đã nhận.
+type OutgoingFile = { type: 'image' | 'audio'; blob: Blob; name: string; url: string };
+function sendFile(file: OutgoingFile) {
+  const mine = addMine('');
+  if (file.type === 'image') {
+    mine.classList.add('pic');
+    const img = el('img', 'attachment') as HTMLImageElement;
+    img.alt = file.name;
+    img.src = file.url;
+    mine.append(img);
+    followImages(mine);
+  } else {
+    const audio = el('audio', 'attachment-audio') as HTMLAudioElement;
+    audio.controls = true;
+    audio.src = file.url;
+    mine.append(audio);
+  }
+  queueSend('', newMessageId(), mine, file);
+}
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_IMAGES = 10;
+const tray = q('.tray');
+const fileInput = q('.files') as HTMLInputElement;
+let images: OutgoingFile[] = [];
+function drawTray() {
+  tray.hidden = !images.length;
+  tray.replaceChildren(
+    ...images.map((image) => {
+      const item = el('span', '');
+      const img = el('img', '') as HTMLImageElement;
+      img.src = image.url;
+      img.alt = image.name;
+      const remove = el('button', '', '✕') as HTMLButtonElement;
+      remove.type = 'button';
+      remove.setAttribute('aria-label', 'Bỏ ảnh ' + image.name);
+      remove.addEventListener('click', () => {
+        URL.revokeObjectURL(image.url);
+        images = images.filter((other) => other !== image);
+        drawTray();
+      });
+      item.append(img, remove);
+      return item;
+    }),
+  );
+}
+q('.pick').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  for (const file of fileInput.files || []) {
+    if (!IMAGE_TYPES.split(',').includes(file.type))
+      add(`Dạ “${file.name}” không phải ảnh JPG, PNG, WEBP hay GIF nên em chưa gửi được ạ.`);
+    else if (file.size > MAX_IMAGE_BYTES) add(`Dạ ảnh “${file.name}” nặng hơn 10 MB nên em chưa gửi được ạ.`);
+    else if (images.length >= MAX_IMAGES) {
+      add(`Dạ mỗi lần gửi tối đa ${MAX_IMAGES} ảnh, mình gửi tiếp ở lượt sau giúp em nha.`);
+      break;
+    } else images.push({ type: 'image', blob: file, name: file.name, url: URL.createObjectURL(file) });
+  }
+  fileInput.value = ''; // để chọn lại đúng ảnh vừa bỏ
+  drawTray();
+});
+// Ghi âm: thanh ghi âm thay chỗ ô nhập, chữ đang gõ dở vẫn giữ nguyên.
+let voice: VoiceSession | null = null;
+const recorder = q('.rec');
+const done = q('.done') as HTMLButtonElement;
+q('.mic').hidden = !(window.MediaRecorder && navigator.mediaDevices);
+function showRecorder(on: boolean) {
+  recorder.hidden = !on;
+  q('form.foot').hidden = on;
+}
+q('.mic').addEventListener('click', () => {
+  if (voice) return;
+  const time = q('.rec time');
+  const level = q('.rec .level i');
+  time.textContent = '0:00';
+  level.style.width = '0';
+  done.disabled = true; // chờ khách cho phép dùng micro
+  showRecorder(true);
+  q('.cancel').focus();
+  voice = recordVoice({
+    onReady: () => {
+      done.disabled = false;
+      done.focus();
+    },
+    onLevel: (loudness, ms) => {
+      time.textContent = formatDuration(ms / 1000);
+      level.style.width = `${Math.round(loudness * 100)}%`;
+    },
+    onRecorded: ({ blob, seconds, wasInterrupted }) => {
+      if (wasInterrupted) return void add('Dạ micro bị ngắt giữa chừng, mình ghi lại giúp em nha.');
+      const format = blob.type.split(';')[0].split('/')[1];
+      const name = `tin-nhan-thoai-${seconds}s.${format === 'mp4' ? 'm4a' : format}`;
+      sendFile({ type: 'audio', blob, name, url: URL.createObjectURL(blob) });
+    },
+    onError: (message) => void add(message),
+    onEnd: () => {
+      voice = null;
+      showRecorder(false);
+      q('.mic').focus(); // không đưa về ô nhập: điện thoại sẽ bật bàn phím lên
+    },
+  });
+});
+done.addEventListener('click', () => voice?.finish());
+q('.cancel').addEventListener('click', () => voice?.cancel());
+recorder.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') voice?.cancel();
+});
 q('.foot').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const message = input.value.trim();
+  for (const image of images) sendFile(image);
+  images = [];
+  drawTray();
   if (!message) return;
   input.value = '';
   input.focus();

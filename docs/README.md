@@ -1054,6 +1054,16 @@ Nhận:
 }
 ```
 
+##### `POST /api/v1/chat/attachment`
+Khách gửi một ảnh hoặc một tin thoại. Thân yêu cầu là nội dung tệp, `content-type` là loại tệp.
+
+Tham số (query): `external_user_id`, `external_message_id` (bắt buộc, chống gửi trùng), `filename`.
+- Nhận ảnh JPG / PNG / WEBP / GIF và ghi âm webm / ogg / mp4 / mpeg, tối đa 10 MB. Loại khác → `415`, quá nặng → `413`.
+- Giới hạn: 20 tệp/phút mỗi khách, 60 tệp/phút mỗi IP → quá thì `429`.
+- Tin thoại: chép lời rồi AI trả lời như tin chữ. Ảnh: AI không xem được nên bật cờ "Cần nhân viên", `ai_reply` là `null`.
+
+Nhận: giống `POST /api/v1/chat/message`.
+
 ##### `GET /api/v1/chat/messages`
 Widget hỏi tin mới từ quán (nhân viên / AI gửi sau).
 
@@ -1640,7 +1650,7 @@ GitHub Actions (`.github/workflows/ci-cd.yml`) chạy typecheck, Vitest, fronten
 Không đưa mật khẩu hay khoá nào lên GitHub hoặc gửi qua chat.
 
 #### Giới hạn gửi tin
-Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút. Sửa trong `backend/src/svc/inbox/widget-routes.ts`.
+Mỗi khách 30 tin/phút, mỗi IP 120 tin/phút; ảnh và tin thoại: mỗi khách 20 tệp/phút, mỗi IP 60 tệp/phút. Sửa trong `backend/src/svc/inbox/widget-routes.ts`.
 
 ---
 

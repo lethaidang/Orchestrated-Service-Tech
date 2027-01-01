@@ -157,6 +157,10 @@ export async function processInbound(
   const inboundKey = options.inboundMessageKey
     ? createHash('sha256').update(options.inboundMessageKey).digest('hex')
     : createHash('sha256').update(inboundIdentity).digest('hex');
+  const file = event.attachments?.[0];
+  const preview = (
+    event.text || (!file ? '' : file.type === 'audio' ? '🎤 Tin nhắn thoại' : file.name || 'Tệp đính kèm')
+  ).slice(0, 500);
   const saved = await transaction(async (run) => {
     const c = await run<any>(
       `insert into svc_inbox.conversations(property_id,channel,channel_account_id,external_user_id,guest_display_name,guest_avatar_url,last_message_preview,last_message_at)
@@ -170,7 +174,7 @@ export async function processInbound(
         event.externalUserId,
         event.senderName,
         event.avatarUrl,
-        event.text.slice(0, 500),
+        preview,
         event.createdAt ?? null,
       ],
     );
@@ -228,14 +232,7 @@ export async function processInbound(
          last_message_at=coalesce($3,now()),channel_account_id=coalesce($4,channel_account_id),
          guest_display_name=coalesce($5,guest_display_name),guest_avatar_url=coalesce($6,guest_avatar_url)
        where id=$1 returning id,property_id,channel,channel_account_id,external_user_id,mode,guest_display_name,guest_avatar_url,unread_count,last_message_preview,last_message_at`,
-      [
-        conv.id,
-        event.text.slice(0, 500),
-        event.createdAt ?? null,
-        event.channelAccountId,
-        event.senderName,
-        event.avatarUrl,
-      ],
+      [conv.id, preview, event.createdAt ?? null, event.channelAccountId, event.senderName, event.avatarUrl],
     );
     if (options.deferAi) {
       // Persist domain event in the same transaction as the inbound message. The outbox consumer
