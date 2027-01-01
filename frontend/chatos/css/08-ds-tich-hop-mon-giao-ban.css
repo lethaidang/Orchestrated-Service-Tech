@@ -27,7 +27,7 @@
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--co-input-line);
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-ink);
   font-size: 13px;
@@ -53,21 +53,20 @@
 .co .co-nchip {
   min-height: 28px;
   padding: 0 10px;
-  border: 1px dashed var(--co-warn-line);
-  border-radius: 99px;
+  border: 1px solid var(--co-input-line);
+  border-radius: 4px;
   background: var(--co-surface);
-  color: var(--co-warn-text);
+  color: var(--co-sub);
   font-size: 13px;
   font-weight: 600;
 }
 .co .co-nchip:hover:not(.on) {
-  border-style: solid;
+  border-color: var(--co-brand);
 }
 .co .co-nchip.on {
-  border-style: solid;
-  border-color: var(--co-heart);
-  background: var(--co-amber-bg);
-  color: var(--co-amber);
+  border-color: var(--co-brand);
+  background: var(--co-tint);
+  color: var(--co-brand);
 }
 
 /* tăng giảm số lượng: − 2 + */
@@ -76,14 +75,14 @@
   flex: none;
   align-items: center;
   border: 1px solid var(--co-line);
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-surface);
 }
 .co .co-qty button {
   width: 30px;
   height: 30px;
   border: 0;
-  border-radius: 99px;
+  border-radius: 4px;
   background: transparent;
   color: var(--co-brand);
   font-size: 17px;
@@ -112,7 +111,7 @@
   grid-auto-flow: column;
   gap: 4px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-soft);
 }
 .co .co-way-btn {
@@ -125,7 +124,7 @@
   min-height: 44px;
   padding: 4px 2px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 4px;
   background: transparent;
   color: var(--co-sub);
   font-size: 13px;
@@ -167,7 +166,7 @@
 .co-order-note {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
   font-size: 13px;
@@ -192,7 +191,7 @@
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--co-input-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .co-mon-find:focus-within {
@@ -233,7 +232,7 @@
   padding: 0;
   list-style: none;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
   overflow: hidden;
 }
@@ -279,7 +278,7 @@
 }
 .co-mon-row-text b {
   flex: none;
-  color: var(--co-amber);
+  color: var(--co-ink);
   font-size: 13.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -288,7 +287,7 @@
   width: 32px;
   height: 32px;
   border: 1px solid var(--co-brand);
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-brand);
   font-size: 18px;
@@ -310,7 +309,7 @@
   min-height: 46px;
   padding: 0 8px 0 14px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-night);
   color: var(--co-on-night);
   font-size: 14px;
@@ -327,7 +326,7 @@
 }
 .co-mon-bar-go {
   padding: 6px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-flame);
   color: var(--co-night);
   font-weight: 800;
@@ -343,7 +342,7 @@
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .co-bill-part:first-child {
@@ -471,7 +470,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .co .co-tbl-pill {
@@ -519,7 +518,7 @@
 }
 /* ô đang mở nối liền với phần chọn bên dưới */
 .co-tbl-pick:has(.co-tbl-pill.on) {
-  border-radius: 12px 12px 0 0;
+  border-radius: 6px 6px 0 0;
 }
 .co-tbl-drop {
   display: grid;
@@ -528,7 +527,7 @@
   padding: 12px;
   border: 1px solid var(--co-line);
   border-top: 0;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 6px 6px;
   background: var(--co-tint);
 }
 .co-tbl-part {
@@ -536,7 +535,7 @@
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 /* dải 6 ngày + chọn lịch */
@@ -554,7 +553,7 @@
   height: 48px;
   padding: 0;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-ink);
   cursor: pointer;
@@ -606,7 +605,7 @@
 }
 .co .co-tbl-slots .co-choice {
   padding: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
 }
 .co .co-tbl-slots .co-choice.on {
@@ -626,7 +625,7 @@
 .co-tbl-none {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-danger-bg);
   color: var(--co-danger);
   font-size: 13px;
@@ -644,7 +643,7 @@
   min-height: 38px;
   padding: 0 12px;
   border: 1px dashed var(--co-ok-text);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-ok-text);
   font-size: 13px;
@@ -681,7 +680,7 @@
   min-width: 0;
   padding: 8px 2px;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-ink);
 }
@@ -708,7 +707,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-ok-bg);
   color: var(--co-ok-text);
   font-size: 13px;
@@ -733,7 +732,7 @@
 .co-ticket {
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .co-ticket-head {
@@ -757,7 +756,7 @@
   justify-self: start;
   margin-bottom: 8px;
   padding: 4px 12px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-flame);
   color: var(--co-night);
   font-size: 12.5px;
@@ -871,7 +870,7 @@
   display: grid;
   padding: 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .co-go-stop {
@@ -931,7 +930,7 @@
   gap: 6px;
   padding: 10px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .co-go-line {
@@ -974,7 +973,7 @@
 }
 .co-go-paid {
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
   font-size: 13px;
@@ -988,7 +987,7 @@
 .co-go-next {
   margin: 0;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-leaf-bg);
   color: var(--co-leaf);
   font-size: 13.5px;
@@ -1002,7 +1001,7 @@
   padding: 12px;
   border: 1px solid var(--co-line);
   border-top: 3px solid var(--co-leaf);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .co-ride-head {
@@ -1016,7 +1015,7 @@
 .co-ride-badge {
   flex: none;
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: 4px;
   font-size: 12.5px;
   font-weight: 700;
 }
@@ -1032,7 +1031,7 @@
   margin: 0;
   padding: 8px 12px;
   border: 1px dashed var(--co-warn-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
   font-size: 13px;
@@ -1048,7 +1047,7 @@
   min-height: 56px;
   padding: 8px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
   color: var(--co-ink);
   text-align: left;
@@ -1101,7 +1100,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-soft);
   color: var(--co-ink);
   font-size: 13.5px;
@@ -1115,7 +1114,7 @@
 .co-ride-paid {
   margin: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-ok-bg);
   color: var(--co-ok-text);
   font-size: 13px;
@@ -1160,7 +1159,7 @@
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-leaf-bg);
 }
 .co-ride-avatar {

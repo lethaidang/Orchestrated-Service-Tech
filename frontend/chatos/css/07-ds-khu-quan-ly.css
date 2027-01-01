@@ -8,13 +8,13 @@
   --nav-panel: #ffffff;
   --nav-shadow: rgba(16, 40, 104, 0.18);
   --nav-muted: #5f6b7c;
-  --header-tint: #f1f6fc;
-  --header-line: #dde7f3;
+  --header-tint: #ffffff;
+  --header-line: #dcdfe4;
   --side-collapsed: 64px;
   --side-expanded: 232px;
   --side-ink: #1f2f4a;
-  --side-line: #e3e8ef;
-  --side-hover: #f0f4fa;
+  --side-line: #dcdfe4;
+  --side-hover: #f4f5f7;
   --side-current: #e6eefb;
   --side-lift: 2px 0 6px rgba(16, 40, 104, 0.08), 18px 0 44px -8px rgba(16, 40, 104, 0.26);
   --side-backdrop: rgba(16, 40, 104, 0.28);
@@ -91,8 +91,12 @@ html[data-theme='ngoc'] .co {
   min-width: 0;
 }
 .site-header:has(.khu-nav) {
+  height: calc(56px + env(safe-area-inset-top));
+  padding: max(6px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 6px
+    max(16px, env(safe-area-inset-left));
   background: var(--header-tint);
-  box-shadow: 0 1px 0 var(--header-line);
+  border-bottom: 1px solid var(--header-line);
+  box-shadow: none;
 }
 .site-header:has(.khu-nav) .site-title {
   display: none;
@@ -123,8 +127,8 @@ html[data-theme='ngoc'] .co {
 /* biểu tượng ngôi nhà ngọn lửa của Your Hearths (chữ trong ảnh màu trắng nên chỉ lấy phần biểu tượng) */
 .site-header .header-logo {
   flex: none;
-  width: 46px;
-  height: 44px;
+  width: 38px;
+  height: 36px;
   margin-right: -2px;
   object-fit: cover;
   object-position: left;
@@ -143,15 +147,15 @@ html[data-theme='ngoc'] .co {
 }
 .header-title strong {
   color: var(--night);
-  font-size: 22px;
-  font-weight: 800;
+  font-size: 18px;
+  font-weight: 700;
 }
 .header-title span {
   overflow: hidden;
   padding-left: 12px;
-  border-left: 2px solid var(--header-line);
+  border-left: 1px solid var(--header-line);
   color: var(--night);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
 }
@@ -170,6 +174,14 @@ html[data-theme='ngoc'] .co {
 /* nền trang sau khi đăng nhập: nhạt hơn nền trang đăng nhập (trang đăng nhập giữ nguyên) */
 body:has(.app-side) {
   background: color-mix(in srgb, var(--header-tint) 70%, var(--nav-panel)); /* theo bộ màu quán, nhạt hơn */
+}
+/* khung làm việc sát mép màn hình, không viền thẻ nổi */
+body:has(.app-side) main {
+  max-width: none;
+  padding: 0 0 env(safe-area-inset-bottom);
+}
+body:has(.app-side) main .co {
+  box-shadow: none;
 }
 /* ── Cột dọc bên trái: thu gọn chỉ còn biểu tượng; đưa chuột vào (hoặc phím Tab) thì mở ra đủ tên, đè lên nội dung
    nên trang không xê dịch. Điện thoại: nút ☰ ── */
@@ -243,7 +255,7 @@ body:has(.app-side) {
   overflow: hidden;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
   color: var(--side-ink);
   font: inherit;
@@ -308,7 +320,7 @@ body:has(.app-side) {
 .side-brand:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 /* đáy cột: Cài đặt quán */
 .side-bottom {
@@ -343,7 +355,7 @@ body:has(.app-side) {
   align-items: center;
   padding: 4px;
   border: 1px solid transparent;
-  border-radius: 14px;
+  border-radius: 6px;
   color: var(--side-ink);
   text-decoration: none;
   white-space: nowrap;
@@ -359,14 +371,14 @@ body:has(.app-side) {
 .app-badge {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
   background: var(--app);
 }
 .app-icon {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   background: var(--nav-panel);
   mask: var(--icon) center / contain no-repeat;
 }
@@ -421,7 +433,7 @@ body:has(.app-side) {
   }
   .app-tile {
     padding: 2px;
-    border-radius: 9px;
+    border-radius: 4px;
   }
   .app-tile .app-name {
     position: absolute;
@@ -433,7 +445,7 @@ body:has(.app-side) {
   .app-badge {
     width: 26px;
     height: 26px;
-    border-radius: 7px;
+    border-radius: 4px;
   }
   .app-icon {
     width: 19px;
@@ -533,7 +545,7 @@ body:has(.app-side) {
     height: 40px;
     margin-left: auto;
     border: 1px solid var(--side-line);
-    border-radius: 10px;
+    border-radius: 6px;
     background: var(--nav-panel);
     color: var(--side-ink);
     cursor: pointer;
@@ -596,9 +608,8 @@ body:has(.app-side) {
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-brand);
-  box-shadow: 0 6px 14px var(--co-focus);
   color: var(--co-surface);
 }
 .desk-mark-icon {
@@ -620,10 +631,10 @@ body:has(.app-side) {
   min-width: 24px;
   padding: 2px 8px;
   border-radius: 99px;
-  background: var(--co-flame);
-  color: var(--co-night);
+  background: var(--co-soft);
+  color: var(--co-ink);
   font-size: 12.5px;
-  font-weight: 800;
+  font-weight: 700;
   text-align: center;
 }
 .desk-title .desk-sub {
@@ -645,7 +656,7 @@ body:has(.app-side) {
   margin: 0;
   padding: 8px 12px;
   border-left: 3px solid var(--co-brand);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--co-tint);
   color: var(--co-ink);
   font-size: 14px;
@@ -666,7 +677,7 @@ body:has(.app-side) {
   min-height: 34px;
   padding: 0 12px;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-sub);
   font-size: 13.5px;
@@ -704,7 +715,7 @@ body:has(.app-side) {
   min-height: 34px;
   padding: 0 8px;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-ink);
   font: inherit;
@@ -725,7 +736,7 @@ body:has(.app-side) {
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--co-brand);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-brand);
   color: var(--co-surface);
   font-size: 13px;
@@ -758,7 +769,7 @@ body:has(.app-side) {
   overflow: hidden;
   padding: 16px 16px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .desk-strip-item::before {
@@ -766,7 +777,7 @@ body:has(.app-side) {
   top: 0;
   right: 0;
   left: 0;
-  height: 4px;
+  height: 3px;
   background: var(--tone);
   content: '';
 }
@@ -858,7 +869,7 @@ body:has(.app-side) {
 .co .co-transfer-claim {
   margin: 0 0 8px;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-gold-bg);
   color: var(--co-gold);
   font-size: 13px;
@@ -905,7 +916,7 @@ body:has(.app-side) {
 .desk-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
 }
 .desk-table {
   width: 100%;
@@ -983,7 +994,7 @@ body:has(.app-side) {
 .desk-pay {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -1052,7 +1063,7 @@ body:has(.app-side) {
   padding: 12px;
   border: 1px solid var(--co-line);
   border-left: 4px solid var(--co-brand);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
 }
 .desk-slot.seated {
@@ -1077,7 +1088,7 @@ body:has(.app-side) {
 }
 .desk-state {
   padding: 2px 10px;
-  border-radius: 99px;
+  border-radius: 4px;
   font-size: 12.5px;
   font-weight: 800;
 }
@@ -1141,7 +1152,7 @@ body:has(.app-side) {
   margin: 0;
   padding: 0;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   list-style: none;
 }
 .desk-menu-group li {
@@ -1233,7 +1244,7 @@ body:has(.app-side) {
 .desk-report > section {
   padding: 16px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
 }
 .desk-report h2 {
@@ -1264,8 +1275,8 @@ body:has(.app-side) {
   display: block;
   height: 12px;
   min-width: 8px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, var(--co-brand), var(--co-brand-2));
+  border-radius: 4px;
+  background: var(--co-brand);
 }
 .desk-bar-value {
   grid-area: value;
@@ -1282,7 +1293,7 @@ body:has(.app-side) {
 .desk-skeleton {
   display: block;
   height: 44px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-soft);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1302,7 +1313,7 @@ body:has(.app-side) {
   padding: 40px 24px;
   text-align: center;
   border: 1px dashed var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   color: var(--co-sub);
   font-size: 14px;
 }
@@ -1373,7 +1384,7 @@ body:has(.app-side) {
     margin-bottom: 8px;
     padding: 12px;
     border: 1px solid var(--co-line);
-    border-radius: 10px;
+    border-radius: 6px;
   }
   .desk-table:not(.compact) td {
     padding: 0;

@@ -11,8 +11,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-right: 1px solid #d5e3f3;
-  background: #f5f9fe; /* cột trái sáng hơn khung tin nhắn một chút */
+  border-right: 1px solid var(--co-line);
+  background: var(--co-surface);
 }
 .co-top {
   padding: 18px 16px 4px;
@@ -28,7 +28,7 @@
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 11px;
+  border-radius: 6px;
   background: var(--co-brand);
   color: #fff;
 }
@@ -53,7 +53,7 @@
   margin-left: auto;
   padding: 6px 10px;
   border: 1px solid var(--co-line);
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-brand-2);
   font-size: 12px;
@@ -69,7 +69,7 @@
   height: 40px;
   padding: 0 14px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-surface);
   color: var(--co-sub);
 }
@@ -125,7 +125,7 @@
   padding: 0 11px;
   overflow: hidden;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-sub);
   font-size: 12.5px;
@@ -191,7 +191,8 @@
 .co-list {
   flex: 1 0 auto;
   margin: 0;
-  padding: 0 10px 10px;
+  padding: 0;
+  border-top: 1px solid var(--co-line-2);
   list-style: none;
 }
 .co-row {
@@ -199,22 +200,19 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 2px 0;
-  padding: 10px;
-  border-radius: 12px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--co-line-2);
   cursor: pointer;
   transition:
     background 0.15s,
     box-shadow 0.15s;
 }
 .co-row:hover {
-  background: rgba(255, 255, 255, 0.6);
+  background: var(--co-canvas);
 }
 .co-row.selected {
-  background: var(--co-surface);
-  box-shadow:
-    inset 3px 0 0 var(--co-heart),
-    0 1px 2px rgba(16, 24, 40, 0.06);
+  background: var(--co-tint);
+  box-shadow: inset 3px 0 0 var(--co-brand);
 }
 .co-row.selected .co-name,
 .co-row.unread .co-name {
@@ -233,7 +231,7 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: 50%;
   background: color-mix(in srgb, var(--av) 13%, #fff);
   color: color-mix(in srgb, var(--av) 60%, var(--co-night));
   font-size: 14.5px;
@@ -242,7 +240,7 @@
 .co-ravatar img {
   width: 100%;
   height: 100%;
-  border-radius: 12px;
+  border-radius: 50%;
   object-fit: cover;
 }
 .co-ravatar.on {
@@ -383,7 +381,7 @@
   align-items: center;
   gap: 5px;
   padding: 1px 8px 1px 6px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
   font-size: 12px;
@@ -405,7 +403,7 @@
 .co-bk {
   flex: none;
   padding: 1px 7px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-soft);
   color: var(--co-sub);
   font-size: 12px;
@@ -470,7 +468,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: 4px;
   background: var(--co-soft);
   list-style: none;
   font-size: 20px;
@@ -494,7 +492,7 @@
   width: 176px;
   padding: 5px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-surface);
   box-shadow: 0 8px 22px rgba(20, 60, 110, 0.16);
 }
@@ -505,7 +503,7 @@
   width: 100%;
   padding: 9px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 4px;
   background: transparent;
   color: var(--co-ink);
   text-align: left;
@@ -535,7 +533,7 @@
   align-items: center;
   gap: 12px;
   padding: 6px 8px;
-  border-radius: 12px;
+  border-radius: 6px;
   list-style: none;
   cursor: pointer;
   transition: background 0.15s;
@@ -570,7 +568,7 @@
   gap: 6px;
   padding: 8px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
+  border-radius: 6px;
   background: var(--co-surface);
   box-shadow: 0 14px 36px rgba(12, 48, 108, 0.18);
   animation: co-acct-in 0.14s ease-out;
@@ -595,7 +593,7 @@
   gap: 2px;
   margin: 0 4px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-canvas);
   color: var(--co-sub);
   font-size: 12.5px;
@@ -610,7 +608,7 @@
   gap: 8px;
   margin: 0 4px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-canvas);
   color: var(--co-sub);
   font-size: 12.5px;
@@ -635,7 +633,7 @@
   padding: 10px 12px;
   border: 0;
   border-top: 1px solid var(--co-line-2);
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 4px 4px;
   background: none;
   color: var(--co-danger);
   font: inherit;
@@ -647,7 +645,7 @@
 .co .co-logout:hover,
 .co .co-logout:focus-visible {
   outline: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-danger-bg);
 }
 .co .co-logout:disabled {
@@ -694,7 +692,7 @@
   margin-top: 4px;
   padding: 5px 8px;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-ink);
   font: inherit;
@@ -782,7 +780,7 @@
   display: inline-block;
   margin-top: 4px;
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
   font-size: 12px;
@@ -793,7 +791,7 @@
 }
 .co-lead-mini {
   padding: 1px 6px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-warn-bg);
   color: var(--co-warn-text);
   font-size: 12px;
@@ -806,7 +804,7 @@
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   background: transparent;
   color: var(--co-ink);
   font-size: 22px;
@@ -816,10 +814,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 10px 16px 0;
-  padding: 8px 12px;
-  border: 1px solid var(--co-line);
-  border-radius: 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--co-line);
   background: var(--co-surface);
   font-size: 13px;
 }
@@ -836,13 +832,13 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px; /* như khung chat của khách: ảnh tròn gần mép */
-  background: transparent;
+  background: var(--co-chat-bg);
 }
 .co-day {
   align-self: center;
   margin: 10px 0 4px;
   padding: 2px 10px;
-  border-radius: 6px;
+  border-radius: 4px;
   font-size: 12px;
   font-weight: 600;
   background: var(--co-soft);
@@ -858,7 +854,7 @@
   margin: 6px 0;
   padding: 6px 14px;
   border: 1px dashed var(--co-brand-2);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-tint);
   color: var(--co-ink);
   font-size: 13px;
@@ -892,8 +888,7 @@
   max-width: min(78%, 560px);
   padding: 8px 12px 6px;
   border: 1px solid transparent;
-  border-radius: 14px;
-  box-shadow: 0 1px 2px rgba(20, 60, 110, 0.05);
+  border-radius: 6px;
   font-size: 14px;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -902,22 +897,21 @@
 }
 .co-msg.guest {
   align-self: flex-start;
-  border-color: var(--co-line);
-  border-top-left-radius: 4px;
+  border-top-left-radius: 2px;
   background: var(--co-surface);
   color: var(--co-ink);
 }
 .co-msg.staff {
   align-self: flex-end;
   border-color: var(--co-staff-line);
-  border-top-right-radius: 4px;
+  border-top-right-radius: 2px;
   color: var(--co-staff-text);
   background: var(--co-staff-bg); /* tin nhân viên: xanh dương nhạt, phẳng */
 }
 .co-msg.ai {
   align-self: flex-end;
   border-color: var(--co-ai-line);
-  border-top-right-radius: 4px;
+  border-top-right-radius: 2px;
   color: var(--co-ai-text);
   background: var(--co-ai-bg); /* tin AI: xanh rất nhạt, phẳng */
 }
@@ -1046,7 +1040,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 6px 10px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--co-tint);
   color: var(--co-brand);
   font-size: 12.5px;
@@ -1068,7 +1062,7 @@
   padding: 18px 22px;
   max-width: 340px;
   border: 1px dashed #c2d6e8;
-  border-radius: 14px;
+  border-radius: 6px;
   background: rgba(255, 255, 255, 0.7);
   color: var(--co-sub);
   font-size: 13.5px;
@@ -1093,7 +1087,7 @@
   margin-top: 6px;
   padding: 6px 9px;
   border-left: 3px solid var(--co-brand-2);
-  border-radius: 6px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.7);
   color: #2c4660;
   font-size: 12.5px;
@@ -1108,7 +1102,7 @@
   margin-top: 9px;
   padding: 11px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
   color: var(--co-ink);
   white-space: normal;
@@ -1125,7 +1119,7 @@
 .co-deal-timer {
   justify-self: start;
   padding: 3px 9px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: #8c341d;
   color: #fff;
   font-variant-numeric: tabular-nums;
@@ -1162,7 +1156,7 @@
   max-width: min(320px, 100%);
   max-height: 420px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #fff;
 }
 /* tin chỉ có ảnh: nguyên ảnh bo góc như Messenger, không nền, không viền; giờ và dấu ✓ nằm dưới ảnh */
@@ -1181,7 +1175,7 @@
 }
 .co-msg.image-only .co-att-img img {
   border: 0;
-  border-radius: 18px;
+  border-radius: 6px;
 }
 .co-msg.image-only:not(.guest) .co-att-img img {
   margin-left: auto;
@@ -1205,7 +1199,7 @@
   margin-top: 6px;
   padding: 8px 10px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #fff;
   color: var(--co-ink);
   text-decoration: none;
@@ -1258,7 +1252,7 @@
   align-items: center;
   gap: 2px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 .co-voice-track i {
   flex: 1;
@@ -1356,14 +1350,14 @@
   width: 96px;
   padding: 4px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-canvas);
   font-size: 12px;
 }
 .co-tray-item img {
   width: 100%;
   height: 64px;
-  border-radius: 7px;
+  border-radius: 4px;
   object-fit: cover;
 }
 .co-tray-item .co-att-ico {
@@ -1409,7 +1403,7 @@
   max-height: 120px;
   padding: 9px 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   outline: 0;
   resize: none;
   background: var(--co-canvas);
@@ -1438,7 +1432,7 @@
   overflow: hidden;
   padding: 7px 10px;
   border: 1px solid var(--co-line);
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--co-tint);
   color: var(--co-brand-2);
   font-size: 12px;
@@ -1458,7 +1452,7 @@
   height: 42px;
   padding: 0;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-surface);
   color: var(--co-brand-2);
 }
@@ -1523,7 +1517,7 @@
   width: 0;
   height: 42px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-tint);
   color: var(--co-brand-2);
 }
@@ -1533,7 +1527,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-tint);
   color: var(--co-brand);
   font-size: 12.5px;
@@ -1558,7 +1552,7 @@
   min-height: 32px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: none;
   color: inherit;
   font-weight: 700;
@@ -1570,7 +1564,7 @@
 .co-translate {
   padding: 7px 10px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #fff;
   color: var(--co-brand-2);
   font-size: 12px;
@@ -1582,7 +1576,7 @@
 .co-translation-preview {
   grid-column: 1 / -1;
   padding: 7px 10px;
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--co-canvas);
   color: var(--co-sub);
   font-size: 12px;
@@ -1592,7 +1586,7 @@
   width: 42px;
   height: 42px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--co-accent);
   color: #ffffff;
   font-size: 18px;
@@ -1809,7 +1803,7 @@
   margin-left: 4px;
   padding: 2px 6px;
   border: 1px solid var(--co-line);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--co-surface);
   color: var(--co-ink);
   font-size: 12px;

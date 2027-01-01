@@ -44,7 +44,7 @@
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: transparent;
   color: var(--co-sub);
   font-size: 16px;
@@ -100,7 +100,7 @@
   height: 34px;
   padding: 0;
   border: 1px solid var(--co-line);
-  border-radius: 9px;
+  border-radius: 4px;
   background: transparent;
   color: var(--co-ink);
   font-size: 20px;
@@ -151,7 +151,7 @@
   gap: 10px;
   padding: 14px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fff;
 }
 .co-sec-head,
@@ -168,7 +168,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: 4px;
   background: var(--co-soft);
   font-size: 13px;
 }
@@ -181,7 +181,7 @@
 }
 .co-sec-tag {
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-soft);
   color: var(--co-sub);
   font-size: 13px;
@@ -203,8 +203,8 @@
   width: 100%;
   height: 40px;
   padding: 0 11px;
-  border: 1px solid #cde3f3;
-  border-radius: 10px;
+  border: 1px solid var(--co-input-line);
+  border-radius: 6px;
   outline: 0;
   background: #fff;
   color: var(--co-ink);
@@ -260,8 +260,8 @@ select.co-input {
   gap: 6px;
   height: 40px;
   padding: 0 10px;
-  border: 1px solid #cde3f3;
-  border-radius: 10px;
+  border: 1px solid var(--co-input-line);
+  border-radius: 6px;
   background: #fff;
   color: var(--co-ink);
   font: inherit;
@@ -299,7 +299,7 @@ select.co-input {
   max-width: calc(100vw - 40px);
   padding: 8px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fff;
   box-shadow: 0 16px 36px rgba(20, 60, 110, 0.18);
 }
@@ -309,7 +309,7 @@ select.co-input {
   margin-bottom: 6px;
   padding: 0 10px;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-canvas);
   font: inherit;
   font-size: 13px;
@@ -334,7 +334,7 @@ select.co-input {
   width: 100%;
   padding: 7px 8px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: none;
   color: var(--co-ink);
   font: inherit;
@@ -368,8 +368,8 @@ select.co-input {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 3px;
-  border: 1px solid #cde3f3;
-  border-radius: 12px;
+  border: 1px solid var(--co-input-line);
+  border-radius: 6px;
   background: var(--co-soft);
 }
 .co-seg-thumb {
@@ -378,7 +378,7 @@ select.co-input {
   bottom: 3px;
   left: 3px;
   width: calc(50% - 3px);
-  border-radius: 9px;
+  border-radius: 4px;
   background: var(--co-brand-2);
   transition: transform 0.25s ease;
 }
@@ -390,7 +390,7 @@ select.co-input {
   z-index: 1;
   padding: 8px 6px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 4px;
   background: transparent;
   color: var(--co-sub);
   font-size: 12.5px;
@@ -419,7 +419,7 @@ select.co-input {
   overflow: hidden;
   padding: 8px;
   border: 2px dashed #c2d6e8;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fbfdff;
   color: var(--co-sub);
   text-align: center;
@@ -455,7 +455,7 @@ select.co-input {
   left: 6px;
   bottom: 6px;
   padding: 1px 8px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: rgba(20, 60, 110, 0.75);
   color: #fff;
   font-size: 12px;
@@ -478,7 +478,7 @@ select.co-input {
 .co-chip-status {
   flex: none;
   padding: 1px 8px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-soft);
   color: var(--co-sub);
   font-size: 12px;
@@ -507,8 +507,8 @@ select.co-input {
   justify-content: center;
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid #cde3f3;
-  border-radius: 9px;
+  border: 1px solid var(--co-input-line);
+  border-radius: 4px;
   background: #fff;
   color: var(--co-brand);
   font-size: 13px;
@@ -551,7 +551,7 @@ select.co-input {
   height: 120px;
   padding: 6px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #fff;
   image-rendering: pixelated;
 }
@@ -571,7 +571,7 @@ select.co-input {
 .co-dep-need {
   margin: 0;
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--co-canvas);
   color: #3f5f80;
   font-size: 12.5px;
@@ -629,7 +629,7 @@ select.co-input {
   aspect-ratio: 1;
   padding: 8px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fff;
   image-rendering: pixelated;
 }
@@ -656,7 +656,7 @@ select.co-input {
   width: 100%;
   padding: 10px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fff;
   box-shadow: 0 6px 18px rgba(20, 60, 110, 0.08);
 }
@@ -678,7 +678,7 @@ select.co-input {
   height: 72px;
   padding: 4px;
   border: 1px solid var(--co-line);
-  border-radius: 9px;
+  border-radius: 4px;
   background: #fff;
   image-rendering: pixelated;
 }
@@ -696,7 +696,7 @@ select.co-input {
 .co-pc-tag {
   justify-self: start;
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: 4px;
   background: var(--co-tint);
   color: var(--co-brand-2);
   font-size: 12px;
@@ -733,7 +733,7 @@ select.co-input {
   min-height: 32px;
   padding: 4px 8px;
   border: 1px solid var(--co-line);
-  border-radius: 8px;
+  border-radius: 4px;
   background: #fff;
   font-size: 12px;
 }
@@ -757,7 +757,7 @@ select.co-input {
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 4px;
   background: var(--co-tint);
   color: var(--co-brand-2);
 }
@@ -766,7 +766,7 @@ select.co-input {
   gap: 4px;
   padding: 10px 12px;
   border: 1px solid #c2dcf3;
-  border-radius: 12px;
+  border-radius: 6px;
   background: #e3f1fd;
 }
 .co-pc-content-head {
@@ -789,7 +789,7 @@ select.co-input {
 .co-pc-copytext {
   padding: 2px 9px;
   border: 1px solid #c9e7bd;
-  border-radius: 99px;
+  border-radius: 4px;
   background: #fff;
   color: var(--co-brand-2);
   font-size: 12px;
@@ -821,7 +821,7 @@ select.co-input {
   max-height: calc(100% - 82px);
   padding: 14px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
+  border-radius: 6px;
   background: #fff;
   box-shadow: 0 18px 40px rgba(20, 60, 110, 0.18);
 }
@@ -844,7 +844,7 @@ select.co-input {
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: transparent;
   color: var(--co-sub);
   font-size: 14px;
@@ -862,7 +862,7 @@ select.co-input {
 .co-quick-empty {
   padding: 14px;
   border: 1px dashed var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   color: var(--co-sub);
   font-size: 13px;
   text-align: center;
@@ -879,7 +879,7 @@ select.co-input {
   min-width: 0;
   padding: 9px 11px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #fff;
   color: var(--co-ink);
   font: inherit;
@@ -910,7 +910,7 @@ select.co-input {
   flex: none;
   width: 34px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: #fff;
   font-size: 15px;
 }
@@ -929,7 +929,7 @@ select.co-input {
   width: 100%;
   padding: 9px 11px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-canvas);
   color: var(--co-ink);
   font: inherit;
@@ -965,7 +965,7 @@ select.co-input {
   overflow: auto;
   padding: 24px;
   border: 1px solid var(--co-line);
-  border-radius: 16px;
+  border-radius: 6px;
   background: #fff;
   box-shadow: 0 18px 50px rgba(20, 60, 110, 0.2);
 }
@@ -983,7 +983,7 @@ select.co-input {
   gap: 8px;
   padding: 14px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 .co-owner-question p {
   margin: 0;
@@ -992,7 +992,7 @@ select.co-input {
   min-height: 90px;
   padding: 10px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   font: inherit;
 }
 .co-owner-question .co-btn {
@@ -1079,7 +1079,7 @@ select.co-input {
 @media (max-width: 760px) {
   .co {
     grid-template-columns: 1fr;
-    border-radius: 12px;
+    border-radius: 6px;
   }
   .co.open .co-side {
     display: none;
@@ -1260,7 +1260,7 @@ select.co-input {
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-canvas);
   font-size: 13px;
 }
@@ -1277,7 +1277,7 @@ select.co-input {
   display: grid;
   gap: 6px;
   padding: 10px;
-  border-radius: 12px;
+  border-radius: 6px;
   border: 1px solid var(--co-line-2);
   background: var(--co-canvas);
 }
@@ -1328,7 +1328,7 @@ select.co-input {
 .co-sec.guest > .co-sec-head {
   gap: 12px;
   padding: 14px;
-  border-radius: 12px 12px 0 0;
+  border-radius: 6px 6px 0 0;
   border-bottom: 1px solid var(--co-line-2);
   background: var(--co-surface);
 }
@@ -1344,7 +1344,6 @@ select.co-input {
   font-size: 15px;
   font-weight: 800;
   letter-spacing: 0.02em;
-  box-shadow: 0 4px 12px rgba(14, 124, 116, 0.25);
 }
 .co-g-text {
   flex: 1;
@@ -1504,7 +1503,7 @@ select.co-input {
   gap: 3px;
   margin: 0;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-tint);
   list-style: none;
   font-size: 13px;
@@ -1518,7 +1517,7 @@ select.co-input {
 }
 .co-bill-img {
   width: 100%;
-  border-radius: 10px;
+  border-radius: 6px;
   border: 1px solid var(--co-line);
   cursor: zoom-in;
 }
@@ -1538,7 +1537,7 @@ select.co-input {
   width: 34px;
   height: 34px;
   padding: 7px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: rgba(255, 208, 96, 0.16);
   color: var(--co-flame);
 }
@@ -1557,7 +1556,7 @@ select.co-input {
 }
 .co-book-table {
   padding: 2px 10px;
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--co-night);
   color: var(--co-flame);
   font-weight: 800;
@@ -1576,7 +1575,7 @@ select.co-input {
   margin: -2px 0 0;
   padding: 4px;
   border: 1px solid var(--co-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--co-surface, #fff);
   list-style: none;
   box-shadow: 0 6px 18px rgba(20, 60, 110, 0.08);
@@ -1586,7 +1585,7 @@ select.co-input {
   flex-direction: column;
   gap: 1px;
   padding: 7px 8px;
-  border-radius: 8px;
+  border-radius: 4px;
   cursor: pointer;
   font-size: 13px;
 }
@@ -1607,7 +1606,7 @@ select.co-input {
   width: 100%;
   height: 300px;
   border: 1px solid var(--co-line);
-  border-radius: 14px;
+  border-radius: 6px;
   overflow: hidden;
 }
 .co-map-frame[hidden] {
@@ -1637,7 +1636,7 @@ select.co-input {
   height: 42px;
   font-size: 14px;
   font-weight: 700;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 /* khung bước không được nở theo nội dung (hàng nhóm món cuộn ngang bên trong) */
 .co-step,
@@ -1662,10 +1661,8 @@ select.co-input {
 .co-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 8px 12px;
   border-bottom: 1px solid var(--co-line);
-  background: #fff;
+  background: var(--co-surface);
 }
 .co .co-tab {
   position: relative;
@@ -1674,9 +1671,9 @@ select.co-input {
   align-items: center;
   gap: 2px;
   min-width: 0;
-  padding: 6px 2px 5px;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  padding: 9px 2px 8px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--co-sub);
   font: inherit;
@@ -1685,34 +1682,12 @@ select.co-input {
   cursor: pointer;
 }
 .co .co-tab:hover:not(:disabled) {
-  background: var(--tab-bg);
+  background: var(--co-canvas);
   color: var(--co-ink);
 }
 .co .co-tab.on {
-  border-color: transparent;
-  background: var(--tab-bg);
-  color: var(--tab-c);
-  box-shadow: inset 0 -3px 0 var(--tab-c);
-}
-/* mỗi tab một màu logo: Khách xanh · Món cam trái tim · Giao hàng xanh lá · Đặt bàn xanh than */
-.co .co-tab {
-  --tab-c: var(--co-brand);
-  --tab-bg: var(--co-tint);
-}
-.co .co-tab[data-k='order'] {
-  --tab-c: var(--co-amber);
-  --tab-bg: var(--co-amber-bg);
-}
-.co .co-tab[data-k='ship'] {
-  --tab-c: var(--co-leaf);
-  --tab-bg: var(--co-leaf-bg);
-}
-.co .co-tab[data-k='book'] {
-  --tab-c: var(--co-plum);
-  --tab-bg: var(--co-plum-bg);
-}
-.co .co-tab .co-tab-icon {
-  color: var(--tab-c);
+  color: var(--co-brand);
+  box-shadow: inset 0 -2px 0 var(--co-brand);
 }
 .co .co-tab:disabled {
   opacity: 0.4;
@@ -1763,7 +1738,7 @@ select.co-input {
   gap: 10px;
   padding: 12px;
   border: 1px solid var(--co-line);
-  border-radius: 12px;
+  border-radius: 6px;
   background: #fff;
 }
 .co-shipper-code {
@@ -1814,7 +1789,7 @@ select.co-input {
 /* Tab Món: đầu phiếu đơn đã lên (xanh than, mã vàng); phiếu gọi món kiểu phiếu bếp; nút Lên đơn vàng */
 .co-order-hero {
   margin-bottom: 12px;
-  border-radius: 12px;
+  border-radius: 6px;
 }
 .co-order-hero > div {
   flex: 1;
@@ -1826,15 +1801,14 @@ select.co-input {
   color: var(--co-night);
   background: var(--co-flame);
 }
-/* nút "Lên đơn & tạo QR": vàng ngọn lửa, chữ xanh than */
+/* nút "Lên đơn & tạo QR": nút chính, xanh */
 .co .co-btn.co-make:not(:disabled) {
-  border-color: #f1bd3c;
-  background: var(--co-flame);
-  color: var(--co-night);
-  font-weight: 800;
+  border-color: var(--co-brand);
+  background: var(--co-brand);
+  color: var(--co-surface);
 }
 .co .co-btn.co-make:hover:not(:disabled) {
-  background: #ffc83d;
+  background: var(--co-brand-hover);
 }
 /* đã nhận tiền: nhãn ở danh sách chat + dòng ghim mã đơn chuyển xanh lá */
 .co-bk.paid {

@@ -31,10 +31,10 @@
   --co-faint: #5f6b7c; /* chữ phụ: vẫn đạt tương phản 4.5:1 trên mọi nền sáng của trang */
   /* bề mặt */
   --co-surface: #ffffff;
-  --co-canvas: #f5f6f8;
+  --co-canvas: #f4f5f7;
   --co-soft: #eef0f3;
-  --co-line: #e1e5ea;
-  --co-line-2: #eceff3;
+  --co-line: #dcdfe4;
+  --co-line-2: #e9ebef;
   /* trạng thái */
   --co-ai-bg: #edf6fe;
   --co-ai-line: #bfdcf5;
@@ -51,11 +51,13 @@
   --co-warn-line: #f6d29a; /* viền khung cảnh báo / lưu ý */
   --co-ok-line: #b9dfc5;
   --co-danger-line: #f2c4bf;
-  --co-input-line: #cde3f3; /* viền ô nhập, nút trắng */
+  --co-input-line: #c9ced6; /* viền ô nhập, nút trắng */
   --co-night-sub: #c9d3e6; /* chữ phụ trên nền xanh than */
   --co-on-night: #f5f8ff; /* chữ trên nền xanh than */
-  --co-panel-bg: #f1f6fc; /* nền khung ứng dụng: xanh trời rất nhạt, phẳng */
-  --co-paper: #f6f9fd; /* nền khung tin nhắn và panel phải: cùng một màu giấy nhạt */
+  --co-panel-bg: #f4f5f7; /* nền khung ứng dụng: xám rất nhạt, phẳng */
+  --co-paper: #f4f5f7; /* nền panel phải */
+  --co-chat-bg: #e7eaee; /* nền khung tin nhắn: xám phẳng, bong bóng trắng nổi rõ */
+  --co-alert: #d92d20; /* số tin chưa đọc */
   --co-shadow-soft: rgba(16, 40, 104, 0.06);
   --co-shadow-raise: rgba(16, 40, 104, 0.12);
   --co-focus: rgba(48, 108, 216, 0.24);
@@ -64,13 +66,11 @@
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  width: min(1500px, 100%);
+  width: 100%; /* phần mềm làm việc: tràn hết màn hình, các cột sát nhau */
   height: 100%; /* app shell cố định: chỉ danh sách và khung tin nhắn cuộn */
   margin: 0 auto;
   overflow: hidden;
-  border: 1px solid var(--co-line);
-  border-radius: 12px;
-  background: var(--co-panel-bg); /* xanh trời rất nhạt phẳng; màu logo để ở nền trang bên ngoài */
+  background: var(--co-panel-bg);
   color: var(--co-ink);
   font:
     15px/1.45 'Be Vietnam Pro',
@@ -78,9 +78,6 @@
     -apple-system,
     'Segoe UI',
     sans-serif;
-  box-shadow:
-    0 1px 2px rgba(16, 24, 40, 0.04),
-    0 8px 24px rgba(16, 24, 40, 0.06);
   --co-fresh-orange: #ff8a1f;
   --co-sky: #1fa7f0;
 }
