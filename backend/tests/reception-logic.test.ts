@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/server.js';
 import { closeDb, initDb, query } from '../src/db.js';
@@ -39,15 +39,24 @@ const ask = async (text: string) => (await chat()(text)).ai_reply.content as str
 
 describe('AI reception logic', () => {
   it('understands relative dates and nights', () => {
-    const iso = (n: number) => {
-      const d = new Date();
-      d.setDate(d.getDate() + n);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    };
+    const iso = (n: number) => new Date(Date.now() + 7 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
     expect(inferDates('Mình muốn đặt phòng tối nay')).toEqual({ check_in: iso(0), check_out: iso(1) });
     expect(inferDates('Mai còn phòng không?')).toEqual({ check_in: iso(1), check_out: iso(2) });
     expect(inferDates('Mai Anh đây ạ')).toBeUndefined();
     expect(inferDates('tomorrow, 3 nights')).toEqual({ check_in: iso(1), check_out: iso(4) });
+  });
+  it('máy chủ chạy giờ UTC, 0h–7h sáng giờ Việt Nam: "hôm nay", "mai" vẫn theo ngày Việt Nam', () => {
+    vi.stubEnv('TZ', 'UTC');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T02:42:00+07:00') });
+    try {
+      expect(inferDates('đặt bàn tối nay')?.check_in).toBe('2027-01-01');
+      expect(inferDates('tối mai 7h đặt bàn 5 người')?.check_in).toBe('2027-01-02');
+      expect(inferDates('thứ 7 này nha')?.check_in).toBe('2027-01-02');
+      expect(inferDates('ngày 31/12')?.check_in).toBe('2027-12-31');
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
   it('does not read "đổi" or "view đồi" as the double room', () => {
     const rooms: any = [

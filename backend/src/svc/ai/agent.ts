@@ -1175,8 +1175,9 @@ export function inferDates(text: string) {
       /(?:từ\s*)?(\d{1,2})[\/\-](\d{1,2})(?:\s*(?:đến|tới|->|–|-)\s*(\d{1,2})[\/\-]?(\d{1,2})?)?/gi,
     ),
   ];
-  const now = new Date(),
-    year = now.getFullYear();
+  // "Hôm nay" theo giờ Việt Nam: máy chủ chạy UTC, từ 0h đến 7h sáng vẫn còn là hôm qua.
+  const [year, month, day] = todayVN().split('-').map(Number);
+  const now = new Date(year, month - 1, day);
   if (numeric.length) {
     const m = numeric[0];
     let month1 = Number(m[2]),
